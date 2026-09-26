@@ -18,17 +18,17 @@ TDD ON from explicit session user approval: observed RED before production chang
 Delivery strategy ask-on-risk; forecast 130–190 authored source/test lines plus operational notes and tracking, below 400. No size-only compression or omitted tests. One coherent work-unit commit with code/tests/docs. RDD globally on; previous declines apply only to prior candidates. Assess committed unit against this baseline.
 
 ## Task
-- [ ] W1 Emit privacy-safe worker failure signals with regressions and operational notes.
+- [x] W1 Emit privacy-safe worker failure signals with regressions and operational notes.
   - Route delegated writer: mapping/preparation spans 4+ files; two non-trivial source wrappers and tests.
   - Production: PrivatePhotoConfiguration and ExportJobConfiguration only; operational notes in existing photo/export docs.
   - Acceptance: exactly one distinct WARN per caught exception, no sensitive message/cause/arguments/throwable/MDC; MDC restored even if emission fails; service sees original context; next invocation continues; ZIP releases lease; no extra retries/calls/signals on success, empty work or occupied capacity; existing opt-in/cadence unchanged.
   - Runner: JAVA_HOME=/Users/leonardorozza/Library/Java/JavaVirtualMachines/corretto-21.0.10/Contents/Home ./mvnw -o -B -Dtest=PrivatePhotoConfigurationTest,ExportJobConfigurationTest test; then ./mvnw -o -B test with same Java21.
   - Runtime harness: deterministic wrapper execution with mocked worker dependencies and captured Logback events; no PostgreSQL/provider boundary changed, so provider/DB integration suite is not required for this scope.
   - Rollback: both wrapper emission changes, associated regression tests and operational notes together; no persisted data/schema changes.
-  - Commit/evidence pending.
+  - Commit ee10353ec990eb9f616307a89e323e50230c0107; evidence recorded below.
 
 ## Progress
-Read-only preparation completed. Parent owns this document and Engram mirror; writer reads before edits and does not commit or edit tracking. Next: RED, implementation, GREEN/broad tests, work-unit commit and native assessment. No external alert destination or deployed monitoring is configured by this change.
+Implementation and automated verification completed and committed locally. Native assessment medium / under_budget against 65df4ad, no review due. Next independent work is deployed readiness/configuration, only when separately authorized. No external alert destination or deployed monitoring is configured by this change.
 
 ## Observed implementation and verification
 - TDD RED: 15 focused tests, two expected failures for absent signals before source edits. Initial GREEN: 15 passed; final wrapper suites contain 17 passing cases after explicit success/no-work coverage.
@@ -37,4 +37,4 @@ Read-only preparation completed. Parent owns this document and Engram mirror; wr
 - The emission-only RuntimeException guard preserves the original worker continuity even if logging fails. Operational notes explicitly document best-effort emission and that no warning does not imply healthy/enabled workers.
 - Source/tests/operational notes: 270 authored lines across six files. No migrations, frontend changes, dependencies, provider calls, state/retry/cadence/flag changes or monitoring endpoints.
 - Logs: /private/tmp/worker-signals-proof/{red,green,broad}.log. No PostgreSQL/provider integration, deployed/manual checks or external alerts configured for this logging-only scope.
-- Work-unit commit and native assessment pending. Preserve unrelated dirty V38 tracking and .atl files.
+- Work-unit commit ee10353ec990eb9f616307a89e323e50230c0107: 310 authored lines including tracking, seven files. Native assessment medium / under_budget, no review due; no approval claimed. No push, PR, merge or deployment. Unrelated dirty V38 tracking and .atl files preserved.
