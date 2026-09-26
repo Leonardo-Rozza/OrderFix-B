@@ -111,6 +111,54 @@ class LegalV38CompatibilityIT {
         }
     }
 
+    @ParameterizedTest @ValueSource(strings = {"C", "en_US.utf8"})
+    void chargeOperationAccreditsEveryConsumerAndPreservesHistoricalCatalogs(String locale) throws Exception {
+        command("createdb", "--host=/var/run/postgresql", "--username=owner", "--template=template0", "--lc-collate=" + locale, "--lc-ctype=" + locale, "charge40_" + locale.replace(".", "_").toLowerCase(java.util.Locale.ROOT));
+        Database expanded = database("charge40_" + locale.replace(".", "_").toLowerCase(java.util.Locale.ROOT));
+        migrate(expanded, "40");
+        System.out.println("LEGAL_V40_MIGRATED=" + LegalV38ProfileErasureSchema.profileSnapshot(expanded.jdbc()));
+        command("pg_dump", "--host=/var/run/postgresql", "--username=owner", "--dbname=" + expanded.name(), "--format=custom", "--file=/tmp/charge40.dump");
+        command("createdb", "--host=/var/run/postgresql", "--username=owner", "--template=template0", "--lc-collate=" + locale, "--lc-ctype=" + locale, "charge40_restored_" + locale.replace(".", "_").toLowerCase(java.util.Locale.ROOT));
+        command("pg_restore", "--host=/var/run/postgresql", "--username=owner", "--dbname=" + ("charge40_restored_" + locale.replace(".", "_").toLowerCase(java.util.Locale.ROOT)), "--exit-on-error", "--single-transaction", "--no-owner", "/tmp/charge40.dump");
+        Database rebuilt = database("charge40_restored_" + locale.replace(".", "_").toLowerCase(java.util.Locale.ROOT));
+        System.out.println("LEGAL_V40_RESTORED=" + LegalV38ProfileErasureSchema.profileSnapshot(rebuilt.jdbc()));
+        for (Database db : List.of(expanded, rebuilt)) {
+            System.out.println("V39_CHECK=" + db.jdbc().queryForObject("SELECT pg_get_constraintdef(oid,true) FROM pg_constraint WHERE conrelid='public.equipos'::regclass AND conname='ck_equipos_tipo'", String.class));
+            System.out.println("V40_CHECKSUM=" + db.jdbc().queryForObject("SELECT checksum FROM flyway_schema_history WHERE version='40'", Integer.class));
+            verifyConsumers(db.jdbc());
+            db.jdbc().execute("GRANT CONNECT ON DATABASE " + db.name() + " TO " + EXECUTOR_ROLE);
+            db.jdbc().execute("GRANT USAGE ON SCHEMA public TO " + EXECUTOR_ROLE);
+            db.jdbc().execute("GRANT SELECT ON public.flyway_schema_history TO " + EXECUTOR_ROLE);
+            db.jdbc().execute("GRANT EXECUTE ON FUNCTION " + LegalV38ProfileErasureSchema.ENTRY_SIGNATURE + " TO " + EXECUTOR_ROLE);
+            LegalV38ProfileErasureSchema.require(executor(db));
+            assertThat(executor(db).queryForObject("SELECT has_table_privilege(current_user,'public.equipos','INSERT,UPDATE,DELETE')", Boolean.class)).isFalse();
+            assertThat(new LegalV29AcceptanceSchemaVerifier(db.jdbc(), "public").workshopClosureSchemaVersion()).isEqualTo(40);
+            assertThat(LegalV38ProfileErasureSchema.profileSnapshot(db.jdbc()))
+                    .isEqualTo(db == expanded ? LegalV38ProfileErasureSchema.MIGRATED : LegalV38ProfileErasureSchema.RESTORED);
+            for (String mutation : List.of(
+                    "ALTER TABLE equipos DROP CONSTRAINT ck_equipos_tipo",
+                    "ALTER TABLE cobros DROP CONSTRAINT uq_cobros_taller_reparacion_operacion",
+                    "ALTER TABLE cobros ALTER COLUMN operacion_id TYPE text USING operacion_id::text",
+                    "ALTER TABLE cobros ALTER COLUMN operacion_id SET DEFAULT gen_random_uuid()",
+                    "ALTER TABLE cobros ALTER COLUMN operacion_id SET NOT NULL",
+                    "ALTER TABLE cobros DROP CONSTRAINT uq_cobros_taller_reparacion_operacion; CREATE UNIQUE INDEX uq_cobros_taller_reparacion_operacion ON cobros(taller_id,reparacion_id,operacion_id) WHERE anulado_at IS NULL",
+                    "ALTER TABLE cobros DROP CONSTRAINT uq_cobros_taller_reparacion_operacion; ALTER TABLE cobros ADD CONSTRAINT uq_cobros_taller_reparacion_operacion UNIQUE(taller_id,operacion_id)",
+                    "ALTER TABLE cobros DROP CONSTRAINT uq_cobros_taller_reparacion_operacion; ALTER TABLE cobros ADD CONSTRAINT uq_cobros_taller_reparacion_operacion UNIQUE(taller_id,reparacion_id,operacion_id) DEFERRABLE",
+                    "ALTER TABLE cobros DROP CONSTRAINT uq_cobros_taller_reparacion_operacion; ALTER TABLE cobros ADD CONSTRAINT uq_cobros_taller_reparacion_operacion UNIQUE NULLS NOT DISTINCT(taller_id,reparacion_id,operacion_id)",
+                    "UPDATE flyway_schema_history SET checksum=checksum+1 WHERE version='40'",
+                    "ALTER TABLE cuenta_perfil_bajas DISABLE TRIGGER USER",
+                    "INSERT INTO flyway_schema_history(installed_rank,version,description,type,script,checksum,installed_by,execution_time,success) SELECT max(installed_rank)+1,'41','unknown','SQL','V41__unknown.sql',1,current_user,1,true FROM flyway_schema_history")) {
+                new TransactionTemplate(new DataSourceTransactionManager(db.source())).executeWithoutResult(status -> {
+                    db.jdbc().execute(mutation);
+                    assertSchemaDrift(() -> LegalV38ProfileErasureSchema.require(db.jdbc()));
+                    status.setRollbackOnly();
+                });
+                LegalV38ProfileErasureSchema.require(db.jdbc());
+            }
+            verifyConsumers(db.jdbc());
+        }
+    }
+
     @Test void historicalV37StillWorksButCannotAccreditSuppression() {
         new LegalV29AcceptanceSchemaVerifier(historical.jdbc(),"public").verify();
         new LegalRegistrationSchemaVerifier(historical.jdbc(),"public").verify();

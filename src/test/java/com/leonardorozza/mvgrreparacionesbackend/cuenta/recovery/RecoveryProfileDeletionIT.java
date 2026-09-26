@@ -114,6 +114,39 @@ class RecoveryProfileDeletionIT {
         }
     }
 
+    @ParameterizedTest(name = "V40 recovery collate={0}, ctype={1}")
+    @CsvSource({"C,C,true", "en_US.utf8,en_US.utf8,true", "C,en_US.utf8,false"})
+    void chargeOperationsPreserveRecoveryAfterLogicalRestore(
+            String collate, String ctype, boolean accredited) throws Exception {
+        Database migrated = freshDatabase(collate, ctype);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("40").load().migrate();
+        UUID operation = UUID.randomUUID();
+        long workshop = migrated.jdbc().queryForObject("INSERT INTO talleres(nombre) VALUES('Synthetic charge workshop') RETURNING id", Long.class);
+        long client = migrated.jdbc().queryForObject("INSERT INTO clientes(nombre,apellido,telefono,taller_id) VALUES('Client','Fixture','123',?) RETURNING id", Long.class, workshop);
+        long equipment = migrated.jdbc().queryForObject("INSERT INTO equipos(marca,modelo,cliente_id,taller_id) VALUES('Brand','Model',?,?) RETURNING id", Long.class, client, workshop);
+        long repair = migrated.jdbc().queryForObject("INSERT INTO reparaciones(descripcion_problema,estado,equipo_id,taller_id) VALUES('Failure','INGRESADO',?,?) RETURNING id", Long.class, equipment, workshop);
+        migrated.jdbc().update("INSERT INTO cobros(reparacion_id,taller_id,monto,metodo,operacion_id) VALUES(?,?,10,'EFECTIVO',?)", repair, workshop, operation);
+        Database restored = restore(migrated);
+        for (Database database : List.of(migrated, restored)) {
+            System.out.println("RECOVERY_V40_" + collate + "_" + ctype + "_"
+                    + (database == migrated ? "MIGRATED=" : "RESTORED=") + fingerprint(database));
+        }
+        if (!accredited) {
+            for (Database database : List.of(migrated, restored))
+                assertThatThrownBy(() -> capture(database)).isInstanceOf(RecoverySnapshotReader.Rejected.class);
+        } else {
+            Snapshot expected = capture(migrated);
+            assertThat(expected.formatVersion()).isEqualTo(2);
+            assertThat(compare(expected, capture(restored)).status()).isEqualTo(Status.MATCH);
+            assertThat(restored.jdbc().queryForObject("SELECT operacion_id FROM cobros", UUID.class)).isEqualTo(operation);
+            restored.jdbc().update("UPDATE cobros SET operacion_id=?", UUID.randomUUID());
+            assertThat(compare(expected, capture(restored)).status()).isNotEqualTo(Status.MATCH);
+            migrated.jdbc().execute("ALTER TABLE cobros DROP CONSTRAINT uq_cobros_taller_reparacion_operacion");
+            assertThatThrownBy(() -> capture(migrated)).isInstanceOf(RecoverySnapshotReader.Rejected.class);
+        }
+    }
+
     @ParameterizedTest(name = "same-epoch recovery detects {0}")
     @ValueSource(strings = {"USERNAME", "EMAIL", "PASSWORD", "NAME", "CONTACT", "PAYMENT", "QR", "RECEIPT"})
     void restoredProfileDataCannotHideBehindUnchangedEpochsAndClosure(String field) throws Exception {

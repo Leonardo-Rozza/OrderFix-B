@@ -206,8 +206,8 @@ class LegalV29AcceptanceSchemaVerifierIT {
                     FROM (SELECT max(installed_rank) AS rank FROM flyway_schema_history) previous
                     CROSS JOIN generate_series(1, 16) AS candidate(ordinal)
                     """);
-            // Thirteen admitted versions (V27–V39), plus one bounded rejection sentinel.
-            assertThat(verifier.snapshot().flyway()).hasSize(14);
+            // Fourteen admitted versions (V27–V40), plus one bounded rejection sentinel.
+            assertThat(verifier.snapshot().flyway()).hasSize(15);
             assertThatThrownBy(verifier::verify).isInstanceOf(LegalEditorialOperationalException.class);
             status.setRollbackOnly();
         });
