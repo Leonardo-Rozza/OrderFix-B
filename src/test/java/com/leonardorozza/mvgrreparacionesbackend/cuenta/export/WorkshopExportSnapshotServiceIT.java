@@ -86,6 +86,16 @@ class WorkshopExportSnapshotServiceIT {
         service = service(observed);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"TABLET", "JOYSTICK"})
+    void expandedEquipmentTypesRemainInThePrivateExportSnapshot(String category) throws Exception {
+        owner.update("UPDATE equipos SET tipo=? WHERE id=?", category, own.equipo());
+        JsonNode equipment = categories(capture()).get("equipos");
+        assertThat(equipment).hasSize(1);
+        assertThat(equipment.get(0).path("tipo").asText()).isEqualTo(category);
+        assertThat(equipment.get(0).path("imei").asText()).isEqualTo("000123456789012");
+    }
+
     @Test
     void exportsAllBusinessCategoriesPreciselyWithoutSecretsOrOtherWorkshopValues() throws Exception {
         Instant before = Instant.now();

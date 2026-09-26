@@ -122,7 +122,8 @@ public final class LegalV38ProfileErasureSchema {
     public static void require(JdbcTemplate jdbc) {
         var verifier = new LegalV29AcceptanceSchemaVerifier(Objects.requireNonNull(jdbc), "public");
         verifier.verify();
-        if (verifier.workshopClosureSchemaVersion() != 38) incompatible();
+        int version = verifier.workshopClosureSchemaVersion();
+        if (version != 38 && version != 39) incompatible();
     }
 
     /** Called only after V29's base/function checks; no recursive runtime dispatch. */
@@ -163,7 +164,8 @@ public final class LegalV38ProfileErasureSchema {
     private static boolean hasExactHistory(JdbcTemplate jdbc, String schema) {
         if (!"public".equals(schema)) return false;
         try {
-            return new LegalV29AcceptanceSchemaVerifier(jdbc, schema).workshopClosureSchemaVersion() == 38;
+            int version = new LegalV29AcceptanceSchemaVerifier(jdbc, schema).workshopClosureSchemaVersion();
+            return version == 38 || version == 39;
         } catch (LegalEditorialOperationalException failure) {
             if (failure.issue().code() == LegalManifestIssueCode.SCHEMA_DRIFT) return false;
             throw failure;

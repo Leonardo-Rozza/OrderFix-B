@@ -48,6 +48,18 @@ class ExportServiceTest {
     private final TenantService tenant = mock(TenantService.class);
     private final ExportService servicio = new ExportService(clientes, reparaciones, cobros, presupuestos, tenant);
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"TABLET", "JOYSTICK"})
+    void expandedEquipmentLabelsAreExported(String category) throws Exception {
+        configurarDatosSinteticos();
+        var rows = reparaciones.findAllByTallerId(TALLER_ID);
+        rows.getFirst().getEquipo().setTipo(EquipoTipo.valueOf(category));
+        try (XSSFWorkbook workbook = abrir(servicio.exportarExcel())) {
+            comprobarTexto(workbook.getSheet("Órdenes").getRow(1).getCell(5),
+                    category.equals("TABLET") ? "Tablet" : "Joystick");
+        }
+    }
+
     @Test
     void tallerVacioConservaCuatroHojasEncabezadosYFiltrosSinFilasArtificiales() throws Exception {
         when(tenant.currentTallerId()).thenReturn(TALLER_ID);

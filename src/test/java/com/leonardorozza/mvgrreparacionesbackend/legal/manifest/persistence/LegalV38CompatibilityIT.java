@@ -73,6 +73,44 @@ class LegalV38CompatibilityIT {
         }
     }
 
+    @Test void expandedCatalogAccreditsEveryConsumerAndPreservesTheV38Catalog() throws Exception {
+        command("createdb", "--host=/var/run/postgresql", "--username=owner", "--template=template0", "catalog39");
+        Database expanded = database("catalog39");
+        migrate(expanded, "39");
+        System.out.println("LEGAL_V39_MIGRATED=" + LegalV38ProfileErasureSchema.profileSnapshot(expanded.jdbc()));
+        command("pg_dump", "--host=/var/run/postgresql", "--username=owner", "--dbname=catalog39", "--format=custom", "--file=/tmp/catalog39.dump");
+        command("createdb", "--host=/var/run/postgresql", "--username=owner", "--template=template0", "catalog39_restored");
+        command("pg_restore", "--host=/var/run/postgresql", "--username=owner", "--dbname=catalog39_restored", "--exit-on-error", "--single-transaction", "--no-owner", "/tmp/catalog39.dump");
+        Database rebuilt = database("catalog39_restored");
+        System.out.println("LEGAL_V39_RESTORED=" + LegalV38ProfileErasureSchema.profileSnapshot(rebuilt.jdbc()));
+        for (Database db : List.of(expanded, rebuilt)) {
+            System.out.println("V39_CHECK=" + db.jdbc().queryForObject("SELECT pg_get_constraintdef(oid,true) FROM pg_constraint WHERE conrelid='public.equipos'::regclass AND conname='ck_equipos_tipo'", String.class));
+            System.out.println("V39_CHECKSUM=" + db.jdbc().queryForObject("SELECT checksum FROM flyway_schema_history WHERE version='39'", Integer.class));
+            verifyConsumers(db.jdbc());
+            db.jdbc().execute("GRANT CONNECT ON DATABASE " + db.name() + " TO " + EXECUTOR_ROLE);
+            db.jdbc().execute("GRANT USAGE ON SCHEMA public TO " + EXECUTOR_ROLE);
+            db.jdbc().execute("GRANT SELECT ON public.flyway_schema_history TO " + EXECUTOR_ROLE);
+            db.jdbc().execute("GRANT EXECUTE ON FUNCTION " + LegalV38ProfileErasureSchema.ENTRY_SIGNATURE + " TO " + EXECUTOR_ROLE);
+            LegalV38ProfileErasureSchema.require(executor(db));
+            assertThat(executor(db).queryForObject("SELECT has_table_privilege(current_user,'public.equipos','INSERT,UPDATE,DELETE')", Boolean.class)).isFalse();
+            assertThat(new LegalV29AcceptanceSchemaVerifier(db.jdbc(), "public").workshopClosureSchemaVersion()).isEqualTo(39);
+            assertThat(LegalV38ProfileErasureSchema.profileSnapshot(db.jdbc()))
+                    .isEqualTo(db == expanded ? LegalV38ProfileErasureSchema.MIGRATED : LegalV38ProfileErasureSchema.RESTORED);
+            for (String mutation : List.of(
+                    "ALTER TABLE equipos DROP CONSTRAINT ck_equipos_tipo",
+                    "UPDATE flyway_schema_history SET checksum=checksum+1 WHERE version='39'",
+                    "ALTER TABLE cuenta_perfil_bajas DISABLE TRIGGER USER",
+                    "INSERT INTO flyway_schema_history(installed_rank,version,description,type,script,checksum,installed_by,execution_time,success) SELECT max(installed_rank)+1,'40','unknown','SQL','V40__unknown.sql',1,current_user,1,true FROM flyway_schema_history")) {
+                new TransactionTemplate(new DataSourceTransactionManager(db.source())).executeWithoutResult(status -> {
+                    db.jdbc().execute(mutation);
+                    assertSchemaDrift(() -> LegalV38ProfileErasureSchema.require(db.jdbc()));
+                    status.setRollbackOnly();
+                });
+                verifyConsumers(db.jdbc());
+            }
+        }
+    }
+
     @Test void historicalV37StillWorksButCannotAccreditSuppression() {
         new LegalV29AcceptanceSchemaVerifier(historical.jdbc(),"public").verify();
         new LegalRegistrationSchemaVerifier(historical.jdbc(),"public").verify();

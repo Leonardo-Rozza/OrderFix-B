@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 /** Classification only: every category uses the same repair workflow. */
 public enum EquipoTipo {
     CELULAR,
+    TABLET,
+    JOYSTICK,
     NOTEBOOK,
     CONSOLA,
     PC_ESCRITORIO,

@@ -90,6 +90,30 @@ class RecoveryProfileDeletionIT {
         }
     }
 
+    @ParameterizedTest(name = "V39 recovery collate={0}, ctype={1}")
+    @CsvSource({"C,C,true", "en_US.utf8,en_US.utf8,true", "C,en_US.utf8,false"})
+    void expandedCatalogPreservesRecoveryAfterLogicalRestore(
+            String collate, String ctype, boolean accredited) throws Exception {
+        Database migrated = freshDatabase(collate, ctype);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("39").load().migrate();
+        Database restored = restore(migrated);
+        for (Database database : List.of(migrated, restored)) {
+            System.out.println("RECOVERY_V39_" + collate + "_" + ctype + "_"
+                    + (database == migrated ? "MIGRATED=" : "RESTORED=") + fingerprint(database));
+        }
+        if (!accredited) {
+            for (Database database : List.of(migrated, restored))
+                assertThatThrownBy(() -> capture(database)).isInstanceOf(RecoverySnapshotReader.Rejected.class);
+        } else {
+            Snapshot expected = capture(migrated);
+            assertThat(expected.formatVersion()).isEqualTo(2);
+            assertThat(compare(expected, capture(restored)).status()).isEqualTo(Status.MATCH);
+            migrated.jdbc().execute("ALTER TABLE equipos DROP CONSTRAINT ck_equipos_tipo");
+            assertThatThrownBy(() -> capture(migrated)).isInstanceOf(RecoverySnapshotReader.Rejected.class);
+        }
+    }
+
     @ParameterizedTest(name = "same-epoch recovery detects {0}")
     @ValueSource(strings = {"USERNAME", "EMAIL", "PASSWORD", "NAME", "CONTACT", "PAYMENT", "QR", "RECEIPT"})
     void restoredProfileDataCannotHideBehindUnchangedEpochsAndClosure(String field) throws Exception {

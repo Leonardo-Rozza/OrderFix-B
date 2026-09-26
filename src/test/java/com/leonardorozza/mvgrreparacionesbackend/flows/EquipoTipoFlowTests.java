@@ -19,6 +19,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EquipoTipoFlowTests extends IntegrationTestBase {
 
     @ParameterizedTest
+    @ValueSource(strings = {"TABLET", "JOYSTICK"})
+    void expandedWireTypesSupportCreateUpdateAndFilter(String tipo) throws Exception {
+        String token = registrarTaller();
+        long cliente = cliente(token);
+        Map<String, Object> body = equipo(cliente, null, "Expanded catalog", "serial-39");
+        body.put("tipo", tipo);
+        JsonNode created = node(authPost("/api/equipos", token, json(body)).andExpect(status().isCreated()));
+        long id = created.get("id").asLong();
+        assertThat(created.get("tipo").asText()).isEqualTo(tipo);
+        body.put("color", "Blue");
+        JsonNode updated = node(authPut("/api/equipos/" + id, token, json(body)).andExpect(status().isOk()));
+        assertThat(updated.get("tipo").asText()).isEqualTo(tipo);
+        assertThat(updated.get("imei").asText()).isEqualTo("serial-39");
+        JsonNode filtered = node(authGet("/api/equipos?tipo=" + tipo, token).andExpect(status().isOk()));
+        assertThat(filtered.get("content")).hasSize(1);
+        assertThat(filtered.at("/content/0/tipo").asText()).isEqualTo(tipo);
+    }
+
+    @ParameterizedTest
     @EnumSource(EquipoTipo.class)
     void ambasAltasPersistenLaCategoriaYLasReparacionesLaExponen(EquipoTipo tipo) throws Exception {
         String token = registrarTaller();
@@ -129,7 +148,7 @@ class EquipoTipoFlowTests extends IntegrationTestBase {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"\"TABLET\"", "\"notebook\"", "\"\"", "0", "true", "{}", "[]"})
+    @ValueSource(strings = {"\"CAMARA\"", "\"notebook\"", "\"\"", "0", "true", "{}", "[]"})
     void valoresInvalidosNoCreanEquiposNiIngresos(String valorJson) throws Exception {
         String token = registrarTaller();
         long cliente = cliente(token);
@@ -150,11 +169,11 @@ class EquipoTipoFlowTests extends IntegrationTestBase {
         String token = registrarTaller();
         long cliente = cliente(token);
         long id = crearEquipo(token, cliente, EquipoTipo.MONITOR, "Modelo", null).get("id").asLong();
-        for (String tipo : new String[]{"TABLET", "notebook", "0", "NOTE"}) {
+        for (String tipo : new String[]{"CAMARA", "notebook", "0", "NOTE"}) {
             authGet("/api/equipos?tipo=" + tipo, token).andExpect(status().isBadRequest());
         }
         Map<String, Object> body = equipo(cliente, null, "Modelo", null);
-        body.put("tipo", "TABLET");
+        body.put("tipo", "CAMARA");
         authPut("/api/equipos/" + id, token, json(body)).andExpect(status().isBadRequest());
         assertThat(node(authGet("/api/equipos/" + id, token).andExpect(status().isOk()))
                 .get("tipo").asText()).isEqualTo("MONITOR");

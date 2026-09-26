@@ -97,13 +97,14 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
         var expected = version.ordinal() >= RuntimeVersion.V34.ordinal() ? LegalV34ClosureSchema.LEGAL_CATALOG
                 : closure ? LegalV33ClosureSchema.LEGAL_CATALOG : photos ? LegalPrivatePhotoSchema.LEGAL_CATALOG : LegalV29AcceptanceInventory.EXPECTED_CATALOG;
         var catalog = catalogFingerprint();
-        if (version == RuntimeVersion.V38 ? !LegalV38ProfileErasureSchema.acceptsLegal(catalog)
+        if ((version == RuntimeVersion.V38 || version == RuntimeVersion.V39) ? !LegalV38ProfileErasureSchema.acceptsLegal(catalog)
                 : !catalog.equals(expected)
                     && !(version == RuntimeVersion.V37 && catalog.equals(LegalRestoredV37Catalogs.ACCEPTANCE))) {
             incompatible();
         }
+        if (version == RuntimeVersion.V39) LegalV39EquipmentCatalogSchema.verify(jdbc);
         verifySchemaFunctions();
-        if (version == RuntimeVersion.V38) LegalV38ProfileErasureSchema.verify(jdbc);
+        if (version == RuntimeVersion.V38 || version == RuntimeVersion.V39) LegalV38ProfileErasureSchema.verify(jdbc);
         else if (version == RuntimeVersion.V37) LegalV37OperationalDeletionSchema.verify(jdbc);
         else if (version.ordinal() >= RuntimeVersion.V35.ordinal()) LegalV35PhotoDeletionSchema.verify(jdbc);
         if (photos) LegalPrivatePhotoSchema.verify(jdbc, closure);
@@ -138,13 +139,14 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
             case V36 -> 36;
             case V37 -> 37;
             case V38 -> 38;
+            case V39 -> 39;
             default -> 0;
         };
     }
 
     boolean usesPhotoDeletionSchema() { return compatibleVersion().ordinal() >= RuntimeVersion.V35.ordinal(); }
 
-    /** Exact ordered history since V27; the thirteenth row is a bounded incompatibility sentinel. */
+    /** Exact ordered history since V27; the fourteenth row is a bounded incompatibility sentinel. */
     private RuntimeVersion compatibleVersion() {
         List<FlywayState> actual = flywayStates();
         for (RuntimeVersion version : RuntimeVersion.values()) {
@@ -266,14 +268,14 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
                                      FROM %s candidate
                                ) AS latest
                           FROM %s history
-                         WHERE history.version IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         WHERE history.version IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                             OR history.installed_rank >= (
                                 SELECT pg_catalog.min(first_v27.installed_rank)
                                   FROM %s first_v27
                                  WHERE first_v27.version = ?
                             )
                          ORDER BY history.installed_rank
-                         LIMIT 13
+                         LIMIT 14
                         """.formatted(history, history, history),
                 (resultSet, rowNumber) -> new FlywayState(
                         resultSet.getString("version"),
@@ -285,7 +287,7 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
                 LegalV29AcceptanceInventory.FLYWAY_VERSION_V27,
                 LegalV29AcceptanceInventory.FLYWAY_VERSION_V28,
                 LegalV29AcceptanceInventory.FLYWAY_VERSION_V29,
-                "30", "31", "32", "33", "34", "35", "36", "37", "38",
+                "30", "31", "32", "33", "34", "35", "36", "37", "38", "39",
                 LegalV29AcceptanceInventory.FLYWAY_VERSION_V27);
     }
 
@@ -349,9 +351,13 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
             states.add(new FlywayState("37", "SQL", LegalV37OperationalDeletionSchema.FLYWAY_SCRIPT,
                     LegalV37OperationalDeletionSchema.FLYWAY_CHECKSUM, true, version == RuntimeVersion.V37));
         }
-        if (version == RuntimeVersion.V38) {
+        if (version == RuntimeVersion.V38 || version == RuntimeVersion.V39) {
             states.add(new FlywayState("38", "SQL", LegalV38ProfileErasureSchema.FLYWAY_SCRIPT,
-                    LegalV38ProfileErasureSchema.FLYWAY_CHECKSUM, true, true));
+                    LegalV38ProfileErasureSchema.FLYWAY_CHECKSUM, true, version == RuntimeVersion.V38));
+        }
+        if (version == RuntimeVersion.V39) {
+            states.add(new FlywayState("39", "SQL", LegalV39EquipmentCatalogSchema.FLYWAY_SCRIPT,
+                    LegalV39EquipmentCatalogSchema.FLYWAY_CHECKSUM, true, true));
         }
         return List.copyOf(states);
     }
@@ -484,8 +490,10 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
                  ORDER BY r.relname, idx.relname
                 """.formatted(TABLE_NAMES), expectedSchema, expectedSchema);
         // V38 whole-row WHEN expressions contain database-local composite type OIDs in tgqual.
-        // Deparse only the exact V38 history; preserve every historical fingerprint byte.
-        String triggerCondition = flywayStates().equals(expectedFlywayStates(RuntimeVersion.V38))
+        // Deparse only exact V38/V39 histories; preserve every historical fingerprint byte.
+        var history = flywayStates();
+        String triggerCondition = (history.equals(expectedFlywayStates(RuntimeVersion.V38))
+                || history.equals(expectedFlywayStates(RuntimeVersion.V39)))
                 ? "CASE WHEN t.tgqual IS NULL THEN '' ELSE pg_catalog.pg_get_triggerdef(t.oid, false) END"
                 : "COALESCE(t.tgqual::text, '')";
         List<String> triggers = canonicalRows("""
@@ -713,7 +721,7 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
             boolean success,
             boolean latest) { }
 
-    private enum RuntimeVersion { V27, V28, V29, V30, V31, V32, V33, V34, V35, V36, V37, V38 }
+    private enum RuntimeVersion { V27, V28, V29, V30, V31, V32, V33, V34, V35, V36, V37, V38, V39 }
 
     private record RelationTopologyState(
             String relation,

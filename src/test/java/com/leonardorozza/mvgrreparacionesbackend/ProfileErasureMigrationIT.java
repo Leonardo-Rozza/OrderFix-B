@@ -28,7 +28,7 @@ class ProfileErasureMigrationIT {
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
         Flyway.configure().dataSource(source).locations("classpath:db/migration")
                 .target("37").load().migrate();
-        var flyway = Flyway.configure().dataSource(source).locations("classpath:db/migration").load();
+        var flyway = Flyway.configure().dataSource(source).locations("classpath:db/migration").target("38").load();
 
         assertThat(flyway.migrate().migrationsExecuted).isOne();
         flyway.validate();
@@ -42,7 +42,7 @@ class ProfileErasureMigrationIT {
         var clean = new DriverManagerDataSource(
                 POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/v38_clean"),
                 POSTGRES.getUsername(), POSTGRES.getPassword());
-        var cleanFlyway = Flyway.configure().dataSource(clean).locations("classpath:db/migration").load();
+        var cleanFlyway = Flyway.configure().dataSource(clean).locations("classpath:db/migration").target("38").load();
         assertThat(cleanFlyway.migrate().migrationsExecuted).isEqualTo(38);
         cleanFlyway.validate();
         assertThat(cleanFlyway.info().pending()).isEmpty();

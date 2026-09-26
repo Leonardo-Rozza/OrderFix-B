@@ -21,6 +21,10 @@ public final class RecoveryReadSchemaPreflight {
     static final String RESTORED_V37 = "48f45d690c48d3422f415c00c2ffd6facd4fd5457626d618473518b98ce1e428";
     // Exact PG16 profiles: native C and Docker en_US.utf8, each migrated and logically restored.
     // Locale remains part of the fingerprint; no other locale is implicitly accredited.
+    static final String MIGRATED_V39 = "c4e7c968424a6a90f9bc34cc7b3f9f9f59112da6165587602905e1b4265bf033";
+    static final String RESTORED_V39 = "8e6639b2cb4df50b5c979339f8219a8cc6374a9a08774880e3e4d14a9291bb81";
+    static final String MIGRATED_V39_C = "6484a49e7d32b0aedbd9eb56f2f7b786733659b2a6a040ca47c686011f6708bd";
+    static final String RESTORED_V39_C = "43a5f1d8e17d8efe847414ba3417f07082b48d7fbced9c22f4b164709f34aa40";
     static final String MIGRATED_V38 = "ef37da2f3bd9d16c2eda20d7993690902cbceee15207b58f2084a665576f6a72";
     static final String RESTORED_V38 = "0db9029d43baeb2bf4cf001b82b9fca753483165b015434aaf4109d14f2ea2a9";
     static final String MIGRATED_V38_C = "1cb01f032c2149f698f129a0f4e202ef9a7bc7ec6eda852d72f07929cd874790";
@@ -223,6 +227,8 @@ public final class RecoveryReadSchemaPreflight {
     public static int checkpointVersion(JdbcTemplate jdbc) {
         String observed = fingerprint(jdbc);
         if (MIGRATED_V37.equals(observed) || RESTORED_V37.equals(observed)) return 1;
+        if (MIGRATED_V39.equals(observed) || RESTORED_V39.equals(observed)
+                || MIGRATED_V39_C.equals(observed) || RESTORED_V39_C.equals(observed)) return 2;
         if (MIGRATED_V38.equals(observed) || RESTORED_V38.equals(observed)
                 || MIGRATED_V38_C.equals(observed) || RESTORED_V38_C.equals(observed)) return 2;
         throw new Rejected();

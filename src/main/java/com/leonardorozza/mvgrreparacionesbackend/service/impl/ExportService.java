@@ -140,6 +140,8 @@ public class ExportService {
         if (equipo.getTipo() == null) return "Otro / sin clasificar";
         return switch (equipo.getTipo()) {
             case CELULAR -> "Celular";
+            case TABLET -> "Tablet";
+            case JOYSTICK -> "Joystick";
             case NOTEBOOK -> "Notebook";
             case CONSOLA -> "Consola";
             case PC_ESCRITORIO -> "PC de escritorio";
