@@ -44,8 +44,8 @@ No Flyway repair, schema-history edits or production operations.
 - Minimal PostgreSQL 16.15 isolated reproduction: original line 228 fails; parenthesized CASE succeeds. Full migration subsequently passed; see T1 evidence.
 - T1 implementation committed locally; verification remains partial.
 - Mirror: synchronized by parent after evidence updates.
-- Running authored commit delta: 318 across work units; net review slice: 306.
-- Next step: complete T1 recovery locale profiles and rerun integration before production readiness.
+- Running authored commit delta: 401 including final tracking update; latest functional slice is 77 lines (medium / under_budget).
+- Next step: validate the Docker image when builder dependencies are available; the full suite has not been rerun after the final assertion-only edits.
 
 ### T1 evidence — 2026-09-26
 - RED: offline Maven test compilation succeeded; Flyway on isolated PostgreSQL 16.15 reproduced SQLSTATE 42601, position 5726, statement line 147. Log: `/private/tmp/v38-proof/red.log`.
@@ -87,3 +87,5 @@ No Flyway repair, schema-history edits or production operations.
 - Final scoped command: `./mvnw -o -B -Dtest=DeploymentPackagingTest -Dit.test=LegalAcceptanceHistoryReaderIT,LegalPrivateRequirementsReadServiceIT,RecoveryProfileDeletionIT,LegalV38CompatibilityIT,WorkshopProfileErasureIT,ProfileErasureMigrationIT verify`, with Java 21 and Docker pinned to the local Unix socket.
 - Scoped verify passed: 12 packaging tests, 98 integration tests, no failures/errors/skips, and Maven's packaged-secret guard. Log: `/private/tmp/v38-proof/final-focused-verify.log`. `git diff --check` passed.
 - The full suite was not repeated after the two assertion-only fixes; do not label the prior full run green. Docker image build remains blocked by offline builder dependencies. No remote/production changes or push; follow-up commit and memory synchronization remain with the parent.
+
+- Follow-up commit d03fc97ab2f1239346cf43c21eb6002b237cb2d1 passed native assessment medium / under_budget against acknowledged boundary 64cc011. T1 acceptance is complete; T2 image-build check remains pending. No push or production changes.
