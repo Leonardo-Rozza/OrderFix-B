@@ -200,3 +200,9 @@ Antes de activar ZIP, dimensionar JVM/proceso completo y PostgreSQL/WAL/backups 
 el límite y número de trabajos; provisionar claves exclusivas, confirmar retención y
 recuperación, límites entre instancias y timeouts del proxy. La implementación local
 A–D queda disponible para esa validación; no activa por sí sola el servicio público.
+
+## Señal de fallo inesperado del worker
+
+`EXPORT_JOB_WORKER_UNEXPECTED_FAILURE` es un WARN estático cuando una excepción inesperada llega al wrapper de la generación del ZIP. No contiene excepción, identificadores, payload ni MDC. La ejecución conserva sus flags, cadencia y estado durable; no agrega un reintento inmediato.
+
+Ante esta señal, revisar la configuración habilitada, la salud del servicio y el estado persistido mediante los procedimientos existentes, sin forzar reintentos ni registrar datos privados. No representa una alerta externa configurada ni acredita el resultado de un trabajo individual. La emisión es best effort: también puede fallar si falla el logging. La ausencia del aviso no demuestra que el worker esté habilitado o sano.

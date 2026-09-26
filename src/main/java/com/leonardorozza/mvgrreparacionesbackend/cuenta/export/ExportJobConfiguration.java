@@ -1,5 +1,9 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.export;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ExportReauthenticationService;
 import com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoService;
 import org.springframework.beans.factory.ObjectProvider;
@@ -15,6 +19,7 @@ import java.util.concurrent.*;
 @Configuration(proxyBeanMethods=false)
 @Conditional(ExportJobConfiguration.Enabled.class)
 public class ExportJobConfiguration {
+    private static final Logger LOG = LoggerFactory.getLogger(ExportJobConfiguration.class);
     @Bean ExportArtifactCodec exportArtifactCodec(Environment env) {
         try {
             int active=Integer.parseInt(env.getRequiredProperty("exports.jobs.active-key-version"));
@@ -47,7 +52,7 @@ public class ExportJobConfiguration {
         void runPass() {
             try (var lease=permit.tryAcquire()) {
                 if(lease==null) return;
-                try { service.runNext(); } catch(RuntimeException failure) { /* lease recovery on the next bounded pass; never log payload/provider diagnostics */ }
+                try { service.runNext(); } catch(RuntimeException failure) { warnUnexpectedFailure(); }
             }
         }
         @Override public void close() { executor.shutdownNow(); }
@@ -59,4 +64,17 @@ public class ExportJobConfiguration {
             return "true".equals(value);
         }
     }
+    private static void warnUnexpectedFailure() {
+        var context = MDC.getCopyOfContextMap();
+        MDC.clear();
+        try {
+            LOG.warn("EXPORT_JOB_WORKER_UNEXPECTED_FAILURE");
+        } catch (RuntimeException loggingFailure) {
+            // A failed signal must not stop later passes; never attempt recursive logging.
+        } finally {
+            MDC.clear();
+            if (context != null) MDC.setContextMap(context);
+        }
+    }
+
 }

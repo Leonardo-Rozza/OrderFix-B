@@ -190,3 +190,9 @@ convierten en evidencia de eliminación de la cuenta o de respaldos remotos.
 El rol de fotos no recibe acceso a las tablas/función de borrado operativo. Los
 nuevos guards se ejecutan mediante triggers con su propietario, y se acreditan
 con huellas V37 separadas de los contratos anteriores.
+
+## Señal de fallo inesperado del worker
+
+`PRIVATE_PHOTO_CLEANUP_UNEXPECTED_FAILURE` es un WARN estático cuando una excepción inesperada llega al wrapper de la limpieza de fotos privadas. No contiene excepción, identificadores, payload ni MDC. La ejecución conserva sus flags, cadencia y estado durable; no agrega un reintento inmediato.
+
+Ante esta señal, revisar la configuración habilitada, la salud del servicio y el estado persistido mediante los procedimientos existentes, sin forzar reintentos ni registrar datos privados. No representa una alerta externa configurada ni acredita el resultado de un trabajo individual. La emisión es best effort: también puede fallar si falla el logging. La ausencia del aviso no demuestra que el worker esté habilitado o sano.
