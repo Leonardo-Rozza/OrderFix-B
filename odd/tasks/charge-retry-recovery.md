@@ -18,12 +18,12 @@ TDD ON from prior explicit session approval: observe RED before production edits
 Delivery strategy exception-ok: the user explicitly accepted this feature’s 1,532 authored-line size exception and three coherent local work-unit commits. Initial forecast was 900–1,500 lines; measured implementation is S1 430 + B1 328 + F1 709 + initial tracking 65. Tracking closure updates are additional bookkeeping. The 400-line budget is a slicing heuristic, never a reason to remove tests/readability or split behavior from its checks.
 
 ## Tasks
-- [ ] S1 Add V40 and exact schema/recovery accreditation.
+- [x] S1 Add V40 and exact schema/recovery accreditation.
   - Delegated writer: existing mapping spans migrations, six verifier dispatches, recovery profiles and multiple tests; non-trivial multi-file implementation.
   - Acceptance: nullable UUID and exact immediate nonpartial uniqueness; historical rows/storage identity intact; annulled identities retained; repeated migration no-op; V39 and earlier compatibility preserved; negative drift/history/column/index checks fail closed.
   - Evidence: measure four recovery fingerprints on PG16 (C and en_US.utf8, migrated/restored), never invent/replace historic profiles. Run V40 upgrade/clean IT plus existing compatibility/recovery/acceptance/capacity tests. Keep historical target38/39 tests pinned.
   - Runner: offline Maven verify with DeploymentPackagingTest and focused migration, legal and recovery IT; full exact command recorded after resolving fixtures. Coordinate one Maven process with B1. Rollback: additive migration plus its entire accreditation unit before any deployment; never rewrite an applied migration.
-  - Evidence/commit pending.
+  - Commit 57661c412b8d012ac415a31316989974b3971b50 (S1 plus initial tracker: 471 additions + 24 deletions = 495 authored lines). Verification below; native assessment medium / slice_budget_reached, consent granted and native review approved/acknowledged with no findings.
 - [ ] B1 Deduplicate keyed charge requests before balance validation.
   - Delegated writer: service/entity/DTO/repository plus regression/runtime tests. No schema verifier files owned by this writer.
   - Acceptance: same key/payload returns same charge once sequentially and concurrently; mismatched payload conflicts; genuine equal payments use different keys; tenant/repair scope and annulled replay preserved; fresh balance rejection unchanged; legacy no-key behavior documented.
@@ -37,7 +37,7 @@ Delivery strategy exception-ok: the user explicitly accepted this feature’s 1,
   - Evidence/commit pending.
 
 ## Progress
-Approved extended design reconciled against delegated charge-flow and V40 mappings. Parent owns this document and full Engram mirror. Writers read first; no tracking edits, commits or remote operations by workers. Implementation and planned automated verification are complete. Task checkboxes remain open until coherent work-unit commits and native disposition. Next: commit S1, assess its exact native candidate, and resolve any candidate consent before advancing that repository HEAD. B1 and F1 commits follow; no prior feature exception is reused.
+Approved extended design reconciled against delegated charge-flow and V40 mappings. Parent owns this document and full Engram mirror. Writers read first; no tracking edits, commits or remote operations by workers. Implementation and planned automated verification are complete. Task checkboxes remain open until coherent work-unit commits and native disposition. S1 is committed, reviewed and acknowledged with no findings. Next: save and assess B1 and F1 work units. B1 and F1 commits follow; no prior feature exception is reused.
 
 ## F1 observed verification (commit pending)
 - Frontend implementation completed: 13 files, 675 additions plus 34 deletions = 709 authored lines. Session storage helper retains only the canonical request and scoped identity; no automatic replay on page/form reopening.
@@ -46,7 +46,7 @@ Approved extended design reconciled against delegated charge-flow and V40 mappin
 - Current-session 401 retains normal logout. Late-session guard is rechecked after asynchronous session validation, including same-token logout/login. Snapshot monetary validation matches existing API precision/range.
 - Existing build chunk warning remains; public release/artifact checks skipped in local mode. Logs /private/tmp/charge-retry-recovery-proof/frontend-*.log (including entry and late-validation RED evidence).
 
-## S1 observed verification (commit pending)
+## S1 observed verification (committed; native review approved)
 - V40 checksum 779788376; SQL SHA256 f6952646cc1172b283c137703046b316685bf0dd6c69a1c64ecff651584409e9. Exact nullable UUID and immediate nonpartial unique constraint accredited. Four PG16 recovery profiles measured using real migrations/restores (C and en_US.utf8); UUID data survives restore and modifications are detected.
 - Compared with backend baseline: all 39 prior SQL files and 10 historical recovery constants are unchanged. S1 final delta: 430 authored lines across 16 files.
 - RED: two cases rejected missing V40. First full selected matrix: 149 IT, 147 passed; two new V40 compatibility cases exceeded the existing 120-second budget. Initial fixture issues (duplicate owner, uppercase database names) were also corrected before final evidence.
@@ -63,3 +63,9 @@ Approved extended design reconciled against delegated charge-flow and V40 mappin
 ## Delivery assessment and remaining limits
 One honest slicing pass retains three coherent local work units: S1 schema plus its accreditation/tests (430 authored lines), B1 replay behavior plus HTTP/concurrency tests (328), and F1 storage/session/form/page recovery plus tests (709), plus this tracking document. S1 and F1 still exceed 400; separating their invariants from the associated regressions would weaken the review boundary. The user accepted size:exception for these three units (1,532 authored lines including initial tracking) with “Si dale”. No code compression or test omission; no PR/publication authorized. Native assessment and any required candidate consent are separate and pending.
 All planned final local checks passed, subject to the explicitly documented compatibility-matrix rerun scope above. Full backend integration, manual/browser, external-provider and deployed checks were not performed. Frontend bundle warning is 668.13 kB and public release/artifact checks were skipped in local mode. Recovery remains limited to the same active browser-tab session with storage retained; logout (including current-session 401), cleared storage or another device ends that continuity. Old API callers omitting operacionId remain compatible but are not deduplicated.
+
+## Native S1 delivery checkpoint
+- Candidate range: backend 6a1202fd3f7bc8786ccee4c6192a6a41cabb43bd..57661c412b8d012ac415a31316989974b3971b50, committed-only. Native medium, review_due=true, reason slice_budget_reached (17 files / 495 lines). Assessment and exact preflight STATUS followed by START consent=relay were observed. User subsequently granted this candidate review.
+- Target sha256:a757807134a672b1cbfd868be0820b834c92f1d579ca598873c4f5181ef20e52; lineage review-19663e7a2a481675; base tree 5b3749c79d6b9c99bcd753f3ac2f627b0e20734f; candidate tree 2e57dd8fb702f67669f6a4b6d021d253bd2d218b; paths digest sha256:a8e357119194844d42019d62de82498ed99a8a0abf5359a6d256b53aa052a8c1.
+- Untracked inventory sha256:cd572e1f8cc9a01e4c796d649ace0bfd56f5f982d5941307ef4b7d2eae89de61 explicitly excluded: two existing .atl files and B1 CobroOperacionTests.java (belongs to next unit, not S1). Existing dirty V38 document and unstaged B1 files remain untouched.
+- User granted S1 review. Native capture-result --agent=codex reviewed all 17 immutable patches with reliability lens and found no candidate-caused defects. Approved result hash sha256:0b2d957592173d67a5cdfa7988a300ac751d96576ec20ea5d18ecb4432e95402; exact acknowledge-approved completed. Reviewed boundary advances to 57661c412b8d012ac415a31316989974b3971b50. Review ran no commands and did not independently verify test logs; prior executed verification remains the evidence. B1 and F1 are not covered by this approval.

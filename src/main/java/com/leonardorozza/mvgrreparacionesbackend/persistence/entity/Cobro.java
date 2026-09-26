@@ -9,13 +9,16 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Cobro (pago) registrado sobre una reparación. Una reparación puede tener varios
  * (pagos parciales / seña + saldo).
  */
 @Entity
-@Table(name = "cobros")
+@Table(name = "cobros", uniqueConstraints = @UniqueConstraint(
+        name = "uq_cobros_taller_reparacion_operacion",
+        columnNames = {"taller_id", "reparacion_id", "operacion_id"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -35,6 +38,9 @@ public class Cobro {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "taller_id", nullable = false)
     private Taller taller;
+
+    @Column(name = "operacion_id", updatable = false)
+    private UUID operacionId;
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal monto;

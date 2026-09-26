@@ -1,8 +1,11 @@
 package com.leonardorozza.mvgrreparacionesbackend;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.leonardorozza.mvgrreparacionesbackend.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -15,6 +18,7 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -318,6 +322,85 @@ class CobroConcurrencyIT extends IntegrationTestBase {
         assertThat(estado.at("/cobros/0/motivoAnulacion").asText())
                 .isEqualTo("Anulación mediante endpoint legado");
         assertThat(estado.at("/cobros/0/anuladoAt").asText()).isNotBlank();
+    }
+
+    @ParameterizedTest(name = "same operation concurrent retry, conflicting payload={0}")
+    @ValueSource(booleans = {false, true})
+    void concurrentOperationIdentityNeverCreatesTwoMovements(boolean conflictingPayload) throws Exception {
+        String token = registrar("Taller Operation Race", "operation-race-" + conflictingPayload + "@test.com");
+        activarPro(token);
+        long repairId = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
+                "clienteNombre", "Ana", "clienteTelefono", "8810",
+                "equipoMarca", "Nokia", "equipoModelo", "G50",
+                "descripcionProblema", "Pantalla", "precioEstimado", 1000)))
+                .andExpect(status().isCreated())).at("/reparacion/id").asLong();
+        String path = "/api/reparaciones/" + repairId + "/cobros";
+        String operation = UUID.randomUUID().toString();
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Connection gate = dataSource.getConnection();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        Resultado first;
+        Resultado second;
+        try {
+            gate.setAutoCommit(false);
+            try (PreparedStatement lock = gate.prepareStatement(
+                    "SELECT id FROM reparaciones WHERE id = ? FOR NO KEY UPDATE")) {
+                lock.setLong(1, repairId);
+                try (var row = lock.executeQuery()) {
+                    assertThat(row.next()).isTrue();
+                }
+            }
+            Callable<Resultado> original = () -> operationRequest(
+                    path, token, operation, 200, ready, start);
+            Callable<Resultado> retry = () -> operationRequest(
+                    path, token, operation, conflictingPayload ? 300 : 200, ready, start);
+            Future<Resultado> originalFuture = executor.submit(original);
+            Future<Resultado> retryFuture = executor.submit(retry);
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            assertSigueBloqueado(originalFuture);
+            assertSigueBloqueado(retryFuture);
+            gate.commit();
+            first = originalFuture.get(15, TimeUnit.SECONDS);
+            second = retryFuture.get(15, TimeUnit.SECONDS);
+        } finally {
+            start.countDown();
+            liberarGate(gate, executor);
+        }
+
+        if (conflictingPayload) {
+            assertThat(new int[]{first.status(), second.status()}).containsExactlyInAnyOrder(201, 409);
+            Resultado conflict = first.status() == 409 ? first : second;
+            assertThat(om.readTree(conflict.body()).get("code").asText())
+                    .isEqualTo("COBRO_OPERACION_CONFLICTO");
+        } else {
+            assertThat(first.status()).isEqualTo(201);
+            assertThat(second.status()).isEqualTo(201);
+            ObjectNode firstBody = (ObjectNode) om.readTree(first.body());
+            ObjectNode secondBody = (ObjectNode) om.readTree(second.body());
+            assertThat(firstBody.remove("monto").decimalValue())
+                    .isEqualByComparingTo(secondBody.remove("monto").decimalValue());
+            assertThat(firstBody).isEqualTo(secondBody);
+        }
+        JsonNode ledger = node(authGet(path, token).andExpect(status().isOk()));
+        JsonNode accepted = om.readTree((first.status() == 201 ? first : second).body());
+        assertThat(ledger.get("cobros")).hasSize(1);
+        assertThat(ledger.at("/cobros/0/id")).isEqualTo(accepted.get("id"));
+        assertThat(ledger.get("cobrado").asInt()).isEqualTo(accepted.get("monto").asInt());
+        assertThat(ledger.get("saldo").asInt()).isEqualTo(1000 - accepted.get("monto").asInt());
+    }
+
+    private Resultado operationRequest(String path, String token, String operation, int amount,
+            CountDownLatch ready, CountDownLatch start) throws Exception {
+        ready.countDown();
+        if (!start.await(10, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Concurrent operation requests did not start together");
+        }
+        var response = authPost(path, token, json(Map.of(
+                "monto", amount, "metodo", "EFECTIVO", "operacionId", operation)))
+                .andReturn().getResponse();
+        return new Resultado(response.getStatus(), response.getContentAsString());
     }
 
     private static void assertSigueBloqueado(Future<?> future) {

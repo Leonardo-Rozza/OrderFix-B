@@ -58,10 +58,26 @@ public class CobroService {
         Long tallerId = tenantService.currentTallerId();
         Reparacion reparacion = reparacionRepository.findByIdAndTallerIdForUpdate(reparacionId, tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reparación no encontrada con ID: " + reparacionId));
+        // The repair lock serializes creation/replay/annulment across application instances.
+        // Resolve retries before balance checks: the original charge may have exhausted it.
+        if (request.getOperacionId() != null) {
+            var existing = cobroRepository.findByTallerIdAndReparacionIdAndOperacionId(
+                    tallerId, reparacionId, request.getOperacionId());
+            if (existing.isPresent()) {
+                Cobro cobro = existing.get();
+                if (!sameOperationPayload(cobro, request)) {
+                    throw new ConflictException("COBRO_OPERACION_CONFLICTO",
+                            "La operación ya fue registrada con otros datos. Revisa el historial de cobros.",
+                            Map.of("reparacionId", reparacionId, "cobroId", cobro.getId()));
+                }
+                return toDTO(cobro);
+            }
+        }
         EstadoCuentaOrden estado = estadoCuenta(reparacion);
         cobroInvariantPolicy.validarNuevoCobro(reparacionId, estado, request.getMonto());
 
         Cobro cobro = Cobro.builder()
+                .operacionId(request.getOperacionId())
                 .reparacion(reparacion)
                 .taller(tenantService.currentTallerRef())
                 .monto(request.getMonto())
@@ -255,6 +271,13 @@ public class CobroService {
                 c.getId(), c.getReparacion().getId(), c.getMonto(),
                 c.getMetodo(), c.getReferencia(), c.getObservaciones(), c.getCreatedAt(),
                 estado, c.getAnuladoAt(), anuladoPorNombre, c.getMotivoAnulacion());
+    }
+
+    private static boolean sameOperationPayload(Cobro cobro, CobroRequestDTO request) {
+        return cobro.getMonto().compareTo(request.getMonto()) == 0
+                && cobro.getMetodo() == request.getMetodo()
+                && Objects.equals(cobro.getReferencia(), normalizarReferencia(request.getReferencia()))
+                && Objects.equals(cobro.getObservaciones(), request.getObservaciones());
     }
 
     private static String normalizarReferencia(String referencia) {

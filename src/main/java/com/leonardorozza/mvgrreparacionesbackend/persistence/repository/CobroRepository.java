@@ -13,9 +13,14 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public interface CobroRepository extends JpaRepository<Cobro, Long> {
+
+    /** Includes annulled movements: retrying must never recreate them. */
+    Optional<Cobro> findByTallerIdAndReparacionIdAndOperacionId(
+            Long tallerId, Long reparacionId, UUID operacionId);
 
     @EntityGraph(attributePaths = "anuladoPor")
     List<Cobro> findByReparacionIdAndTallerIdOrderByCreatedAtDesc(Long reparacionId, Long tallerId);

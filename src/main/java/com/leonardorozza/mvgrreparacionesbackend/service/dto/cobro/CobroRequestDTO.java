@@ -8,9 +8,13 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 @Data
 public class CobroRequestDTO {
+
+    /** Optional for legacy clients; reuse this identity when retrying the same operation. */
+    private UUID operacionId;
 
     @NotNull
     @Positive
