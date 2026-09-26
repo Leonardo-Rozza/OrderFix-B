@@ -25,7 +25,7 @@ No Flyway repair, schema-history edits or production operations.
 - Commits: Conventional Commits without attribution; one per verified work unit. No push.
 
 ## Tasks
-- [ ] T1 — Fix and accredit V38.
+- [x] T1 — Fix and accredit V38 (focused acceptance checks passed; full-run caveat below).
   - Route: delegated; preparation/mapping covers 4+ files and writer changes 2+ non-trivial files.
   - Acceptance: original migration failure observed; corrected clean migration and V37 upgrade work; real checksum and migrated/restored fingerprints match; focused profile deletion/recovery tests pass.
   - Checks: RED/GREEN regression, schema snapshot, focused Maven tests, restore checks. Record any unavailable checks.
@@ -36,7 +36,7 @@ No Flyway repair, schema-history edits or production operations.
   - Acceptance: deploy artifact is main JAR containing V38; each generated JAR is individually inspected; forbidden configuration or inspection failure aborts packaging.
   - Checks: RED/GREEN packaging regression, full Maven verify, local Docker build if daemon/cache available.
   - Rollback boundary: Docker packaging and accompanying regression tests.
-  - Commit: pending. RDD: pending.
+  - Commit: 64cc0112ff45374bba89020d5aa972d5d1442466. RDD: high / granted and approved for committed slice 42ffe987..64cc011; acknowledged.
 
 ## Progress and evidence
 - Baseline: main at 42ffe987; only pre-existing untracked .atl/.
@@ -44,8 +44,8 @@ No Flyway repair, schema-history edits or production operations.
 - Minimal PostgreSQL 16.15 isolated reproduction: original line 228 fails; parenthesized CASE succeeds. Full migration subsequently passed; see T1 evidence.
 - T1 implementation committed locally; verification remains partial.
 - Mirror: synchronized by parent after evidence updates.
-- Running authored commit delta: 172 (T1 including tracking document).
-- Next step: parent checkpoint/review; T2 packaging; complete pending integration checks before production readiness.
+- Running authored commit delta: 318 across work units; net review slice: 306.
+- Next step: complete T1 recovery locale profiles and rerun integration before production readiness.
 
 ### T1 evidence — 2026-09-26
 - RED: offline Maven test compilation succeeded; Flyway on isolated PostgreSQL 16.15 reproduced SQLSTATE 42601, position 5726, statement line 147. Log: `/private/tmp/v38-proof/red.log`.
@@ -69,3 +69,21 @@ No Flyway repair, schema-history edits or production operations.
 - Local Docker build attempted with cached base images, `DOCKER_BUILDKIT=0`, `--network=none`, and `--pull=false`. It failed before packaging because the parent POM spring-boot-starter-parent:4.0.6 was absent from the builder cache and Maven could not resolve it without network. No download/push or remote deployment. Log: `/private/tmp/v38-proof/docker-build.log`.
 - Refactor review: guard regression executes the real Dockerfile RUN block rather than a duplicate implementation; no additional framework or production script required. `git diff --check` passed.
 - T2 remains unchecked until full gate/build results are resolved. No T2 commit by writer; parent must mirror these observations. T1 recovery accreditation reopened: Docker locale fingerprints differ from the native PostgreSQL measurements; investigate without relaxing the gate. Failed legacy build container 774f6e75356d removed; test process stop requested after the known failure.
+
+### Follow-up diagnosis and review boundary
+- Exact recovery mismatch confirmed: native database locale C versus Docker en_US.utf8. Changing only datcollate/datctype in diagnostic JSON reproduces both original hashes. Do not normalize locale or weaken fail-closed validation.
+- Docker migrated V38: ef37da2f3bd9d16c2eda20d7993690902cbceee15207b58f2084a665576f6a72; restored: 0db9029d43baeb2bf4cf001b82b9fca753483165b015434aaf4109d14f2ea2a9. Follow-up implementation pending: add these exact accredited V38 profiles with C/en_US regression and rejection of an unaccredited locale.
+- Historical V37 concern resolved: independent en_US.utf8 database matches the existing a9424a71510dc7b894b78a93fdebf81937c33998f996d894e076a1a609f9e964; C is correctly rejected. No V37 change needed. Evidence: /private/tmp/recovery-docker-{catalog,migrated-catalog,legacy-catalog}.json.
+- Native RDD assessment: high because packaging regression starts shell processes; review due. Consent granted by user; four native lenses approved, exact acknowledgement completed. Lineage review-a0bf37f91f07efa0; target sha256:c56f14730beb1c65c2d91c3d7cac3efc66a8864b1be959879ee973966737abea; committed candidate 42ffe987..64cc011. Non-blocking recovery accreditation advisories R3/R4 are already authorized follow-up work, not a reason to reopen the approved candidate.
+- Both work-unit commits are local on main; no push. All test/build processes and diagnostic containers started for this work are stopped.
+
+- Review boundary advanced to 64cc0112ff45374bba89020d5aa972d5d1442466. T1 locale follow-up retains TDD ON (user), Maven offline Java21 and explicit local Docker socket; preserve locale in the fingerprint and all V37 constants.
+
+### Recovery locale follow-up verification
+- Accredited four exact V38 profiles: migrated/restored C and en_US.utf8; locale remains hashed and historical V37 constants are unchanged.
+- TDD RED: new locale regression rejected en_US.utf8 before the fix. POSIX proved to be an alias of C, so the negative fixture now uses unaccredited collate=C/ctype=en_US.utf8 and checks both database settings through restore. Final RecoveryProfileDeletionIT: 14 passed.
+- Full offline clean verify completed in 45:34: Surefire 8,159 passed; Failsafe 2,057 executed with only two failures, zero errors/skips. Both failures were stale latest-version expectations (37 instead of 38), not historical V37 tests. Log: `/private/tmp/v38-proof/full-verify-final.log`.
+- Corrected only the latest-version assertions in LegalAcceptanceHistoryReaderIT and LegalPrivateRequirementsReadServiceIT after their observed RED; preserved all historical-version assertions.
+- Final scoped command: `./mvnw -o -B -Dtest=DeploymentPackagingTest -Dit.test=LegalAcceptanceHistoryReaderIT,LegalPrivateRequirementsReadServiceIT,RecoveryProfileDeletionIT,LegalV38CompatibilityIT,WorkshopProfileErasureIT,ProfileErasureMigrationIT verify`, with Java 21 and Docker pinned to the local Unix socket.
+- Scoped verify passed: 12 packaging tests, 98 integration tests, no failures/errors/skips, and Maven's packaged-secret guard. Log: `/private/tmp/v38-proof/final-focused-verify.log`. `git diff --check` passed.
+- The full suite was not repeated after the two assertion-only fixes; do not label the prior full run green. Docker image build remains blocked by offline builder dependencies. No remote/production changes or push; follow-up commit and memory synchronization remain with the parent.

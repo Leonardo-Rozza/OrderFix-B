@@ -19,9 +19,12 @@ public final class RecoveryReadSchemaPreflight {
     // is identical. Accept only these two complete catalogs, never rewrite arbitrary SQL at runtime.
     static final String MIGRATED_V37 = "a9424a71510dc7b894b78a93fdebf81937c33998f996d894e076a1a609f9e964";
     static final String RESTORED_V37 = "48f45d690c48d3422f415c00c2ffd6facd4fd5457626d618473518b98ce1e428";
-    // Measured independently on isolated PostgreSQL 16.15 after migration and logical restore.
-    static final String MIGRATED_V38 = "1cb01f032c2149f698f129a0f4e202ef9a7bc7ec6eda852d72f07929cd874790";
-    static final String RESTORED_V38 = "c9e66ddf17ecbbb447c00dbe28a817ed4e283292622fbd6713295068b18d86db";
+    // Exact PG16 profiles: native C and Docker en_US.utf8, each migrated and logically restored.
+    // Locale remains part of the fingerprint; no other locale is implicitly accredited.
+    static final String MIGRATED_V38 = "ef37da2f3bd9d16c2eda20d7993690902cbceee15207b58f2084a665576f6a72";
+    static final String RESTORED_V38 = "0db9029d43baeb2bf4cf001b82b9fca753483165b015434aaf4109d14f2ea2a9";
+    static final String MIGRATED_V38_C = "1cb01f032c2149f698f129a0f4e202ef9a7bc7ec6eda852d72f07929cd874790";
+    static final String RESTORED_V38_C = "c9e66ddf17ecbbb447c00dbe28a817ed4e283292622fbd6713295068b18d86db";
     private static final String PROTOCOL = "ordenfix-recovery-read-schema/1\n";
     private static final int MAX_CATALOG_CHARS = 4 * 1024 * 1024;
 
@@ -220,7 +223,8 @@ public final class RecoveryReadSchemaPreflight {
     public static int checkpointVersion(JdbcTemplate jdbc) {
         String observed = fingerprint(jdbc);
         if (MIGRATED_V37.equals(observed) || RESTORED_V37.equals(observed)) return 1;
-        if (MIGRATED_V38.equals(observed) || RESTORED_V38.equals(observed)) return 2;
+        if (MIGRATED_V38.equals(observed) || RESTORED_V38.equals(observed)
+                || MIGRATED_V38_C.equals(observed) || RESTORED_V38_C.equals(observed)) return 2;
         throw new Rejected();
     }
 

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -64,6 +65,29 @@ class RecoveryProfileDeletionIT {
         assertThat(compare(expected, capture(restored)).status()).isEqualTo(Status.MATCH);
         assertThat(compare(expected, capture(twice)).status()).isEqualTo(Status.MATCH);
         assertThat(source.jdbc().queryForObject("SELECT count(*) FROM cuenta_perfil_baja_contextos", Long.class)).isZero();
+    }
+
+    @ParameterizedTest(name = "V38 recovery collate={0}, ctype={1}")
+    @CsvSource({"C,C,true", "en_US.utf8,en_US.utf8,true", "C,en_US.utf8,false"})
+    void acceptsOnlyAccreditedLocalesAfterMigrationAndRestore(
+            String collate, String ctype, boolean accredited) throws Exception {
+        Database migrated = freshDatabase(collate, ctype);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("38").load().migrate();
+        Database restored = restore(migrated);
+        for (Database database : List.of(migrated, restored)) {
+            assertThat(database.jdbc().queryForObject(
+                    "SELECT datcollate FROM pg_database WHERE datname=current_database()", String.class))
+                    .isEqualTo(collate);
+            assertThat(database.jdbc().queryForObject(
+                    "SELECT datctype FROM pg_database WHERE datname=current_database()", String.class))
+                    .isEqualTo(ctype);
+            if (!accredited) {
+                assertThatThrownBy(() -> capture(database)).isInstanceOf(RecoverySnapshotReader.Rejected.class);
+            } else {
+                assertThat(capture(database).formatVersion()).isEqualTo(2);
+            }
+        }
     }
 
     @ParameterizedTest(name = "same-epoch recovery detects {0}")
@@ -207,8 +231,13 @@ class RecoveryProfileDeletionIT {
     }
 
     private static Database freshDatabase() throws Exception {
+        return freshDatabase("en_US.utf8", "en_US.utf8");
+    }
+
+    private static Database freshDatabase(String collate, String ctype) throws Exception {
         String name = "profile_" + UUID.randomUUID().toString().replace("-", "");
-        command("createdb", "--host=/var/run/postgresql", "--username=fixture", "--template=template0", name);
+        command("createdb", "--host=/var/run/postgresql", "--username=fixture", "--template=template0",
+                "--lc-collate=" + collate, "--lc-ctype=" + ctype, name);
         var dataSource = new DriverManagerDataSource("jdbc:postgresql://" + POSTGRES.getHost() + ":"
                 + POSTGRES.getMappedPort(5432) + "/" + name, "fixture", "fixture-password");
         return new Database(name, new JdbcTemplate(dataSource), new DataSourceTransactionManager(dataSource));
@@ -218,7 +247,9 @@ class RecoveryProfileDeletionIT {
         String dump = "/tmp/" + UUID.randomUUID() + ".dump";
         command("pg_dump", "--host=/var/run/postgresql", "--username=fixture", "--dbname=" + original.name(),
                 "--format=custom", "--file=" + dump);
-        Database restored = freshDatabase();
+        var locale = original.jdbc().queryForMap(
+                "SELECT datcollate,datctype FROM pg_database WHERE datname=current_database()");
+        Database restored = freshDatabase((String) locale.get("datcollate"), (String) locale.get("datctype"));
         command("pg_restore", "--host=/var/run/postgresql", "--username=fixture", "--dbname=" + restored.name(),
                 "--exit-on-error", "--single-transaction", "--no-owner", dump);
         return restored;
