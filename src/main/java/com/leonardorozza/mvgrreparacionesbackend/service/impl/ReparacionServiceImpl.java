@@ -1,6 +1,9 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
+import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Cliente;
@@ -54,6 +57,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeSet;
 
 @Service
@@ -65,6 +69,7 @@ public class ReparacionServiceImpl implements ReparacionService {
     private final EquipoRepository equipoRepository;
     private final ClienteRepository clienteRepository;
     private final UserRepository userRepository;
+    private final UserSecurityStateLock userSecurityState;
     private final CobroRepository cobroRepository;
     private final RepuestoRepository repuestoRepository;
     private final ArticuloRepository articuloRepository;
@@ -112,7 +117,7 @@ public class ReparacionServiceImpl implements ReparacionService {
         reparacion.setTieneCuentaVinculada(request.getTieneCuentaVinculada() != null
                 ? request.getTieneCuentaVinculada() : CuentaVinculada.NINGUNA);
         reparacion.setNumeroOrden(generarNumeroOrden(tallerId));
-        reparacion.setTecnico(resolverTecnico(request.getTecnicoId(), tallerId));
+        reparacion.setTecnico(resolverTecnico(request.getTecnicoId(), null, tallerId));
         if (reparacion.getFotos() == null) {
             reparacion.setFotos(new ArrayList<>());
         }
@@ -214,6 +219,10 @@ public class ReparacionServiceImpl implements ReparacionService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Equipo no encontrado con ID: " + request.getEquipoId()));
 
+        User tecnico = request.hasTecnicoId()
+                ? resolverTecnico(request.getTecnicoId(), reparacion.getTecnico(), tallerId)
+                : reparacion.getTecnico();
+
         BigDecimal manoDeObraPropuesta = request.getPrecioFinal() != null
                 ? request.getPrecioFinal()
                 : (request.getPrecioEstimado() != null ? request.getPrecioEstimado() : BigDecimal.ZERO);
@@ -252,7 +261,7 @@ public class ReparacionServiceImpl implements ReparacionService {
                 ? request.getTieneCuentaVinculada() : CuentaVinculada.NINGUNA);
         reparacion.setClienteConoceCredenciales(request.isClienteConoceCredenciales());
 
-        reparacion.setTecnico(resolverTecnico(request.getTecnicoId(), tallerId));
+        reparacion.setTecnico(tecnico);
         if (request.getFotos() != null) {
             if (reparacion.getFotos() == null) {
                 reparacion.setFotos(new ArrayList<>());
@@ -487,13 +496,25 @@ public class ReparacionServiceImpl implements ReparacionService {
         return new WhatsappLinkDTO(url, tel, mensaje, track);
     }
 
-    /** Resuelve el técnico (usuario del taller) validando que pertenezca al taller actual. */
-    private User resolverTecnico(Long tecnicoId, Long tallerId) {
-        if (tecnicoId == null) {
-            return null;
+    /** Historical assignments are preserved; only real changes require an owner and an active target. */
+    private User resolverTecnico(Long tecnicoId, User actual, Long tallerId) {
+        if (Objects.equals(tecnicoId, actual == null ? null : actual.getId())) return actual;
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof AuthenticatedUserPrincipal principal)
+                || !Objects.equals(principal.getTallerId(), tallerId)
+                || principal.getAuthorities().stream().noneMatch(role -> role.getAuthority().equals("ROLE_ADMIN"))) {
+            throw new AccessDeniedException("Solo el titular puede cambiar el técnico asignado.");
         }
-        return userRepository.findByIdAndTallerId(tecnicoId, tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Técnico no encontrado con ID: " + tecnicoId));
+        if (tecnicoId == null) return null;
+        User target = userRepository.findByIdAndTallerId(tecnicoId, tallerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Técnico no disponible."));
+        // Share the deactivation lock and discard a snapshot loaded before its commit.
+        userSecurityState.refreshAndLock(target);
+        if (!Boolean.TRUE.equals(target.getActive()) || !Objects.equals(target.getTaller().getId(), tallerId)) {
+            throw new ResourceNotFoundException("Técnico no disponible.");
+        }
+        return target;
     }
 
     private String generarCodigoSeguimiento() {

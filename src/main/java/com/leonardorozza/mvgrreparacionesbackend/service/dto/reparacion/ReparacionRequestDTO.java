@@ -2,6 +2,8 @@ package com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.CuentaVinculada;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
@@ -9,6 +11,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.Data;
 import lombok.ToString;
 
@@ -71,6 +76,22 @@ public class ReparacionRequestDTO {
 
     /** ID del usuario del taller asignado como técnico. */
     private Long tecnicoId;
+
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private boolean tecnicoIdPresent;
+
+    /** Only the assignment property itself can mark presence; clients cannot set the marker. */
+    @JsonSetter("tecnicoId")
+    public void setTecnicoId(Long tecnicoId) {
+        this.tecnicoId = tecnicoId;
+        this.tecnicoIdPresent = true;
+    }
+
+    public boolean hasTecnicoId() {
+        return tecnicoIdPresent;
+    }
 
     /** Fotos del equipo con su momento (la subida la hace el front a su storage). */
     @Valid
