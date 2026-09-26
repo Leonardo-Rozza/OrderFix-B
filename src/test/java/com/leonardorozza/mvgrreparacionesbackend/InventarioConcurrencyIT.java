@@ -114,6 +114,76 @@ class InventarioConcurrencyIT extends IntegrationTestBase {
         assertThat(repuestosA.size() + repuestosB.size()).isEqualTo(1);
     }
 
+    @Test
+    void omittedEditUsesQuantityCommittedWhileWaitingForTheRepairLock() throws Exception {
+        String token = registrar("Concurrent edit", "omitted-edit@test.com");
+        activarPro(token);
+        long article = idOf(authPost("/api/inventario", token, json(Map.of(
+                "nombre", "Module", "precio", 1000, "stock", 10, "stockMinimo", 0)))
+                .andExpect(status().isCreated()));
+        long repair = crearReparacion(token, "9290");
+        long part = idOf(authPost("/api/repuestos", token, json(Map.of(
+                "nombre", "Module", "precio", 1000, "reparacionId", repair,
+                "articuloId", article, "cantidad", 2))).andExpect(status().isCreated()));
+
+        Connection gate = dataSource.getConnection();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            gate.setAutoCommit(false);
+            try (PreparedStatement lock = gate.prepareStatement("SELECT id FROM articulos WHERE id=? FOR UPDATE")) {
+                lock.setLong(1, article);
+                try (var row = lock.executeQuery()) {
+                    assertThat(row.next()).isTrue();
+                }
+            }
+            Future<?> explicit = executor.submit(() -> {
+                authPut("/api/repuestos/" + part, token, json(Map.of(
+                        "nombre", "Module", "precio", 1000, "reparacionId", repair,
+                        "articuloId", article, "cantidad", 3))).andExpect(status().isOk());
+                return null;
+            });
+            awaitBlockedTransactions(1);
+            Future<?> omitted = executor.submit(() -> {
+                authPut("/api/repuestos/" + part, token, json(Map.of(
+                        "nombre", "Renamed module", "precio", 1500, "reparacionId", repair)))
+                        .andExpect(status().isOk());
+                return null;
+            });
+            awaitBlockedTransactions(2);
+            gate.commit();
+            explicit.get(15, TimeUnit.SECONDS);
+            omitted.get(15, TimeUnit.SECONDS);
+        } finally {
+            liberarGate(gate, executor);
+        }
+        JsonNode edited = node(authGet("/api/repuestos/" + part, token).andExpect(status().isOk()));
+        assertThat(edited.get("nombre").asText()).isEqualTo("Renamed module");
+        assertThat(edited.get("cantidad").asInt()).isEqualTo(3);
+        assertThat(edited.get("articuloId").asLong()).isEqualTo(article);
+        assertThat(node(authGet("/api/inventario/" + article, token)).get("stock").asInt()).isEqualTo(7);
+        assertThat(node(authGet("/api/reparaciones/" + repair, token)).get("total").asInt()).isEqualTo(4500);
+    }
+
+    private void awaitBlockedTransactions(int expected) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        try (Connection observer = dataSource.getConnection();
+             PreparedStatement query = observer.prepareStatement("""
+                     SELECT count(*) FROM pg_stat_activity
+                     WHERE datname=current_database() AND cardinality(pg_blocking_pids(pid))>0
+                     """)) {
+            while (System.nanoTime() < deadline) {
+                try (var rows = query.executeQuery()) {
+                    rows.next();
+                    if (rows.getInt(1) >= expected) {
+                        return;
+                    }
+                }
+                Thread.sleep(25);
+            }
+        }
+        throw new AssertionError("Expected blocked database transactions: " + expected);
+    }
+
     private Callable<Resultado> consumoConcurrente(
             String token,
             long articuloId,

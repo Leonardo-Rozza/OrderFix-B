@@ -3,6 +3,8 @@ package com.leonardorozza.mvgrreparacionesbackend.flows;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.leonardorozza.mvgrreparacionesbackend.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -140,6 +142,115 @@ class ConsistenciaCobroInventarioFlowTests extends IntegrationTestBase {
         assertStock(tokenB, articuloB, 9);
         assertTotales(tokenA, ordenA.id(), 10000, 30000);
         assertTotales(tokenB, ordenB.id(), 0, 15000);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void omittedInventoryFieldsPreserveLinkedQuantityAndStock(boolean spoofPresence) throws Exception {
+        StockFixture f = linkedPart("omitted-" + spoofPresence);
+        Map<String, Object> request = ordinaryEdit(f, 1000);
+        if (spoofPresence) {
+            request.put("articuloIdPresent", true);
+            request.put("cantidadPresent", true);
+        }
+        JsonNode edited = node(authPut("/api/repuestos/" + f.part(), f.token(), json(request))
+                .andExpect(status().isOk()));
+        assertThat(edited.get("nombre").asText()).isEqualTo("Updated part");
+        assertThat(edited.get("descripcion").asText()).isEqualTo("Updated description");
+        assertLinkedState(f, 2, 8, 2000);
+
+        authPut("/api/repuestos/" + f.part(), f.token(), json(ordinaryEdit(f, 1500)))
+                .andExpect(status().isOk());
+        assertLinkedState(f, 2, 8, 3000);
+    }
+
+    @Test
+    void independentOmissionsAndExplicitNullKeepTheirDistinctContracts() throws Exception {
+        StockFixture f = linkedPart("independent");
+        Map<String, Object> request = ordinaryEdit(f, 1000);
+        request.put("cantidad", 3);
+        request.put("cantidadPresent", false);
+        request.put("articuloIdPresent", false);
+        authPut("/api/repuestos/" + f.part(), f.token(), json(request)).andExpect(status().isOk());
+        assertLinkedState(f, 3, 7, 3000);
+
+        long nextArticle = crearArticulo(f.token(), "Replacement", "NEXT", 10);
+        request.remove("cantidad");
+        request.put("articuloId", nextArticle);
+        authPut("/api/repuestos/" + f.part(), f.token(), json(request)).andExpect(status().isOk());
+        assertStock(f.token(), f.article(), 10);
+        StockFixture moved = new StockFixture(f.token(), f.order(), nextArticle, f.part());
+        assertLinkedState(moved, 3, 7, 3000);
+
+        request.remove("articuloId");
+        request.put("cantidad", null);
+        authPut("/api/repuestos/" + f.part(), f.token(), json(request)).andExpect(status().isOk());
+        assertLinkedState(moved, 1, 9, 1000);
+
+        request.remove("cantidad");
+        request.put("articuloId", null);
+        JsonNode detached = node(authPut("/api/repuestos/" + f.part(), f.token(), json(request))
+                .andExpect(status().isOk()));
+        assertThat(detached.get("articuloId").isNull()).isTrue();
+        assertThat(detached.get("cantidad").asInt()).isEqualTo(1);
+        assertStock(f.token(), nextArticle, 10);
+        assertTotales(f.token(), f.order().id(), 1000, 1000);
+    }
+
+    @Test
+    void rejectedOmissionUpdatesLeaveStockAssociationsAndTotalsUnchanged() throws Exception {
+        StockFixture f = linkedPart("rejected");
+        Map<String, Object> request = ordinaryEdit(f, 1000);
+        for (int quantity : new int[]{0, -1, 11}) {
+            request.put("cantidad", quantity);
+            authPut("/api/repuestos/" + f.part(), f.token(), json(request))
+                    .andExpect(status().isBadRequest());
+            assertLinkedState(f, 2, 8, 2000);
+        }
+        request.remove("cantidad");
+        String other = registrar("Other workshop", "omission-other@test.com");
+        activarPro(other);
+        request.put("articuloId", crearArticulo(other, "Foreign", "FOREIGN", 10));
+        authPut("/api/repuestos/" + f.part(), f.token(), json(request))
+                .andExpect(status().isNotFound());
+        assertLinkedState(f, 2, 8, 2000);
+
+        cobrar(f.token(), f.order().id(), 2000);
+        authPut("/api/repuestos/" + f.part(), f.token(), json(ordinaryEdit(f, 500)))
+                .andExpect(status().isConflict());
+        assertLinkedState(f, 2, 8, 2000);
+        JsonNode unchanged = node(authGet("/api/repuestos/" + f.part(), f.token()));
+        assertThat(unchanged.get("nombre").asText()).isEqualTo("Original part");
+        assertThat(unchanged.get("precio").asInt()).isEqualTo(1000);
+        assertThat(unchanged.get("descripcion").isNull()).isTrue();
+    }
+
+    private StockFixture linkedPart(String identity) throws Exception {
+        String token = registrar("Preserved inventory", identity + "@test.com");
+        activarPro(token);
+        Orden order = crearOrden(token, "9490", null);
+        long article = crearArticulo(token, "Linked part", "LINKED", 10);
+        long part = idOf(authPost("/api/repuestos", token,
+                repuestoRequest("Original part", 1000, order.id(), article, 2))
+                .andExpect(status().isCreated()));
+        return new StockFixture(token, order, article, part);
+    }
+
+    private Map<String, Object> ordinaryEdit(StockFixture f, int price) {
+        return new LinkedHashMap<>(Map.of("nombre", "Updated part", "descripcion", "Updated description",
+                "precio", price, "reparacionId", f.order().id()));
+    }
+
+    private void assertLinkedState(StockFixture f, int quantity, int stock, int total) throws Exception {
+        JsonNode part = node(authGet("/api/repuestos/" + f.part(), f.token()).andExpect(status().isOk()));
+        assertThat(part.get("articuloId").asLong()).isEqualTo(f.article());
+        assertThat(part.get("reparacionId").asLong()).isEqualTo(f.order().id());
+        assertThat(part.get("cantidad").asInt()).isEqualTo(quantity);
+        assertStock(f.token(), f.article(), stock);
+        assertTotales(f.token(), f.order().id(), total, total);
+    }
+
+    private record StockFixture(String token, Orden order, long article, long part) {
     }
 
     private Orden crearOrden(String token, String telefono, Integer precioEstimado) throws Exception {

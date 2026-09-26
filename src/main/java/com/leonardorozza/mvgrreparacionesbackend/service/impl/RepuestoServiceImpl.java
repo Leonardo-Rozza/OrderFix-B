@@ -89,13 +89,14 @@ public class RepuestoServiceImpl implements RepuestoService {
         revalidarVinculo(vinculo, repuesto);
 
         int cantidadAnterior = cantidadLegacy(repuesto.getCantidad());
-        int cantidadNueva = cantidadDe(request);
+        int cantidadNueva = request.hasCantidad() ? cantidadDe(request) : cantidadAnterior;
         validarCambioDeTotal(repuesto, request, reparaciones, cantidadAnterior, cantidadNueva);
 
+        Long articuloNuevoId = request.hasArticuloId() ? request.getArticuloId() : vinculo.getArticuloId();
         Map<Long, Articulo> articulos = bloquearArticulos(
-                vinculo.getArticuloId(), request.getArticuloId(), tallerId);
+                vinculo.getArticuloId(), articuloNuevoId, tallerId);
         Articulo articuloAnterior = articulos.get(vinculo.getArticuloId());
-        Articulo articuloNuevo = articulos.get(request.getArticuloId());
+        Articulo articuloNuevo = articulos.get(articuloNuevoId);
         ajustarStock(articuloAnterior, cantidadAnterior, articuloNuevo, cantidadNueva);
 
         repuesto.setNombre(request.getNombre());

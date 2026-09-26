@@ -1,5 +1,10 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.repuesto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.Setter;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -31,4 +36,35 @@ public class RepuestoRequestDTO {
     /** Cantidad usada (default 1). */
     @Positive
     private Integer cantidad;
+
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private boolean articuloIdPresent;
+
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private boolean cantidadPresent;
+
+    // Only the actual properties can mark presence; JSON cannot write the markers.
+    @JsonSetter("articuloId")
+    public void setArticuloId(Long articuloId) {
+        this.articuloId = articuloId;
+        this.articuloIdPresent = true;
+    }
+
+    @JsonSetter("cantidad")
+    public void setCantidad(Integer cantidad) {
+        this.cantidad = cantidad;
+        this.cantidadPresent = true;
+    }
+
+    public boolean hasArticuloId() {
+        return articuloIdPresent;
+    }
+
+    public boolean hasCantidad() {
+        return cantidadPresent;
+    }
 }
