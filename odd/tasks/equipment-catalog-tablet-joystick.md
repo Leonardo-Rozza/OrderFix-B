@@ -38,24 +38,24 @@ Preserve pre-existing backend odd/tasks/v38-deploy-fixes.md dirty evidence and .
   - Acceptance: create/update/filter both categories; preserve legacy data including restricted workshops; clean and V38->V39 migration; invalid type rejected; exact legal/photo/closure/recovery accreditation after migration and restore; historical targets and drift rejection pass; Excel/ZIP retain types.
   - Checks: focused equipment/export tests, V39 migration/compatibility/recovery tests and full Maven clean verify.
   - Rollback boundary: enum/export, V39 migration/accreditors and associated tests; deployed downgrade/data reclassification is NOT automatic.
-  - Commit/RDD: pending.
+  - Commit/RDD: 1d267427eba4df1dd9cc2e91f75263ef9452a5c7; medium / slice_budget_reached; user declined this candidate review.
 - [x] F1 — Expose categories consistently across frontend flows.
   - Route: delegated writer; two source files and multiple non-trivial tests.
   - RED: test both values before extending catalog; replace old TABLET-invalid fixture with a truly unsupported type.
   - Acceptance: normal/quick create, edit, filters/URL/cache, labels and access help support both; optional credentials and other fields preserved; OTRO and old categories unchanged.
   - Checks: focused Vitest, typecheck, lint, full tests, build.
   - Rollback boundary: frontend type/config and accompanying tests.
-  - Commit/RDD: pending.
-- [ ] I1 — Reconcile both contracts and record release readiness.
+  - Commit/RDD: d20043b29903654881db7d05809938e800b68106; medium / under_budget.
+- [x] I1 — Reconcile both contracts and record release readiness.
   - Route: delegated verification if broad; parent consolidates observed evidence.
   - Acceptance: both sides send/accept exact values, export semantics aligned, migration order documented, no unintended historical edits; report every unavailable/failed gate.
   - Checks: integrated local evidence, git diff --check, source status, functional commits and native assessment results.
   - Commit/RDD: evidence belongs with B1/F1; final tracking commit if needed.
 
 ## Progress
-- Product choice and size exception approved; branches created. Backend B1 in progress, frontend F1 verified.
-- Running authored delta: frontend 102 committed; backend not committed yet. Review boundaries remain branch baselines (frontend under budget).
-- Next step: complete backend V39 accreditation and full verification, then reconcile contracts.
+- Product choice and size exception approved; branches created. Backend B1 and frontend F1 verified locally; backend review declined by the user for this candidate only.
+- Running authored delta: frontend 102 committed; backend 434 committed including documentation. Review boundaries remain branch baselines (frontend under budget).
+- Next step: inspect remaining functional work; manual/deployment checks deferred by user.
 
 ### F1 evidence
 - Commit d20043b29903654881db7d05809938e800b68106, 102 authored lines. Native assessment medium / under_budget against eb4e25c; no review due.
@@ -74,4 +74,10 @@ Preserve pre-existing backend odd/tasks/v38-deploy-fixes.md dirty evidence and .
 - Independent read-only reconciliation verified the exact same nine values in frontend catalog, TypeScript, Java enum and SQL CHECK. HTTP normal/quick creation fields, edit omission, OTRO, optional serial/credentials and URL/cache filters remain coherent.
 - Excel emits human labels Tablet/Joystick; ZIP preserves uppercase wire values. All 38 historical migrations are byte-identical to the backend baseline. V39 changes only the CHECK, preserving rows and workshop guards.
 - Both repositories pass git diff --check. No browser against a live backend, new Docker-image smoke, remote deployment or production verification performed for V39. Backend must deploy before frontend.
-- Remaining: record backend work-unit identity and native review assessment; candidate consent if requested by the native tool.
+- Local reconciliation complete; commits and native disposition recorded below. Deployment validation remains separate.
+
+### Review handoff
+- Backend functional commit: 1d267427eba4df1dd9cc2e91f75263ef9452a5c7, 23 files, 434 authored lines including this document; frontend commit d20043b is 102 lines. Accepted exception-ok applies.
+- Native backend assessment: medium / slice_budget_reached, review due. Preflight and start with consent=relay returned consent_required. No review actors started and no approval claimed.
+- Candidate baseline 391dd6330afdc2679afad1a93fbe066b1bc98e72; target sha256:ab9659bcca09b1950094c85782930b7c375f474bc2b892fe8042b430cac6a4f4; lineage review-f6506d4640a61f82. Only pre-existing .atl files excluded, inventory sha256:4425697ab74255760bb7c3b87dc13642263a59d4b65cc516abaa19765c94da71.
+- User explicitly declined review for this candidate; native start returned declined_this_candidate. No reviewers ran; no approval is claimed and the global review switch remains unchanged. This tracking closure records I1 evidence; no push, merge or deployment.
