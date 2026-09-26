@@ -131,6 +131,7 @@ public class UsuarioService {
 
     private UsuarioResponseDTO toDTO(User u) {
         return new UsuarioResponseDTO(
-                u.getId(), u.getUsername(), u.getEmail(), u.getRole(), Boolean.TRUE.equals(u.getActive()));
+                u.getId(), u.getUsername(), u.getEmail(), u.getRole(), Boolean.TRUE.equals(u.getActive()),
+                Boolean.TRUE.equals(u.getEmailVerificado()));
     }
 }

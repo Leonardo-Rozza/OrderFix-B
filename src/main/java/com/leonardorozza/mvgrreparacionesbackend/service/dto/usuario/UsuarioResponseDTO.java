@@ -7,6 +7,7 @@ public record UsuarioResponseDTO(
         String username,
         String email,
         UserRole role,
-        boolean active
+        boolean active,
+        boolean emailVerificado
 ) {
 }

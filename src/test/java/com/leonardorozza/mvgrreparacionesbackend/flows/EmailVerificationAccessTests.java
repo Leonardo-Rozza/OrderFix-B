@@ -39,8 +39,14 @@ class EmailVerificationAccessTests extends IntegrationTestBase {
         String owner = registrar("Employee workshop", ownerEmail);
         activarPro(owner);
         String email = "pending-employee-" + suffix + "@test.com";
-        authPost("/api/usuarios", owner, json(Map.of("username", "Employee", "email", email, "password", "secret123")))
-                .andExpect(status().isCreated());
+        long employeeId = idOf(authPost("/api/usuarios", owner, json(Map.of(
+                "username", "Employee", "email", email, "password", "secret123", "emailVerificado", true)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.emailVerificado").value(false)));
+        assertEmployeeStates(owner, employeeId, true, false);
+        updateActivationWithoutChangingVerification(owner, employeeId, false, false);
+        updateActivationWithoutChangingVerification(owner, employeeId, true, false);
         assertThat(emails.ultimoToken(email)).isNotBlank();
         String employee = login(email, "secret123");
         authGet("/api/perfil", employee).andExpect(status().isOk())
@@ -52,6 +58,9 @@ class EmailVerificationAccessTests extends IntegrationTestBase {
         authPost("/api/pagos/suscripcion/cancelar", employee).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("EMAIL_NO_VERIFICADO"));
         verificarEmail(email);
+        assertEmployeeStates(owner, employeeId, true, true);
+        updateActivationWithoutChangingVerification(owner, employeeId, false, true);
+        updateActivationWithoutChangingVerification(owner, employeeId, true, true);
         authGet("/api/perfil", employee).andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuario.emailVerificado").value(true));
         authGet("/api/clientes", employee).andExpect(status().isOk());
@@ -87,4 +96,24 @@ class EmailVerificationAccessTests extends IntegrationTestBase {
         authGet("/api/perfil", owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuario.emailVerificado").value(false));
     }
+    private void updateActivationWithoutChangingVerification(
+            String owner, long id, boolean active, boolean verified) throws Exception {
+        authPatch("/api/usuarios/" + id, owner, json(Map.of(
+                "active", active, "emailVerificado", !verified)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(active))
+                .andExpect(jsonPath("$.emailVerificado").value(verified));
+        assertEmployeeStates(owner, id, active, verified);
+    }
+
+    private void assertEmployeeStates(String owner, long id, boolean active, boolean verified) throws Exception {
+        authGet("/api/usuarios/" + id, owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(active))
+                .andExpect(jsonPath("$.emailVerificado").value(verified));
+        authGet("/api/usuarios", owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + id + ")].active").value(org.hamcrest.Matchers.contains(active)))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")].emailVerificado")
+                        .value(org.hamcrest.Matchers.contains(verified)));
+    }
+
 }
