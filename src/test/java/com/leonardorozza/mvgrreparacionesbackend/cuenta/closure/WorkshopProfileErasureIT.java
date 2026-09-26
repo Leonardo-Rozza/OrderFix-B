@@ -82,7 +82,7 @@ class WorkshopProfileErasureIT {
         assertThat(profiles(taller)+receiptRows()).isEqualTo(before);
     }
     @Test void operationalRowsBlockProfileErasureUntilTheirOwnDeletionCompletes() {
-        jdbc.update("INSERT INTO clientes(nombre,telefono,taller_id) VALUES('synthetic','123',?)",taller);close(8);
+        jdbc.update("INSERT INTO clientes(nombre,apellido,telefono,taller_id) VALUES('synthetic','fixture','123',?)",taller);close(8);
         String before=profiles(taller)+receiptRows();reject(()->service.suppress(taller,closure,UUID.randomUUID()));
         assertThat(profiles(taller)+receiptRows()).isEqualTo(before);
         new WorkshopOperationalDeletionService(jdbc,manager,true).deleteBatch(taller,closure,UUID.randomUUID(),

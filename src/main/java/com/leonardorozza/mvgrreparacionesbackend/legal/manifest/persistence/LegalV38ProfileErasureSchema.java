@@ -13,21 +13,45 @@ import java.util.Objects;
 /** Exact V38 profile suppression capability; older resources and fingerprint constants remain frozen. */
 public final class LegalV38ProfileErasureSchema {
     static final String FLYWAY_SCRIPT = "V38__supresion_perfil_cuenta.sql";
-    // Frozen only by LegalV38SchemaSnapshot on disposable migrated/restored PostgreSQL 16.
-    static final int FLYWAY_CHECKSUM = 0; // TO_FREEZE
+    // Measured with LegalV38SchemaSnapshot on isolated PostgreSQL 16.15 and logical restore.
+    static final int FLYWAY_CHECKSUM = 1871846062;
     static final List<String> TABLES = List.of("cuenta_perfil_bajas", "cuenta_perfil_baja_contextos");
     static final String ENTRY_SIGNATURE = "public.cuenta_cierre_suprimir_perfil_v38(uuid,bigint,uuid)";
     private static final String TABLE_NAMES = "'cuenta_perfil_bajas','cuenta_perfil_baja_contextos','users','talleres','taller_qr_cobro'";
     static final Profile MIGRATED = new Profile(
             LegalV27ImportInventory.EXPECTED_CATALOG,
             LegalV27EditorialInventory.EXPECTED_CATALOG,
-            new LegalV29AcceptanceInventory.CatalogFingerprint(0,"TO_FREEZE",0,"TO_FREEZE",0,"TO_FREEZE",0,"TO_FREEZE",0,"TO_FREEZE",0,"TO_FREEZE"),
-            List.of("TO_FREEZE_33","TO_FREEZE_34","TO_FREEZE_35","TO_FREEZE_37","TO_FREEZE_PHOTO","TO_FREEZE_38"));
+            new LegalV29AcceptanceInventory.CatalogFingerprint(
+                    12, "28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
+                    125, "1b2af7407adbff4f9236d83dc1f0a93627cfe295647a6dfe6e745da5614a4c1b",
+                    100, "7f2a9fd6df89df1edc9efd21945db18cbf15b842180c844737703ff202fea646",
+                    43, "f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
+                    53, "735bef4f4132e612f1448cadf039dc9ac351c377b30d4cc93b5841e22ae36ca1",
+                    5, "7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf"),
+            List.of(
+                    "3124f708dce7280e628fb844b9ad1e0b1bcc1b46dae93eb4a36a30bb3573eca0",
+                    "d85cd057703c8cf2c5edb9917c004b696df38bda63d2ef4eb4a9fb5af3df79ef",
+                    "1f87ce70ba546cdf7174c0d4363b57f09c5f7eee5ed2d4dcdc3c50dcfee3d4cd",
+                    "8286a4003e05b279f250fed4323e618ed9de3d6bf0b1d42c459095551fe8fff1",
+                    "a2c4a2bab28fc63dc3a3465967edfa7f3f9c36ecf8adc0cdcef305af415350cf",
+                    "e32a46e7f9ed5434f3cd2b8c3789f659cdffb15576319c7268be6721c75b11be"));
     static final Profile RESTORED = new Profile(
             LegalRestoredV37Catalogs.IMPORT,
             LegalRestoredV37Catalogs.EDITORIAL,
-            new LegalV29AcceptanceInventory.CatalogFingerprint(0,"TO_FREEZE",0,"TO_FREEZE",0,"TO_FREEZE",0,"TO_FREEZE",0,"TO_FREEZE",0,"TO_FREEZE"),
-            List.of("TO_FREEZE_33","TO_FREEZE_34","TO_FREEZE_35","TO_FREEZE_37","TO_FREEZE_PHOTO","TO_FREEZE_38"));
+            new LegalV29AcceptanceInventory.CatalogFingerprint(
+                    12, "28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
+                    125, "1b2af7407adbff4f9236d83dc1f0a93627cfe295647a6dfe6e745da5614a4c1b",
+                    100, "cb327581c9af8910b3e94b98d2bb814973c4dc651a248ec9aa9a9e29cfbb2925",
+                    43, "f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
+                    53, "735bef4f4132e612f1448cadf039dc9ac351c377b30d4cc93b5841e22ae36ca1",
+                    5, "7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf"),
+            List.of(
+                    "a80e65b90eb3a15243b70784cfb3351e7f9e6a7fe925615b04c9b7ff28effed1",
+                    "651d041810178a4819d0b74911fff38eb525fc28f1edef774640f8b61ec02829",
+                    "1f87ce70ba546cdf7174c0d4363b57f09c5f7eee5ed2d4dcdc3c50dcfee3d4cd",
+                    "8286a4003e05b279f250fed4323e618ed9de3d6bf0b1d42c459095551fe8fff1",
+                    "30ea186928151a86bc29f2fe9bfb541794a8a794d77d0070193d5cfdf355e578",
+                    "e32a46e7f9ed5434f3cd2b8c3789f659cdffb15576319c7268be6721c75b11be"));
 
     private static final String SQL = """
             SELECT pg_catalog.jsonb_build_object(

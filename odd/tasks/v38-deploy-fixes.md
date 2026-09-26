@@ -1,0 +1,62 @@
+# V38 deployment fixes
+
+## Objective and authorization
+Repair the observed V38 startup failure and audited V38/schema and Docker packaging defects.
+User authorized local implementation, explicitly on main without creating a branch; no push, remote access or production changes.
+Keep unrelated release features and existing .atl files untouched.
+
+## Design and scope
+Parenthesize the CASE expression in the PL/pgSQL IF; reproduce the failure before correcting it.
+Accredit V38 using actual migrated/restored PostgreSQL catalogs, never permissive or computed-on-production fingerprints.
+Update migration expectations and cover V37 -> V38.
+Select the main application JAR deterministically and inspect every packaged JAR fail-closed.
+No Flyway repair, schema-history edits or production operations.
+
+## Workflow
+- TDD: ON, explicitly approved by user on 2026-09-26. Require observed RED -> GREEN -> REFACTOR.
+- Runner: Maven wrapper with JAVA_HOME=/Users/leonardorozza/Library/Java/JavaVirtualMachines/corretto-21.0.10/Contents/Home and offline mode (-o).
+- Focused candidate: ./mvnw -o -B -Dtest=PostgresMigrationIT,WorkshopProfileErasureIT,LegalV38CompatibilityIT,RecoveryProfileDeletionIT test.
+- Full gate: ./mvnw -o -B clean verify.
+- Docker daemon currently unavailable; local PostgreSQL 16 is available. Resolve isolated test execution without connecting to existing databases.
+- RDD: on, global source. Candidate consent remains separate. Initial assessment unavailable due untracked inventory; native STATUS blocked by sandbox. Reassess committed work units with required permissions.
+- Delivery strategy: ask-on-risk. Estimated authored delta 110-220 lines plus this tracking document; reassess actual total before commits.
+- Base / initial review boundary: 42ffe98790ac6a36658bba1bea2e39626a3f8ed5.
+- Branch exception: user explicitly requests main for these repairs.
+- Commits: Conventional Commits without attribution; one per verified work unit. No push.
+
+## Tasks
+- [ ] T1 — Fix and accredit V38.
+  - Route: delegated; preparation/mapping covers 4+ files and writer changes 2+ non-trivial files.
+  - Acceptance: original migration failure observed; corrected clean migration and V37 upgrade work; real checksum and migrated/restored fingerprints match; focused profile deletion/recovery tests pass.
+  - Checks: RED/GREEN regression, schema snapshot, focused Maven tests, restore checks. Record any unavailable checks.
+  - Rollback boundary: SQL V38, V38 schema/recovery constants and associated tests; do not alter historical schema profiles.
+  - Commit: pending. RDD: pending.
+- [ ] T2 — Fix and validate deploy packaging.
+  - Route: delegated; Dockerfile plus behavioral packaging regression tests.
+  - Acceptance: deploy artifact is main JAR containing V38; each generated JAR is individually inspected; forbidden configuration or inspection failure aborts packaging.
+  - Checks: RED/GREEN packaging regression, full Maven verify, local Docker build if daemon/cache available.
+  - Rollback boundary: Docker packaging and accompanying regression tests.
+  - Commit: pending. RDD: pending.
+
+## Progress and evidence
+- Baseline: main at 42ffe987; only pre-existing untracked .atl/.
+- Railway log: Flyway finds V38, fails SQLSTATE 42601 at statement starting line 147, position 5726.
+- Minimal PostgreSQL 16.15 isolated reproduction: original line 228 fails; parenthesized CASE succeeds. Full migration still pending.
+- T1 implementation completed locally; verification is partial and commit remains pending.
+- Mirror: parent must resynchronize this updated evidence.
+- Running authored commit delta: 0.
+- Next step: parent checkpoint/review; T2 packaging; complete pending integration checks before production readiness.
+
+### T1 evidence — 2026-09-26
+- RED: offline Maven test compilation succeeded; Flyway on isolated PostgreSQL 16.15 reproduced SQLSTATE 42601, position 5726, statement line 147. Log: `/private/tmp/v38-proof/red.log`.
+- GREEN: parenthesized CASE; V37 upgrade and clean V1-to-V38 migration plus Flyway validate succeeded. Corrected checksum: `1871846062`. Logs: `/private/tmp/v38-proof/upgrade.log`, `/private/tmp/v38-proof/clean.log`.
+- Measured migrated and logical-restored V38 profiles using the existing LegalV38SchemaSnapshot diagnostic, not inferred constants. Raw captures: `/private/tmp/v38-proof/source.log`, `/private/tmp/v38-proof/restored.log`.
+- Additional RED: raw tgqual contains database-local row-type OIDs (16397 versus 18099), so the initially measured legal trigger hash rejected an independently created clean database. Refactored only exact V38 history to pg_get_triggerdef; historical V27–V37 fingerprint representation remains unchanged. Independent source/clean/restored trigger hash: `735bef4f4132e612f1448cadf039dc9ac351c377b30d4cc93b5841e22ae36ca1`.
+- Recovery V38 fingerprints: migrated `1cb01f032c2149f698f129a0f4e202ef9a7bc7ec6eda852d72f07929cd874790`; restored `c9e66ddf17ecbbb447c00dbe28a817ed4e283292622fbd6713295068b18d86db`.
+- `/private/tmp/v38-proof/verify.sh`: all existing LegalV38CompatibilityIT consumer checks passed on upgrade, clean and restored databases; recovery capture format 2 succeeded; three drift mutations per database were rejected, and rollback restored accreditation.
+- Existing WorkshopProfileErasureIT methods executed with a temporary local datasource adapter: 17 cases passed, including concurrency, replay, rollback, capacity, overflow and SMTP lease states. Fixed its invalid client fixture after observed NOT NULL failure: apellido is required. This adapter is not the Testcontainers/JUnit integration runner.
+- Offline Maven `-Dtest=WorkshopProfileErasureServiceTest,RecoveryCheckpointComparisonTest test`: 13 tests, 0 failures/errors/skips. Log: `/private/tmp/v38-proof/unit-tests.log`.
+- Added ProfileErasureMigrationIT regression covering V37 upgrade, re-run with zero pending migrations, and independently allocated clean database accreditation; updated PostgresMigrationIT latest expectation to V38. Both compile, but their Testcontainers runner remains pending because Docker is unavailable.
+- Historical check: V37 migration/validation and legal verifier passed. RecoveryReadSchemaPreflight rejected the synthetic V37 schema; cause not attributed (no baseline execution comparison), historical constants were not changed. Log: `/private/tmp/v38-proof/legacy-verify.log`. Do not claim historical recovery is green.
+- Full Maven verify/Testcontainers and Docker build remain pending. No production or remote access, migration repair, or history rewrites. Temporary PostgreSQL server stopped after checks; artifacts retained under `/private/tmp/v38-proof/`.
+- `git diff --check` passed. T1 remains unchecked because acceptance includes pending/failing checks. No commit created by writer.

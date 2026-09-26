@@ -225,7 +225,7 @@ BEGIN
     END IF;
     DELETE FROM public.taller_qr_cobro WHERE taller_id=p_taller;
     GET DIAGNOSTICS v_changed=ROW_COUNT;
-    IF v_changed<>CASE WHEN v_qr THEN 1 ELSE 0 END THEN
+    IF v_changed<>(CASE WHEN v_qr THEN 1 ELSE 0 END) THEN
         RAISE EXCEPTION 'conteo de QR distinto de la supresion autorizada' USING ERRCODE='P0038';
     END IF;
     INSERT INTO public.cuenta_perfil_bajas

@@ -19,9 +19,9 @@ public final class RecoveryReadSchemaPreflight {
     // is identical. Accept only these two complete catalogs, never rewrite arbitrary SQL at runtime.
     static final String MIGRATED_V37 = "a9424a71510dc7b894b78a93fdebf81937c33998f996d894e076a1a609f9e964";
     static final String RESTORED_V37 = "48f45d690c48d3422f415c00c2ffd6facd4fd5457626d618473518b98ce1e428";
-    // Frozen independently after migration and logical restore; placeholders never accept a catalog.
-    static final String MIGRATED_V38 = "TO_FREEZE_MIGRATED_V38";
-    static final String RESTORED_V38 = "TO_FREEZE_RESTORED_V38";
+    // Measured independently on isolated PostgreSQL 16.15 after migration and logical restore.
+    static final String MIGRATED_V38 = "1cb01f032c2149f698f129a0f4e202ef9a7bc7ec6eda852d72f07929cd874790";
+    static final String RESTORED_V38 = "c9e66ddf17ecbbb447c00dbe28a817ed4e283292622fbd6713295068b18d86db";
     private static final String PROTOCOL = "ordenfix-recovery-read-schema/1\n";
     private static final int MAX_CATALOG_CHARS = 4 * 1024 * 1024;
 

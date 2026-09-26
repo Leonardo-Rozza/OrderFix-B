@@ -483,6 +483,11 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
                    AND r.relname IN (%s)
                  ORDER BY r.relname, idx.relname
                 """.formatted(TABLE_NAMES), expectedSchema, expectedSchema);
+        // V38 whole-row WHEN expressions contain database-local composite type OIDs in tgqual.
+        // Deparse only the exact V38 history; preserve every historical fingerprint byte.
+        String triggerCondition = flywayStates().equals(expectedFlywayStates(RuntimeVersion.V38))
+                ? "CASE WHEN t.tgqual IS NULL THEN '' ELSE pg_catalog.pg_get_triggerdef(t.oid, false) END"
+                : "COALESCE(t.tgqual::text, '')";
         List<String> triggers = canonicalRows("""
                 SELECT pg_catalog.jsonb_build_array(
                            r.relname, t.tgname, (pn.nspname = ?), p.proname,
@@ -493,7 +498,7 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
                            (t.tgconstraint <> 0), (t.tgparentid <> 0),
                            COALESCE(t.tgoldtable, ''),
                            COALESCE(t.tgnewtable, ''), t.tgattr::text,
-                           COALESCE(t.tgqual::text, ''),
+                           %s,
                            t.tgtype::integer)::text
                   FROM pg_catalog.pg_trigger t
                   JOIN pg_catalog.pg_class r ON r.oid = t.tgrelid
@@ -504,7 +509,7 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
                    AND r.relname IN (%s)
                    AND NOT t.tgisinternal
                  ORDER BY r.relname, t.tgname
-                """.formatted(TABLE_NAMES), expectedSchema, expectedSchema);
+                """.formatted(triggerCondition, TABLE_NAMES), expectedSchema, expectedSchema);
         List<String> sequences = canonicalRows("""
                 SELECT pg_catalog.jsonb_build_array(
                            seq.relname, tbl.relname, a.attname, a.attidentity,
