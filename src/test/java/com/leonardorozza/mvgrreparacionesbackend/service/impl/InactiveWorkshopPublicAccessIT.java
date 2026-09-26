@@ -72,17 +72,21 @@ class InactiveWorkshopPublicAccessIT extends IntegrationTestBase {
         assertThat(workshopRows(inactiveWorkshop)).isEqualTo(inactiveBefore);
         assertThat(workshopRows(activeWorkshop)).isEqualTo(activeBefore);
         for (String action : List.of("aprobar", "rechazar")) {
-            assertThat(notFound(mvc.perform(post(path(inactive) + "/presupuesto/" + action))))
-                    .isEqualTo(notFound(mvc.perform(post(unknown + "/presupuesto/" + action))));
+            assertThat(notFound(mvc.perform(post(path(inactive) + "/presupuesto/" + action).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .content(json(Map.of("presupuestoId", inactive.budgetId()))))))
+                    .isEqualTo(notFound(mvc.perform(post(unknown + "/presupuesto/" + action).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .content(json(Map.of("presupuestoId", inactive.budgetId()))))));
             assertThat(workshopRows(inactiveWorkshop)).isEqualTo(inactiveBefore);
             assertThat(workshopRows(activeWorkshop)).isEqualTo(activeBefore);
         }
 
         assertThat(node(mvc.perform(get(path(approved))).andExpect(status().isOk())))
                 .isEqualTo(activeTracking);
-        mvc.perform(post(path(approved) + "/presupuesto/aprobar")).andExpect(status().isOk())
+        mvc.perform(post(path(approved) + "/presupuesto/aprobar").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .content(json(Map.of("presupuestoId", approved.budgetId())))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("APROBADO"));
-        mvc.perform(post(path(rejected) + "/presupuesto/rechazar")).andExpect(status().isOk())
+        mvc.perform(post(path(rejected) + "/presupuesto/rechazar").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .content(json(Map.of("presupuestoId", rejected.budgetId())))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("RECHAZADO"));
         assertDurableResponse(approved, "APROBADO", "EN_PROCESO");
         assertDurableResponse(rejected, "RECHAZADO", "LISTO_SIN_REPARAR");

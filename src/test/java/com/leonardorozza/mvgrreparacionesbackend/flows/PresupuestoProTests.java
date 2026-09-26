@@ -108,7 +108,8 @@ class PresupuestoProTests extends IntegrationTestBase {
         assertThat(lista.get(0).get("vencido").asBoolean()).isTrue();
 
         // No se puede aprobar un vencido (público) → 400
-        mvc.perform(post("/api/seguimiento/" + codigo + "/presupuesto/aprobar"))
+        mvc.perform(post("/api/seguimiento/" + codigo + "/presupuesto/aprobar")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(json(Map.of("presupuestoId", presId))))
                 .andExpect(status().isBadRequest());
     }
 }

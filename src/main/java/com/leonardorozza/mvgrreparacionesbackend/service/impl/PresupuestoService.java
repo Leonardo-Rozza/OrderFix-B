@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureBlockedException;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureGate;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
+import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.ItemPresupuesto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Presupuesto;
@@ -18,6 +19,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.Reparaci
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto.ItemPresupuestoDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto.PresupuestoRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto.PresupuestoResponseDTO;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -37,6 +39,7 @@ public class PresupuestoService {
     private final ReparacionRepository reparacionRepository;
     private final TenantService tenantService;
     private final WorkshopClosureGate closureGate;
+    private final EntityManager entityManager;
 
     @Value("${presupuesto.validez-dias-default:7}")
     private int validezDiasDefault;
@@ -45,8 +48,7 @@ public class PresupuestoService {
 
     public PresupuestoResponseDTO crear(Long reparacionId, PresupuestoRequestDTO request) {
         Long tallerId = tenantService.currentTallerId();
-        Reparacion reparacion = reparacionRepository.findByIdAndTallerId(reparacionId, tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Reparación no encontrada con ID: " + reparacionId));
+        Reparacion reparacion = bloquearReparacion(reparacionId, tallerId);
 
         TipoPresupuesto tipo = request.getTipo() != null ? request.getTipo() : TipoPresupuesto.ORIGINAL;
         int validezDias = request.getValidezDias() != null ? request.getValidezDias() : validezDiasDefault;
@@ -68,11 +70,10 @@ public class PresupuestoService {
      */
     public PresupuestoResponseDTO represupuestar(Long reparacionId, Long presupuestoId, PresupuestoRequestDTO request) {
         Long tallerId = tenantService.currentTallerId();
+        Reparacion reparacion = bloquearReparacion(reparacionId, tallerId);
         Presupuesto original = presupuestoRepository
                 .findByIdAndReparacionIdAndTallerId(presupuestoId, reparacionId, tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Presupuesto no encontrado con ID: " + presupuestoId));
-
-        Reparacion reparacion = original.getReparacion();
 
         boolean traeItems = request != null && request.getItems() != null && !request.getItems().isEmpty();
         List<ItemPresupuesto> items = traeItems ? mapItems(request.getItems()) : copiarItems(original.getItems());
@@ -102,6 +103,7 @@ public class PresupuestoService {
     /** El taller responde el presupuesto (ej: el cliente lo aprueba en persona). */
     public PresupuestoResponseDTO responder(Long reparacionId, Long presupuestoId, boolean aprobar) {
         Long tallerId = tenantService.currentTallerId();
+        bloquearReparacion(reparacionId, tallerId);
         Presupuesto presupuesto = presupuestoRepository
                 .findByIdAndReparacionIdAndTallerId(presupuestoId, reparacionId, tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Presupuesto no encontrado con ID: " + presupuestoId));
@@ -110,14 +112,19 @@ public class PresupuestoService {
 
     // ===== Lado cliente (público, vía código de seguimiento) =====
 
-    public PresupuestoResponseDTO responderPorCodigo(String codigo, boolean aprobar) {
+    public PresupuestoResponseDTO responderPorCodigo(String codigo, Long presupuestoId, boolean aprobar) {
         Reparacion reparacion = reparacionRepository.findByCodigoSeguimientoAndTallerActivoTrue(codigo)
                 .orElseThrow(() -> new ResourceNotFoundException("No encontramos una reparación con ese código."));
 
         requirePublicOperational(reparacion);
+        Reparacion bloqueada = bloquearReparacion(reparacion.getId(), reparacion.getTaller().getId());
+        // The initial code lookup may have cached repair state before waiting for the lock.
+        entityManager.refresh(bloqueada);
         Presupuesto presupuesto = presupuestoRepository
-                .findFirstByReparacionIdAndEstadoOrderByCreatedAtDesc(reparacion.getId(), EstadoPresupuesto.PENDIENTE)
-                .orElseThrow(() -> new BadRequestException("No hay un presupuesto pendiente para responder."));
+                .findFirstByReparacionIdOrderByCreatedAtDescIdDesc(bloqueada.getId())
+                .filter(actual -> actual.getId().equals(presupuestoId))
+                .orElseThrow(() -> new ConflictException("PRESUPUESTO_DESACTUALIZADO",
+                        "El presupuesto cambió. Actualiza el seguimiento y revisa la propuesta antes de responder."));
 
         return responderInterno(presupuesto, aprobar);
     }
@@ -128,12 +135,17 @@ public class PresupuestoService {
         Reparacion reparacion = reparacionRepository.findById(reparacionId)
                 .orElseThrow(() -> new ResourceNotFoundException("No encontramos una reparación con ese código."));
         requirePublicOperational(reparacion);
-        return presupuestoRepository.findFirstByReparacionIdOrderByCreatedAtDesc(reparacionId)
+        return presupuestoRepository.findFirstByReparacionIdOrderByCreatedAtDescIdDesc(reparacionId)
                 .map(this::toDTO)
                 .orElse(null);
     }
 
     // ===== Helpers =====
+
+    private Reparacion bloquearReparacion(Long reparacionId, Long tallerId) {
+        return reparacionRepository.findByIdAndTallerIdForUpdate(reparacionId, tallerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reparación no encontrada con ID: " + reparacionId));
+    }
 
     private void requirePublicOperational(Reparacion reparacion) {
         try {

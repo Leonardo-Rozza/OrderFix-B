@@ -48,12 +48,14 @@ class PresupuestoFlowTests extends IntegrationTestBase {
         assertThat(seg.get("presupuesto").get("estado").asText()).isEqualTo("PENDIENTE");
 
         // El cliente aprueba (público)
-        JsonNode aprob = node(mvc.perform(post("/api/seguimiento/" + codigo + "/presupuesto/aprobar"))
+        JsonNode aprob = node(mvc.perform(post("/api/seguimiento/" + codigo + "/presupuesto/aprobar")
+                        .contentType(APPLICATION_JSON).content(json(Map.of("presupuestoId", creado.get("id").asLong()))))
                 .andExpect(status().isOk()));
         assertThat(aprob.get("estado").asText()).isEqualTo("APROBADO");
 
         // Ya no hay pendiente → 400
-        mvc.perform(post("/api/seguimiento/" + codigo + "/presupuesto/aprobar"))
+        mvc.perform(post("/api/seguimiento/" + codigo + "/presupuesto/aprobar")
+                        .contentType(APPLICATION_JSON).content(json(Map.of("presupuestoId", creado.get("id").asLong()))))
                 .andExpect(status().isBadRequest());
     }
 
@@ -86,7 +88,8 @@ class PresupuestoFlowTests extends IntegrationTestBase {
                 .andExpect(status().isNotFound()));
         JsonNode rejectedRead = node(mvc.perform(get("/api/seguimiento/" + inactive.code()))
                 .andExpect(status().isNotFound()));
-        JsonNode rejectedWrite = node(mvc.perform(post("/api/seguimiento/" + inactive.code() + "/presupuesto/" + action))
+        JsonNode rejectedWrite = node(mvc.perform(post("/api/seguimiento/" + inactive.code() + "/presupuesto/" + action)
+                        .contentType(APPLICATION_JSON).content(json(Map.of("presupuestoId", inactive.budgetId()))))
                 .andExpect(status().isNotFound()));
         for (JsonNode error : List.of(rejectedRead, rejectedWrite)) {
             assertThat(error.get("message")).isEqualTo(missing.get("message"));
@@ -100,10 +103,64 @@ class PresupuestoFlowTests extends IntegrationTestBase {
 
         // Another active workshop keeps the same public contract for either answer.
         mvc.perform(get("/api/seguimiento/" + active.code())).andExpect(status().isOk());
-        JsonNode answer = node(mvc.perform(post("/api/seguimiento/" + active.code() + "/presupuesto/" + action))
+        JsonNode answer = node(mvc.perform(post("/api/seguimiento/" + active.code() + "/presupuesto/" + action)
+                        .contentType(APPLICATION_JSON).content(json(Map.of("presupuestoId", active.budgetId()))))
                 .andExpect(status().isOk()));
         assertThat(answer.get("estado").asText()).isEqualTo(action.equals("aprobar") ? "APROBADO" : "RECHAZADO");
         mvc.perform(get("/api/seguimiento/" + active.code())).andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"aprobar", "rechazar"})
+    void staleOrForeignIdentityNeverAnswersAnotherBudget(String action) throws Exception {
+        TrackingFixture viewed = trackingFixture();
+        TrackingFixture foreign = trackingFixture();
+        String token = viewed.token();
+        String root = "/api/reparaciones/" + viewed.repairId() + "/presupuestos";
+        long replacement = idOf(authPost(root + "/" + viewed.budgetId() + "/represupuestar", token)
+                .andExpect(status().isCreated()));
+        // Equal creation timestamps must still select the newer identity deterministically.
+        jdbc.update("UPDATE presupuestos SET created_at = (SELECT created_at FROM presupuestos WHERE id = ?) WHERE id = ?",
+                viewed.budgetId(), replacement);
+        assertThat(node(mvc.perform(get("/api/seguimiento/" + viewed.code())).andExpect(status().isOk()))
+                .path("presupuesto").path("id").asLong()).isEqualTo(replacement);
+        var before = jdbc.queryForList("SELECT id, estado, fecha_respuesta FROM presupuestos WHERE reparacion_id = ? ORDER BY id", viewed.repairId());
+        for (long wrongId : List.of(viewed.budgetId(), foreign.budgetId(), Long.MAX_VALUE)) {
+            JsonNode error = node(answer(viewed, action, wrongId).andExpect(status().isConflict()));
+            assertThat(error.path("code").asText()).isEqualTo("PRESUPUESTO_DESACTUALIZADO");
+            assertThat(jdbc.queryForList("SELECT id, estado, fecha_respuesta FROM presupuestos WHERE reparacion_id = ? ORDER BY id", viewed.repairId())).isEqualTo(before);
+        }
+        answer(viewed, action, replacement).andExpect(status().isOk());
+        answer(viewed, action, replacement).andExpect(status().isBadRequest());
+        answer(viewed, action, viewed.budgetId()).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT estado FROM presupuestos WHERE id = ?", String.class, viewed.budgetId())).isEqualTo("PENDIENTE");
+        // The workshop may still answer an explicitly selected historical proposal.
+        authPost(root + "/" + viewed.budgetId() + "/" + action, token).andExpect(status().isOk());
+    }
+
+    @Test
+    void creatingAnotherBudgetInvalidatesThePreviouslyViewedIdentity() throws Exception {
+        TrackingFixture viewed = trackingFixture();
+        long replacement = idOf(authPost("/api/reparaciones/" + viewed.repairId() + "/presupuestos", viewed.token(),
+                json(Map.of("items", List.of(Map.of("descripcion", "Updated proposal", "cantidad", 1, "precioUnitario", 2000)))))
+                .andExpect(status().isCreated()));
+        answer(viewed, "aprobar", viewed.budgetId()).andExpect(status().isConflict());
+        assertThat(jdbc.queryForList("SELECT estado FROM presupuestos WHERE id IN (?, ?)", String.class,
+                viewed.budgetId(), replacement)).containsOnly("PENDIENTE");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{}", "{\"presupuestoId\":null}", "{\"presupuestoId\":0}", "{\"presupuestoId\":-1}"})
+    void publicAnswerRequiresPositiveBudgetIdentity(String body) throws Exception {
+        TrackingFixture viewed = trackingFixture();
+        mvc.perform(post("/api/seguimiento/" + viewed.code() + "/presupuesto/aprobar")
+                .contentType(APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT estado FROM presupuestos WHERE id = ?", String.class, viewed.budgetId())).isEqualTo("PENDIENTE");
+    }
+
+    private org.springframework.test.web.servlet.ResultActions answer(TrackingFixture fixture, String action, long id) throws Exception {
+        return mvc.perform(post("/api/seguimiento/" + fixture.code() + "/presupuesto/" + action)
+                .contentType(APPLICATION_JSON).content(json(Map.of("presupuestoId", id))));
     }
 
     private TrackingFixture trackingFixture() throws Exception {
@@ -117,9 +174,9 @@ class PresupuestoFlowTests extends IntegrationTestBase {
         long budgetId = idOf(authPost("/api/reparaciones/" + repairId + "/presupuestos", token,
                 json(Map.of("items", List.of(Map.of("descripcion", "Reparación", "cantidad", 1, "precioUnitario", 1000)))))
                 .andExpect(status().isCreated()));
-        return new TrackingFixture(repairId, budgetId, repair.get("codigoSeguimiento").asText());
+        return new TrackingFixture(repairId, budgetId, repair.get("codigoSeguimiento").asText(), token);
     }
 
-    private record TrackingFixture(long repairId, long budgetId, String code) { }
+    private record TrackingFixture(long repairId, long budgetId, String code, String token) { }
 
 }

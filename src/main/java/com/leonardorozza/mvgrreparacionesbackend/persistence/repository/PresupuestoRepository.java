@@ -1,7 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.repository;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Presupuesto;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoPresupuesto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -15,10 +14,7 @@ public interface PresupuestoRepository extends JpaRepository<Presupuesto, Long> 
 
     Optional<Presupuesto> findByIdAndReparacionIdAndTallerId(Long id, Long reparacionId, Long tallerId);
 
-    Optional<Presupuesto> findFirstByReparacionIdOrderByCreatedAtDesc(Long reparacionId);
-
-    Optional<Presupuesto> findFirstByReparacionIdAndEstadoOrderByCreatedAtDesc(
-            Long reparacionId, EstadoPresupuesto estado);
+    Optional<Presupuesto> findFirstByReparacionIdOrderByCreatedAtDescIdDesc(Long reparacionId);
 
     List<Presupuesto> findAllByTallerIdOrderByIdAsc(Long tallerId);
 }

@@ -25,7 +25,7 @@ class PublicWorkshopClosureTests {
     private final PresupuestoRepository budgets = mock(PresupuestoRepository.class);
     private final TenantService tenant = mock(TenantService.class);
     private final WorkshopClosureGate closure = mock(WorkshopClosureGate.class);
-    private final PresupuestoService service = new PresupuestoService(budgets, repairs, tenant, closure);
+    private final PresupuestoService service = new PresupuestoService(budgets, repairs, tenant, closure, mock(jakarta.persistence.EntityManager.class));
     private final PresupuestoService publicBudgets = mock(PresupuestoService.class);
     private final SeguimientoService tracking = new SeguimientoService(repairs, publicBudgets, closure);
 
@@ -56,7 +56,7 @@ class PublicWorkshopClosureTests {
         when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("synthetic-code"))
                 .thenReturn(Optional.of(repair()));
         doThrow(new WorkshopClosureBlockedException()).when(closure).requireOperational(7L);
-        assertThatThrownBy(() -> service.responderPorCodigo("synthetic-code", approve))
+        assertThatThrownBy(() -> service.responderPorCodigo("synthetic-code", 31L, approve))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("No encontramos una reparación con ese código.");
         verifyNoInteractions(budgets, tenant);
@@ -74,11 +74,11 @@ class PublicWorkshopClosureTests {
     @Test
     void openWorkshopWithoutBudgetPreservesTheEmptyPublicResult() {
         when(repairs.findById(21L)).thenReturn(Optional.of(repair()));
-        when(budgets.findFirstByReparacionIdOrderByCreatedAtDesc(21L)).thenReturn(Optional.empty());
+        when(budgets.findFirstByReparacionIdOrderByCreatedAtDescIdDesc(21L)).thenReturn(Optional.empty());
         assertThat(service.ultimoDeReparacion(21L)).isNull();
         var order = inOrder(closure, budgets);
         order.verify(closure).requireOperational(7L);
-        order.verify(budgets).findFirstByReparacionIdOrderByCreatedAtDesc(21L);
+        order.verify(budgets).findFirstByReparacionIdOrderByCreatedAtDescIdDesc(21L);
     }
 
     @Test
@@ -95,7 +95,7 @@ class PublicWorkshopClosureTests {
         when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("synthetic-code"))
                 .thenReturn(Optional.of(repair()));
         doThrow(new WorkshopClosureBusyException()).when(closure).requireOperational(7L);
-        assertThatThrownBy(() -> service.responderPorCodigo("synthetic-code", true))
+        assertThatThrownBy(() -> service.responderPorCodigo("synthetic-code", 31L, true))
                 .isInstanceOf(WorkshopClosureBusyException.class);
         verifyNoInteractions(budgets, tenant);
         verify(repairs, never()).save(any());
