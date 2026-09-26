@@ -18,11 +18,18 @@ COPY src ./src
 RUN mvn -q -DskipTests -Dmaven.test.skip=true package
 
 # El Dockerfile genera su propio JAR: verificar ese artefacto, además del gate Maven de CI.
-RUN if jar tf target/*.jar \
-      | grep -Eq '(^|/)(application-secret\.properties|application-(local|dev|prod)\.(properties|ya?ml))$'; then \
-      echo "El artefacto contiene configuracion local o secretos; se cancela el build." >&2; \
-      exit 1; \
-    fi
+RUN set -eu; \
+    entries="$(mktemp)"; \
+    trap 'rm -f "$entries"' EXIT; \
+    for artifact in target/*.jar; do \
+      jar tf "$artifact" > "$entries"; \
+      if grep -Eq '(^|/)(application-secret\.properties|application-(local|dev|prod)\.(properties|ya?ml))$' "$entries"; then \
+        echo "El artefacto contiene configuracion local o secretos; se cancela el build." >&2; \
+        exit 1; \
+      fi; \
+    done; \
+    jar tf target/mvgr-reparaciones-backend-0.0.1-SNAPSHOT.jar > "$entries"; \
+    grep -Fxq 'BOOT-INF/classes/db/migration/V38__supresion_perfil_cuenta.sql' "$entries"
 
 # ============================
 #        RUN STAGE
@@ -31,7 +38,7 @@ FROM eclipse-temurin:21-jre
 
 WORKDIR /app
 
-COPY --from=build /app/target/*.jar app.jar
+COPY --from=build /app/target/mvgr-reparaciones-backend-0.0.1-SNAPSHOT.jar app.jar
 
 # Correr sin privilegios
 RUN useradd --system --no-create-home appuser

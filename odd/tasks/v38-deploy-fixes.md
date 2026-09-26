@@ -30,7 +30,7 @@ No Flyway repair, schema-history edits or production operations.
   - Acceptance: original migration failure observed; corrected clean migration and V37 upgrade work; real checksum and migrated/restored fingerprints match; focused profile deletion/recovery tests pass.
   - Checks: RED/GREEN regression, schema snapshot, focused Maven tests, restore checks. Record any unavailable checks.
   - Rollback boundary: SQL V38, V38 schema/recovery constants and associated tests; do not alter historical schema profiles.
-  - Commit: pending. RDD: pending.
+  - Commit: 97c4bc97ac1d34cfeb2d5d687145d91899b5c961. RDD: medium / under_budget; native assessment observed, no review due yet.
 - [ ] T2 — Fix and validate deploy packaging.
   - Route: delegated; Dockerfile plus behavioral packaging regression tests.
   - Acceptance: deploy artifact is main JAR containing V38; each generated JAR is individually inspected; forbidden configuration or inspection failure aborts packaging.
@@ -41,10 +41,10 @@ No Flyway repair, schema-history edits or production operations.
 ## Progress and evidence
 - Baseline: main at 42ffe987; only pre-existing untracked .atl/.
 - Railway log: Flyway finds V38, fails SQLSTATE 42601 at statement starting line 147, position 5726.
-- Minimal PostgreSQL 16.15 isolated reproduction: original line 228 fails; parenthesized CASE succeeds. Full migration still pending.
-- T1 implementation completed locally; verification is partial and commit remains pending.
-- Mirror: parent must resynchronize this updated evidence.
-- Running authored commit delta: 0.
+- Minimal PostgreSQL 16.15 isolated reproduction: original line 228 fails; parenthesized CASE succeeds. Full migration subsequently passed; see T1 evidence.
+- T1 implementation committed locally; verification remains partial.
+- Mirror: synchronized by parent after evidence updates.
+- Running authored commit delta: 172 (T1 including tracking document).
 - Next step: parent checkpoint/review; T2 packaging; complete pending integration checks before production readiness.
 
 ### T1 evidence — 2026-09-26
@@ -59,4 +59,13 @@ No Flyway repair, schema-history edits or production operations.
 - Added ProfileErasureMigrationIT regression covering V37 upgrade, re-run with zero pending migrations, and independently allocated clean database accreditation; updated PostgresMigrationIT latest expectation to V38. Both compile, but their Testcontainers runner remains pending because Docker is unavailable.
 - Historical check: V37 migration/validation and legal verifier passed. RecoveryReadSchemaPreflight rejected the synthetic V37 schema; cause not attributed (no baseline execution comparison), historical constants were not changed. Log: `/private/tmp/v38-proof/legacy-verify.log`. Do not claim historical recovery is green.
 - Full Maven verify/Testcontainers and Docker build remain pending. No production or remote access, migration repair, or history rewrites. Temporary PostgreSQL server stopped after checks; artifacts retained under `/private/tmp/v38-proof/`.
-- `git diff --check` passed. T1 remains unchecked because acceptance includes pending/failing checks. No commit created by writer.
+- `git diff --check` passed. T1 remains unchecked because acceptance includes pending/failing checks. Parent committed work unit 97c4bc9; baseline review boundary remains 42ffe987 because assessment is under budget.
+
+### T2 evidence — 2026-09-26
+- RED: DeploymentPackagingTest against original Dockerfile ran 12 tests, 11 failures, no errors/skips. Log: `/private/tmp/v38-proof/packaging-red.log`.
+- GREEN: Dockerfile now copies the explicitly named main JAR, inspects each archive independently with fail-closed exit handling, and requires V38 inside the main executable artifact. The same 12 tests pass; fixtures cover forbidden config in each artifact, corrupt archives, missing artifacts/main, missing main V38, and filenames with spaces. Log: `/private/tmp/v38-proof/packaging-green.log`.
+- Offline `./mvnw -o -B -DskipTests package` succeeded and generated all three JARs. Executing the actual Dockerfile guard against them returned 0; the main JAR includes V38. Log: `/private/tmp/v38-proof/package.log`.
+- Full `clean verify` started with JAVA_HOME Corretto 21 and DOCKER_HOST plus docker.host pinned to the known local Unix socket. The local Docker socket became available during execution; Testcontainers confirmed localhost/Docker Desktop. Surefire completed 8,159 tests with zero failures/errors/skips; Failsafe was intentionally interrupted after exposing recovery fingerprint failures (Maven exit 143): partial count 544 tests, 1 failure, 10 errors, no skips; this is not a completed full suite. PostgresMigrationIT (8 tests), ProfileErasureMigrationIT (1 test), and WorkshopProfileErasureIT (17 tests) passed. Log: `/private/tmp/v38-proof/full-verify.log`.
+- Local Docker build attempted with cached base images, `DOCKER_BUILDKIT=0`, `--network=none`, and `--pull=false`. It failed before packaging because the parent POM spring-boot-starter-parent:4.0.6 was absent from the builder cache and Maven could not resolve it without network. No download/push or remote deployment. Log: `/private/tmp/v38-proof/docker-build.log`.
+- Refactor review: guard regression executes the real Dockerfile RUN block rather than a duplicate implementation; no additional framework or production script required. `git diff --check` passed.
+- T2 remains unchecked until full gate/build results are resolved. No T2 commit by writer; parent must mirror these observations. T1 recovery accreditation reopened: Docker locale fingerprints differ from the native PostgreSQL measurements; investigate without relaxing the gate. Failed legacy build container 774f6e75356d removed; test process stop requested after the known failure.
