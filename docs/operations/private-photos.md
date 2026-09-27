@@ -1,13 +1,19 @@
 # Operación de fotos privadas
 
-Describe la implementación del corte del 9 de septiembre de 2026; el gate y la configuración de staging se registran por separado en el plan de fotos privadas.
+Conserva las actas de verificación de septiembre de 2026 y las instrucciones de operación vigentes. La compatibilidad actual se actualiza a V40; las pruebas históricas no acreditan por sí solas el despliegue actual.
 
 ## Compatibilidad actual
 
 V35 incorpora constancias durables de eliminación. V36 agrega categorías de equipos
 sin modificar los catálogos ni permisos de fotos; el preflight admite ambas versiones
 explícitas y sus checksums. V37 agrega el borrado operativo y su desvinculación acotada de fotos ya eliminadas.
-El backend completo actual se migra hasta V37. V27–V36 se conservan congeladas.
+V38 incorpora la supresión de perfil, V39 amplía el catálogo de equipos y V40 agrega la identidad de operación de los cobros.
+El backend completo actual se migra hasta V40; no se reescriben las migraciones anteriores.
+El consumidor de fotos requiere como mínimo V35 y contempla los perfiles acreditados de V35–V40, con sus verificaciones exactas de esquema e historial.
+
+## Estado de validación
+
+La compatibilidad local V40 y sus límites de verificación se registran en el [cierre de reintentos de cobros](../../odd/tasks/charge-retry-recovery.md). Esto no demuestra que Railway ejecute ese artefacto ni que el rol y la configuración del entorno desplegado estén acreditados. Continúan pendientes las comprobaciones del despliegue, el recorrido integrado actual y las decisiones operativas de retención/backups/CDN descritas abajo.
 
 ## Activación y configuración
 
@@ -118,7 +124,7 @@ El pool privado tiene como máximo dos conexiones y no es el DataSource de JPA. 
 
 ## Esquema, publicación y rol
 
-El consumidor de fotos admite únicamente el esquema `public`; su configuración no admite `currentSchema`. La acreditación histórica de V29 en otros esquemas se conserva por separado y no acredita fotos V30 allí. Para el backend completo actual, aplicar las migraciones hasta V37 con la identidad de migraciones; no editar V27–V36. V33 coordina las operaciones con el estado de cierre del taller, V34 agrega confirmaciones y efectos internos y V35 conserva objetivos y resultados de eliminación de fotos. El servicio de fotos exige la capacidad de constancias introducida por V35, acreditada sobre V35, V36 o V37; los demás consumidores mantienen los contratos históricos que les corresponden. Debe existir una publicación legal vigente y coherente para `USO_CONTINUADO` y `ATESTACION_FOTOS`, con las audiencias de ADMIN y USER. La declaración FOTOS requerida se vuelve a confirmar por cada intención, sin duplicar los actos legales; cada nueva operación conserva su propio resultado idempotente y vínculo contextual sobre la persistencia legal existente.
+El consumidor de fotos admite únicamente el esquema `public`; su configuración no admite `currentSchema`. La acreditación histórica de V29 en otros esquemas se conserva por separado y no acredita fotos V30 allí. Para el backend completo actual, aplicar las migraciones hasta V40 con la identidad de migraciones; no editar las migraciones históricas. V33 coordina las operaciones con el estado de cierre del taller, V34 agrega confirmaciones y efectos internos y V35 conserva objetivos y resultados de eliminación de fotos. El servicio de fotos exige la capacidad de constancias introducida por V35, acreditada sobre los perfiles compatibles V35–V40; los demás consumidores mantienen los contratos históricos que les corresponden. Debe existir una publicación legal vigente y coherente para `USO_CONTINUADO` y `ATESTACION_FOTOS`, con las audiencias de ADMIN y USER. La declaración FOTOS requerida se vuelve a confirmar por cada intención, sin duplicar los actos legales; cada nueva operación conserva su propio resultado idempotente y vínculo contextual sobre la persistencia legal existente.
 
 El consumidor usa el inventario de `LegalAcceptancePrivilegeVerifier` más su extensión de fotos. Es un rol dedicado `LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`, sin pertenencias ni propiedad de base/esquema/objetos. Necesita el inventario nominal legal previo y, adicionalmente:
 
