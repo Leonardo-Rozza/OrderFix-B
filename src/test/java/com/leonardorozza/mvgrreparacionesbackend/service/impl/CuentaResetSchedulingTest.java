@@ -99,9 +99,9 @@ class CuentaResetSchedulingTest {
         verifyNoInteractions(notifier);
     }
 
-    @Test void escapesTheDisplayNameAndEntireResetLinkInBothHtmlPositions() {
+    @Test void escapesTheDisplayNameAndKeepsTheCanonicalResetLinkInBothHtmlPositions() {
         String name = "<img src=x> & \"Nombre\"";
-        String base = "https://synthetic.invalid/\"quoted\"&value";
+        String base = URL;
         when(users.findByEmail(RECIPIENT)).thenReturn(Optional.of(account(name)));
         ReflectionTestUtils.setField(cuenta, "publicUrl", base);
 
@@ -113,7 +113,7 @@ class CuentaResetSchedulingTest {
         String link = HtmlUtils.htmlEscape(base + "/reset-password?token=" + token.group(1));
         assertThat(html).contains("Hola " + HtmlUtils.htmlEscape(name) + ",</p>",
                 "href=\"" + link + "\"", ">" + link + "</a>")
-                .doesNotContain(name, base + "/reset-password?token=");
+                .doesNotContain(name);
     }
 
     @Test void rollbackNeverSendsTheUncommittedResetLink() {
@@ -192,6 +192,38 @@ class CuentaResetSchedulingTest {
 
         verifyNoInteractions(tokens, sender, notifier);
         assertThat(manager.commits).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://synthetic.invalid/", "http://localhost:5173/", "http://127.0.0.1:5173/", "http://[::1]:5173/"})
+    void finalOriginSlashProducesTheExistingCanonicalResetRouteAfterCommit(String origin) {
+        when(users.findByEmail(RECIPIENT)).thenReturn(Optional.of(account(NAME)));
+        ReflectionTestUtils.setField(cuenta, "publicUrl", origin);
+        transaction.executeWithoutResult(status -> cuenta.olvidePassword(RECIPIENT));
+        String html = capturedHtml();
+        String route = origin.substring(0, origin.length() - 1) + "/reset-password?token=";
+        assertThat(html).contains(route).doesNotContain("//reset-password");
+        assertThat(manager.commits).isEqualTo(1);
+        assertThat(manager.rollbacks).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "http://private-origin.invalid", "//private-origin.invalid", "https://private-origin.invalid/path",
+            "https://private-origin.invalid?private=value", "https://private-origin.invalid#private", "https://private:credential@synthetic.invalid",
+            "https://private-origin.invalid:0", "https://private-origin.invalid:65536", "https://private-origin.invalid:-1",
+            "https://private-origin.invalid/\r\nprivate", "https://", "https:private-origin.invalid"})
+    void invalidOriginPreservesTheGenericResultAndTokenCommitWithoutDelivery(String origin) {
+        when(users.findByEmail(RECIPIENT)).thenReturn(Optional.of(account(NAME)));
+        ReflectionTestUtils.setField(cuenta, "publicUrl", origin);
+        assertThatCode(() -> transaction.executeWithoutResult(status -> {
+            cuenta.olvidePassword(RECIPIENT);
+            assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
+        })).doesNotThrowAnyException();
+        verify(tokens, times(1)).save(any(AuthToken.class));
+        verifyNoInteractions(sender, notifier);
+        assertThat(manager.commits).isEqualTo(1);
+        assertThat(manager.rollbacks).isZero();
+        assertFixedWarning("INVALID_ACCOUNT_LINK");
     }
 
     private String capturedHtml() {

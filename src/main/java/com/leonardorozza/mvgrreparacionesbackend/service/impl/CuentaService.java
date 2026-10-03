@@ -8,6 +8,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.AuthToke
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailTemplate;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailLinks;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -74,7 +75,14 @@ public class CuentaService {
             log.warn("Recuperación de contraseña omitida: COMMIT_CALLBACK_UNAVAILABLE.");
             return;
         }
-        String link = publicUrl + "/reset-password?token=" + token;
+        final String link;
+        try {
+            link = AccountEmailLinks.passwordReset(publicUrl, token);
+        } catch (IllegalArgumentException invalidLink) {
+            // Keep the generic account result and the caller's token transaction intact.
+            log.warn("Recuperación de contraseña omitida: INVALID_ACCOUNT_LINK.");
+            return;
+        }
         var content = AccountEmailTemplate.passwordReset(displayName, link, resetHoras);
         // Capture immutable presentation strings, never a managed User or AuthToken.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

@@ -79,6 +79,25 @@ commit; si hay rollback no se envía. Una falla de correo conserva la respuesta 
 para evitar revelar si existe la cuenta. No hay reintento durable ni garantía de entrega;
 el usuario puede volver a solicitar un enlace dentro de los límites existentes.
 
+## Enlaces de cuenta — validación local 2026-10-03
+
+La verificación y recuperación usan el mismo constructor puro. `APP_PUBLIC_URL`
+requiere un origen HTTPS sin credenciales, ruta, query ni fragmento; admite una
+`/` final y la normaliza antes de agregar `/verificar-email` o `/reset-password`.
+HTTP sólo admite localhost, 127.0.0.1 y [::1] para laboratorio. Los tokens deben
+ser no vacíos y usar exclusivamente el alfabeto URL-safe existente.
+
+Un origen o token inválido no envía el enlace ni registra sus valores. La
+verificación conserva `DELIVERY_FAILED`; recuperación registra solamente
+`INVALID_ACCOUNT_LINK`, mantiene la respuesta genérica y el commit del token,
+y no agenda el envío. No cambia emisión, reemplazo, vigencia, uso único,
+anti-enumeración ni callbacks poscommit. El escape HTML sigue en la plantilla.
+
+`MAIL_ENABLED=false` conserva el bloqueo de SMTP y la cuarentena conserva su
+barrera de arranque; esta unidad no agrega revocación dinámica de una instancia
+ya iniciada. Las pruebas usan repositorios, transacciones y correo sintéticos:
+no acreditan entrega real, configuración Railway/Vercel ni Email C desplegado.
+
 ## Presentación de los correos — 2026-09-19
 
 `AccountEmailTemplate` comparte el formato de verificación/alta y recuperación:

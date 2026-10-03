@@ -1,6 +1,9 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.SmtpEmailSender;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
@@ -69,10 +72,10 @@ class AccountVerificationNotifierTest {
         order.verifyNoMoreInteractions();
     }
 
-    @Test void escapesTheCurrentNameAndCompleteLinkWithoutChangingTheRecipientOrConfiguredHours() {
+    @Test void escapesTheCurrentNameWithoutChangingTheRecipientOrConfiguredHours() {
         var issuer = mock(AccountVerificationTokenIssuer.class); var sender = mock(EmailSender.class);
         String name = "<img src=x> & \"Nombre\"";
-        String base = "https://synthetic.invalid/\"quoted\"&value";
+        String base = URL;
         var value = new AccountVerificationTokenIssuer.Delivery(RECIPIENT, name, TOKEN, 3);
         when(issuer.issue(7L, 19L)).thenReturn(Optional.of(value));
         new AccountVerificationNotifier(issuer, sender, base).notifyVerification(7L, 19L);
@@ -80,7 +83,7 @@ class AccountVerificationNotifierTest {
         verify(sender).enviar(eq(RECIPIENT), eq("Confirmá tu email de OrdenFix"), anyString(), html.capture());
         assertThat(html.getValue()).contains(HtmlUtils.htmlEscape(name),
                 HtmlUtils.htmlEscape(base + "/verificar-email?token=" + TOKEN), "vence en 3 horas");
-        assertThat(html.getValue()).doesNotContain(name, base + "/verificar-email?token=" + TOKEN);
+        assertThat(html.getValue()).doesNotContain(name);
     }
 
     @Test void skippedAccountDoesNotSendOrReissueAnything() {
@@ -113,6 +116,55 @@ class AccountVerificationNotifierTest {
         verify(issuer, times(1)).issue(7L, 19L); verify(sender, times(1)).enviar(anyString(), anyString(), anyString(), anyString());
         verifyNoMoreInteractions(issuer, sender);
         assertFixedWarning("DELIVERY_FAILED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://synthetic.invalid/", "http://localhost:5173/", "http://127.0.0.1:5173/", "http://[::1]:5173/"})
+    void finalOriginSlashProducesTheExistingCanonicalVerificationRoute(String origin) {
+        var issuer = mock(AccountVerificationTokenIssuer.class); var sender = mock(EmailSender.class);
+        when(issuer.issue(7L, 19L)).thenReturn(Optional.of(delivery()));
+        new AccountVerificationNotifier(issuer, sender, origin).notifyVerification(7L, 19L);
+        var text = ArgumentCaptor.forClass(String.class); var html = ArgumentCaptor.forClass(String.class);
+        verify(sender).enviar(eq(RECIPIENT), anyString(), text.capture(), html.capture());
+        String link = origin.substring(0, origin.length() - 1) + "/verificar-email?token=" + TOKEN;
+        assertThat(text.getValue()).contains(link).doesNotContain("//verificar-email");
+        assertThat(html.getValue()).contains("href=\"" + link + "\"").doesNotContain("//verificar-email");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "http://private-origin.invalid", "//private-origin.invalid", "https://private-origin.invalid/path",
+            "https://private-origin.invalid?private=value", "https://private-origin.invalid#private", "https://private:credential@synthetic.invalid",
+            "https://private-origin.invalid:0", "https://private-origin.invalid:65536", "https://private-origin.invalid:-1",
+            "https://private-origin.invalid/\r\nprivate", "https://", "https:private-origin.invalid"})
+    void invalidOriginDoesNotSendOrReissueAndKeepsTheDiagnosticSecretFree(String origin) {
+        var issuer = mock(AccountVerificationTokenIssuer.class); var sender = mock(EmailSender.class);
+        when(issuer.issue(7L, 19L)).thenReturn(Optional.of(delivery()));
+        assertThatCode(() -> new AccountVerificationNotifier(issuer, sender, origin).notifyVerification(7L, 19L))
+                .doesNotThrowAnyException();
+        verify(issuer, times(1)).issue(7L, 19L); verifyNoMoreInteractions(issuer); verifyNoInteractions(sender);
+        assertFixedWarning("DELIVERY_FAILED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "private token", "private/token", "private?token", "private#token", "private&token", "private\r\ntoken"})
+    void invalidTokenNeverReachesDeliveryOrLogs(String token) {
+        var issuer = mock(AccountVerificationTokenIssuer.class); var sender = mock(EmailSender.class);
+        when(issuer.issue(7L, 19L)).thenReturn(Optional.of(new AccountVerificationTokenIssuer.Delivery(RECIPIENT, NAME, token, 48)));
+        assertThatCode(() -> new AccountVerificationNotifier(issuer, sender, URL).notifyVerification(7L, 19L))
+                .doesNotThrowAnyException();
+        verify(issuer, times(1)).issue(7L, 19L); verifyNoMoreInteractions(issuer); verifyNoInteractions(sender);
+        assertFixedWarning("DELIVERY_FAILED");
+    }
+
+    @Test void disabledAccountMailNeverResolvesSmtpForTheCanonicalVerificationLink() {
+        var issuer = mock(AccountVerificationTokenIssuer.class);
+        @SuppressWarnings("unchecked") ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        var sender = new SmtpEmailSender(provider, false, "OrdenFix <sender@synthetic.invalid>");
+        when(issuer.issue(7L, 19L)).thenReturn(Optional.of(delivery()));
+        new AccountVerificationNotifier(issuer, sender, URL + "/").notifyVerification(7L, 19L);
+        verify(issuer, times(1)).issue(7L, 19L);
+        verifyNoMoreInteractions(issuer); verifyNoInteractions(provider);
+        assertThat(events.list).isEmpty();
     }
 
     private void assertFixedWarning(String category) {

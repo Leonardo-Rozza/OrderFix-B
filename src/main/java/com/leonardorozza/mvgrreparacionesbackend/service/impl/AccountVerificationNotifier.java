@@ -2,6 +2,7 @@ package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailTemplate;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailLinks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,7 +38,7 @@ public class AccountVerificationNotifier {
         if (delivery.isEmpty()) return;
         try {
             var value = delivery.get();
-            String link = publicUrl + "/verificar-email?token=" + value.rawToken();
+            String link = AccountEmailLinks.verification(publicUrl, value.rawToken());
             var content = AccountEmailTemplate.verification(value.displayName(), link, value.validityHours());
             emailSender.enviar(value.recipient(), content.subject(), content.plainText(), content.html());
         } catch (RuntimeException deliveryFailure) {
