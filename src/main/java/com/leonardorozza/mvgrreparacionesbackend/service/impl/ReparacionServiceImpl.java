@@ -50,6 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.time.LocalDate;
+import com.leonardorozza.mvgrreparacionesbackend.service.notification.RepairReadyEmailEnqueuer;
 import java.time.LocalDateTime;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -79,6 +80,7 @@ public class ReparacionServiceImpl implements ReparacionService {
     private final PlanLimitService planLimitService;
     private final DeviceCredentialCipher deviceCredentialCipher;
     private final CobroInvariantPolicy cobroInvariantPolicy;
+    private final RepairReadyEmailEnqueuer readyEmailEnqueuer;
 
     @Value("${app.public-url:http://localhost:5173}")
     private String publicUrl;
@@ -213,6 +215,7 @@ public class ReparacionServiceImpl implements ReparacionService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Reparación no encontrada con ID: " + id));
 
+        EstadoReparacion previousState = reparacion.getEstado();
         requireNoNewLegacyPhotos(request.getFotos(), reparacion.getFotos());
 
         Equipo equipo = equipoRepository.findByIdAndTallerId(request.getEquipoId(), tallerId)
@@ -280,20 +283,25 @@ public class ReparacionServiceImpl implements ReparacionService {
         }
         procesarEntrega(reparacion);
 
-        return toDtoConPago(reparacionRepository.save(reparacion));
+        Reparacion saved = reparacionRepository.save(reparacion);
+        readyEmailEnqueuer.capture(saved, previousState);
+        return toDtoConPago(saved);
     }
 
     @Override
     public ReparacionResponseDTO cambiarEstado(Long id, EstadoReparacion nuevoEstado) {
-        Reparacion reparacion = reparacionRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
+        Reparacion reparacion = reparacionRepository.findByIdAndTallerIdForUpdate(id, tenantService.currentTallerId())
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Reparación no encontrada con ID: " + id));
 
+        EstadoReparacion previousState = reparacion.getEstado();
         TransicionesEstado.validar(reparacion.getEstado(), nuevoEstado);
         reparacion.setEstado(nuevoEstado);
         procesarEntrega(reparacion);
 
-        return toDtoConPago(reparacionRepository.save(reparacion));
+        Reparacion saved = reparacionRepository.save(reparacion);
+        readyEmailEnqueuer.capture(saved, previousState);
+        return toDtoConPago(saved);
     }
 
     @Override

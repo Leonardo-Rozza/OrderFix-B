@@ -2,7 +2,8 @@
 
 Fecha: 2026-09-12. Proveedor existente: Resend por SMTP, desde el backend Java.
 Alcance: verificación de cuenta, recuperación de contraseña y avisos opt-in de cierre/restauración. No agrega marketing,
-notificaciones de reparaciones, cobros, endpoints de prueba ni infraestructura de colas.
+envíos de reparaciones o cobros, endpoints de prueba ni un transporte nuevo.
+La captura local de eventos de reparación se describe al final; todavía no envía correos.
 
 ## Estado comprobado
 
@@ -224,3 +225,19 @@ No hay logs con correo, cuerpo, SQL, token o causa del proveedor.
 Esta implementación sigue desactivada. La aceptación SMTP local sintética no prueba
 entrega de estas plantillas en un buzón real; esa comprobación se reserva para la
 activación autorizada y el recorrido desplegado de Email C.
+
+## Captura de reparación completada (E1)
+
+`ordenfix.reparaciones.email.enabled=false` por defecto. Con una configuración sintética
+explícita, PUT y PATCH capturan una fila de `reparacion_email_eventos` sólo cuando una
+reparación existente cambia a `COMPLETADO`. El bloqueo de reparación y la restricción
+única impiden duplicar el evento; una repetición del mismo estado no agrega trabajo.
+No se capturan altas ya completadas, datos históricos, presupuestos ni devoluciones
+sin reparación. Sin email del cliente queda `SIN_EMAIL`; con email queda `PENDIENTE`.
+
+La fila contiene referencias y metadata, no destinatario, mensaje ni código público.
+Evento y reparación usan la misma transacción: un rollback o fallo de persistencia
+no deja una captura parcial. El borrado de la reparación elimina su metadata por FK.
+No hay dispatcher, reintento, endpoint de estado ni envío SMTP en esta unidad.
+La bandera no autoriza activar `MAIL_ENABLED`, cambiar proveedores o enviar correos.
+Los permisos y las pruebas locales no acreditan entrega ni despliegue.
