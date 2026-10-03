@@ -241,3 +241,36 @@ no deja una captura parcial. El borrado de la reparación elimina su metadata po
 No hay dispatcher, reintento, endpoint de estado ni envío SMTP en esta unidad.
 La bandera no autoriza activar `MAIL_ENABLED`, cambiar proveedores o enviar correos.
 Los permisos y las pruebas locales no acreditan entrega ni despliegue.
+
+## Plantilla y transporte de reparación completada (E2-S)
+
+La plantilla HTML/texto enlaza al seguimiento público existente, donde se consulta
+el estado actual y el presupuesto. No incluye importes, datos del cliente, imágenes
+externas ni nuevos tokens. El enlace es un secreto de acceso: no se debe compartir,
+registrar ni persistir en metadata de envío. Las representaciones del contenido y
+del payload transitorio están redactadas.
+
+`ordenfix.reparaciones.email.delivery-enabled=false` por defecto. El adaptador sólo
+se registra con este flag, `ordenfix.reparaciones.email.enabled` y `mail.enabled`
+explícitamente activos. Además comprueba los tres flags, cuarentena (sólo el valor
+exacto `false` permite transporte) y ausencia de transacción antes de resolver SMTP;
+repite la comprobación antes de enviar. La barrera de inicio por recuperación no
+cambia. El origen público debe ser HTTPS sin credenciales, ruta, query ni fragmento;
+HTTP sólo admite localhost/127.0.0.1/[::1] para pruebas locales. El código ocupa un
+único segmento seguro del enlace existente, con longitud máxima de 20 caracteres.
+
+| Resultado interno | Interpretación |
+| --- | --- |
+| `DISABLED` | No se intentó enviar: flag, cuarentena o transacción bloquean el transporte. |
+| `PRE_SEND_FAILURE` | Fallo conocido antes de llamar a SMTP. No acredita envío ni autoriza reintento sin el worker durable. |
+| `ACCEPTED` | SMTP retornó normalmente; no acredita entrega al buzón ni ACK SQL. |
+| `UNCERTAIN` | La llamada de envío lanzó una excepción; puede haber sido aceptada y no debe reenviarse a ciegas. |
+
+Esta unidad no reclama eventos, resuelve clientes, agenda avisos, expone endpoints
+ni se invoca desde la reparación. El futuro worker durable debe validar taller,
+destinatario, estado y lease contra datos actuales antes de invocar el puerto;
+debe tratar la incertidumbre de envío/ACK sin reenvío automático. Habilitar flags
+no implementa ese worker ni autoriza correos reales. Los tests sólo observan MIME
+en memoria y `JavaMailSender` simulado, sin SMTP real, DB o arranque de aplicación.
+La compatibilidad V41, cola/recuperación, API/UI y validación de entrega/despliegue
+siguen pendientes. Esta unidad no acredita preparación para producción.
