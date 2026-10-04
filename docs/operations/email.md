@@ -366,6 +366,50 @@ confirmado o quedar en curso hasta su recuperación conservadora.
 
 Las pruebas de esta unidad usan PostgreSQL descartable, commits físicos con fallas
 inyectadas y transportes/MIME simulados. No arrancan el backend protegido ni usan
-SMTP real. Estado/reintento autorizado, scheduler opt-in, UI y la verificación
-coordinada del recorrido desplegado siguen pendientes; activar flags, proveedor
-o envíos reales requiere una autorización independiente.
+SMTP real. La API de estado y reintento se documenta en la sección siguiente;
+el scheduler opt-in, la UI y la verificación coordinada del recorrido desplegado
+siguen pendientes. Activar flags, proveedor o envíos reales requiere una
+autorización independiente.
+
+## Estado y reintento seguro de reparación — API local
+
+La superficie autenticada usa los permisos existentes del titular (`ADMIN`) y
+empleado (`USER`), la cuenta verificada y el taller operativo actual:
+
+- `GET /api/reparaciones/{id}/notificacion-email` consulta sin modificar eventos,
+  recuperar leases ni enviar correo.
+- `POST /api/reparaciones/{id}/notificacion-email/reintentos` exige un cuerpo de
+  **cero bytes** y ninguna query. No permite indicar destinatario, contenido ni
+  enlace; solo puede volver a dejar pendiente el evento existente.
+
+Ambas respuestas exitosas contienen únicamente `estado` y `reintentable`, con
+`Cache-Control: no-store, private`. Una reparación ausente o de otro taller devuelve
+el mismo error 404. La autorización del servidor es la única fuente para habilitar
+un reintento; consultar el estado nunca autoriza un envío por sí mismo.
+
+El estado persistido se conserva incluso con las barreras de envío deshabilitadas,
+con una reparación ya entregada o con relaciones actuales incoherentes. En esos
+casos `reintentable` es falso. Solo si no existe un evento se deriva
+`DESHABILITADO` cuando las barreras están deshabilitadas, o `NO_EVENTO` cuando están
+habilitadas. No se reconstruyen eventos históricos. `ACEPTADO` sigue significando
+aceptación SMTP, no recepción en la casilla del cliente.
+
+Se admite reencolar un `SIN_EMAIL` con email actual válido, o un `FALLO_PREVIO`
+vencido, siempre bajo el límite de diez intentos y con relaciones coherentes de
+reparación, equipo, cliente y taller. Se preservan contador y disponibilidad;
+no se acorta el backoff. Repetir la solicitud es un no-op seguro una vez pendiente.
+No se reencolan `EN_CURSO`, `ACEPTADO` ni `INCIERTO`, aun cuando un lease haya
+vencido. Un resultado ambiguo exige evaluación, no un reenvío automático.
+
+La transacción READ_COMMITTED comienza antes de la admisión del taller. El POST
+admite primero el taller, bloquea reparación y evento en ese orden, y vuelve a
+consultar estado, relaciones, email y reloj de PostgreSQL después de los bloqueos.
+Un rollback conserva el evento anterior. El endpoint no invoca al worker ni al
+transporte: la validación del email es local y los datos del cliente no forman
+parte de la respuesta, de los metadatos durables ni de los logs de esta unidad.
+
+La verificación local usa PostgreSQL/Flyway, JWT y filtros reales, con transporte
+mock y planificadores desactivados. No acredita SMTP real, entrega en casillas,
+Railway/Vercel ni el recorrido desplegado. Las opciones de envío conservan sus
+valores predeterminados deshabilitados; scheduler, interfaz y validación coordinada
+de publicación siguen siendo unidades separadas.
