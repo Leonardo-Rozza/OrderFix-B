@@ -24,11 +24,14 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.leonardorozza.mvgrreparacionesbackend.service.notification.RepairReadyEmailTransport.Result.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.*;
 
 /** Mocked send only: all MIME bytes stay in memory and never open a socket. */
@@ -48,20 +51,100 @@ class SmtpRepairReadyEmailTransportTest {
     @ParameterizedTest
     @CsvSource({"false,true,true", "true,false,true", "true,true,false", "false,false,false"})
     void eachDisabledFlagStopsBeforeProviderResolution(boolean capture, boolean enabled, boolean delivery) {
-        assertThat(sender(FROM, ORIGIN, capture, enabled, delivery, "false").send(request())).isEqualTo(DISABLED);
-        verifyNoInteractions(provider, mail);
+        var permit = mock(RepairReadyEmailTransport.Permit.class);
+        assertThat(sender(FROM, ORIGIN, capture, enabled, delivery, "false").send(request(), permit)).isEqualTo(DISABLED);
+        verifyNoInteractions(provider, mail, permit);
     }
 
     @ParameterizedTest @NullAndEmptySource @ValueSource(strings = {"true", "FALSE", "yes", "1", " false"})
     void quarantineValuesOtherThanExactFalseStopBeforeProviderResolution(String quarantine) {
-        assertThat(sender(FROM, ORIGIN, true, true, true, quarantine).send(request())).isEqualTo(DISABLED);
-        verifyNoInteractions(provider, mail);
+        var permit = mock(RepairReadyEmailTransport.Permit.class);
+        assertThat(sender(FROM, ORIGIN, true, true, true, quarantine).send(request(), permit)).isEqualTo(DISABLED);
+        verifyNoInteractions(provider, mail, permit);
     }
 
     @Test void anActiveCallerTransactionCannotResolveOrInvokeSmtp() {
         TransactionSynchronizationManager.setActualTransactionActive(true);
-        assertThat(sender().send(request())).isEqualTo(DISABLED);
+        var permit = mock(RepairReadyEmailTransport.Permit.class);
+        assertThat(sender().send(request(), permit)).isEqualTo(DISABLED);
+        verifyNoInteractions(provider, mail, permit);
+    }
+
+    @Test void aMissingPermitFailsBeforeProviderResolution() {
+        wire();
+        assertThat(sender().send(request(), null)).isEqualTo(PRE_SEND_FAILURE);
         verifyNoInteractions(provider, mail);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"FALSE", "THROWS"})
+    void rejectedInitialPermissionCannotResolveTheProvider(String outcome) {
+        wire();
+        AtomicInteger calls = new AtomicInteger();
+        RepairReadyEmailTransport.Permit permit = () -> {
+            calls.incrementAndGet();
+            if ("THROWS".equals(outcome)) throw new IllegalStateException("private authorization " + RECIPIENT + " " + CODE);
+            return false;
+        };
+        assertThat(sender().send(request(), permit)).isEqualTo(PRE_SEND_FAILURE);
+        assertThat(calls).hasValue(1);
+        verifyNoInteractions(provider, mail);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"FALSE", "THROWS"})
+    void rejectedPermissionAfterMimePreparationCannotReachSend(String outcome) {
+        MimeMessage message = wire();
+        AtomicInteger calls = new AtomicInteger();
+        RepairReadyEmailTransport.Permit permit = () -> {
+            if (calls.incrementAndGet() == 1) return true;
+            assertThatCode(() -> assertThat(message.getContent()).isInstanceOf(MimeMultipart.class))
+                    .doesNotThrowAnyException();
+            if ("THROWS".equals(outcome)) throw new IllegalStateException("private authorization " + RECIPIENT + " " + CODE);
+            return false;
+        };
+        assertThat(sender().send(request(), permit)).isEqualTo(PRE_SEND_FAILURE);
+        assertThat(calls).hasValue(2);
+        verify(mail).createMimeMessage();
+        verify(mail, never()).send(any(MimeMessage.class));
+    }
+
+    @Test void committedPermissionIsCheckedBeforeResolutionAndAfterMimeImmediatelyBeforeSend() {
+        var message = new MimeMessage(Session.getInstance(new Properties()));
+        List<String> sequence = new ArrayList<>();
+        AtomicInteger calls = new AtomicInteger();
+        when(provider.getIfAvailable()).thenAnswer(call -> { sequence.add("provider"); return mail; });
+        when(mail.createMimeMessage()).thenAnswer(call -> { sequence.add("mime"); return message; });
+        RepairReadyEmailTransport.Permit permit = () -> {
+            int checkpoint = calls.incrementAndGet();
+            sequence.add("permit" + checkpoint);
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            if (checkpoint == 2) {
+                assertThatCode(() -> assertThat(message.getContent()).isInstanceOf(MimeMultipart.class))
+                        .doesNotThrowAnyException();
+            }
+            return true;
+        };
+        doAnswer(call -> {
+            sequence.add("send");
+            assertThat(calls).hasValue(2);
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return null;
+        }).when(mail).send(message);
+        assertThat(sender().send(request(), permit)).isEqualTo(ACCEPTED);
+        assertThat(sequence).containsExactly("permit1", "provider", "mime", "permit2", "send");
+    }
+
+    @ParameterizedTest @ValueSource(ints = {1, 2})
+    void aTransactionIntroducedByEitherPermissionCheckCannotReachSend(int checkpoint) {
+        wire();
+        AtomicInteger calls = new AtomicInteger();
+        RepairReadyEmailTransport.Permit permit = () -> {
+            if (calls.incrementAndGet() == checkpoint) TransactionSynchronizationManager.setActualTransactionActive(true);
+            return true;
+        };
+        assertThat(sender().send(request(), permit)).isEqualTo(DISABLED);
+        assertThat(calls).hasValue(checkpoint);
+        verify(mail, never()).send(any(MimeMessage.class));
+        if (checkpoint == 1) verifyNoInteractions(provider, mail);
     }
 
     @Test void aTransactionAppearingDuringPreparationCannotReachSend() {
@@ -70,7 +153,7 @@ class SmtpRepairReadyEmailTransportTest {
             return mail;
         });
         when(mail.createMimeMessage()).thenReturn(new MimeMessage(Session.getInstance(new Properties())));
-        assertThat(sender().send(request())).isEqualTo(DISABLED);
+        assertThat(sender().send(request(), () -> true)).isEqualTo(DISABLED);
         verify(mail, never()).send(any(MimeMessage.class));
     }
 
@@ -78,7 +161,7 @@ class SmtpRepairReadyEmailTransportTest {
     @ValueSource(strings = {"one@synthetic.invalid,two@synthetic.invalid", "Group:one@synthetic.invalid;",
             "Person <one@synthetic.invalid>", "one@synthetic.invalid\r\nBcc:other@synthetic.invalid", "invalid"})
     void unsafeRecipientsAreKnownPreSendFailures(String recipient) {
-        assertThat(sender().send(new RepairReadyEmailTransport.Request(recipient, CODE))).isEqualTo(PRE_SEND_FAILURE);
+        assertThat(sender().send(new RepairReadyEmailTransport.Request(recipient, CODE), () -> true)).isEqualTo(PRE_SEND_FAILURE);
         verifyNoInteractions(provider, mail);
     }
 
@@ -87,7 +170,7 @@ class SmtpRepairReadyEmailTransportTest {
             "https://synthetic.invalid/path", "https://synthetic.invalid?secret=value", "https://synthetic.invalid#secret",
             "https://synthetic.invalid\r\n", "https://synthetic.invalid:0", "https://synthetic.invalid:65536"})
     void unsafeOriginsAreRejectedBeforeProviderResolution(String origin) {
-        assertThat(sender(FROM, origin, true, true, true, "false").send(request())).isEqualTo(PRE_SEND_FAILURE);
+        assertThat(sender(FROM, origin, true, true, true, "false").send(request(), () -> true)).isEqualTo(PRE_SEND_FAILURE);
         verifyNoInteractions(provider, mail);
     }
 
@@ -95,7 +178,7 @@ class SmtpRepairReadyEmailTransportTest {
     @ValueSource(strings = {"../path", "x/y", "%2fprivate", "?secret=value", "#secret", "x\r\n", "x\"", "x y",
             "x" + "12345678901234567890"})
     void trackingCodeCannotEscapeItsSinglePathSegment(String code) {
-        assertThat(sender().send(new RepairReadyEmailTransport.Request(RECIPIENT, code))).isEqualTo(PRE_SEND_FAILURE);
+        assertThat(sender().send(new RepairReadyEmailTransport.Request(RECIPIENT, code), () -> true)).isEqualTo(PRE_SEND_FAILURE);
         verifyNoInteractions(provider, mail);
     }
 
@@ -103,17 +186,17 @@ class SmtpRepairReadyEmailTransportTest {
     @ValueSource(strings = {"one@synthetic.invalid,two@synthetic.invalid", "Group:one@synthetic.invalid;",
             "one@synthetic.invalid\r\nBcc:other@synthetic.invalid", "invalid"})
     void unsafeSenderHeadersCannotResolveTheProvider(String from) {
-        assertThat(sender(from, ORIGIN, true, true, true, "false").send(request())).isEqualTo(PRE_SEND_FAILURE);
+        assertThat(sender(from, ORIGIN, true, true, true, "false").send(request(), () -> true)).isEqualTo(PRE_SEND_FAILURE);
         verifyNoInteractions(provider, mail);
     }
 
     @Test void aMissingRequestFailsBeforeProviderResolution() {
-        assertThat(sender().send(null)).isEqualTo(PRE_SEND_FAILURE);
+        assertThat(sender().send(null, () -> true)).isEqualTo(PRE_SEND_FAILURE);
         verifyNoInteractions(provider, mail);
     }
 
     @Test void missingProviderIsKnownBeforeSend() {
-        assertThat(sender().send(request())).isEqualTo(PRE_SEND_FAILURE);
+        assertThat(sender().send(request(), () -> true)).isEqualTo(PRE_SEND_FAILURE);
         verify(provider).getIfAvailable();
         verifyNoInteractions(mail);
     }
@@ -126,7 +209,7 @@ class SmtpRepairReadyEmailTransportTest {
             when(provider.getIfAvailable()).thenReturn(mail);
             when(mail.createMimeMessage()).thenThrow(sensitive);
         }
-        assertThat(sender().send(request())).isEqualTo(PRE_SEND_FAILURE);
+        assertThat(sender().send(request(), () -> true)).isEqualTo(PRE_SEND_FAILURE);
         verify(mail, never()).send(any(MimeMessage.class));
     }
 
@@ -137,7 +220,7 @@ class SmtpRepairReadyEmailTransportTest {
             accepted.incrementAndGet();
             throw new MailSendException("private-provider-credential " + RECIPIENT + " " + CODE);
         }).when(mail).send(any(MimeMessage.class));
-        assertThat(sender().send(request())).isEqualTo(UNCERTAIN);
+        assertThat(sender().send(request(), () -> true)).isEqualTo(UNCERTAIN);
         assertThat(accepted).hasValue(1);
         verify(mail, times(1)).send(any(MimeMessage.class));
     }
@@ -146,7 +229,7 @@ class SmtpRepairReadyEmailTransportTest {
     @ValueSource(strings = {ORIGIN, ORIGIN + "/", "http://localhost:5173", "http://127.0.0.1:5173", "http://[::1]:5173"})
     void acceptedMessagesContainOnlyTwoUtf8AlternativesWithTheExistingTrackingLink(String origin) throws Exception {
         MimeMessage message = wire();
-        assertThat(sender(FROM, origin, true, true, true, "false").send(request())).isEqualTo(ACCEPTED);
+        assertThat(sender(FROM, origin, true, true, true, "false").send(request(), () -> true)).isEqualTo(ACCEPTED);
         verify(mail, times(1)).send(message);
         var bytes = new ByteArrayOutputStream();
         message.writeTo(bytes);
@@ -185,7 +268,7 @@ class SmtpRepairReadyEmailTransportTest {
             wire();
             doThrow(new MailSendException("private-provider-credential " + RECIPIENT + " " + CODE))
                     .when(mail).send(any(MimeMessage.class));
-            assertThat(sender().send(request())).isEqualTo(UNCERTAIN);
+            assertThat(sender().send(request(), () -> true)).isEqualTo(UNCERTAIN);
             assertThat(events.list).isEmpty();
         } finally {
             logger.detachAppender(events);

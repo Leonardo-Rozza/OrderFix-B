@@ -68,7 +68,7 @@ class RepairReadyEmailTransportConfigurationTest {
                             .hasSingleBean(RepairReadyEmailTransport.class);
                     verifyNoInteractions(mail);
                     assertThat(context.getBean(RepairReadyEmailTransport.class).send(
-                            new RepairReadyEmailTransport.Request("private-recipient@synthetic.invalid", "ABCD2345")))
+                            new RepairReadyEmailTransport.Request("private-recipient@synthetic.invalid", "ABCD2345"), () -> true))
                             .isEqualTo(RepairReadyEmailTransport.Result.DISABLED);
                     verifyNoInteractions(mail);
                 });

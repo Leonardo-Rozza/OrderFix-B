@@ -16,7 +16,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.net.URI;
 import java.util.Objects;
 
-/** Standalone, unconsumed transport: no event claiming, recipient lookup, scheduling or retry. */
+/** Fenced SMTP adapter only: no event claiming, recipient lookup, scheduling or retry. */
 @Service
 @ConditionalOnProperty(name = {"mail.enabled", "ordenfix.reparaciones.email.enabled",
         "ordenfix.reparaciones.email.delivery-enabled"}, havingValue = "true")
@@ -45,7 +45,7 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
     }
 
     @Override
-    public Result send(Request request) {
+    public Result send(Request request, Permit permit) {
         if (blocked()) return Result.DISABLED;
         JavaMailSender transport;
         MimeMessage message;
@@ -54,6 +54,9 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
             InternetAddress recipient = singleAddress(request.recipient(), false);
             InternetAddress sender = singleAddress(from, true);
             var content = RepairReadyEmailTemplate.completed(trackingUrl(publicUrl, request.trackingCode()));
+            if (blocked()) return Result.DISABLED;
+            if (!permitted(permit)) return Result.PRE_SEND_FAILURE;
+            if (blocked()) return Result.DISABLED;
             transport = provider.getIfAvailable();
             if (transport == null) return Result.PRE_SEND_FAILURE;
             message = transport.createMimeMessage();
@@ -75,6 +78,8 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
         }
         // Provider/MIME initialization must not introduce SMTP under a caller transaction.
         if (blocked()) return Result.DISABLED;
+        if (!permitted(permit)) return Result.PRE_SEND_FAILURE;
+        if (blocked()) return Result.DISABLED;
         try {
             transport.send(message);
             return Result.ACCEPTED;
@@ -87,6 +92,15 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
     private boolean blocked() {
         return !captureEnabled || !mailEnabled || !deliveryEnabled || !"false".equals(quarantine)
                 || TransactionSynchronizationManager.isActualTransactionActive();
+    }
+
+    private static boolean permitted(Permit permit) {
+        try {
+            return permit != null && permit.allows();
+        } catch (Exception refusedOrUnknown) {
+            // Authorization never entered SMTP. Do not retain or log private database details.
+            return false;
+        }
     }
 
     private static InternetAddress singleAddress(String value, boolean allowName) throws Exception {

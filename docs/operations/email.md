@@ -320,3 +320,52 @@ Esta unidad no incorpora worker, scheduler, endpoint de estado/reintento ni UI,
 no cambia verificaciones de cuenta y no activa SMTP. La captura y el transporte
 siguen desactivados de forma predeterminada; los envíos reales y las pruebas
 del recorrido desplegado requieren autorización y configuración independientes.
+
+## Worker durable de reparación completada (E2-W)
+
+El worker interno procesa como máximo un intento por llamada a `runNext()`. No
+incorpora scheduler, endpoint ni activación: capture, mail y delivery conservan sus
+valores predeterminados `false`. Sin transporte, con cuarentena distinta del valor
+literal `false` o con una transacción activa del llamador, no reclama ni envía.
+Las referencias al «futuro worker» en los cortes anteriores describen el alcance
+histórico de esas unidades, no una garantía de activación del recorrido completo.
+
+Cada claim se confirma en una transacción nueva READ_COMMITTED de hasta 5 s antes
+de resolver el destinatario actual. La admisión del taller precede al bloqueo del
+evento; se examinan hasta 20 candidatos y se omiten filas bloqueadas. Se comprueban
+las relaciones actuales entre taller, reparación, equipo y cliente, taller activo
+abierto y reparación `COMPLETADO`. El intento aumenta una vez, con máximo 10 y lease
+de 120 s. El reloj autoritativo es PostgreSQL, después de cualquier espera de lock.
+Un commit cuyo resultado es desconocido impide SMTP aunque la fila haya persistido.
+
+El puerto requiere un permiso sin bypass: se consulta antes de resolver el sender
+y después de construir MIME, inmediatamente antes de enviar. Cada consulta vuelve
+a validar estado, token, lease, relaciones, destinatario y código preparados contra
+datos actuales. Un permiso falso, una excepción o un commit desconocido no envían.
+El destinatario y código sólo viven en memoria; no se agregan a metadata, binds
+SQL, logs ni representaciones de objetos. SMTP no conserva transacciones SQL ni
+locks del taller o de la reparación. La última lectura no es atómica con cambios
+posteriores o con SMTP: no existe garantía de envío exactamente una vez.
+
+| Estado durable | Interpretación del worker |
+| --- | --- |
+| `PENDIENTE` | Captura disponible que aún no comenzó un intento. |
+| `SIN_EMAIL` | Falta el email actual; no se envía ni se reencola automáticamente. |
+| `EN_CURSO` | Intento con lease; otro worker no lo vuelve a enviar. |
+| `ACEPTADO` | SMTP aceptó y el ACK SQL se confirmó con token y lease vigentes; no acredita entrega al buzón. |
+| `FALLO_PREVIO` | Fallo conocido anterior a SMTP: disponibilidad con backoff, sin repetir en la misma llamada. |
+| `INCIERTO` | Envío ambiguo o lease vencida; nunca se reenvía automáticamente. |
+
+El backoff comienza en 30 s y duplica por intento hasta 1 h. Al llegar a 10 intentos
+la fila deja de ser elegible; no se inventa un éxito ni se resetea el contador.
+La recuperación transforma hasta 20 leases vencidas por llamada en `INCIERTO` y
+limpia el token, sin restaurar `PENDIENTE`. El ACK bloquea primero la fila y después
+comprueba tiempo PostgreSQL fresco y token; no sobrescribe leases reemplazadas.
+Si el ACK falla después de SMTP, no hay resend ni ACK compensatorio: puede haberse
+confirmado o quedar en curso hasta su recuperación conservadora.
+
+Las pruebas de esta unidad usan PostgreSQL descartable, commits físicos con fallas
+inyectadas y transportes/MIME simulados. No arrancan el backend protegido ni usan
+SMTP real. Estado/reintento autorizado, scheduler opt-in, UI y la verificación
+coordinada del recorrido desplegado siguen pendientes; activar flags, proveedor
+o envíos reales requiere una autorización independiente.
