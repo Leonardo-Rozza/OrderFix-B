@@ -367,9 +367,9 @@ confirmado o quedar en curso hasta su recuperación conservadora.
 Las pruebas de esta unidad usan PostgreSQL descartable, commits físicos con fallas
 inyectadas y transportes/MIME simulados. No arrancan el backend protegido ni usan
 SMTP real. La API de estado y reintento se documenta en la sección siguiente;
-el scheduler opt-in, la UI y la verificación coordinada del recorrido desplegado
-siguen pendientes. Activar flags, proveedor o envíos reales requiere una
-autorización independiente.
+el scheduler opt-in se documenta después de la API. La UI y la verificación
+coordinada del recorrido desplegado siguen pendientes. Activar flags, proveedor
+o envíos reales requiere una autorización independiente.
 
 ## Estado y reintento seguro de reparación — API local
 
@@ -411,5 +411,45 @@ parte de la respuesta, de los metadatos durables ni de los logs de esta unidad.
 La verificación local usa PostgreSQL/Flyway, JWT y filtros reales, con transporte
 mock y planificadores desactivados. No acredita SMTP real, entrega en casillas,
 Railway/Vercel ni el recorrido desplegado. Las opciones de envío conservan sus
-valores predeterminados deshabilitados; scheduler, interfaz y validación coordinada
-de publicación siguen siendo unidades separadas.
+valores predeterminados deshabilitados. El scheduler opt-in se documenta a
+continuación; la interfaz y la validación coordinada de publicación siguen
+siendo unidades separadas.
+
+## Planificador opt-in de reparación completada — E2-G
+
+El planificador invoca `worker.runNext()` una vez por ejecución. Por defecto está
+deshabilitado: `ordenfix.reparaciones.email.scheduler-enabled=false`. Registrarlo
+requiere habilitar también captura, delivery y `mail.enabled`, con cuarentena
+ausente o exactamente `false`. Otros valores, incluido `FALSE`, o problemas de
+resolución impiden registrarlo. Sin estas barreras no se resuelve la demora ni
+se requieren el worker o el transporte para este componente.
+
+`ordenfix.reparaciones.email.scheduler-delay-ms=30000` controla tanto la demora
+inicial como la pausa después de finalizar cada ejecución. Se admite un entero
+positivo en milisegundos; cero, negativos, valores inválidos o no resolubles
+impiden el arranque cuando el planificador está habilitado, con un error fijo
+sin valor original ni causa. La configuración se valida una vez al construir
+el componente; no se ofrece recarga dinámica de estas opciones.
+
+Se utiliza el planificador global existente, sin pool, cola, transacción ni
+ejecución asíncrona adicionales. La tarea síncrona de demora fija no se solapa
+consigo misma. Otros procesos pueden trabajar simultáneamente y siguen sujetos
+a los claims, leases y permisos durables existentes. La pausa comienza al
+terminar el intento: no establece un plazo máximo de notificación ni acredita
+aceptación SMTP o entrega al buzón.
+
+Una excepción `RuntimeException` interrumpe solamente esa ejecución y produce una
+advertencia constante, sin excepción, causa ni datos del evento o del proveedor.
+La siguiente ejecución normal puede continuar; no hay bucle, lote ni reintento
+inmediato. El planificador no reinterpreta resultados, compensa ACK inciertos,
+restaura eventos ni modifica las reglas de disponibilidad del worker. No captura
+`Error`; el envoltorio de Spring sí maneja `Throwable`, por lo que esta unidad no
+garantiza propagación de errores fatales fuera del framework.
+
+Las pruebas usan un planificador Spring local y worker simulado, con latches
+acotados para observar ticks, continuidad y ausencia de solapamiento. Los tests
+de persistencia usan PostgreSQL descartable y transporte simulado. No prueban
+SMTP real, recepción en casillas ni el recorrido desplegado. Los flags públicos
+siguen apagados; activar proveedor, correo real o despliegue requiere autorización
+independiente. La interfaz y la verificación coordinada de publicación permanecen
+pendientes.
