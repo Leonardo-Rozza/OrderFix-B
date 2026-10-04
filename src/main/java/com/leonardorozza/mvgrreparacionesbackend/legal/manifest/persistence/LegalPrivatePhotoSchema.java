@@ -54,6 +54,7 @@ final class LegalPrivatePhotoSchema {
         verifyCatalog(jdbc,version);
     }
     private static void verifyCatalog(JdbcTemplate jdbc,int version) {
+            if (version == 41) LegalV41RepairReadySchema.verify(jdbc);
             Boolean trustedOwner=jdbc.queryForObject("""
                     SELECT p.proowner=f.relowner AND p.proowner=r.relowner AND p.proowner=m.relowner
                       FROM pg_catalog.pg_proc p
@@ -70,7 +71,7 @@ final class LegalPrivatePhotoSchema {
                     : version>=35 ? LegalV35PhotoDeletionSchema.PHOTO_CATALOG
                     : version!=0 ? LegalV33ClosureSchema.PHOTO_CATALOG : EXPECTED;
             String catalog = snapshot(jdbc);
-            if ((version == 38 || version == 39 || version == 40) ? !LegalV38ProfileErasureSchema.acceptsPhotos(catalog)
+            if ((version == 38 || version == 39 || version == 40 || version == 41) ? !LegalV38ProfileErasureSchema.acceptsPhotos(catalog)
                     : !expected.equals(catalog) && !(version == 37 && LegalRestoredV37Catalogs.PHOTO.equals(catalog)))
                 throw new IllegalStateException("Esquema de fotos privadas incompatible");
     }

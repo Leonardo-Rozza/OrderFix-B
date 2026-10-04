@@ -82,7 +82,7 @@ class PrivatePhotoBrowserE2E {
             // Keep the shared V37 fixture historical; only this full-application lab needs current entities.
             LegalManifestPersistenceITSupport.migrateLatest(POSTGRES);
             assertThat(owner.queryForObject("SELECT version FROM public.flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1",String.class))
-                    .isEqualTo("40");
+                    .isEqualTo("41");
             provisionApplicationRole();
             seedAccounts();
         }

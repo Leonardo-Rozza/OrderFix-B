@@ -80,22 +80,25 @@ class LegalEditorialCapacityIT {
             new LegalEditorialPlanResult.DeltaCounts(
                     7, 8, 18, 83, 83, 5, 5, 16, 16, 3);
     /*
-     * This capacity fixture remains target V27. V29 compatibility adds exactly two fixed SELECTs
-     * and two returned rows per schema preflight: closed migration history and absence of the V29
-     * delta. Each successful readiness/plan/apply operation enters one gate. Graph, DML, sentinel,
+     * This capacity fixture remains target V27. Compatibility adds exactly three fixed SELECTs
+     * and three returned rows per schema preflight: closed migration history and absence of the V29
+     * and V41 deltas. Each successful readiness/plan/apply operation enters one gate. Graph, DML, sentinel,
      * per-SQL repetition and time budgets are unchanged; explicit assertions below prohibit N+1.
      */
     private static final MetricCaps READINESS_METRICS = new MetricCaps(
-            54, 1, 0, 0, 3, 50, 0, 11_638, 2);
+            55, 1, 0, 0, 3, 51, 0, 11_639, 2);
     private static final MetricCaps PLAN_METRICS = new MetricCaps(
-            98, 1, 0, 0, 3, 94, 0, 36_044, 4);
+            99, 1, 0, 0, 3, 95, 0, 36_045, 4);
     private static final MetricCaps APPLY_METRICS = new MetricCaps(
-            186, 1, 17, 5, 4, 159, 0, 68_650, 6);
-    private static final long MAXIMUM_SENTINEL_ROWS_READ = 11_686;
+            187, 1, 17, 5, 4, 160, 0, 68_651, 6);
+    private static final long MAXIMUM_SENTINEL_ROWS_READ = 11_687;
     private static final String COMPATIBILITY_HISTORY_SQL =
             "SELECT history.version, history.type, history.script, history.checksum, history.success";
     private static final String COMPATIBILITY_ABSENCE_SQL =
             "SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_class rel JOIN pg_catalog.pg_namespace ns";
+
+    private static final String COMPATIBILITY_V41_ABSENCE_SQL =
+            "SELECT EXISTS ( SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n";
 
     /*
      * Legal graph reads use exact valid/sentinel cardinalities. PostgreSQL catalog reads are a
@@ -253,8 +256,12 @@ class LegalEditorialCapacityIT {
                     "\"flyway_schema_history\" WHERE version = ?"),
             readCap("compatibility-flyway-history", 1,
                     COMPATIBILITY_HISTORY_SQL,
-                    "history.version IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "history.version IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     "WHERE first_v27.version = ?"),
+            readCap("compatibility-v41-absence", 1,
+                    COMPATIBILITY_V41_ABSENCE_SQL,
+                    "n.nspname=? AND c.relname IN ('reparacion_email_eventos','uq_reparaciones_id_taller')",
+                    "k.conname='uq_reparaciones_id_taller'"),
             readCap("compatibility-v29-absence", 1,
                     COMPATIBILITY_ABSENCE_SQL,
                     "rel.relname IN ('legal_idempotencia_sin_actos', 'legal_idempotencia_sin_actos_referencias')",
@@ -340,7 +347,7 @@ class LegalEditorialCapacityIT {
     private static final Map<String, String> SQL_LITERAL_LIMITS = Map.of(
             "publication-by-external-id", " LIMIT 2",
             "publication-by-id", " LIMIT 2",
-            "compatibility-flyway-history", " LIMIT 15");
+            "compatibility-flyway-history", " LIMIT 16");
 
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
@@ -1013,7 +1020,7 @@ class LegalEditorialCapacityIT {
     }
 
     private static void assertConstantCompatibilityPreflight(Snapshot metrics) {
-        for (String sql : List.of(COMPATIBILITY_HISTORY_SQL, COMPATIBILITY_ABSENCE_SQL)) {
+        for (String sql : List.of(COMPATIBILITY_HISTORY_SQL, COMPATIBILITY_ABSENCE_SQL, COMPATIBILITY_V41_ABSENCE_SQL)) {
             assertThat(metrics.matching(sql)).as("one fixed compatibility query: %s", sql).hasSize(1);
             assertThat(metrics.executionsContaining(sql)).isEqualTo(1L);
             assertThat(metrics.rowsReadContaining(sql)).isEqualTo(1L);
@@ -1137,7 +1144,8 @@ class LegalEditorialCapacityIT {
                     "catalog-columns",
                     "schema-constraints",
                     "compatibility-flyway-history",
-                    "compatibility-v29-absence");
+                    "compatibility-v29-absence",
+                    "compatibility-v41-absence");
         }
     }
 
