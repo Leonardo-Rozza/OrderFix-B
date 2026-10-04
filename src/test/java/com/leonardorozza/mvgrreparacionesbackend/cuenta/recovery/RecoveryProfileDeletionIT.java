@@ -21,7 +21,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.OffsetDateTime;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.UUID;
 
 import static com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoveryCheckpoint.*;
@@ -147,6 +153,232 @@ class RecoveryProfileDeletionIT {
         }
     }
 
+    @ParameterizedTest(name = "V41 recovery collate={0}, ctype={1}")
+    @CsvSource({"C,C,true", "en_US.utf8,en_US.utf8,true", "C,en_US.utf8,false"})
+    void repairReadyEventsPreserveRecoveryAfterLogicalRestore(
+            String collate, String ctype, boolean accredited) throws Exception {
+        Database migrated = freshDatabase(collate, ctype);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("41").load().migrate();
+        source = migrated;
+        Actor actor = actor();
+        suppress(actor);
+        Database restored = restore(migrated);
+        Database twice = restore(restored);
+        recordV41Profile(migrated, collate + "_" + ctype + "_MIGRATED");
+        recordV41Profile(restored, collate + "_" + ctype + "_RESTORED");
+        assertThat(fingerprint(twice)).isEqualTo(fingerprint(restored));
+        if (!accredited) {
+            for (Database database : List.of(migrated, restored, twice))
+                assertThatThrownBy(() -> capture(database)).isInstanceOf(RecoverySnapshotReader.Rejected.class)
+                        .hasNoCause();
+        } else {
+            assertThat(fingerprint(migrated)).isEqualTo("C".equals(collate)
+                    ? RecoveryReadSchemaPreflight.MIGRATED_V41_C : RecoveryReadSchemaPreflight.MIGRATED_V41);
+            assertThat(fingerprint(restored)).isEqualTo("C".equals(collate)
+                    ? RecoveryReadSchemaPreflight.RESTORED_V41_C : RecoveryReadSchemaPreflight.RESTORED_V41);
+            assertThatCode(() -> capture(migrated)).as("an exact migrated V41 profile supports recovery")
+                    .doesNotThrowAnyException();
+            Snapshot expected = capture(migrated);
+            assertThat(expected.formatVersion()).isEqualTo(2);
+            assertThat(expected.workshops().getFirst().surfaces().keySet()).containsExactlyInAnyOrderElementsOf(surfaces(2));
+            assertThat(expected.workshops().getFirst().surfaces().get(Surface.PROFILE_DELETIONS).rows()).isEqualTo(1);
+            assertThat(compare(expected, capture(restored)).status()).isEqualTo(Status.MATCH);
+            assertThat(compare(expected, capture(twice)).status()).isEqualTo(Status.MATCH);
+        }
+    }
+
+    @ParameterizedTest(name = "V41 strict recovery locale={0}, restored={1}")
+    @CsvSource({"C,false", "C,true", "en_US.utf8,false", "en_US.utf8,true"})
+    void v41RecoveryRejectsCatalogAclAndHistoryDrift(String locale, boolean logicalRestore) throws Exception {
+        Database migrated = freshDatabase(locale, locale);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("41").load().migrate();
+        Database baseline = logicalRestore ? restore(migrated) : migrated;
+        capture(baseline);
+        String approved = fingerprint(baseline);
+        for (String change : List.of("COLUMN", "COLUMN_ACL", "OWNER", "ACL", "CHECK", "FOREIGN_KEY",
+                "REPAIR_KEY", "EVENT_KEY", "INDEX", "RI_TRIGGER", "TRIGGER", "RLS", "RULE", "UNEXPECTED_RELATION",
+                "LEGACY_CHECK", "HISTORY_MISSING", "HISTORY_CHECKSUM", "HISTORY_SCRIPT", "HISTORY_FAILED",
+                "HISTORY_FUTURE", "HISTORY_DUPLICATE")) {
+            Database corrupted = cloneDatabase(baseline);
+            List<String> statements = switch (change) {
+                case "COLUMN" -> List.of("ALTER TABLE reparacion_email_eventos ALTER COLUMN evento TYPE varchar(21)");
+                case "COLUMN_ACL" -> List.of("GRANT SELECT (estado) ON reparacion_email_eventos TO PUBLIC");
+                case "OWNER" -> List.of("ALTER TABLE reparacion_email_eventos OWNER TO pg_database_owner");
+                case "ACL" -> List.of("GRANT SELECT ON reparacion_email_eventos TO PUBLIC");
+                case "CHECK" -> List.of("ALTER TABLE reparacion_email_eventos DROP CONSTRAINT reparacion_email_eventos_estado_check");
+                case "FOREIGN_KEY" -> List.of("ALTER TABLE reparacion_email_eventos DROP CONSTRAINT fk_reparacion_email_pertenencia");
+                case "REPAIR_KEY" -> List.of("ALTER TABLE reparaciones DROP CONSTRAINT uq_reparaciones_id_taller CASCADE");
+                case "EVENT_KEY" -> List.of("ALTER TABLE reparacion_email_eventos DROP CONSTRAINT uq_reparacion_email_evento");
+                case "INDEX" -> List.of("CREATE INDEX unexpected_recovery_event_index ON reparacion_email_eventos (estado)");
+                case "RI_TRIGGER" -> List.of("ALTER TABLE reparacion_email_eventos DISABLE TRIGGER ALL");
+                case "TRIGGER" -> List.of("CREATE TRIGGER unexpected_event_trigger BEFORE INSERT ON reparacion_email_eventos FOR EACH ROW EXECUTE FUNCTION public.cuenta_borrado_contexto_vacio_v37()");
+                case "RLS" -> List.of("ALTER TABLE reparacion_email_eventos ENABLE ROW LEVEL SECURITY");
+                case "RULE" -> List.of("CREATE RULE unexpected_recovery_event_rule AS ON DELETE TO reparacion_email_eventos DO ALSO SELECT 1");
+                case "UNEXPECTED_RELATION" -> List.of("CREATE TABLE unexpected_recovery_relation (id bigint)");
+                case "LEGACY_CHECK" -> List.of("ALTER TABLE equipos DROP CONSTRAINT ck_equipos_tipo");
+                case "HISTORY_MISSING" -> List.of("DELETE FROM flyway_schema_history WHERE version='41'");
+                case "HISTORY_CHECKSUM" -> List.of("UPDATE flyway_schema_history SET checksum=checksum+1 WHERE version='41'");
+                case "HISTORY_SCRIPT" -> List.of("UPDATE flyway_schema_history SET script='V41__synthetic_drift.sql' WHERE version='41'");
+                case "HISTORY_FAILED" -> List.of("UPDATE flyway_schema_history SET success=false WHERE version='41'");
+                case "HISTORY_FUTURE" -> List.of("UPDATE flyway_schema_history SET version='42' WHERE version='41'");
+                case "HISTORY_DUPLICATE" -> List.of("""
+                        INSERT INTO flyway_schema_history(installed_rank,version,description,type,script,checksum,
+                          installed_by,installed_on,execution_time,success)
+                        SELECT 42,version,description,type,script,checksum,installed_by,installed_on,execution_time,success
+                        FROM flyway_schema_history WHERE version='41'
+                        """);
+                default -> throw new AssertionError(change);
+            };
+            statements.forEach(corrupted.jdbc()::execute);
+            assertThat(fingerprint(corrupted)).as(change).isNotEqualTo(approved);
+            String before = physical(corrupted);
+            assertThatThrownBy(() -> capture(corrupted)).as(change)
+                    .isInstanceOfSatisfying(RecoverySnapshotReader.Rejected.class,
+                            failure -> assertThat(failure.code()).isEqualTo(RecoverySnapshotReader.Rejected.Code.UNAVAILABLE))
+                    .hasNoCause();
+            assertThat(physical(corrupted)).as("rejected capture is read-only: " + change).isEqualTo(before);
+        }
+    }
+
+    @ParameterizedTest(name = "V41 recovery order locale={0}, restored={1}, drift={2}")
+    @CsvSource({"C,false,REORDER", "C,true,REORDER", "en_US.utf8,false,REORDER", "en_US.utf8,true,REORDER",
+            "C,false,V41_NOT_LATEST", "C,true,V41_NOT_LATEST", "en_US.utf8,false,V41_NOT_LATEST", "en_US.utf8,true,V41_NOT_LATEST",
+            "C,false,OLDER_TAIL", "C,true,OLDER_TAIL", "en_US.utf8,false,OLDER_TAIL", "en_US.utf8,true,OLDER_TAIL"})
+    void v41RecoveryRejectsRankOnlyHistoryDrift(String locale, boolean logicalRestore, String change) throws Exception {
+        Database migrated = freshDatabase(locale, locale);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("41").load().migrate();
+        Database database = logicalRestore ? restore(migrated) : migrated;
+        capture(database);
+        String approved = fingerprint(database);
+        switch (change) {
+            case "REORDER" -> {
+                database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=-1 WHERE version='27'");
+                database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=27 WHERE version='28'");
+                database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=28 WHERE version='27'");
+                assertThat(database.jdbc().queryForObject(
+                        "SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1", String.class)).isEqualTo("41");
+            }
+            case "V41_NOT_LATEST" -> database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=0 WHERE version='41'");
+            case "OLDER_TAIL" -> database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=42 WHERE version='26'");
+            default -> throw new AssertionError(change);
+        }
+        assertThat(fingerprint(database)).as("the historical catalog deliberately excludes physical ranks").isEqualTo(approved);
+        String before = physical(database);
+        assertThatThrownBy(() -> capture(database)).as(change)
+                .isInstanceOfSatisfying(RecoverySnapshotReader.Rejected.class,
+                        failure -> assertThat(failure.code()).isEqualTo(RecoverySnapshotReader.Rejected.Code.UNAVAILABLE))
+                .hasNoCause();
+        assertThat(physical(database)).isEqualTo(before);
+    }
+
+    @ParameterizedTest(name = "V41 read-only preflight locale={0}, restored={1}")
+    @CsvSource({"C,false", "C,true", "en_US.utf8,false", "en_US.utf8,true"})
+    void v41PreflightIsReadOnlyAndAcceptsNonContiguousLogicalRanks(String locale, boolean logicalRestore) throws Exception {
+        Database migrated = freshDatabase(locale, locale);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("41").load().migrate();
+        Database database = logicalRestore ? restore(migrated) : migrated;
+        String approved = fingerprint(database);
+        database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=installed_rank*10+1000");
+        assertThat(fingerprint(database)).isEqualTo(approved);
+        var statements = new ArrayList<String>();
+        var observing = new JdbcTemplate(database.jdbc().getDataSource()) {
+            @Override public <T> T queryForObject(String sql, Class<T> type) {
+                statements.add(sql);
+                return super.queryForObject(sql, type);
+            }
+        };
+        String before = physical(database);
+        readSchema(database, ignored -> {
+            assertThat(RecoveryReadSchemaPreflight.checkpointVersion(observing)).isEqualTo(2);
+            return "";
+        });
+        assertThat(statements).as("session accreditation, whole catalog, bounded V41 history").hasSize(3);
+        assertThat(statements).allSatisfy(sql -> assertThat(sql)
+                .doesNotContainPattern("(?i)\\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP|GRANT|REVOKE)\\b"));
+        assertThat(statements.stream().filter(sql -> sql.contains("WITH v41_history")).toList())
+                .singleElement().asString().contains("LIMIT 16");
+        assertThat(physical(database)).isEqualTo(before);
+        assertThat(capture(database).formatVersion()).isEqualTo(2);
+    }
+
+    @Test void v41HistoryReadFailureRemainsSanitized() throws Exception {
+        Flyway.configure().dataSource(source.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("41").load().migrate();
+        capture(source);
+        var failing = new JdbcTemplate(source.jdbc().getDataSource()) {
+            @Override public <T> T queryForObject(String sql, Class<T> type) {
+                if (sql.contains("WITH v41_history"))
+                    throw new org.springframework.dao.DataAccessResourceFailureException("synthetic-private-history-query-failure");
+                return super.queryForObject(sql, type);
+            }
+        };
+        assertThatThrownBy(() -> new RecoverySnapshotReader(failing, source.manager()).capture(environment, UUID.randomUUID()))
+                .isInstanceOfSatisfying(RecoverySnapshotReader.Rejected.class,
+                        failure -> assertThat(failure.code()).isEqualTo(RecoverySnapshotReader.Rejected.Code.UNAVAILABLE))
+                .hasNoCause().hasMessageNotContaining("synthetic-private-history-query-failure");
+    }
+
+    @Test void v41CaptureNeverGrantsEventPrivilegesToRestrictedReaders() throws Exception {
+        Flyway.configure().dataSource(source.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("41").load().migrate();
+        capture(source);
+        String role = "v41_recovery_reader_" + UUID.randomUUID().toString().replace("-", "");
+        source.jdbc().execute("CREATE ROLE " + role + " LOGIN PASSWORD 'synthetic-recovery-reader' "
+                + "NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS");
+        var dataSource = new DriverManagerDataSource(((DriverManagerDataSource) source.jdbc().getDataSource()).getUrl(),
+                role, "synthetic-recovery-reader");
+        Database restricted = new Database(source.name(), new JdbcTemplate(dataSource), new DataSourceTransactionManager(dataSource));
+        for (String privilege : List.of("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")) {
+            assertThat(restricted.jdbc().queryForObject(
+                    "SELECT has_table_privilege(current_user,'public.reparacion_email_eventos',?)", Boolean.class, privilege)).isFalse();
+        }
+        assertThatThrownBy(() -> new RecoverySnapshotReader(restricted.jdbc(), restricted.manager())
+                .capture(environment, UUID.randomUUID())).isInstanceOf(RecoverySnapshotReader.Rejected.class).hasNoCause();
+        for (String privilege : List.of("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")) {
+            assertThat(restricted.jdbc().queryForObject(
+                    "SELECT has_table_privilege(current_user,'public.reparacion_email_eventos',?)", Boolean.class, privilege)).isFalse();
+        }
+    }
+
+    /** Independent raw whole-public catalog evidence; optional artifact output is confined to the local proof. */
+    private static void recordV41Profile(Database database, String profile) throws Exception {
+        var sqlField = RecoveryReadSchemaPreflight.class.getDeclaredField("SQL");
+        sqlField.setAccessible(true);
+        String sql = (String) sqlField.get(null);
+        String catalog = readSchema(database, jdbc -> jdbc.queryForObject(sql, String.class));
+        String measured = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(("ordenfix-recovery-read-schema/1\n" + catalog).getBytes(StandardCharsets.UTF_8)));
+        assertThat(fingerprint(database)).isEqualTo(measured);
+        System.out.println("RECOVERY_V41_" + profile + "=" + measured);
+        String output = System.getProperty("ordenfix.recovery.measurement-dir");
+        if (output != null) {
+            Path directory = Path.of(output).resolve(profile);
+            Files.createDirectories(directory);
+            Files.writeString(directory.resolve("catalog.sql"), sql);
+            Files.writeString(directory.resolve("catalog.json"), catalog);
+            Files.writeString(directory.resolve("fingerprint.txt"), measured + "\n");
+            Files.writeString(directory.resolve("metadata.json"), database.jdbc().queryForObject("""
+                    SELECT jsonb_build_object('server_version',version(),'server_version_num',current_setting('server_version_num'),
+                      'datcollate',datcollate,'datctype',datctype,'datlocprovider',datlocprovider,
+                      'datcollversion',datcollversion,'history',
+                      (SELECT jsonb_agg(to_jsonb(h) ORDER BY installed_rank) FROM public.flyway_schema_history h))::text
+                    FROM pg_database WHERE datname=current_database()
+                    """, String.class));
+        }
+    }
+
+    private static Database cloneDatabase(Database original) throws Exception {
+        String name = "profile_" + UUID.randomUUID().toString().replace("-", "");
+        command("createdb", "--host=/var/run/postgresql", "--username=fixture", "--template=" + original.name(), name);
+        var dataSource = new DriverManagerDataSource("jdbc:postgresql://" + POSTGRES.getHost() + ":"
+                + POSTGRES.getMappedPort(5432) + "/" + name, "fixture", "fixture-password");
+        return new Database(name, new JdbcTemplate(dataSource), new DataSourceTransactionManager(dataSource));
+    }
+
     @ParameterizedTest(name = "same-epoch recovery detects {0}")
     @ValueSource(strings = {"USERNAME", "EMAIL", "PASSWORD", "NAME", "CONTACT", "PAYMENT", "QR", "RECEIPT"})
     void restoredProfileDataCannotHideBehindUnchangedEpochsAndClosure(String field) throws Exception {
@@ -214,7 +446,7 @@ class RecoveryProfileDeletionIT {
 
     private static String physical(Database database) {
         var rows = new StringBuilder();
-        for (String table : List.of("talleres", "users", "cuenta_cierres", "cuenta_perfil_bajas", "taller_qr_cobro")) {
+        for (String table : List.of("talleres", "users", "cuenta_cierres", "cuenta_perfil_bajas", "taller_qr_cobro", "reparaciones", "reparacion_email_eventos")) {
             if (!Boolean.TRUE.equals(database.jdbc().queryForObject("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public." + table))) continue;
             rows.append(database.jdbc().queryForObject("SELECT coalesce(jsonb_agg(r ORDER BY r::text),'[]'::jsonb)::text "
                     + "FROM (SELECT to_jsonb(t)||jsonb_build_object('row_version',t.xmin::text) AS r FROM public." + table + " t) v", String.class));
@@ -269,6 +501,10 @@ class RecoveryProfileDeletionIT {
     }
 
     private static String fingerprint(Database database) {
+        return readSchema(database, RecoveryReadSchemaPreflight::fingerprint);
+    }
+
+    private static String readSchema(Database database, java.util.function.Function<JdbcTemplate, String> read) {
         var tx = new TransactionTemplate(database.manager());
         tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
@@ -283,7 +519,7 @@ class RecoveryProfileDeletionIT {
             jdbc.execute("SET LOCAL IntervalStyle='postgres'");
             jdbc.execute("SET LOCAL bytea_output='hex'");
             jdbc.execute("SET LOCAL extra_float_digits=3");
-            return RecoveryReadSchemaPreflight.fingerprint(jdbc);
+            return read.apply(jdbc);
         });
     }
 
