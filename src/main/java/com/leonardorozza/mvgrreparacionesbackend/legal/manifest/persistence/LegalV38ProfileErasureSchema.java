@@ -123,7 +123,7 @@ public final class LegalV38ProfileErasureSchema {
         var verifier = new LegalV29AcceptanceSchemaVerifier(Objects.requireNonNull(jdbc), "public");
         verifier.verify();
         int version = verifier.workshopClosureSchemaVersion();
-        if (version != 38 && version != 39 && version != 40 && version != 41) incompatible();
+        if (version != 38 && version != 39 && version != 40 && version != 41 && version != 42) incompatible();
     }
 
     /** Called only after V29's base/function checks; no recursive runtime dispatch. */
@@ -165,7 +165,7 @@ public final class LegalV38ProfileErasureSchema {
         if (!"public".equals(schema)) return false;
         try {
             int version = new LegalV29AcceptanceSchemaVerifier(jdbc, schema).workshopClosureSchemaVersion();
-            return version == 38 || version == 39 || version == 40 || version == 41;
+            return version == 38 || version == 39 || version == 40 || version == 41 || version == 42;
         } catch (LegalEditorialOperationalException failure) {
             if (failure.issue().code() == LegalManifestIssueCode.SCHEMA_DRIFT) return false;
             throw failure;

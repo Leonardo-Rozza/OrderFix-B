@@ -138,7 +138,8 @@ class RepairReadyEmailCaptureIT extends IntegrationTestBase {
         assertThat(rows(f.repair())).hasSize(1);
         assertThat(rows(f.repair()).toString()).doesNotContain(f.customerEmail());
         assertThat(owner().queryForList("SELECT column_name FROM information_schema.columns WHERE table_name=?", String.class, TABLE))
-                .containsExactlyInAnyOrder("id", "taller_id", "reparacion_id", "evento", "estado", "created_at");
+                .containsExactlyInAnyOrder("id", "taller_id", "reparacion_id", "evento", "estado", "created_at",
+                        "attempt_count", "available_at", "lease_token", "lease_until", "accepted_at", "updated_at");
     }
 
     @Test void persistenceFailureRollsBackCompletionInsteadOfLosingItsEvent() throws Exception {

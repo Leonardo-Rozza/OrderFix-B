@@ -344,6 +344,110 @@ class RecoveryProfileDeletionIT {
         }
     }
 
+    @ParameterizedTest(name = "V42 recovery collate={0}, ctype={1}")
+    @CsvSource({"C,C,true", "en_US.utf8,en_US.utf8,true", "C,en_US.utf8,false"})
+    void deliveryMetadataPreservesRecoveryAfterLogicalRestore(String collate, String ctype, boolean accredited) throws Exception {
+        Database migrated = freshDatabase(collate, ctype);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration").target("42").load().migrate();
+        Database restored = restore(migrated);
+        recordV42Profile(migrated, collate + "_" + ctype + "_MIGRATED");
+        recordV42Profile(restored, collate + "_" + ctype + "_RESTORED");
+        if (!accredited) {
+            for (Database database : List.of(migrated, restored))
+                assertThatThrownBy(() -> capture(database)).isInstanceOf(RecoverySnapshotReader.Rejected.class).hasNoCause();
+        } else {
+            assertThatCode(() -> capture(migrated)).as("legitimate V42 migrated recovery").doesNotThrowAnyException();
+            assertThatCode(() -> capture(restored)).as("legitimate V42 restored recovery").doesNotThrowAnyException();
+            assertThat(compare(capture(migrated), capture(restored)).status()).isEqualTo(Status.MATCH);
+            assertThat(capture(migrated).formatVersion()).isEqualTo(2);
+        }
+    }
+
+    @ParameterizedTest(name = "V42 strict recovery locale={0}, restored={1}")
+    @CsvSource({"C,false", "C,true", "en_US.utf8,false", "en_US.utf8,true"})
+    void v42RecoveryRejectsCatalogAclAndHistoryDrift(String locale, boolean logicalRestore) throws Exception {
+        Database migrated = freshDatabase(locale, locale);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("42").load().migrate();
+        Database baseline = logicalRestore ? restore(migrated) : migrated;
+        capture(baseline);
+        String approved = fingerprint(baseline);
+        for (String change : List.of("COLUMN", "COLUMN_ACL", "OWNER", "ACL", "CHECK", "FOREIGN_KEY",
+                "REPAIR_KEY", "EVENT_KEY", "INDEX", "LEASE_CHECK", "ACCEPT_CHECK", "ATTEMPT_CHECK", "PENDING_INDEX", "EXPIRY_INDEX", "RI_TRIGGER", "TRIGGER", "RLS", "RULE", "UNEXPECTED_RELATION",
+                "LEGACY_CHECK", "HISTORY_MISSING", "HISTORY_CHECKSUM", "HISTORY_SCRIPT", "HISTORY_FAILED",
+                "HISTORY_FUTURE", "HISTORY_DUPLICATE")) {
+            Database corrupted = cloneDatabase(baseline);
+            List<String> statements = switch (change) {
+                case "COLUMN" -> List.of("ALTER TABLE reparacion_email_eventos ALTER COLUMN evento TYPE varchar(21)");
+                case "COLUMN_ACL" -> List.of("GRANT SELECT (estado) ON reparacion_email_eventos TO PUBLIC");
+                case "OWNER" -> List.of("ALTER TABLE reparacion_email_eventos OWNER TO pg_database_owner");
+                case "ACL" -> List.of("GRANT SELECT ON reparacion_email_eventos TO PUBLIC");
+                case "CHECK" -> List.of("ALTER TABLE reparacion_email_eventos DROP CONSTRAINT ck_reparacion_email_estado");
+                case "FOREIGN_KEY" -> List.of("ALTER TABLE reparacion_email_eventos DROP CONSTRAINT fk_reparacion_email_pertenencia");
+                case "REPAIR_KEY" -> List.of("ALTER TABLE reparaciones DROP CONSTRAINT uq_reparaciones_id_taller CASCADE");
+                case "EVENT_KEY" -> List.of("ALTER TABLE reparacion_email_eventos DROP CONSTRAINT uq_reparacion_email_evento");
+                case "LEASE_CHECK" -> List.of("ALTER TABLE reparacion_email_eventos DROP CONSTRAINT ck_reparacion_email_lease");
+                case "ACCEPT_CHECK" -> List.of("ALTER TABLE reparacion_email_eventos DROP CONSTRAINT ck_reparacion_email_acceptance");
+                case "ATTEMPT_CHECK" -> List.of("ALTER TABLE reparacion_email_eventos DROP CONSTRAINT ck_reparacion_email_attempt_count");
+                case "PENDING_INDEX" -> List.of("DROP INDEX idx_reparacion_email_pending");
+                case "EXPIRY_INDEX" -> List.of("DROP INDEX idx_reparacion_email_lease_expiry");
+                case "INDEX" -> List.of("CREATE INDEX unexpected_recovery_event_index ON reparacion_email_eventos (estado)");
+                case "RI_TRIGGER" -> List.of("ALTER TABLE reparacion_email_eventos DISABLE TRIGGER ALL");
+                case "TRIGGER" -> List.of("CREATE TRIGGER unexpected_event_trigger BEFORE INSERT ON reparacion_email_eventos FOR EACH ROW EXECUTE FUNCTION public.cuenta_borrado_contexto_vacio_v37()");
+                case "RLS" -> List.of("ALTER TABLE reparacion_email_eventos ENABLE ROW LEVEL SECURITY");
+                case "RULE" -> List.of("CREATE RULE unexpected_recovery_event_rule AS ON DELETE TO reparacion_email_eventos DO ALSO SELECT 1");
+                case "UNEXPECTED_RELATION" -> List.of("CREATE TABLE unexpected_recovery_relation (id bigint)");
+                case "LEGACY_CHECK" -> List.of("ALTER TABLE equipos DROP CONSTRAINT ck_equipos_tipo");
+                case "HISTORY_MISSING" -> List.of("DELETE FROM flyway_schema_history WHERE version='42'");
+                case "HISTORY_CHECKSUM" -> List.of("UPDATE flyway_schema_history SET checksum=checksum+1 WHERE version='42'");
+                case "HISTORY_SCRIPT" -> List.of("UPDATE flyway_schema_history SET script='V42__synthetic_drift.sql' WHERE version='42'");
+                case "HISTORY_FAILED" -> List.of("UPDATE flyway_schema_history SET success=false WHERE version='42'");
+                case "HISTORY_FUTURE" -> List.of("UPDATE flyway_schema_history SET version='43' WHERE version='42'");
+                case "HISTORY_DUPLICATE" -> List.of("""
+                        INSERT INTO flyway_schema_history(installed_rank,version,description,type,script,checksum,
+                          installed_by,installed_on,execution_time,success)
+                        SELECT 43,version,description,type,script,checksum,installed_by,installed_on,execution_time,success
+                        FROM flyway_schema_history WHERE version='42'
+                        """);
+                default -> throw new AssertionError(change);
+            };
+            statements.forEach(corrupted.jdbc()::execute);
+            assertThat(fingerprint(corrupted)).as(change).isNotEqualTo(approved);
+            String before = physical(corrupted);
+            assertThatThrownBy(() -> capture(corrupted)).as(change)
+                    .isInstanceOfSatisfying(RecoverySnapshotReader.Rejected.class,
+                            failure -> assertThat(failure.code()).isEqualTo(RecoverySnapshotReader.Rejected.Code.UNAVAILABLE))
+                    .hasNoCause();
+            assertThat(physical(corrupted)).as("rejected capture is read-only: " + change).isEqualTo(before);
+        }
+    }
+
+    @ParameterizedTest(name = "V42 ordered recovery locale={0}, restored={1}, drift={2}")
+    @CsvSource({"C,false,REORDER", "C,true,REORDER", "en_US.utf8,false,REORDER", "en_US.utf8,true,REORDER",
+            "C,false,V42_NOT_LATEST", "C,true,V42_NOT_LATEST", "en_US.utf8,false,V42_NOT_LATEST", "en_US.utf8,true,V42_NOT_LATEST",
+            "C,false,OLDER_TAIL", "C,true,OLDER_TAIL", "en_US.utf8,false,OLDER_TAIL", "en_US.utf8,true,OLDER_TAIL"})
+    void v42RecoveryRejectsRankOnlyHistoryDrift(String locale, boolean logicalRestore, String change) throws Exception {
+        Database migrated = freshDatabase(locale, locale);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration").target("42").load().migrate();
+        Database database = logicalRestore ? restore(migrated) : migrated;
+        capture(database);
+        String approved = fingerprint(database);
+        switch (change) {
+            case "REORDER" -> {
+                database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=-1 WHERE version='27'");
+                database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=27 WHERE version='28'");
+                database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=28 WHERE version='27'");
+            }
+            case "V42_NOT_LATEST" -> database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=0 WHERE version='42'");
+            case "OLDER_TAIL" -> database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=43 WHERE version='26'");
+            default -> throw new AssertionError(change);
+        }
+        assertThat(fingerprint(database)).as("whole catalog hash does not bind physical ranks").isEqualTo(approved);
+        String before = physical(database);
+        assertThatThrownBy(() -> capture(database)).isInstanceOf(RecoverySnapshotReader.Rejected.class).hasNoCause();
+        assertThat(physical(database)).isEqualTo(before);
+    }
+
     /** Independent raw whole-public catalog evidence; optional artifact output is confined to the local proof. */
     private static void recordV41Profile(Database database, String profile) throws Exception {
         var sqlField = RecoveryReadSchemaPreflight.class.getDeclaredField("SQL");
@@ -354,6 +458,32 @@ class RecoveryProfileDeletionIT {
                 .digest(("ordenfix-recovery-read-schema/1\n" + catalog).getBytes(StandardCharsets.UTF_8)));
         assertThat(fingerprint(database)).isEqualTo(measured);
         System.out.println("RECOVERY_V41_" + profile + "=" + measured);
+        String output = System.getProperty("ordenfix.recovery.measurement-dir");
+        if (output != null) {
+            Path directory = Path.of(output).resolve(profile);
+            Files.createDirectories(directory);
+            Files.writeString(directory.resolve("catalog.sql"), sql);
+            Files.writeString(directory.resolve("catalog.json"), catalog);
+            Files.writeString(directory.resolve("fingerprint.txt"), measured + "\n");
+            Files.writeString(directory.resolve("metadata.json"), database.jdbc().queryForObject("""
+                    SELECT jsonb_build_object('server_version',version(),'server_version_num',current_setting('server_version_num'),
+                      'datcollate',datcollate,'datctype',datctype,'datlocprovider',datlocprovider,
+                      'datcollversion',datcollversion,'history',
+                      (SELECT jsonb_agg(to_jsonb(h) ORDER BY installed_rank) FROM public.flyway_schema_history h))::text
+                    FROM pg_database WHERE datname=current_database()
+                    """, String.class));
+        }
+    }
+
+    private static void recordV42Profile(Database database, String profile) throws Exception {
+        var sqlField = RecoveryReadSchemaPreflight.class.getDeclaredField("SQL");
+        sqlField.setAccessible(true);
+        String sql = (String) sqlField.get(null);
+        String catalog = readSchema(database, jdbc -> jdbc.queryForObject(sql, String.class));
+        String measured = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(("ordenfix-recovery-read-schema/1\n" + catalog).getBytes(StandardCharsets.UTF_8)));
+        assertThat(fingerprint(database)).isEqualTo(measured);
+        System.out.println("RECOVERY_V42_" + profile + "=" + measured);
         String output = System.getProperty("ordenfix.recovery.measurement-dir");
         if (output != null) {
             Path directory = Path.of(output).resolve(profile);

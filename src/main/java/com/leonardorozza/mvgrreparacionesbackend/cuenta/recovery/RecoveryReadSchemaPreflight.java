@@ -21,6 +21,11 @@ public final class RecoveryReadSchemaPreflight {
     static final String RESTORED_V37 = "48f45d690c48d3422f415c00c2ffd6facd4fd5457626d618473518b98ce1e428";
     // Exact PG16 profiles: native C and Docker en_US.utf8, each migrated and logically restored.
     // Locale remains part of the fingerprint; no other locale is implicitly accredited.
+    // Independently measured complete V42 PG16 catalogs: C/en_US, migrated and logically restored.
+    static final String MIGRATED_V42 = "16db1013c3d3d042fe75c075cde5558757e3131ef290af18f8ae5227c2521338";
+    static final String RESTORED_V42 = "26f037ee01508f596655b30c319c95195e3627ed13cb33d42f17c376057c504e";
+    static final String MIGRATED_V42_C = "9f6fe0b3510335d949e2b68d1cf041900f6d1945c065316a84d002b97186acf1";
+    static final String RESTORED_V42_C = "b758b56c74fe2a5dd81153e983e65942b1703d9101320ead517937d71446044a";
     // Independently captured complete V41 PG16 catalogs, not legal-delta fingerprints.
     static final String MIGRATED_V41 = "8db5933a7aee0567cada4c0a742a6cd059efbd3b53b960ab4a352372c2185bcc";
     static final String RESTORED_V41 = "baa6ff8993c4e1c87fd3211aa9a631f99676ca672764118e2ddbc96877c39547";
@@ -236,6 +241,11 @@ public final class RecoveryReadSchemaPreflight {
     public static int checkpointVersion(JdbcTemplate jdbc) {
         String observed = fingerprint(jdbc);
         if (MIGRATED_V37.equals(observed) || RESTORED_V37.equals(observed)) return 1;
+        if (MIGRATED_V42.equals(observed) || RESTORED_V42.equals(observed)
+                || MIGRATED_V42_C.equals(observed) || RESTORED_V42_C.equals(observed)) {
+            requireV42History(jdbc);
+            return 2;
+        }
         if (MIGRATED_V41.equals(observed) || RESTORED_V41.equals(observed)
                 || MIGRATED_V41_C.equals(observed) || RESTORED_V41_C.equals(observed)) {
             requireV41History(jdbc);
@@ -268,6 +278,31 @@ public final class RecoveryReadSchemaPreflight {
                       ARRAY['27','28','29','30','31','32','33','34','35','36','37','38','39','40','41']
                       AND bool_and(latest = (version='41')), false)
                     FROM v41_history
+                    """, Boolean.class);
+            if (!Boolean.TRUE.equals(exact)) throw new Rejected();
+        } catch (RuntimeException failure) {
+            throw new Rejected();
+        }
+    }
+
+    /** V42 requires its own ordered/latest bounded history; no historical profile is broadened. */
+    private static void requireV42History(JdbcTemplate jdbc) {
+        try {
+            Boolean exact = jdbc.queryForObject("""
+                    WITH v42_history AS (
+                      SELECT history.version, history.installed_rank,
+                        history.installed_rank = (SELECT max(installed_rank) FROM public.flyway_schema_history) AS latest
+                      FROM public.flyway_schema_history history
+                      WHERE history.version IN ('27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42')
+                        OR history.installed_rank >= (
+                          SELECT min(installed_rank) FROM public.flyway_schema_history WHERE version='27')
+                      ORDER BY history.installed_rank
+                      LIMIT 17
+                    )
+                    SELECT coalesce(array_agg(version::text ORDER BY installed_rank) =
+                      ARRAY['27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42']
+                      AND bool_and(latest = (version='42')), false)
+                    FROM v42_history
                     """, Boolean.class);
             if (!Boolean.TRUE.equals(exact)) throw new Rejected();
         } catch (RuntimeException failure) {

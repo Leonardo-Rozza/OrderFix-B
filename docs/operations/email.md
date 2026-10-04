@@ -293,3 +293,30 @@ no implementa ese worker ni autoriza correos reales. Los tests sólo observan MI
 en memoria y `JavaMailSender` simulado, sin SMTP real, DB o arranque de aplicación.
 La compatibilidad V41, cola/recuperación, API/UI y validación de entrega/despliegue
 siguen pendientes. Esta unidad no acredita preparación para producción.
+
+
+## Metadata de entrega de reparación completada (E2-M)
+
+V42 agrega a la captura existente los estados `EN_CURSO`, `ACEPTADO`, `FALLO_PREVIO`
+e `INCIERTO`, conservando `PENDIENTE` y `SIN_EMAIL`. Los intentos están acotados a
+0–10; un envío en curso necesita un token y una vigencia de lease, y únicamente
+`ACEPTADO` admite una fecha de aceptación. SMTP aceptado no significa entrega en
+la casilla del cliente. La metadata no contiene destinatario, cuerpo, código de
+seguimiento ni errores del proveedor.
+
+Los eventos V41 existentes conservan identidad, estado y fecha original. La
+migración inicializa su disponibilidad y actualización desde `created_at`; los
+valores predeterminados mantienen compatible el INSERT de captura original.
+Los índices se crean antes del relleno para evitar variaciones de catálogo por
+cadenas HOT. No se generan avisos a partir de reparaciones históricas.
+
+La admisión verifica el delta V42 y la historia ordenada con V42 como última
+migración; los perfiles V41 e históricos permanecen congelados. La recuperación
+acredita por separado catálogos PostgreSQL 16 C/en_US migrados y restaurados.
+Una lease vencida o un ACK incierto no autoriza reenvío automático: el futuro
+worker debe conservar la incertidumbre y nunca reconstruir `PENDIENTE` a ciegas.
+
+Esta unidad no incorpora worker, scheduler, endpoint de estado/reintento ni UI,
+no cambia verificaciones de cuenta y no activa SMTP. La captura y el transporte
+siguen desactivados de forma predeterminada; los envíos reales y las pruebas
+del recorrido desplegado requieren autorización y configuración independientes.

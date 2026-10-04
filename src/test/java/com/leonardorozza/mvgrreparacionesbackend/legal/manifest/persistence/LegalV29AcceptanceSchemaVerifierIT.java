@@ -204,10 +204,10 @@ class LegalV29AcceptanceSchemaVerifierIT {
                     SELECT previous.rank + candidate.ordinal, (29 + candidate.ordinal)::text,
                            'unknown', 'SQL', 'unexpected.sql', 1, current_user, now(), 0, true
                     FROM (SELECT max(installed_rank) AS rank FROM flyway_schema_history) previous
-                    CROSS JOIN generate_series(1, 16) AS candidate(ordinal)
+                    CROSS JOIN generate_series(1, 17) AS candidate(ordinal)
                     """);
-            // Fifteen admitted versions (V27–V41), plus one bounded rejection sentinel.
-            assertThat(verifier.snapshot().flyway()).hasSize(16);
+            // Sixteen admitted versions (V27–V42), plus one bounded rejection sentinel.
+            assertThat(verifier.snapshot().flyway()).hasSize(17);
             assertThatThrownBy(verifier::verify).isInstanceOf(LegalEditorialOperationalException.class);
             status.setRollbackOnly();
         });
