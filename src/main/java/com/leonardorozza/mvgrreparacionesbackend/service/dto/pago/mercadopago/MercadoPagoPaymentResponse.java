@@ -16,6 +16,20 @@ public record MercadoPagoPaymentResponse(
         @JsonProperty("currency_id") String currencyId,
         @JsonProperty("transaction_amount") BigDecimal transactionAmount,
         @JsonProperty("transaction_amount_refunded") BigDecimal transactionAmountRefunded,
-        @JsonProperty("date_last_updated") OffsetDateTime dateLastUpdated
+        @JsonProperty("date_last_updated") OffsetDateTime dateLastUpdated,
+        @JsonProperty("date_approved") OffsetDateTime dateApproved
 ) {
+    public MercadoPagoPaymentResponse(
+            String id,
+            String status,
+            String statusDetail,
+            Long collectorId,
+            String externalReference,
+            String currencyId,
+            BigDecimal transactionAmount,
+            BigDecimal transactionAmountRefunded,
+            OffsetDateTime dateLastUpdated) {
+        this(id, status, statusDetail, collectorId, externalReference, currencyId,
+                transactionAmount, transactionAmountRefunded, dateLastUpdated, null);
+    }
 }

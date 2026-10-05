@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.Instant;
 
 @Component
 @RequiredArgsConstructor
@@ -116,6 +117,66 @@ public class MercadoPagoResponseValidator {
             throw new PagoException(
                     "La factura recurrente no coincide con el pago informado por Mercado Pago.");
         }
+    }
+
+    /** This binding is required before fetching an invoice's actual payment resource. */
+    public String requireApprovedPaymentInvoiceBinding(
+            MercadoPagoAuthorizedPaymentResponse invoice,
+            String expectedInvoiceId,
+            String expectedPreapprovalId,
+            String expectedExternalReference) {
+        var nestedPayment = invoice == null ? null : invoice.payment();
+        if (blank(expectedInvoiceId) || blank(expectedPreapprovalId) || blank(expectedExternalReference)
+                || invoice == null || !expectedInvoiceId.equals(invoice.id())
+                || !expectedPreapprovalId.equals(invoice.preapprovalId())
+                || !expectedExternalReference.equals(invoice.externalReference())
+                || nestedPayment == null || nestedPayment.id() == null
+                || !nestedPayment.id().matches("[A-Za-z0-9_-]{1,255}")
+                || !approvedMoneyMatches(invoice.transactionAmount(), invoice.currencyId())) {
+            throw unverifiedApproval();
+        }
+        return nestedPayment.id();
+    }
+
+    /** Approval evidence is stricter than the legacy provider-state/refund contract. */
+    public Instant requireApprovedPaymentEvidence(
+            MercadoPagoPaymentResponse payment,
+            MercadoPagoAuthorizedPaymentResponse invoice,
+            String expectedInvoiceId,
+            String expectedPreapprovalId,
+            String expectedExternalReference,
+            Instant observedAt) {
+        String paymentId = requireApprovedPaymentInvoiceBinding(
+                invoice, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference);
+        if (payment == null || !paymentId.equals(payment.id())
+                || props.getCollectorId() == null || props.getCollectorId() <= 0
+                || !props.getCollectorId().equals(payment.collectorId())
+                || !approvedMoneyMatches(payment.transactionAmount(), payment.currencyId())
+                || payment.transactionAmount().compareTo(invoice.transactionAmount()) != 0
+                || !payment.currencyId().equalsIgnoreCase(invoice.currencyId())
+                || (payment.externalReference() != null
+                    && !expectedExternalReference.equals(payment.externalReference()))
+                || !"approved".equals(payment.status())
+                || payment.transactionAmountRefunded() == null
+                || payment.transactionAmountRefunded().signum() != 0
+                || payment.dateApproved() == null || observedAt == null
+                || payment.dateApproved().toInstant().isAfter(observedAt)) {
+            throw unverifiedApproval();
+        }
+        return payment.dateApproved().toInstant();
+    }
+
+    private boolean approvedMoneyMatches(BigDecimal amount, String currency) {
+        BigDecimal expectedAmount = props.getAmount();
+        String expectedCurrency = props.getCurrency();
+        return expectedAmount != null && expectedAmount.signum() > 0
+                && amount != null && amount.signum() > 0 && expectedAmount.compareTo(amount) == 0
+                && expectedCurrency != null && expectedCurrency.matches("[A-Za-z]{3}")
+                && currency != null && expectedCurrency.equalsIgnoreCase(currency);
+    }
+
+    private PagoException unverifiedApproval() {
+        return new PagoException("No se pudo verificar la aprobación del pago de la suscripción.");
     }
 
     private void validateMoney(BigDecimal amount, String currency) {
