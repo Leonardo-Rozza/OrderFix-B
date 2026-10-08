@@ -46,6 +46,7 @@ class MercadoPagoClosureIT {
     @Autowired WorkshopClosureStore store;
     @Autowired WorkshopClosureEffects effects;
     @Autowired Clock clock;
+    @Autowired MercadoPagoApprovedPaymentEvidenceClient approvalEvidence;
     long workshop;
     @DynamicPropertySource static void database(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url",PG::getJdbcUrl);registry.add("spring.datasource.username",PG::getUsername);
@@ -83,6 +84,10 @@ class MercadoPagoClosureIT {
                 .containsEntry("plan","FREE").containsEntry("estado","TRIAL").containsEntry("mp_status","authorized")
                 .containsEntry("mp_last_authorized_payment_id",invoice);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payments WHERE external_authorized_payment_id=?",Long.class,invoice)).isEqualTo(1);
+        assertThat(jdbc.queryForMap("SELECT provider_link_id,approved_at FROM subscription_payments WHERE external_authorized_payment_id=?", invoice))
+                .containsEntry("provider_link_id", null).containsEntry("approved_at", null);
+        assertThat(jdbc.queryForMap("SELECT pro_paid_through,pro_paid_provider_link_id FROM suscripciones WHERE taller_id=?", workshop))
+                .containsEntry("pro_paid_through", null).containsEntry("pro_paid_provider_link_id", null);
 
         observations.markReconciliationStarted(providerId);
         observations.markReconciliationSucceeded(providerId);
@@ -90,7 +95,7 @@ class MercadoPagoClosureIT {
         assertThat(jdbc.queryForMap("SELECT status,last_reconciliation_status FROM subscription_provider_links WHERE id=?",preparation.linkId()))
                 .containsEntry("status","canceled").containsEntry("last_reconciliation_status","SUCCEEDED");
         assertThat(jdbc.queryForObject("SELECT mp_status FROM suscripciones WHERE taller_id=?",String.class,workshop)).isEqualTo("canceled");
-        observations.applyLocalCancellation(workshop);
+        observations.applyLocalCancellation(workshop, observations.cancellationState(workshop));
         assertThat(jdbc.queryForObject("SELECT cierre_estado FROM talleres WHERE id=?",String.class,workshop)).isEqualTo("RESTRINGIDO");
         assertThatThrownBy(()->checkout.prepare(workshop)).isInstanceOf(WorkshopClosureBlockedException.class);
     }
@@ -98,6 +103,8 @@ class MercadoPagoClosureIT {
         var preparation=checkout.prepare(workshop);String providerId="pre-"+UUID.randomUUID();
         checkout.complete(preparation.linkId(),preapproval(providerId,preparation.externalReference(),"pending"));
         observations.applyPreapproval(providerId,preapproval(providerId,preparation.externalReference(),"authorized"));
+        establishActualPaidTerm(providerId, preparation.externalReference());
+        var before = jdbc.queryForMap("SELECT pro_paid_through,pro_paid_provider_link_id FROM suscripciones WHERE taller_id=?", workshop);
         String mark=UUID.randomUUID().toString();
         long owner=jdbc.queryForObject("INSERT INTO users(username,email,password,role,taller_id,active,email_verificado,token_version) VALUES(?,?,?,'ADMIN',?,true,true,0) RETURNING id",
                 Long.class,mark,mark+"@synthetic.invalid","fixture-password-not-for-login",workshop);
@@ -109,7 +116,24 @@ class MercadoPagoClosureIT {
                 .containsEntry("plan","FREE").containsEntry("estado","ACTIVA").containsEntry("mp_status","canceled");
         assertThat(jdbc.queryForObject("SELECT cierre_estado FROM talleres WHERE id=?",String.class,workshop)).isEqualTo("ABIERTO");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta_cierre_efectos WHERE link_id=?",Long.class,preparation.linkId())).isEqualTo(1);
+        assertThat(jdbc.queryForMap("SELECT pro_paid_through,pro_paid_provider_link_id FROM suscripciones WHERE taller_id=?", workshop))
+                .isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT cancellation_confirmed_at FROM subscription_provider_links WHERE id=?", Instant.class, preparation.linkId())).isNull();
     }
+
+    private void establishActualPaidTerm(String providerId, String reference) {
+        String invoiceId = "invoice-" + UUID.randomUUID(), paymentId = "payment-" + UUID.randomUUID();
+        var approvedAt = clock.instant().minusSeconds(1).atOffset(ZoneOffset.UTC);
+        var invoice = new MercadoPagoAuthorizedPaymentResponse(invoiceId, providerId, reference, "ARS",
+                new BigDecimal("24900.00"), "processed", "approved", 0, approvedAt.minusDays(3),
+                approvedAt.minusDays(3), approvedAt, new MercadoPagoAuthorizedPaymentResponse.Payment(paymentId, "approved", "accredited"));
+        var actual = new MercadoPagoPaymentResponse(paymentId, "approved", "accredited", 1L, reference, "ARS",
+                new BigDecimal("24900.00"), BigDecimal.ZERO, approvedAt, approvedAt);
+        var context = observations.paymentContext(invoiceId, invoice);
+        observations.applyAuthorizedPayment(invoiceId, invoice, context,
+                approvalEvidence.verify(invoice, actual, invoiceId, providerId, reference));
+    }
+
     /** SQL proof fixture exercises V34/store guards; JWT/password verification is covered by command IT. */
     private void closureTransition(long owner,UUID reference,boolean restore) {
         new TransactionTemplate(manager).executeWithoutResult(status->{

@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoP
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanFeature;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.OfertaProResponseDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.SuscripcionResponseDto;
@@ -16,6 +17,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.YearMonth;
 import java.util.Locale;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -23,7 +26,7 @@ public class SuscripcionService {
 
     private final SuscripcionRepository suscripcionRepository;
     private final TenantService tenantService;
-    private final PlanFeatureService planFeatureService;
+    private final SubscriptionEntitlementService entitlementService;
     private final Clock clock;
     private final MercadoPagoProperties mercadoPagoProperties;
 
@@ -41,19 +44,30 @@ public class SuscripcionService {
         String mesActual = YearMonth.now(clock).toString();
         long usadasEsteMes = mesActual.equals(suscripcion.getConsumoMes()) ? suscripcion.getReparacionesMes() : 0;
 
-        Integer limite = planFeatureService.esPro(tallerId) ? null : freeMaxReparacionesMes;
+        var entitlement = entitlementService.resolve(suscripcion);
+        Integer limite = entitlement.tieneAccesoPro() ? null : freeMaxReparacionesMes;
 
         return new SuscripcionResponseDto(
-                suscripcion.getPlan(),
-                suscripcion.getEstado(),
+                entitlement.plan(),
+                entitlement.estado(),
                 suscripcion.getFechaInicio(),
                 suscripcion.getFechaFinTrial(),
                 suscripcion.getProximoCobro(),
                 usadasEsteMes,
                 limite,
-                planFeatureService.capacidades(),
-                ofertaPro()
+                capabilities(entitlement.tieneAccesoPro()),
+                ofertaPro(),
+                entitlement.accesoProHasta(),
+                entitlement.renovacionCancelada()
         );
+    }
+
+    private Map<String, Boolean> capabilities(boolean hasProAccess) {
+        Map<String, Boolean> capabilities = new LinkedHashMap<>();
+        for (PlanFeature feature : PlanFeature.values()) {
+            capabilities.put(feature.getKey(), hasProAccess);
+        }
+        return capabilities;
     }
 
     private OfertaProResponseDto ofertaPro() {

@@ -33,7 +33,7 @@ public class PagoController {
 
     @PostMapping("/suscripcion/cancelar")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Cancelar la suscripción PRO (solo ADMIN; baja a plan FREE)")
+    @Operation(summary = "Cancelar la renovación PRO (solo ADMIN; conserva el período pagado)")
     public ResponseEntity<SuscripcionResponseDto> cancelar() {
         mercadoPagoService.cancelarSuscripcion();
         return ResponseEntity.ok(suscripcionService.miSuscripcion());

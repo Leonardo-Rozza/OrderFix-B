@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.flows;
 
 import com.leonardorozza.mvgrreparacionesbackend.support.IntegrationTestBase;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -87,10 +88,15 @@ class EmailVerificationAccessTests extends IntegrationTestBase {
 
     @Test void unverifiedOwnerCanReadAndCancelExistingPlanWithoutAccessingCheckout() throws Exception {
         String owner = registrarSinVerificar("Historical owner", "historical-" + UUID.randomUUID() + "@test.com");
-        activarPro(owner); // Synthetic existing paid state; Mercado Pago remains disabled in this test profile.
-        authGet("/api/suscripcion", owner).andExpect(status().isOk()).andExpect(jsonPath("$.plan").value("PRO"));
-        authPost("/api/pagos/suscripcion/cancelar", owner).andExpect(status().isOk());
-        authGet("/api/suscripcion", owner).andExpect(status().isOk()).andExpect(jsonPath("$.plan").value("FREE"));
+        activarPro(owner); // Coherent paid state has a bound provider ID; MP remains disabled.
+        JsonNode before = node(authGet("/api/suscripcion", owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.plan").value("PRO")));
+        // Authorization permits this request, but unavailable provider confirmation cannot promise cancellation.
+        authPost("/api/pagos/suscripcion/cancelar", owner).andExpect(status().isBadGateway());
+        JsonNode after = node(authGet("/api/suscripcion", owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.plan").value("PRO")));
+        assertThat(after.get("accesoProHasta")).isEqualTo(before.get("accesoProHasta"));
+        assertThat(after.get("renovacionCancelada").asBoolean()).isFalse();
         authPost("/api/pagos/suscripcion", owner, "{}").andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("EMAIL_NO_VERIFICADO"));
         authGet("/api/perfil", owner).andExpect(status().isOk())

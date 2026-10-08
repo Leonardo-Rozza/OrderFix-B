@@ -35,7 +35,7 @@ class SuscripcionServiceTest {
             "inventario", true, "cobros", true, "empleadosMultiples", true);
     private final SuscripcionRepository suscripciones = mock(SuscripcionRepository.class);
     private final TenantService tenant = mock(TenantService.class);
-    private final PlanFeatureService funciones = mock(PlanFeatureService.class);
+    private final SubscriptionEntitlementService funciones = mock(SubscriptionEntitlementService.class);
     private final MercadoPagoProperties mercadoPago = new MercadoPagoProperties();
     private final Clock clock = Clock.fixed(Instant.parse("2026-09-12T12:00:00Z"),
             ZoneId.of("America/Argentina/Buenos_Aires"));
@@ -55,7 +55,12 @@ class SuscripcionServiceTest {
                 .build();
         when(tenant.currentTallerId()).thenReturn(TALLER_ID);
         when(suscripciones.findByTallerId(TALLER_ID)).thenReturn(Optional.of(suscripcion));
-        when(funciones.capacidades()).thenReturn(FUNCIONES);
+        when(funciones.resolve(suscripcion)).thenAnswer(invocation -> {
+            boolean pro = suscripcion.getEstado() == EstadoSuscripcion.TRIAL
+                    || (suscripcion.getPlan() == PlanType.PRO && suscripcion.getEstado() == EstadoSuscripcion.ACTIVA);
+            return new SubscriptionEntitlementPolicy.Entitlement(suscripcion.getPlan(), suscripcion.getEstado(),
+                    null, false, pro, true);
+        });
         ReflectionTestUtils.setField(servicio, "freeMaxReparacionesMes", 25);
     }
 
@@ -89,7 +94,7 @@ class SuscripcionServiceTest {
         assertThat(respuesta.ofertaPro()).isNull();
         assertThat(respuesta.plan()).isEqualTo(PlanType.FREE);
         assertThat(respuesta.reparacionesEsteMes()).isEqualTo(9);
-        assertThat(respuesta.funciones()).isEqualTo(FUNCIONES);
+        assertThat(respuesta.funciones().values()).containsOnly(false);
         verificarLecturaDelTaller();
     }
 
@@ -110,7 +115,6 @@ class SuscripcionServiceTest {
     void trialConservaFuncionesYConsumoAunqueLaContratacionEsteApagada() {
         suscripcion.setEstado(EstadoSuscripcion.TRIAL);
         suscripcion.setFechaFinTrial(LocalDate.of(2026, 9, 25));
-        when(funciones.esPro(TALLER_ID)).thenReturn(true);
 
         var respuesta = servicio.miSuscripcion();
 
@@ -132,7 +136,6 @@ class SuscripcionServiceTest {
         suscripcion.setPlan(PlanType.PRO);
         suscripcion.setConsumoMes("2026-08");
         suscripcion.setProximoCobro(LocalDate.of(2026, 9, 20));
-        when(funciones.esPro(TALLER_ID)).thenReturn(true);
 
         var respuesta = servicio.miSuscripcion();
 

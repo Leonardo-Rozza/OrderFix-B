@@ -25,7 +25,7 @@ import java.time.Clock;
 public class PlanLimitService {
 
     private final SuscripcionRepository suscripcionRepository;
-    private final SubscriptionEntitlementPolicy entitlementPolicy;
+    private final SubscriptionEntitlementService entitlementService;
     private final Clock clock;
 
     @Value("${plan.free.max-reparaciones-mes:25}")
@@ -40,8 +40,8 @@ public class PlanLimitService {
         Suscripcion suscripcion = suscripcionRepository.findByTallerId(tallerId)
                 .orElseThrow(() -> new PlanLimitException("El taller no tiene una suscripción asociada."));
 
-        if (suscripcion.getEstado() == EstadoSuscripcion.VENCIDA
-                || suscripcion.getEstado() == EstadoSuscripcion.CANCELADA) {
+        var entitlement = entitlementService.resolve(suscripcion);
+        if (!entitlement.permiteReparaciones()) {
             throw new PlanLimitException(
                     "Tu suscripción no está vigente. Reactivá tu plan para seguir cargando reparaciones.");
         }
@@ -54,7 +54,7 @@ public class PlanLimitService {
         }
 
         // Solo FREE activo tiene tope: TRIAL y PRO+ACTIVA cuentan con entitlement PRO.
-        if (!entitlementPolicy.tieneAccesoPro(suscripcion.getPlan(), suscripcion.getEstado())
+        if (!entitlement.tieneAccesoPro()
                 && suscripcion.getReparacionesMes() >= freeMaxReparacionesMes) {
             throw new PlanLimitException(
                     "Alcanzaste el límite de " + freeMaxReparacionesMes

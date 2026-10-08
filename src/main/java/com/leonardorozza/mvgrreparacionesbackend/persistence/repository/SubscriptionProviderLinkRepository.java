@@ -19,6 +19,12 @@ public interface SubscriptionProviderLinkRepository extends JpaRepository<Subscr
 
     Optional<SubscriptionProviderLink> findFirstBySuscripcionIdAndCurrentTrueOrderByIdDesc(Long suscripcionId);
 
+    Optional<SubscriptionProviderLink> findFirstByProviderAndExternalSubscriptionId(
+            String provider, String externalSubscriptionId);
+
+    Optional<SubscriptionProviderLink> findFirstByProviderAndExternalReference(
+            String provider, String externalReference);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select l from SubscriptionProviderLink l

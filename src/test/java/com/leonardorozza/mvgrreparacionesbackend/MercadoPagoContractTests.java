@@ -11,13 +11,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.Arguments;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.io.IOException;
+import java.util.stream.Stream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class MercadoPagoContractTests {
@@ -64,6 +69,8 @@ class MercadoPagoContractTests {
         subscriptionStateService = mock(MercadoPagoSubscriptionStateService.class);
         inboxService = mock(PaymentEventInboxService.class);
         responseValidator = new MercadoPagoResponseValidator(properties);
+        when(subscriptionStateService.paymentContext(anyString(), any())).thenReturn(
+                new MercadoPagoSubscriptionStateService.PaymentContext(7L, 21L, 11L, "pre-1", EXTERNAL_REFERENCE));
         signatureValidator = mock(MercadoPagoWebhookSignatureValidator.class);
 
         RestClient.Builder builder = RestClient.builder().baseUrl(API_URL);
@@ -211,21 +218,116 @@ class MercadoPagoContractTests {
         verify(checkoutStateService, never()).complete(anyLong(), any());
     }
 
+    @Test
+    void successfulCancellationReplyWithoutCanceledStatusDoesNotChangeLocalState() {
+        when(tenantService.currentTallerId()).thenReturn(7L);
+        when(subscriptionStateService.cancellationState(7L))
+                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState(21L, 11L, "pre-1", EXTERNAL_REFERENCE, false));
+        server.expect(requestTo(API_URL + "/preapproval/pre-1"))
+                .andExpect(method(HttpMethod.PUT))
+                .andExpect(content().json("{\"status\":\"canceled\"}"))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "pending", "24900.00"),
+                        MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> service.cancelarSuscripcion())
+                .isInstanceOf(PagoException.class);
+
+        verify(subscriptionStateService, never()).applyLocalCancellation(anyLong(), any());
+        server.verify();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidCancellationReplies")
+    void invalidCancellationReplyDoesNotConfirmRenewal(String label, String body) {
+        cancellationCapture();
+        server.expect(requestTo(API_URL + "/preapproval/pre-1"))
+                .andExpect(method(HttpMethod.PUT))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+
+        assertUnconfirmedCancellation();
+        server.verify();
+    }
+
+    private static Stream<Arguments> invalidCancellationReplies() {
+        String valid = """
+                {"id":"pre-1","status":"canceled","external_reference":"ofx_123",
+                 "collector_id":100200300,"application_id":12345678,
+                 "auto_recurring":{"transaction_amount":24900,"currency_id":"ARS"}}
+                """;
+        return Stream.of(
+                Arguments.of("empty body", ""),
+                Arguments.of("null body", "null"),
+                Arguments.of("malformed body", "{SECRET_PROVIDER_BODY"),
+                Arguments.of("foreign subscription", valid.replace("pre-1", "pre-other")),
+                Arguments.of("foreign reference", valid.replace("ofx_123", "ofx_other")),
+                Arguments.of("foreign collector", valid.replace("100200300", "100200301")),
+                Arguments.of("foreign application", valid.replace("12345678", "12345679")),
+                Arguments.of("wrong amount", valid.replace("24900", "1")),
+                Arguments.of("wrong currency", valid.replace("ARS", "USD")),
+                Arguments.of("missing recurring money", valid.replace("24900", "null")),
+                Arguments.of("unknown cancellation alias", valid.replace("canceled", "cancelled")),
+                Arguments.of("unconfirmed authorization", valid.replace("canceled", "authorized")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {204, 301, 302, 400, 503})
+    void emptyOrNonSuccessfulCancellationResponseIsNotAConfirmation(int status) {
+        cancellationCapture();
+        server.expect(requestTo(API_URL + "/preapproval/pre-1"))
+                .andRespond(withStatus(HttpStatus.valueOf(status)).body("SECRET_PROVIDER_BODY"));
+
+        assertUnconfirmedCancellation();
+        server.verify();
+    }
+
+    @Test
+    void cancellationTimeoutIsAmbiguousAndDoesNotLeakProviderCause() {
+        cancellationCapture();
+        server.expect(requestTo(API_URL + "/preapproval/pre-1"))
+                .andRespond(withException(new IOException("SECRET_PROVIDER_BODY")));
+
+        assertUnconfirmedCancellation();
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"../pre-1", "pre/1", "pre?1", "pre%2F1"})
+    void cancellationRejectsUnsafeProviderPathWithoutRequest(String preapprovalId) {
+        when(tenantService.currentTallerId()).thenReturn(7L);
+        when(subscriptionStateService.cancellationState(7L)).thenReturn(
+                new MercadoPagoSubscriptionStateService.CancellationState(21L, 11L, preapprovalId, EXTERNAL_REFERENCE, false));
+
+        assertUnconfirmedCancellation();
+        server.verify();
+    }
+
+    private void cancellationCapture() {
+        when(tenantService.currentTallerId()).thenReturn(7L);
+        when(subscriptionStateService.cancellationState(7L)).thenReturn(
+                new MercadoPagoSubscriptionStateService.CancellationState(21L, 11L, "pre-1", EXTERNAL_REFERENCE, false));
+    }
+
+    private void assertUnconfirmedCancellation() {
+        assertThatThrownBy(() -> service.cancelarSuscripcion()).isInstanceOf(PagoException.class)
+                .hasNoCause().hasMessageNotContaining("SECRET_PROVIDER_BODY");
+        verify(subscriptionStateService, never()).applyLocalCancellation(anyLong(), any());
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void cancelarConPreapprovalHabilitadoCancelaRemotoAntesDeLaBajaLocal(boolean altasHabilitadas) {
         properties.setCheckoutEnabled(altasHabilitadas);
         when(tenantService.currentTallerId()).thenReturn(7L);
         when(subscriptionStateService.cancellationState(7L))
-                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState("pre-1", false));
+                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState(21L, 11L, "pre-1", EXTERNAL_REFERENCE, false));
         server.expect(requestTo(API_URL + "/preapproval/pre-1"))
                 .andExpect(method(HttpMethod.PUT))
                 .andExpect(content().json("{\"status\":\"canceled\"}"))
-                .andRespond(withSuccess());
+                .andRespond(withSuccess(preapprovalJson("pre-1", "canceled", "24900.00"), MediaType.APPLICATION_JSON));
 
         service.cancelarSuscripcion();
 
-        verify(subscriptionStateService).applyLocalCancellation(7L);
+        verify(subscriptionStateService).applyLocalCancellation(eq(7L), any());
         server.verify();
     }
 
@@ -234,14 +336,14 @@ class MercadoPagoContractTests {
         properties.setEnabled(false);
         when(tenantService.currentTallerId()).thenReturn(7L);
         when(subscriptionStateService.cancellationState(7L))
-                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState("pre-1", false));
+                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState(21L, 11L, "pre-1", EXTERNAL_REFERENCE, false));
 
         assertThatThrownBy(() -> service.cancelarSuscripcion())
                 .isInstanceOf(PagoException.class)
                 .hasMessageContaining("Mercado Pago está deshabilitado")
                 .hasMessageContaining("no fue modificado");
 
-        verify(subscriptionStateService, never()).applyLocalCancellation(anyLong());
+        verify(subscriptionStateService, never()).applyLocalCancellation(anyLong(), any());
         server.verify();
     }
 
@@ -252,11 +354,11 @@ class MercadoPagoContractTests {
         properties.setEnabled(false);
         when(tenantService.currentTallerId()).thenReturn(7L);
         when(subscriptionStateService.cancellationState(7L))
-                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState(null, false));
+                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState(21L, null, null, null, false));
 
         service.cancelarSuscripcion();
 
-        verify(subscriptionStateService).applyLocalCancellation(7L);
+        verify(subscriptionStateService).applyLocalCancellation(eq(7L), any());
         server.verify();
     }
 
@@ -265,13 +367,13 @@ class MercadoPagoContractTests {
         properties.setEnabled(false);
         when(tenantService.currentTallerId()).thenReturn(7L);
         when(subscriptionStateService.cancellationState(7L))
-                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState("pre-1", true));
+                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState(21L, 11L, "pre-1", EXTERNAL_REFERENCE, true));
 
         service.cancelarSuscripcion();
         service.cancelarSuscripcion();
 
         verify(subscriptionStateService, times(2)).cancellationState(7L);
-        verify(subscriptionStateService, never()).applyLocalCancellation(anyLong());
+        verify(subscriptionStateService, never()).applyLocalCancellation(anyLong(), any());
         server.verify();
     }
 
@@ -279,16 +381,16 @@ class MercadoPagoContractTests {
     void errorRemotoAlCancelarNoAplicaBajaLocal() {
         when(tenantService.currentTallerId()).thenReturn(7L);
         when(subscriptionStateService.cancellationState(7L))
-                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState("pre-1", false));
+                .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState(21L, 11L, "pre-1", EXTERNAL_REFERENCE, false));
         server.expect(requestTo(API_URL + "/preapproval/pre-1"))
                 .andExpect(method(HttpMethod.PUT))
                 .andRespond(withServerError());
 
         assertThatThrownBy(() -> service.cancelarSuscripcion())
                 .isInstanceOf(PagoException.class)
-                .hasMessageContaining("No se pudo cancelar");
+                .hasMessageContaining("No se pudo confirmar");
 
-        verify(subscriptionStateService, never()).applyLocalCancellation(anyLong());
+        verify(subscriptionStateService, never()).applyLocalCancellation(anyLong(), any());
         server.verify();
     }
 
@@ -376,11 +478,16 @@ class MercadoPagoContractTests {
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(authorizedPaymentJson(), MediaType.APPLICATION_JSON));
 
+        server.expect(requestTo(API_URL + "/v1/payments/7001"))
+                .andRespond(withSuccess(paymentJson("7001", 100200300L, "24900.00", "approved", "accredited", "0.00"),
+                        MediaType.APPLICATION_JSON));
+
         service.procesarNotificacion(
                 "subscription_authorized_payment", "9001", "event-2", "request-2");
 
         verify(subscriptionStateService).applyAuthorizedPayment(
-                eq("9001"), any(MercadoPagoAuthorizedPaymentResponse.class));
+                eq("9001"), any(MercadoPagoAuthorizedPaymentResponse.class), any(MercadoPagoSubscriptionStateService.PaymentContext.class),
+                nullable(MercadoPagoApprovedPaymentEvidenceClient.ApprovedPaymentEvidence.class));
         verify(inboxService).markProcessed(32L);
         server.verify();
     }
@@ -408,7 +515,8 @@ class MercadoPagoContractTests {
                 invoice.payment() != null
                         && "7001".equals(invoice.payment().id())
                         && "approved".equals(invoice.payment().status())
-                        && "2026-08-20T12:00Z".equals(invoice.lastModified().toString())));
+                        && "2026-08-20T12:00Z".equals(invoice.lastModified().toString())), any(MercadoPagoSubscriptionStateService.PaymentContext.class),
+                nullable(MercadoPagoApprovedPaymentEvidenceClient.ApprovedPaymentEvidence.class));
         verify(inboxService).markProcessed(35L);
         server.verify();
     }
@@ -507,7 +615,8 @@ class MercadoPagoContractTests {
         service.procesarNotificacion("payment.updated", "7006", "event-9", "request-9");
 
         verify(subscriptionStateService).applyAuthorizedPayment(eq("9001"), argThat(invoice ->
-                invoice.payment() != null && "refunded".equals(invoice.payment().status())));
+                invoice.payment() != null && "refunded".equals(invoice.payment().status())), any(MercadoPagoSubscriptionStateService.PaymentContext.class),
+                nullable(MercadoPagoApprovedPaymentEvidenceClient.ApprovedPaymentEvidence.class));
         verify(inboxService).markProcessed(40L);
         server.verify();
     }
@@ -531,7 +640,8 @@ class MercadoPagoContractTests {
         verify(subscriptionStateService).applyAuthorizedPayment(eq("9001"), argThat(invoice ->
                 invoice.payment() != null
                         && "charged_back".equals(invoice.payment().status())
-                        && "reimbursed".equals(invoice.payment().statusDetail())));
+                        && "reimbursed".equals(invoice.payment().statusDetail())), any(MercadoPagoSubscriptionStateService.PaymentContext.class),
+                nullable(MercadoPagoApprovedPaymentEvidenceClient.ApprovedPaymentEvidence.class));
         verify(inboxService).markProcessed(42L);
         server.verify();
     }
@@ -581,11 +691,16 @@ class MercadoPagoContractTests {
                         }
                         """.formatted(authorizedPaymentJson()), MediaType.APPLICATION_JSON));
 
+        server.expect(requestTo(API_URL + "/v1/payments/7001"))
+                .andRespond(withSuccess(paymentJson("7001", 100200300L, "24900.00", "approved", "accredited", "0.00"),
+                        MediaType.APPLICATION_JSON));
+
         service.reconcileCurrentSubscriptions();
 
         verify(subscriptionStateService).markReconciliationStarted("pre-1");
         verify(subscriptionStateService).applyPreapproval(eq("pre-1"), any());
-        verify(subscriptionStateService).applyAuthorizedPayment(eq("9001"), any());
+        verify(subscriptionStateService).applyAuthorizedPayment(eq("9001"), any(), any(MercadoPagoSubscriptionStateService.PaymentContext.class),
+                nullable(MercadoPagoApprovedPaymentEvidenceClient.ApprovedPaymentEvidence.class));
         verify(subscriptionStateService).markReconciliationSucceeded("pre-1");
         verify(subscriptionStateService, never()).markReconciliationFailed(anyString(), any());
         server.verify();
@@ -663,6 +778,7 @@ class MercadoPagoContractTests {
                   "currency_id":"ARS",
                   "transaction_amount":"%s",
                   "transaction_amount_refunded":"%s",
+                  "date_approved":"2026-08-14T02:00:00Z",
                   "date_last_updated":"2026-08-20T12:00:00Z"
                 }
                 """.formatted(id, status, statusDetail, collectorId, EXTERNAL_REFERENCE, amount, refunded);

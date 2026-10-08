@@ -27,7 +27,8 @@ class MercadoPagoClosureStateTest {
     private final WorkshopClosureEffects effects=mock(WorkshopClosureEffects.class);
     private final Clock clock=Clock.fixed(NOW,ZoneOffset.UTC);
     private final MercadoPagoCheckoutStateService checkout=new MercadoPagoCheckoutStateService(
-            subscriptions,links,new MercadoPagoProperties(),clock,gate,effects);
+            subscriptions,links,new MercadoPagoProperties(),clock,gate,effects,
+            new SubscriptionEntitlementService(links,new SubscriptionEntitlementPolicy(),effects,clock));
     private final MercadoPagoSubscriptionStateService observations=new MercadoPagoSubscriptionStateService(
             links,payments,subscriptions,validator,clock,effects);
 
@@ -58,13 +59,13 @@ class MercadoPagoClosureStateTest {
         checkout.complete(11L,preapproval("pending"));
         assertThat(link.getExternalSubscriptionId()).isEqualTo("pre-1");
         assertThat(link.getSuscripcion().getMpPreapprovalId()).isEqualTo("current-preapproval");
-        verifyNoInteractions(subscriptions);
+        verify(subscriptions,never()).save(any());
     }
 
     @ParameterizedTest @NullSource @ValueSource(strings={"RESTRINGIDO","ELIMINADO","FUTURE"})
     void authorizedPreapprovalOnUnavailableWorkshopRetainsEvidenceWithoutEntitlement(String state) {
         var link=link(state);
-        when(links.findMercadoPagoByExternalId("pre-1")).thenReturn(Optional.of(link));
+        when(links.findFirstByProviderAndExternalSubscriptionId("MERCADO_PAGO","pre-1")).thenReturn(Optional.of(link));
         observations.applyPreapproval("pre-1",preapproval("authorized"));
         assertThat(link.getStatus()).isEqualTo("authorized");
         assertThat(link.getSuscripcion().getMpStatus()).isEqualTo("authorized");
@@ -78,7 +79,7 @@ class MercadoPagoClosureStateTest {
     @ParameterizedTest @ValueSource(strings={"RESTRINGIDO","ELIMINADO"})
     void approvedInvoiceOnClosedWorkshopIsRetainedWithoutChangingAccess(String state) {
         var link=link(state);link.setStatus("authorized");link.setExternalSubscriptionId("pre-1");
-        when(links.findMercadoPagoByExternalId("pre-1")).thenReturn(Optional.of(link));
+        when(links.findFirstByProviderAndExternalSubscriptionId("MERCADO_PAGO","pre-1")).thenReturn(Optional.of(link));
         var response=new MercadoPagoAuthorizedPaymentResponse("invoice-1","pre-1","ofx_synthetic","ARS",
                 new BigDecimal("24900.00"),"processed","",0,NOW.atOffset(ZoneOffset.UTC),
                 NOW.atOffset(ZoneOffset.UTC),NOW.atOffset(ZoneOffset.UTC),
@@ -93,7 +94,7 @@ class MercadoPagoClosureStateTest {
 
     @Test void remoteCancellationStillRecordsTheTerminalObservationWhenClosed() {
         var link=link("RESTRINGIDO");
-        when(links.findMercadoPagoByExternalId("pre-1")).thenReturn(Optional.of(link));
+        when(links.findFirstByProviderAndExternalSubscriptionId("MERCADO_PAGO","pre-1")).thenReturn(Optional.of(link));
         observations.applyPreapproval("pre-1",preapproval("canceled"));
         assertThat(link.getStatus()).isEqualTo("canceled");
         assertThat(link.getSuscripcion().getMpStatus()).isEqualTo("canceled");
@@ -102,7 +103,7 @@ class MercadoPagoClosureStateTest {
 
     @Test void restoredWorkshopCannotGrantProFromALinkMarkedByClosure() {
         var link=link("ABIERTO");
-        when(links.findMercadoPagoByExternalId("pre-1")).thenReturn(Optional.of(link));
+        when(links.findFirstByProviderAndExternalSubscriptionId("MERCADO_PAGO","pre-1")).thenReturn(Optional.of(link));
         when(effects.blocksRenewal(11L)).thenReturn(true);
         observations.applyPreapproval("pre-1",preapproval("authorized"));
         assertUnchangedAccess(link.getSuscripcion());
@@ -112,13 +113,13 @@ class MercadoPagoClosureStateTest {
         var link=link("ABIERTO");link.setCurrent(false);
         when(links.findByIdForUpdate(11L)).thenReturn(Optional.of(link));
         checkout.complete(11L,preapproval("pending"));
-        verifyNoInteractions(subscriptions);
+        verify(subscriptions,never()).save(any());
     }
     @Test void historicalPreapprovalIsPersistedForTheSqlClosureTargetGuard() {
         var link=link("ABIERTO");link.setCurrent(false);
-        when(links.findMercadoPagoByExternalId("pre-1")).thenReturn(Optional.of(link));
+        when(links.findFirstByProviderAndExternalSubscriptionId("MERCADO_PAGO","pre-1")).thenReturn(Optional.of(link));
         observations.applyPreapproval("pre-1",preapproval("authorized"));
-        verifyNoInteractions(subscriptions,payments);
+        verify(subscriptions,never()).save(any()); verifyNoInteractions(payments);
     }
     @Test void restoredWorkshopCannotReuseAnUnconfirmedPreviousCheckout() {
         var link=link("ABIERTO");
@@ -141,7 +142,7 @@ class MercadoPagoClosureStateTest {
     }
     @Test void preservingExistingProDoesNotTreatClosureAsANewGrant() {
         var link=link("ABIERTO");link.getSuscripcion().setPlan(PlanType.PRO);link.getSuscripcion().setEstado(EstadoSuscripcion.VENCIDA);
-        when(links.findMercadoPagoByExternalId("pre-1")).thenReturn(Optional.of(link));
+        when(links.findFirstByProviderAndExternalSubscriptionId("MERCADO_PAGO","pre-1")).thenReturn(Optional.of(link));
         when(effects.blocksRenewal(11L)).thenReturn(true);
         observations.applyPreapproval("pre-1",preapproval("authorized"));
         assertThat(link.getSuscripcion().getPlan()).isEqualTo(PlanType.PRO);
@@ -151,7 +152,7 @@ class MercadoPagoClosureStateTest {
     @ParameterizedTest @ValueSource(strings={"canceled","cancelled"})
     void verifiedRemoteCancellationOnRestoredCurrentLinkKeepsTheExistingCancellationBehavior(String status) {
         var link=link("ABIERTO");link.getSuscripcion().setPlan(PlanType.PRO);link.getSuscripcion().setEstado(EstadoSuscripcion.ACTIVA);
-        when(links.findMercadoPagoByExternalId("pre-1")).thenReturn(Optional.of(link));
+        when(links.findFirstByProviderAndExternalSubscriptionId("MERCADO_PAGO","pre-1")).thenReturn(Optional.of(link));
         when(effects.blocksRenewal(11L)).thenReturn(true);
         observations.applyPreapproval("pre-1",preapproval(status));
         assertThat(link.getSuscripcion().getPlan()).isEqualTo(PlanType.FREE);
@@ -159,13 +160,19 @@ class MercadoPagoClosureStateTest {
         verify(validator).validatePreapproval(any(),eq("pre-1"),eq("ofx_synthetic"));
     }
 
-    private static SubscriptionProviderLink link(String state) {
+    private SubscriptionProviderLink link(String state) {
         Taller workshop=Taller.builder().id(7L).cierreEstado(state).activo(true).build();
         Suscripcion subscription=Suscripcion.builder().id(5L).taller(workshop)
                 .plan(PlanType.FREE).estado(EstadoSuscripcion.TRIAL).build();
-        return SubscriptionProviderLink.builder().id(11L).suscripcion(subscription).provider("MERCADO_PAGO")
+        var link = SubscriptionProviderLink.builder().id(11L).suscripcion(subscription).provider("MERCADO_PAGO")
                 .externalReference("ofx_synthetic").idempotencyKey("fixture-key").status("creating")
                 .current(true).createdAt(NOW).updatedAt(NOW).build();
+        when(subscriptions.findByTallerIdForUpdate(7L)).thenReturn(Optional.of(subscription));
+        when(links.findById(11L)).thenReturn(Optional.of(link));
+        when(links.findByIdForUpdate(11L)).thenReturn(Optional.of(link));
+        when(links.findFirstByProviderAndExternalSubscriptionId("MERCADO_PAGO","pre-1"))
+                .thenReturn(Optional.of(link));
+        return link;
     }
     private static MercadoPagoPreapprovalResponse preapproval(String state) {
         return new MercadoPagoPreapprovalResponse("pre-1",state,"https://provider.synthetic.invalid/checkout",

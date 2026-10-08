@@ -69,11 +69,20 @@ public final class MercadoPagoApprovedPaymentEvidenceClient {
             // Provider bodies and parser/transport causes must not escape this evidence boundary.
             throw unavailable();
         }
+        return verify(invoice, payment, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference);
+    }
+
+    public ApprovedPaymentEvidence verify(
+            MercadoPagoAuthorizedPaymentResponse invoice,
+            MercadoPagoPaymentResponse payment,
+            String expectedInvoiceId,
+            String expectedPreapprovalId,
+            String expectedExternalReference) {
         Instant approvedAt = validator.requireApprovedPaymentEvidence(
                 payment, invoice, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference,
                 clock.instant());
         return new ApprovedPaymentEvidence(expectedInvoiceId, expectedPreapprovalId,
-                expectedExternalReference, paymentId, approvedAt, payment.transactionAmount(),
+                expectedExternalReference, payment.id(), approvedAt, payment.transactionAmount(),
                 payment.currencyId().toUpperCase(Locale.ROOT));
     }
 

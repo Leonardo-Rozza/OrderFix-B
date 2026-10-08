@@ -24,6 +24,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.MercadoPagoApprovedPaymentEvidenceClient.ApprovedPaymentEvidence;
 
 @Service
 @RequiredArgsConstructor
@@ -41,12 +45,13 @@ public class MercadoPagoSubscriptionStateService {
 
     @Transactional
     public void applyPreapproval(String dataId, MercadoPagoPreapprovalResponse response) {
-        SubscriptionProviderLink link = linkRepository.findMercadoPagoByExternalId(dataId)
+        SubscriptionProviderLink observed = linkRepository.findFirstByProviderAndExternalSubscriptionId(PROVIDER, dataId)
                 .or(() -> response == null || response.externalReference() == null
-                        ? java.util.Optional.empty()
-                        : linkRepository.findMercadoPagoByExternalReference(response.externalReference()))
+                        ? Optional.empty()
+                        : linkRepository.findFirstByProviderAndExternalReference(PROVIDER, response.externalReference()))
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "No existe un vínculo local para la suscripción informada por Mercado Pago."));
+        SubscriptionProviderLink link = lockLink(context(observed));
 
         responseValidator.validatePreapproval(response, dataId, link.getExternalReference());
 
@@ -55,7 +60,8 @@ public class MercadoPagoSubscriptionStateService {
             throw new PagoException("La referencia externa ya está asociada a otra suscripción.");
         }
 
-        String status = normalize(response.status());
+        String observedStatus = normalize(response.status());
+        String status = renewalStoppedLocally(link) ? "canceled" : observedStatus;
         Instant now = clock.instant();
         link.setExternalSubscriptionId(dataId);
         link.setStatus(status);
@@ -74,25 +80,32 @@ public class MercadoPagoSubscriptionStateService {
         if (response.payerId() != null && !response.payerId().isBlank()) {
             suscripcion.setMpPayerId(response.payerId());
         }
-        if (response.nextPaymentDate() != null) {
+        if (!isCanceledStatus(status) && response.nextPaymentDate() != null) {
             Instant nextPayment = response.nextPaymentDate().toInstant();
             suscripcion.setMpNextPaymentAt(nextPayment);
             suscripcion.setProximoCobro(nextPayment.atZone(ZoneOffset.UTC).toLocalDate());
         }
 
-        // Provider observations remain durable; closure is never an entitlement activation.
-        if (!isOperational(suscripcion) || (closureEffects.blocksRenewal(link.getId()) && !isCanceledStatus(status))) {
+        // New metadata is never mutated after restriction or on a closure-retired link.
+        if (!isOperational(suscripcion) || closureEffects.blocksRenewal(link.getId())) {
+            if (isOperational(suscripcion) && isCanceledStatus(status)) {
+                downgradeToFree(suscripcion);
+            }
             suscripcionRepository.save(suscripcion);
             return;
         }
 
         switch (status) {
-            case "authorized" -> applyAuthorizedPreapproval(suscripcion);
+            case "authorized" -> applyAuthorizedPreapproval(suscripcion, link);
             case "paused" -> {
                 suscripcion.setPlan(PlanType.PRO);
                 suscripcion.setEstado(EstadoSuscripcion.VENCIDA);
             }
-            case "canceled", "cancelled" -> downgradeToFree(suscripcion);
+            case "canceled", "cancelled" -> {
+                // A local abort can fence a late ACK, but cannot invent provider confirmation.
+                if (isCanceledStatus(observedStatus)) confirmCancellation(link, now);
+                retainPaidAccessOrDowngrade(suscripcion, link);
+            }
             case "pending" -> closePreviouslyGrantedPro(suscripcion);
             default -> {
                 closePreviouslyGrantedPro(suscripcion);
@@ -105,18 +118,30 @@ public class MercadoPagoSubscriptionStateService {
                 suscripcion.getTaller().getId(), status);
     }
 
-    @Transactional
-    public void applyAuthorizedPayment(
-            String dataId,
-            MercadoPagoAuthorizedPaymentResponse response) {
+    @Transactional(readOnly = true)
+    public PaymentContext paymentContext(String dataId, MercadoPagoAuthorizedPaymentResponse response) {
         if (response == null || response.preapprovalId() == null) {
             throw new PagoException("Respuesta inválida de Mercado Pago para la factura recurrente.");
         }
+        var link = readLink(response.preapprovalId());
+        responseValidator.validateAuthorizedPayment(response, dataId,
+                link.getExternalSubscriptionId(), link.getExternalReference());
+        return context(link);
+    }
 
-        SubscriptionProviderLink link = linkRepository
-                .findMercadoPagoByExternalId(response.preapprovalId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "No existe una suscripción local para la factura informada por Mercado Pago."));
+    /** Legacy observation-only entry point; invoice status does not establish a paid term. */
+    @Transactional
+    public void applyAuthorizedPayment(String dataId, MercadoPagoAuthorizedPaymentResponse response) {
+        applyAuthorizedPayment(dataId, response, paymentContext(dataId, response), null);
+    }
+
+    @Transactional
+    public void applyAuthorizedPayment(String dataId, MercadoPagoAuthorizedPaymentResponse response,
+                                       PaymentContext captured, ApprovedPaymentEvidence evidence) {
+        if (response == null || captured == null) {
+            throw new PagoException("Respuesta inválida de Mercado Pago para la factura recurrente.");
+        }
+        SubscriptionProviderLink link = lockLink(captured);
 
         responseValidator.validateAuthorizedPayment(
                 response, dataId, link.getExternalSubscriptionId(), link.getExternalReference());
@@ -130,6 +155,14 @@ public class MercadoPagoSubscriptionStateService {
         if (existing != null && existing.getExternalPaymentId() != null
                 && !existing.getExternalPaymentId().equals(remotePayment.id())) {
             throw new PagoException("La factura recurrente cambió de payment asociado.");
+        }
+        if (existing != null && (!Objects.equals(existing.getSuscripcion().getId(), link.getSuscripcion().getId())
+                || (existing.getProviderLink() != null
+                    && !Objects.equals(existing.getProviderLink().getId(), link.getId())))) {
+            throw new PagoException("La factura recurrente no coincide con el vínculo local.");
+        }
+        if (evidence != null) {
+            requireEvidenceBinding(dataId, response, link, evidence, now);
         }
         if (existing != null && !shouldReplacePaymentSnapshot(
                 existing, remotePayment.status(), remotePayment.statusDetail(), incomingStateUpdatedAt)) {
@@ -158,7 +191,16 @@ public class MercadoPagoSubscriptionStateService {
         payment.setProviderCreatedAt(toInstant(response.dateCreated()));
         payment.setProviderModifiedAt(incomingStateUpdatedAt);
         payment.setUpdatedAt(now);
+        boolean eligible = SubscriptionEntitlementPolicy.isCurrentBinding(link.getSuscripcion(), link)
+                && isOperational(link.getSuscripcion()) && !closureEffects.blocksRenewal(link.getId());
+        if (eligible && evidence != null && payment.getApprovedAt() == null) {
+            payment.setProviderLink(link);
+            payment.setApprovedAt(evidence.approvedAt());
+        }
         paymentRepository.save(payment);
+        if (eligible && evidence != null && payment.getApprovedAt() != null) {
+            extendPaidTerm(link.getSuscripcion(), link, payment.getApprovedAt());
+        }
 
         if (!link.isCurrent()) {
             log.info("Factura MP de un vínculo histórico persistida sin modificar el entitlement.");
@@ -174,8 +216,7 @@ public class MercadoPagoSubscriptionStateService {
                 suscripcion.setMpLastPaymentAt(billingAt);
                 suscripcion.setMpLastAuthorizedPaymentId(dataId);
                 if (isOperational(suscripcion) && !closureEffects.blocksRenewal(link.getId())) {
-                    applyPaymentEntitlement(
-                            suscripcion, normalize(link.getStatus()), paymentStatus, statusDetail);
+                    applyPaymentEntitlement(suscripcion, link, payment);
                 }
             } else {
                 log.info("Factura MP histórica {} persistida sin revertir el estado vigente.", dataId);
@@ -219,35 +260,113 @@ public class MercadoPagoSubscriptionStateService {
 
     @Transactional(readOnly = true)
     public CancellationState cancellationState(Long tallerId) {
-        Suscripcion suscripcion = suscripcionRepository.findByTallerId(tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "El taller no tiene una suscripción asociada."));
-        return new CancellationState(
-                suscripcion.getMpPreapprovalId(),
-                isCanceledStatus(normalize(suscripcion.getMpStatus())));
+        Suscripcion subscription = suscripcionRepository.findByTallerId(tallerId)
+                .orElseThrow(() -> new ResourceNotFoundException("El taller no tiene una suscripción asociada."));
+        var link = linkRepository.findFirstBySuscripcionIdAndCurrentTrueOrderByIdDesc(subscription.getId()).orElse(null);
+        if (link == null) {
+            return new CancellationState(subscription.getId(), null, subscription.getMpPreapprovalId(),
+                    subscription.getMpExternalReference(), false);
+        }
+        if (!link.isCurrent() || !PROVIDER.equals(link.getProvider())
+                || !Objects.equals(subscription.getId(), link.getSuscripcion().getId())
+                || !Objects.equals(subscription.getMpPreapprovalId(), link.getExternalSubscriptionId())
+                || !Objects.equals(subscription.getMpExternalReference(), link.getExternalReference())) {
+            throw changedLink();
+        }
+        return new CancellationState(subscription.getId(), link.getId(), link.getExternalSubscriptionId(),
+                link.getExternalReference(), link.getCancellationConfirmedAt() != null);
     }
 
+    /** Called only after a bound provider confirmation, or when no remote subscription exists. */
     @Transactional
-    public void applyLocalCancellation(Long tallerId) {
-        Suscripcion suscripcion = suscripcionRepository.findByTallerIdForUpdate(tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "El taller no tiene una suscripción asociada."));
-        downgradeToFree(suscripcion);
-        suscripcion.setMpStatus("canceled");
-        suscripcionRepository.save(suscripcion);
-
-        linkRepository.findFirstBySuscripcionIdAndCurrentTrueOrderByIdDesc(suscripcion.getId())
-                .ifPresent(link -> {
-                    link.setStatus("canceled");
-                    link.setUpdatedAt(clock.instant());
-                    linkRepository.save(link);
-                });
+    public void applyLocalCancellation(Long tallerId, CancellationState captured) {
+        Suscripcion subscription = suscripcionRepository.findByTallerIdForUpdate(tallerId)
+                .orElseThrow(() -> new ResourceNotFoundException("El taller no tiene una suscripción asociada."));
+        if (captured == null || !Objects.equals(captured.subscriptionId(), subscription.getId())) {
+            throw changedLink();
+        }
+        var current = linkRepository.findFirstBySuscripcionIdAndCurrentTrueOrderByIdDesc(subscription.getId()).orElse(null);
+        if (!Objects.equals(captured.linkId(), current == null ? null : current.getId())) {
+            throw changedLink();
+        }
+        if (current != null) {
+            current = linkRepository.findByIdForUpdate(current.getId()).orElseThrow(MercadoPagoSubscriptionStateService::changedLink);
+            if (!current.isCurrent() || !Objects.equals(captured.preapprovalId(), current.getExternalSubscriptionId())
+                    || !Objects.equals(captured.externalReference(), current.getExternalReference())
+                    || !Objects.equals(subscription.getMpPreapprovalId(), captured.preapprovalId())
+                    || !Objects.equals(subscription.getMpExternalReference(), captured.externalReference())) {
+                throw changedLink();
+            }
+            if (isOperational(subscription) && !closureEffects.blocksRenewal(current.getId())) {
+                if (captured.preapprovalId() != null && !captured.preapprovalId().isBlank()) {
+                    confirmCancellation(current, clock.instant());
+                }
+                retainPaidAccessOrDowngrade(subscription, current);
+            } else {
+                // Existing closed-workshop provider cancellation remains admissible, without new metadata.
+                downgradeToFree(subscription);
+            }
+            current.setStatus("canceled");
+            current.setUpdatedAt(clock.instant());
+            linkRepository.save(current);
+        } else {
+            if (captured.preapprovalId() != null && !captured.preapprovalId().isBlank()) {
+                throw changedLink();
+            }
+            downgradeToFree(subscription);
+        }
+        subscription.setMpStatus("canceled");
+        subscription.setProximoCobro(null);
+        subscription.setMpNextPaymentAt(null);
+        suscripcionRepository.save(subscription);
     }
 
-    private boolean isOperational(Suscripcion suscripcion) {
-        var workshop = suscripcion.getTaller();
-        return workshop != null && Boolean.TRUE.equals(workshop.getActivo())
-                && "ABIERTO".equals(workshop.getCierreEstado());
+    private boolean isOperational(Suscripcion subscription) {
+        return SubscriptionEntitlementPolicy.isOperational(subscription);
+    }
+
+    private void confirmCancellation(SubscriptionProviderLink link, Instant now) {
+        if (link.getCancellationConfirmedAt() == null) {
+            link.setCancellationConfirmedAt(now);
+            linkRepository.save(link);
+        }
+    }
+
+    private boolean hasUnexpiredPaidTerm(Suscripcion subscription, SubscriptionProviderLink link) {
+        Instant deadline = SubscriptionEntitlementPolicy.paidThrough(subscription, link);
+        return deadline != null && clock.instant().isBefore(deadline);
+    }
+
+    private void retainPaidAccessOrDowngrade(Suscripcion subscription, SubscriptionProviderLink link) {
+        if (!hasUnexpiredPaidTerm(subscription, link)
+                || subscription.getPlan() != PlanType.PRO || subscription.getEstado() != EstadoSuscripcion.ACTIVA) {
+            downgradeToFree(subscription);
+        }
+        subscription.setProximoCobro(null);
+        subscription.setMpNextPaymentAt(null);
+    }
+
+    private void extendPaidTerm(Suscripcion subscription, SubscriptionProviderLink link, Instant approvedAt) {
+        Instant deadline = approvedAt.atZone(ZoneOffset.UTC).plusMonths(1).toInstant();
+        Instant previous = SubscriptionEntitlementPolicy.paidThrough(subscription, link);
+        if (previous == null || deadline.isAfter(previous)) {
+            subscription.setProPaidProviderLink(link);
+            subscription.setProPaidThrough(deadline);
+        }
+    }
+
+    private void requireEvidenceBinding(String invoiceId, MercadoPagoAuthorizedPaymentResponse invoice,
+                                        SubscriptionProviderLink link, ApprovedPaymentEvidence evidence, Instant now) {
+        if (!Objects.equals(invoiceId, evidence.invoiceId())
+                || !Objects.equals(link.getExternalSubscriptionId(), evidence.preapprovalId())
+                || !Objects.equals(link.getExternalReference(), evidence.externalReference())
+                || !Objects.equals(invoice.payment().id(), evidence.paymentId())
+                || evidence.approvedAt() == null || evidence.approvedAt().isAfter(now)
+                || evidence.amount() == null || invoice.transactionAmount().compareTo(evidence.amount()) != 0
+                || !invoice.currencyId().equalsIgnoreCase(evidence.currency())
+                || !"approved".equals(invoice.payment().status())) {
+            throw new PagoException("La aprobación verificada no coincide con la factura recurrente.");
+        }
     }
 
     private void activatePro(Suscripcion suscripcion) {
@@ -262,44 +381,45 @@ public class MercadoPagoSubscriptionStateService {
      * Un preapproval puede seguir autorizado mientras la última factura está en mora.
      * En ese caso el estado contractual se conserva, pero no se reabre el entitlement.
      */
-    private void applyAuthorizedPreapproval(Suscripcion suscripcion) {
-        String latestPaymentId = suscripcion.getMpLastAuthorizedPaymentId();
-        SubscriptionPayment latestPayment = latestPaymentId == null
-                ? null
-                : paymentRepository
-                    .findByProviderAndExternalAuthorizedPaymentId(PROVIDER, latestPaymentId)
-                    .orElse(null);
-        if (latestPayment != null && !isSuccessfulPaymentStatus(
-                latestPayment.getPaymentStatus(), latestPayment.getStatusDetail())) {
-            suscripcion.setPlan(PlanType.PRO);
-            suscripcion.setEstado(EstadoSuscripcion.VENCIDA);
-            return;
+    private void applyAuthorizedPreapproval(Suscripcion subscription, SubscriptionProviderLink link) {
+        String latestId = subscription.getMpLastAuthorizedPaymentId();
+        SubscriptionPayment latest = latestId == null ? null
+                : paymentRepository.findByProviderAndExternalAuthorizedPaymentId(PROVIDER, latestId).orElse(null);
+        if (hasUnexpiredPaidTerm(subscription, link) && latest != null && latest.getApprovedAt() != null
+                && isSuccessfulPaymentStatus(latest.getPaymentStatus(), latest.getStatusDetail())) {
+            activatePro(subscription);
+        } else {
+            closePreviouslyGrantedPro(subscription);
         }
-        activatePro(suscripcion);
     }
 
-    private void applyPaymentEntitlement(
-            Suscripcion suscripcion,
-            String preapprovalStatus,
-            String paymentStatus,
-            String statusDetail) {
-        switch (preapprovalStatus == null ? "unknown" : preapprovalStatus) {
-            case "authorized" -> {
-                if (isSuccessfulPaymentStatus(paymentStatus, statusDetail)) {
-                    activatePro(suscripcion);
+    private void applyPaymentEntitlement(Suscripcion subscription, SubscriptionProviderLink link,
+                                         SubscriptionPayment payment) {
+        String status = link.getCancellationConfirmedAt() == null ? normalize(link.getStatus()) : "canceled";
+        switch (status == null ? "unknown" : status) {
+            case "authorized", "canceled", "cancelled" -> {
+                if (payment.getApprovedAt() != null && hasUnexpiredPaidTerm(subscription, link)
+                        && isSuccessfulPaymentStatus(payment.getPaymentStatus(), payment.getStatusDetail())) {
+                    activatePro(subscription);
+                } else if (isCanceledStatus(status)) {
+                    downgradeToFree(subscription);
                 } else {
-                    suscripcion.setPlan(PlanType.PRO);
-                    suscripcion.setEstado(EstadoSuscripcion.VENCIDA);
+                    subscription.setPlan(PlanType.PRO);
+                    subscription.setEstado(EstadoSuscripcion.VENCIDA);
                 }
             }
             case "paused" -> {
-                suscripcion.setPlan(PlanType.PRO);
-                suscripcion.setEstado(EstadoSuscripcion.VENCIDA);
+                subscription.setPlan(PlanType.PRO);
+                subscription.setEstado(EstadoSuscripcion.VENCIDA);
             }
-            case "canceled", "cancelled" -> downgradeToFree(suscripcion);
             default -> {
-                // Pending/creating/estado desconocido: se audita el pago, sin conceder acceso.
+                // Pending/creating/unknown remains observation-only.
             }
+        }
+        if (link.getCancellationConfirmedAt() != null) {
+            subscription.setMpStatus("canceled");
+            subscription.setMpNextPaymentAt(null);
+            subscription.setProximoCobro(null);
         }
     }
 
@@ -336,6 +456,10 @@ public class MercadoPagoSubscriptionStateService {
             case "charged_back" -> !"reimbursed".equals(statusDetail);
             default -> false;
         };
+    }
+
+    private boolean renewalStoppedLocally(SubscriptionProviderLink link) {
+        return link.getCancellationConfirmedAt() != null || isCanceledStatus(normalize(link.getStatus()));
     }
 
     private boolean isCanceledStatus(String status) {
@@ -405,9 +529,37 @@ public class MercadoPagoSubscriptionStateService {
     }
 
     private SubscriptionProviderLink requiredLink(String externalSubscriptionId) {
-        return linkRepository.findMercadoPagoByExternalId(externalSubscriptionId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "No existe un vínculo local para reconciliar la suscripción."));
+        return lockLink(context(readLink(externalSubscriptionId)));
+    }
+
+    private SubscriptionProviderLink readLink(String externalSubscriptionId) {
+        return linkRepository.findFirstByProviderAndExternalSubscriptionId(PROVIDER, externalSubscriptionId)
+                .orElseThrow(() -> new ResourceNotFoundException("No existe un vínculo local para la suscripción informada."));
+    }
+
+    private PaymentContext context(SubscriptionProviderLink link) {
+        var subscription = link.getSuscripcion();
+        return new PaymentContext(subscription.getTaller().getId(), subscription.getId(), link.getId(),
+                link.getExternalSubscriptionId(), link.getExternalReference());
+    }
+
+    private SubscriptionProviderLink lockLink(PaymentContext captured) {
+        var subscription = suscripcionRepository.findByTallerIdForUpdate(captured.tallerId())
+                .orElseThrow(MercadoPagoSubscriptionStateService::changedLink);
+        var link = linkRepository.findByIdForUpdate(captured.linkId())
+                .orElseThrow(MercadoPagoSubscriptionStateService::changedLink);
+        if (!Objects.equals(subscription.getId(), captured.subscriptionId())
+                || !Objects.equals(subscription.getId(), link.getSuscripcion().getId())
+                || !PROVIDER.equals(link.getProvider())
+                || !Objects.equals(captured.preapprovalId(), link.getExternalSubscriptionId())
+                || !Objects.equals(captured.externalReference(), link.getExternalReference())) {
+            throw changedLink();
+        }
+        return link;
+    }
+
+    private static ConflictException changedLink() {
+        return new ConflictException("El vínculo de la suscripción cambió. Consulte su estado antes de reintentar.");
     }
 
     private String sanitize(String value) {
@@ -422,6 +574,16 @@ public class MercadoPagoSubscriptionStateService {
         return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
     }
 
-    public record CancellationState(String preapprovalId, boolean alreadyCanceled) {
+    public record PaymentContext(Long tallerId, Long subscriptionId, Long linkId,
+                                 String preapprovalId, String externalReference) {
+        @Override public String toString() { return "PaymentContext[redacted]"; }
+    }
+
+    public record CancellationState(Long subscriptionId, Long linkId, String preapprovalId,
+                                    String externalReference, boolean alreadyCanceled) {
+        public CancellationState(String preapprovalId, boolean alreadyCanceled) {
+            this(null, null, preapprovalId, null, alreadyCanceled);
+        }
+        @Override public String toString() { return "CancellationState[redacted]"; }
     }
 }

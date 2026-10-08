@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.Estado
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.Map;
 
 /**
@@ -21,5 +22,15 @@ public record SuscripcionResponseDto(
         long reparacionesEsteMes,
         Integer limiteReparacionesMes,
         Map<String, Boolean> funciones,
-        OfertaProResponseDto ofertaPro
-) {}
+        OfertaProResponseDto ofertaPro,
+        Instant accesoProHasta,
+        boolean renovacionCancelada
+) {
+    public SuscripcionResponseDto(PlanType plan, EstadoSuscripcion estado, LocalDate fechaInicio,
+                                 LocalDate fechaFinTrial, LocalDate proximoCobro, long reparacionesEsteMes,
+                                 Integer limiteReparacionesMes, Map<String, Boolean> funciones,
+                                 OfertaProResponseDto ofertaPro) {
+        this(plan, estado, fechaInicio, fechaFinTrial, proximoCobro, reparacionesEsteMes,
+                limiteReparacionesMes, funciones, ofertaPro, null, false);
+    }
+}
