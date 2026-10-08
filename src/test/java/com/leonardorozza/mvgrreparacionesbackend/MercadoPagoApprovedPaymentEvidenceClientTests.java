@@ -136,6 +136,49 @@ class MercadoPagoApprovedPaymentEvidenceClientTests {
     }
 
     @Test
+    void alreadyFetchedPaymentUsesTheSameStrictFactsWithoutAnotherRequest() {
+        var evidence = evidenceClient.verify(invoice(), fetchedPayment("approved", BigDecimal.ZERO,
+                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE);
+
+        assertThat(evidence.approvedAt()).isEqualTo(APPROVAL);
+        assertThat(evidence.paymentId()).isEqualTo("7001");
+        assertThat(evidence.externalReference()).isEqualTo(REFERENCE);
+        assertThat(evidence.toString()).isEqualTo("ApprovedPaymentEvidence[redacted]");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pending", "rejected", "charged_back", "refunded", "partially_refunded"})
+    void alreadyFetchedNegativePaymentCannotBecomePositiveEvidence(String status) {
+        assertSafeFailure(() -> evidenceClient.verify(invoice(), fetchedPayment(status, BigDecimal.ZERO,
+                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE));
+    }
+
+    @Test
+    void alreadyFetchedPaymentRequiresActualDateAndExplicitZeroRefund() {
+        assertSafeFailure(() -> evidenceClient.verify(invoice(), fetchedPayment("approved", BigDecimal.ZERO, null),
+                "9001", "pre-1", REFERENCE));
+        assertSafeFailure(() -> evidenceClient.verify(invoice(), fetchedPayment("approved", null,
+                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE));
+        assertSafeFailure(() -> evidenceClient.verify(invoice(), fetchedPayment("approved", new BigDecimal("1.00"),
+                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE));
+    }
+
+    @Test
+    void alreadyFetchedPaymentStillRejectsForeignInvoiceAndPaymentIdentity() {
+        var payment = fetchedPayment("approved", BigDecimal.ZERO, OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC));
+        assertSafeFailure(() -> evidenceClient.verify(invoice(), payment, "other-invoice", "pre-1", REFERENCE));
+        var wrongPayment = new MercadoPagoPaymentResponse("other-payment", "approved", "accredited", 100200300L,
+                REFERENCE, "ARS", new BigDecimal("24900.00"), BigDecimal.ZERO,
+                OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC), OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC));
+        assertSafeFailure(() -> evidenceClient.verify(invoice(), wrongPayment, "9001", "pre-1", REFERENCE));
+    }
+
+    private MercadoPagoPaymentResponse fetchedPayment(String status, BigDecimal refund, OffsetDateTime approvedAt) {
+        return new MercadoPagoPaymentResponse("7001", status, "accredited", 100200300L, REFERENCE, "ARS",
+                new BigDecimal("24900.00"), refund, OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC), approvedAt);
+    }
+
+    @Test
     void productionConstructorWiresWithoutAClockBeanOrStartupRequest() {
         properties.setEnabled(false);
         try (var context = new AnnotationConfigApplicationContext()) {

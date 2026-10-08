@@ -448,6 +448,139 @@ class RecoveryProfileDeletionIT {
         assertThat(physical(database)).isEqualTo(before);
     }
 
+    @ParameterizedTest(name = "V43 paid metadata recovery collate={0}, ctype={1}")
+    @CsvSource({"C,C,true", "en_US.utf8,en_US.utf8,true", "C,en_US.utf8,false"})
+    void paidMetadataPreservesRecoveryAfterRepeatedLogicalRestore(String collate, String ctype, boolean accredited) throws Exception {
+        Database migrated = freshDatabase(collate, ctype);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration").target("43").load().migrate();
+        long workshop = migrated.jdbc().queryForObject("INSERT INTO talleres(nombre) VALUES('Synthetic paid recovery') RETURNING id", Long.class);
+        long subscription = migrated.jdbc().queryForObject("INSERT INTO suscripciones(taller_id,plan,estado) VALUES(?,'PRO','ACTIVA') RETURNING id", Long.class, workshop);
+        long link = migrated.jdbc().queryForObject("""
+                INSERT INTO subscription_provider_links(suscripcion_id,provider,external_subscription_id,
+                  external_reference,idempotency_key,status,is_current,created_at,updated_at,cancellation_confirmed_at)
+                VALUES(?,'MERCADOPAGO','synthetic-paid-recovery','synthetic-paid-ref','synthetic-paid-key',
+                  'cancelled',true,now(),now(),TIMESTAMPTZ '2026-01-31 00:00:00Z') RETURNING id
+                """, Long.class, subscription);
+        migrated.jdbc().update("UPDATE suscripciones SET pro_paid_provider_link_id=?,pro_paid_through=TIMESTAMPTZ '2026-02-28 00:00:00Z' WHERE id=?", link, subscription);
+        migrated.jdbc().update("""
+                INSERT INTO subscription_payments(suscripcion_id,provider,external_authorized_payment_id,
+                  external_payment_id,amount,currency,created_at,updated_at,provider_link_id,approved_at)
+                VALUES(?,'MERCADOPAGO','synthetic-paid-invoice','synthetic-paid-actual',10000,'ARS',now(),now(),?,TIMESTAMPTZ '2026-01-31 00:00:00Z')
+                """, subscription, link);
+        Database restored = restore(migrated), twice = restore(restored);
+        for (Database database : List.of(restored, twice)) {
+            assertThat(database.jdbc().queryForObject("""
+                    SELECT s.pro_paid_through=TIMESTAMPTZ '2026-02-28 00:00:00Z' AND s.pro_paid_provider_link_id=l.id
+                      AND l.cancellation_confirmed_at=TIMESTAMPTZ '2026-01-31 00:00:00Z'
+                      AND p.provider_link_id=l.id AND p.approved_at=TIMESTAMPTZ '2026-01-31 00:00:00Z'
+                    FROM suscripciones s JOIN subscription_provider_links l ON l.suscripcion_id=s.id
+                      JOIN subscription_payments p ON p.suscripcion_id=s.id WHERE s.id=?
+                    """, Boolean.class, subscription)).isTrue();
+        }
+        if (!accredited) {
+            for (Database database : List.of(migrated, restored, twice))
+                assertThatThrownBy(() -> capture(database)).isInstanceOf(RecoverySnapshotReader.Rejected.class).hasNoCause();
+        } else {
+            assertThat(compare(capture(migrated), capture(restored)).status()).isEqualTo(Status.MATCH);
+            assertThat(compare(capture(migrated), capture(twice)).status()).isEqualTo(Status.MATCH);
+            assertThat(capture(migrated).formatVersion()).isEqualTo(2);
+            assertThat(fingerprint(twice)).isEqualTo(fingerprint(restored));
+        }
+    }
+
+    @ParameterizedTest(name = "V43 strict paid recovery locale={0}, restored={1}")
+    @CsvSource({"C,false", "C,true", "en_US.utf8,false", "en_US.utf8,true"})
+    void v43RecoveryRejectsPaidMetadataAndHistoryDriftWithoutWrites(String locale, boolean logicalRestore) throws Exception {
+        Database migrated = freshDatabase(locale, locale);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration").target("43").load().migrate();
+        Database baseline = logicalRestore ? restore(migrated) : migrated;
+        capture(baseline);
+        String approved = fingerprint(baseline);
+        String expected = "C".equals(locale)
+                ? (logicalRestore ? RecoveryReadSchemaPreflight.RESTORED_V43_C : RecoveryReadSchemaPreflight.MIGRATED_V43_C)
+                : (logicalRestore ? RecoveryReadSchemaPreflight.RESTORED_V43 : RecoveryReadSchemaPreflight.MIGRATED_V43);
+        assertThat(approved).isEqualTo(expected);
+        for (String mutation : List.of(
+                "ALTER TABLE suscripciones ALTER COLUMN pro_paid_through TYPE timestamp without time zone",
+                "ALTER TABLE subscription_payments ALTER COLUMN approved_at SET DEFAULT CURRENT_TIMESTAMP",
+                "ALTER TABLE subscription_provider_links DROP COLUMN cancellation_confirmed_at",
+                "ALTER TABLE suscripciones DROP CONSTRAINT ck_suscripcion_paid_metadata_v43",
+                "ALTER TABLE suscripciones DROP CONSTRAINT fk_suscripcion_paid_provider_link_v43",
+                "ALTER TABLE subscription_payments DROP CONSTRAINT fk_subscription_payment_provider_binding_v43",
+                "DROP INDEX uq_subscription_payment_actual_evidence_v43",
+                "ALTER TABLE subscription_payments DISABLE TRIGGER zz_subscription_payment_paid_anchor_v43",
+                "GRANT SELECT(pro_paid_through) ON suscripciones TO PUBLIC",
+                "GRANT EXECUTE ON FUNCTION public.subscription_payment_paid_anchor_guard_v43() TO PUBLIC",
+                "ALTER TABLE equipos DROP CONSTRAINT ck_equipos_tipo",
+                "ALTER TABLE cobros DROP CONSTRAINT uq_cobros_taller_reparacion_operacion",
+                "ALTER TABLE reparacion_email_eventos DROP CONSTRAINT ck_reparacion_email_lease",
+                "ALTER TABLE reparacion_email_eventos DROP CONSTRAINT ck_reparacion_email_acceptance",
+                "DELETE FROM flyway_schema_history WHERE version='43'",
+                "UPDATE flyway_schema_history SET checksum=checksum+1 WHERE version='43'",
+                "UPDATE flyway_schema_history SET script='V43__synthetic_drift.sql' WHERE version='43'",
+                "UPDATE flyway_schema_history SET success=false WHERE version='43'",
+                "UPDATE flyway_schema_history SET version='44' WHERE version='43'",
+                "INSERT INTO flyway_schema_history(installed_rank,version,description,type,script,checksum,installed_by,installed_on,execution_time,success) SELECT 44,version,description,type,script,checksum,installed_by,installed_on,execution_time,success FROM flyway_schema_history WHERE version='43'")) {
+            Database corrupted = cloneDatabase(baseline);
+            corrupted.jdbc().execute(mutation);
+            assertThat(fingerprint(corrupted)).as(mutation).isNotEqualTo(approved);
+            String before = physical(corrupted);
+            assertThatThrownBy(() -> capture(corrupted)).isInstanceOf(RecoverySnapshotReader.Rejected.class).hasNoCause();
+            assertThat(physical(corrupted)).as("rejected paid recovery remains read-only").isEqualTo(before);
+        }
+    }
+
+    @ParameterizedTest(name = "V43 ordered/read-only recovery locale={0}, restored={1}")
+    @CsvSource({"C,false", "C,true", "en_US.utf8,false", "en_US.utf8,true"})
+    void v43RecoveryRequiresExactOrderedLatestHistoryAndKeepsBoundedReadOnlyPreflight(String locale, boolean logicalRestore) throws Exception {
+        Database migrated = freshDatabase(locale, locale);
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration").target("43").load().migrate();
+        Database baseline = logicalRestore ? restore(migrated) : migrated;
+        String approved = fingerprint(baseline);
+        for (String change : List.of("REORDER", "NOT_LATEST", "OLDER_TAIL")) {
+            Database database = cloneDatabase(baseline);
+            switch (change) {
+                case "REORDER" -> {
+                    database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=-1 WHERE version='27'");
+                    database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=27 WHERE version='28'");
+                    database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=28 WHERE version='27'");
+                }
+                case "NOT_LATEST" -> database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=0 WHERE version='43'");
+                case "OLDER_TAIL" -> database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=44 WHERE version='26'");
+                default -> throw new AssertionError(change);
+            }
+            assertThat(fingerprint(database)).as("catalog deliberately excludes physical ranks").isEqualTo(approved);
+            String before = physical(database);
+            assertThatThrownBy(() -> capture(database)).isInstanceOf(RecoverySnapshotReader.Rejected.class).hasNoCause();
+            assertThat(physical(database)).isEqualTo(before);
+        }
+        baseline.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=installed_rank*10+1000");
+        var statements = new ArrayList<String>();
+        var observing = new JdbcTemplate(baseline.jdbc().getDataSource()) {
+            @Override public <T> T queryForObject(String sql, Class<T> type) {
+                statements.add(sql); return super.queryForObject(sql, type);
+            }
+        };
+        String before = physical(baseline);
+        readSchema(baseline, ignored -> {
+            assertThat(RecoveryReadSchemaPreflight.checkpointVersion(observing)).isEqualTo(2); return "";
+        });
+        assertThat(statements).hasSize(3).allSatisfy(sql -> assertThat(sql)
+                .doesNotContainPattern("(?i)\\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP|GRANT|REVOKE)\\b"));
+        assertThat(statements.stream().filter(sql -> sql.contains("WITH v43_history")).toList())
+                .singleElement().asString().contains("LIMIT 18");
+        assertThat(physical(baseline)).isEqualTo(before);
+        assertThat(capture(baseline).formatVersion()).isEqualTo(2);
+        var failing = new JdbcTemplate(baseline.jdbc().getDataSource()) {
+            @Override public <T> T queryForObject(String sql, Class<T> type) {
+                if (sql.contains("WITH v43_history")) throw new org.springframework.dao.DataAccessResourceFailureException("synthetic-private-v43-query");
+                return super.queryForObject(sql, type);
+            }
+        };
+        assertThatThrownBy(() -> new RecoverySnapshotReader(failing, baseline.manager()).capture(environment, UUID.randomUUID()))
+                .isInstanceOf(RecoverySnapshotReader.Rejected.class).hasNoCause().hasMessageNotContaining("synthetic-private-v43-query");
+    }
+
     /** Independent raw whole-public catalog evidence; optional artifact output is confined to the local proof. */
     private static void recordV41Profile(Database database, String profile) throws Exception {
         var sqlField = RecoveryReadSchemaPreflight.class.getDeclaredField("SQL");

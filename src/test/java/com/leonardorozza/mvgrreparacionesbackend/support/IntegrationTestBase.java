@@ -3,21 +3,42 @@ package com.leonardorozza.mvgrreparacionesbackend.support;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
+import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureEffects;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionProviderLink;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionPayment;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SubscriptionProviderLinkRepository;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SubscriptionPaymentRepository;
+import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoSuscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.Condition;
+import org.springframework.context.annotation.ConditionContext;
+import org.springframework.context.annotation.Conditional;
+import org.springframework.core.type.AnnotatedTypeMetadata;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 import java.util.Base64;
 import java.util.Map;
 
+import static org.mockito.Mockito.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -32,6 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Para evitar choques, cada test usa emails/talleres únicos.
  */
 @SpringBootTest
+@Import(IntegrationTestBase.H2ClosureFixture.class)
 public abstract class IntegrationTestBase {
 
     @Autowired
@@ -42,6 +64,40 @@ public abstract class IntegrationTestBase {
 
     @Autowired
     protected SuscripcionRepository suscripcionRepository;
+
+    @Autowired private SubscriptionProviderLinkRepository providerLinks;
+    @Autowired private SubscriptionPaymentRepository subscriptionPayments;
+    @Autowired private Clock fixtureClock;
+    @Autowired private MercadoPagoProperties fixturePaymentProperties;
+
+    @Autowired private WorkshopClosureEffects fixtureClosureEffects;
+
+    @BeforeEach
+    protected void resetH2ClosureFixture() {
+        Object target = AopTestUtils.getUltimateTargetObject(fixtureClosureEffects);
+        if (mockingDetails(target).isMock()) reset(target);
+    }
+
+    /** Only Flyway-off H2 lacks the real PostgreSQL closure outbox. */
+    @TestConfiguration(proxyBeanMethods = false)
+    @Conditional(H2WithoutFlyway.class)
+    public static class H2ClosureFixture {
+        @Bean
+        @Primary
+        WorkshopClosureEffects h2FixtureClosureEffects() {
+            return mock(WorkshopClosureEffects.class);
+        }
+    }
+
+    public static class H2WithoutFlyway implements Condition {
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            var environment = context.getEnvironment();
+            String datasourceUrl = environment.getProperty("spring.datasource.url", "");
+            return datasourceUrl.startsWith("jdbc:h2:")
+                    && "false".equals(environment.getProperty("spring.flyway.enabled"));
+        }
+    }
 
     /** Captura los emails "enviados" (reemplaza al SMTP real vía @Primary). */
     @Autowired
@@ -109,7 +165,49 @@ public abstract class IntegrationTestBase {
         Suscripcion s = suscripcionRepository.findByTallerId(tallerId).orElseThrow();
         s.setPlan(plan);
         s.setEstado(estado);
+        if (plan == PlanType.PRO && estado == EstadoSuscripcion.ACTIVA) {
+            establishSyntheticPaidTerm(s, fixtureClock.instant());
+        }
         suscripcionRepository.save(s);
+    }
+
+    /** Coherent synthetic approval fixture for read-time expiry contracts. */
+    protected Suscripcion configurePaidProTerm(String token, Instant actualApprovedAt) throws Exception {
+        var subscription = suscripcionRepository.findByTallerId(tallerIdFromToken(token)).orElseThrow();
+        subscription.setPlan(PlanType.PRO);
+        subscription.setEstado(EstadoSuscripcion.ACTIVA);
+        establishSyntheticPaidTerm(subscription, actualApprovedAt);
+        return suscripcionRepository.save(subscription);
+    }
+
+    /** Explicit synthetic paid proof, not authorization inferred from plan/status flags. */
+    private void establishSyntheticPaidTerm(Suscripcion subscription, Instant actualApprovedAt) {
+        var now = fixtureClock.instant();
+        if (actualApprovedAt == null || actualApprovedAt.isAfter(now)) {
+            throw new IllegalArgumentException("A synthetic actual approval must be present and nonfuture");
+        }
+        actualApprovedAt = actualApprovedAt.truncatedTo(ChronoUnit.MICROS);
+        var link = providerLinks.findFirstBySuscripcionIdAndCurrentTrueOrderByIdDesc(subscription.getId()).orElse(null);
+        if (link == null) {
+            String identity = UUID.randomUUID().toString();
+            link = providerLinks.saveAndFlush(SubscriptionProviderLink.builder()
+                    .suscripcion(subscription).provider("MERCADO_PAGO")
+                    .externalSubscriptionId("fixture_pre_" + identity).externalReference("fixture_ref_" + identity)
+                    .idempotencyKey("fixture_" + identity).status("authorized").current(true)
+                    .createdAt(now).updatedAt(now).build());
+        }
+        String paymentId = UUID.randomUUID().toString();
+        subscriptionPayments.saveAndFlush(SubscriptionPayment.builder()
+                .suscripcion(subscription).provider("MERCADO_PAGO").providerLink(link)
+                .externalAuthorizedPaymentId("fixture_invoice_" + paymentId)
+                .externalPaymentId("fixture_payment_" + paymentId)
+                .amount(fixturePaymentProperties.getAmount()).currency(fixturePaymentProperties.getCurrency())
+                .invoiceStatus("processed").paymentStatus("approved").statusDetail("accredited")
+                .approvedAt(actualApprovedAt).createdAt(now).updatedAt(now).build());
+        subscription.setMpPreapprovalId(link.getExternalSubscriptionId());
+        subscription.setMpExternalReference(link.getExternalReference());
+        subscription.setProPaidProviderLink(link);
+        subscription.setProPaidThrough(actualApprovedAt.atZone(ZoneOffset.UTC).plusMonths(1).toInstant());
     }
 
     // ---- HTTP helpers (autenticados) ----

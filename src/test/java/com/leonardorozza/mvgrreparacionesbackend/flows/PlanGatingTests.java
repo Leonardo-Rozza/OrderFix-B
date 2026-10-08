@@ -7,6 +7,10 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanTy
 import com.leonardorozza.mvgrreparacionesbackend.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.MercadoPagoSubscriptionStateService;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 
 import java.util.Locale;
 import java.util.Map;
@@ -18,6 +22,9 @@ class PlanGatingTests extends IntegrationTestBase {
 
     @Autowired
     private MercadoPagoProperties mercadoPagoProperties;
+
+    @Autowired private Clock fixtureClock;
+    @Autowired private MercadoPagoSubscriptionStateService paymentState;
 
     @Test
     void freeActivoNoAccedeAFuncionesProYExponeCapacidades() throws Exception {
@@ -89,6 +96,37 @@ class PlanGatingTests extends IntegrationTestBase {
         assertThat(funciones.get("inventario").asBoolean()).isTrue();
         assertThat(funciones.get("cobros").asBoolean()).isTrue();
         assertThat(funciones.get("empleadosMultiples").asBoolean()).isTrue();
+    }
+
+    @Test
+    void confirmedRenewalCancellationRetainsPaidApiCapabilitiesAndDeadline() throws Exception {
+        String token = registrar("Taller Paid Cancel", "paid-cancel-gating@test.com");
+        var subscription = configurePaidProTerm(token, fixtureClock.instant().minusSeconds(1));
+        var deadline = subscription.getProPaidThrough();
+        long workshopId = subscription.getTaller().getId();
+        paymentState.applyLocalCancellation(workshopId, paymentState.cancellationState(workshopId));
+        authGet("/api/inventario", token).andExpect(status().isOk());
+        JsonNode dto = node(authGet("/api/suscripcion", token).andExpect(status().isOk()));
+        assertThat(dto.get("plan").asText()).isEqualTo("PRO");
+        assertThat(dto.get("renovacionCancelada").asBoolean()).isTrue();
+        assertThat(Instant.parse(dto.get("accesoProHasta").asText())).isEqualTo(deadline);
+        assertThat(dto.get("funciones").get("inventario").asBoolean()).isTrue();
+        assertThat(dto.get("limiteReparacionesMes").isNull()).isTrue();
+    }
+
+    @Test
+    void expiredPaidTermIsFreeAcrossApiFeaturesWithoutMutatingEvidence() throws Exception {
+        String token = registrar("Taller Paid Expired", "paid-expired-gating@test.com");
+        var subscription = configurePaidProTerm(token,
+                fixtureClock.instant().atZone(ZoneOffset.UTC).minusMonths(2).toInstant());
+        var deadline = subscription.getProPaidThrough();
+        authGet("/api/inventario", token).andExpect(status().is(402));
+        JsonNode dto = node(authGet("/api/suscripcion", token).andExpect(status().isOk()));
+        assertThat(dto.get("plan").asText()).isEqualTo("FREE");
+        assertThat(dto.get("estado").asText()).isEqualTo("ACTIVA");
+        assertThat(Instant.parse(dto.get("accesoProHasta").asText())).isEqualTo(deadline);
+        assertThat(dto.get("funciones").get("inventario").asBoolean()).isFalse();
+        assertThat(suscripcionRepository.findById(subscription.getId()).orElseThrow().getProPaidThrough()).isEqualTo(deadline);
     }
 
     @Test

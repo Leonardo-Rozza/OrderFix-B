@@ -11,6 +11,7 @@ import com.leonardorozza.mvgrreparacionesbackend.service.dto.pago.mercadopago.Me
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.pago.mercadopago.MercadoPagoPaymentResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -49,17 +50,30 @@ public class MercadoPagoService {
     private final MercadoPagoResponseValidator responseValidator;
     private final MercadoPagoWebhookSignatureValidator signatureValidator;
     private final TaskExecutor eventTaskExecutor;
+    private final MercadoPagoApprovedPaymentEvidenceClient approvalEvidenceClient;
 
+    public MercadoPagoService(MercadoPagoProperties props, RestClient restClient, TenantService tenantService,
+                              MercadoPagoCheckoutStateService checkoutStateService,
+                              MercadoPagoSubscriptionStateService subscriptionStateService,
+                              PaymentEventInboxService inboxService, MercadoPagoResponseValidator validator,
+                              MercadoPagoWebhookSignatureValidator signatureValidator, TaskExecutor executor) {
+        this(props, restClient, tenantService, checkoutStateService, subscriptionStateService, inboxService,
+                validator, signatureValidator, executor,
+                new MercadoPagoApprovedPaymentEvidenceClient(props, restClient, validator));
+    }
+
+    @Autowired
     public MercadoPagoService(
             MercadoPagoProperties props,
-            RestClient mercadoPagoRestClient,
+            @Qualifier("mercadoPagoRestClient") RestClient mercadoPagoRestClient,
             TenantService tenantService,
             MercadoPagoCheckoutStateService checkoutStateService,
             MercadoPagoSubscriptionStateService subscriptionStateService,
             PaymentEventInboxService eventInboxService,
             MercadoPagoResponseValidator responseValidator,
             MercadoPagoWebhookSignatureValidator signatureValidator,
-            @Qualifier("applicationTaskExecutor") TaskExecutor eventTaskExecutor) {
+            @Qualifier("applicationTaskExecutor") TaskExecutor eventTaskExecutor,
+            MercadoPagoApprovedPaymentEvidenceClient approvalEvidenceClient) {
         this.props = props;
         this.mercadoPagoRestClient = mercadoPagoRestClient;
         this.tenantService = tenantService;
@@ -69,6 +83,7 @@ public class MercadoPagoService {
         this.responseValidator = responseValidator;
         this.signatureValidator = signatureValidator;
         this.eventTaskExecutor = eventTaskExecutor;
+        this.approvalEvidenceClient = approvalEvidenceClient;
     }
 
     public CheckoutResponseDto crearCheckoutSuscripcion() {
@@ -204,22 +219,39 @@ public class MercadoPagoService {
         }
 
         if (hasRemotePreapproval) {
+            if (state.linkId() == null || state.externalReference() == null || state.externalReference().isBlank()
+                    || !state.preapprovalId().matches("[A-Za-z0-9_-]{1,255}")
+                    || props.getCollectorId() == null || props.getApplicationId() == null) {
+                throw unconfirmedCancellation();
+            }
+            MercadoPagoPreapprovalResponse confirmation;
             try {
-                mercadoPagoRestClient.put()
+                confirmation = mercadoPagoRestClient.put()
                         .uri("/preapproval/{id}", state.preapprovalId())
                         .header(HttpHeaders.AUTHORIZATION, bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(Map.of("status", "canceled"))
                         .retrieve()
-                        .toBodilessEntity();
-            } catch (RestClientException ex) {
-                logProviderFailure("cancelar preapproval", state.preapprovalId(), ex);
-                throw new PagoException("No se pudo cancelar la suscripción en Mercado Pago.", ex);
+                        .onStatus(status -> !status.is2xxSuccessful(), (request, response) -> {
+                            throw unconfirmedCancellation();
+                        })
+                        .body(MercadoPagoPreapprovalResponse.class);
+            } catch (RestClientException failure) {
+                throw unconfirmedCancellation();
+            }
+            responseValidator.validatePreapproval(confirmation, state.preapprovalId(), state.externalReference());
+            if (!"canceled".equals(confirmation.status())) {
+                throw unconfirmedCancellation();
             }
         }
 
-        subscriptionStateService.applyLocalCancellation(tallerId);
-        log.info("Suscripción del taller {} cancelada y convertida a FREE.", tallerId);
+        subscriptionStateService.applyLocalCancellation(tallerId, state);
+        log.info("Cancelación de renovación confirmada para el taller {}.", tallerId);
+    }
+
+    private PagoException unconfirmedCancellation() {
+        return new PagoException("No se pudo confirmar la cancelación de la renovación en Mercado Pago. "
+                + "El estado local no fue modificado.");
     }
 
     public boolean firmaWebhookValida(String dataId, String xSignature, String xRequestId) {
@@ -288,21 +320,11 @@ public class MercadoPagoService {
             logProviderFailure("consultar factura recurrente", dataId, ex);
             throw new PagoException("No se pudo consultar el cobro recurrente en Mercado Pago.", ex);
         }
-        subscriptionStateService.applyAuthorizedPayment(dataId, response);
+        applyPaymentObservation(response, null);
     }
 
     private boolean processPayment(String dataId) {
-        MercadoPagoPaymentResponse payment;
-        try {
-            payment = mercadoPagoRestClient.get()
-                    .uri("/v1/payments/{id}", dataId)
-                    .header(HttpHeaders.AUTHORIZATION, bearerToken())
-                    .retrieve()
-                    .body(MercadoPagoPaymentResponse.class);
-        } catch (RestClientException ex) {
-            logProviderFailure("consultar payment", dataId, ex);
-            throw new PagoException("No se pudo consultar el pago en Mercado Pago.", ex);
-        }
+        MercadoPagoPaymentResponse payment = readActualPayment(dataId);
         if (!responseValidator.validatePayment(payment, dataId)) {
             return false;
         }
@@ -329,10 +351,45 @@ public class MercadoPagoService {
 
         MercadoPagoAuthorizedPaymentResponse invoice = search.results().getFirst();
         responseValidator.validatePaymentInvoice(payment, invoice);
-        MercadoPagoAuthorizedPaymentResponse currentInvoice =
-                mergeCurrentPaymentState(invoice, payment);
-        subscriptionStateService.applyAuthorizedPayment(currentInvoice.id(), currentInvoice);
+        applyPaymentObservation(invoice, payment);
         return true;
+    }
+
+    private void applyPaymentObservation(MercadoPagoAuthorizedPaymentResponse invoice,
+                                         MercadoPagoPaymentResponse fetched) {
+        var captured = subscriptionStateService.paymentContext(invoice.id(), invoice);
+        String paymentId = invoice.payment().id();
+        MercadoPagoPaymentResponse actual = fetched == null ? readActualPayment(paymentId) : fetched;
+        if (!responseValidator.validatePayment(actual, paymentId)) {
+            throw new PagoException("El pago informado no pertenece a la cuenta configurada.");
+        }
+        responseValidator.validatePaymentInvoice(actual, invoice);
+        if (actual.externalReference() != null && !actual.externalReference().equals(captured.externalReference())) {
+            throw new PagoException("El pago informado no pertenece a la suscripción esperada.");
+        }
+        MercadoPagoApprovedPaymentEvidenceClient.ApprovedPaymentEvidence evidence = null;
+        BigDecimal refunded = actual.transactionAmountRefunded();
+        if ("approved".equalsIgnoreCase(actual.status()) && (refunded == null || refunded.signum() == 0)) {
+            evidence = approvalEvidenceClient.verify(invoice, actual, invoice.id(),
+                    captured.preapprovalId(), captured.externalReference());
+        }
+        var currentInvoice = mergeCurrentPaymentState(invoice, actual);
+        subscriptionStateService.applyAuthorizedPayment(currentInvoice.id(), currentInvoice, captured, evidence);
+    }
+
+    private MercadoPagoPaymentResponse readActualPayment(String paymentId) {
+        if (paymentId == null || !paymentId.matches("[A-Za-z0-9_-]{1,255}")) {
+            throw new PagoException("El identificador del pago informado no es válido.");
+        }
+        try {
+            return mercadoPagoRestClient.get().uri("/v1/payments/{id}", paymentId)
+                    .header(HttpHeaders.AUTHORIZATION, bearerToken()).retrieve()
+                    .onStatus(status -> !status.is2xxSuccessful(), (request, response) -> {
+                        throw new PagoException("No se pudo consultar el pago de la suscripción.");
+                    }).body(MercadoPagoPaymentResponse.class);
+        } catch (RestClientException failure) {
+            throw new PagoException("No se pudo consultar el pago de la suscripción.");
+        }
     }
 
     private MercadoPagoAuthorizedPaymentResponse mergeCurrentPaymentState(
@@ -400,7 +457,7 @@ public class MercadoPagoService {
                 throw new PagoException("Respuesta inválida de Mercado Pago al conciliar facturas.");
             }
             response.results().forEach(payment ->
-                    subscriptionStateService.applyAuthorizedPayment(payment.id(), payment));
+                    applyPaymentObservation(payment, null));
 
             offset += response.results().size();
             Integer total = response.paging() == null ? null : response.paging().total();

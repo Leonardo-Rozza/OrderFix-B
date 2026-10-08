@@ -60,6 +60,10 @@ public class SubscriptionProviderLink {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** Terminal renewal confirmation, independent of the remaining paid entitlement. */
+    @Column(name = "cancellation_confirmed_at")
+    private Instant cancellationConfirmedAt;
+
     @Column(name = "last_reconciled_at")
     private Instant lastReconciledAt;
 

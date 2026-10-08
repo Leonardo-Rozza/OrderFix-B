@@ -17,8 +17,8 @@ class SubscriptionEntitlementPolicyTests {
     }
 
     @Test
-    void proActivoConcedeAccesoPro() {
-        assertThat(policy.tieneAccesoPro(PlanType.PRO, EstadoSuscripcion.ACTIVA)).isTrue();
+    void proActivoSinEvidenciaNoConcedeAccesoPro() {
+        assertThat(policy.tieneAccesoPro(PlanType.PRO, EstadoSuscripcion.ACTIVA)).isFalse();
     }
 
     @Test

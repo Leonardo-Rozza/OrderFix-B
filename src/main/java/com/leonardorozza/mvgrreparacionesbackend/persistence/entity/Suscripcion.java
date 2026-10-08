@@ -75,6 +75,14 @@ public class Suscripcion {
 
     private Instant mpNextPaymentAt;
 
+    /** Verified paid deadline for the explicitly captured provider link; never a debit-date estimate. */
+    @Column(name = "pro_paid_through")
+    private Instant proPaidThrough;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pro_paid_provider_link_id")
+    private SubscriptionProviderLink proPaidProviderLink;
+
     /** Marca de orden remoto para que un webhook atrasado no revierta el entitlement. */
     private Instant mpLastPaymentAt;
 

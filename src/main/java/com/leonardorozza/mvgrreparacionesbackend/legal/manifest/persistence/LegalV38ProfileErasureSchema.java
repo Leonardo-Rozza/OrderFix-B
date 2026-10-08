@@ -53,6 +53,64 @@ public final class LegalV38ProfileErasureSchema {
                     "30ea186928151a86bc29f2fe9bfb541794a8a794d77d0070193d5cfdf355e578",
                     "e32a46e7f9ed5434f3cd2b8c3789f659cdffb15576319c7268be6721c75b11be"));
 
+    // Measured independently on exact V43 PG16 clean/upgrade and logical restore; no historical profile is widened.
+    static final Profile MIGRATED_V43 = new Profile(
+            new LegalV27ImportInventory.CatalogFingerprint(
+                    12, "d3b0a50cb6cbdf0a0a8eab97bd10ae0e1f8e605ce009c6083ae77e1827257ad9",
+                    93, "71ce2628bcac127f8798bbd5098563c8bd3a43c8fc505bd7794dfaa726ae96a7",
+                    97, "359366a916255d91e4de547eb4476d236b307c984495490071f1b54920936475",
+                    29, "e85176c8a84aa7cbf52b5051b8a73981529e29955cf5a49127e20f7cbe3205e3",
+                    6, "308609421640e4120de7cf8621a605b541287c0808e9b44ca0f64f782df2874e"),
+            new LegalV27EditorialInventory.CatalogFingerprint(
+                    19, "75d5f6e901a16eee4c17b0f3cde6f1306870ff60d01f2d07960e9dbb74b53c91",
+                    130, "96f80a77a192335c8a3dc5b8c37ad493426502a98d401c83b13059de853ce705",
+                    130, "6a8fc7a5420cff41c3e4dabb337f9e09fa5b56de0f734d04bd1947d474f0a135",
+                    58, "5024229e141e5286f873a1ebff14ded20c289e2d487863ed7bd6c8b0e906ed96",
+                    10, "51080ba2c1cf9351dc94dc61ba6f303ae8e2234748b5d4738bc8d6c33f10b860"),
+            new LegalV29AcceptanceInventory.CatalogFingerprint(
+                    12, "28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
+                    125, "1b2af7407adbff4f9236d83dc1f0a93627cfe295647a6dfe6e745da5614a4c1b",
+                    100, "7f2a9fd6df89df1edc9efd21945db18cbf15b842180c844737703ff202fea646",
+                    43, "f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
+                    53, "735bef4f4132e612f1448cadf039dc9ac351c377b30d4cc93b5841e22ae36ca1",
+                    5, "7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf"),
+            List.of(
+                    "d1bbcbc8b18850a67fd7d732c7d069906127eddf768bc00029f39b9a0d17a466",
+                    "41e7088c8ca24697c673730cd897dd94752e8a9a67b795761479f9d81bf7efb5",
+                    "1f87ce70ba546cdf7174c0d4363b57f09c5f7eee5ed2d4dcdc3c50dcfee3d4cd",
+                    "8286a4003e05b279f250fed4323e618ed9de3d6bf0b1d42c459095551fe8fff1",
+                    "a2c4a2bab28fc63dc3a3465967edfa7f3f9c36ecf8adc0cdcef305af415350cf",
+                    "e32a46e7f9ed5434f3cd2b8c3789f659cdffb15576319c7268be6721c75b11be"));
+
+    // Measured independently on exact V43 PG16 clean/upgrade and logical restore; no historical profile is widened.
+    static final Profile RESTORED_V43 = new Profile(
+            new LegalV27ImportInventory.CatalogFingerprint(
+                    12, "d3b0a50cb6cbdf0a0a8eab97bd10ae0e1f8e605ce009c6083ae77e1827257ad9",
+                    93, "71ce2628bcac127f8798bbd5098563c8bd3a43c8fc505bd7794dfaa726ae96a7",
+                    97, "1f1be3cb84257e53627750ebe40699874aba19b9c3c5dfaed3d47d142145eaf0",
+                    29, "da03775969cf6c3695fa8ef10553f7e895a3019b2ed625efae672ebbb88ab20c",
+                    6, "308609421640e4120de7cf8621a605b541287c0808e9b44ca0f64f782df2874e"),
+            new LegalV27EditorialInventory.CatalogFingerprint(
+                    19, "75d5f6e901a16eee4c17b0f3cde6f1306870ff60d01f2d07960e9dbb74b53c91",
+                    130, "96f80a77a192335c8a3dc5b8c37ad493426502a98d401c83b13059de853ce705",
+                    130, "929b6329536c0f0ea22e00a458db5845be9722e0cedbdad319a66e2f4d395218",
+                    58, "d2233bdaacc69c01ed19ebcb7dfe46ca34249891fe8a0a18029806726c90a52d",
+                    10, "51080ba2c1cf9351dc94dc61ba6f303ae8e2234748b5d4738bc8d6c33f10b860"),
+            new LegalV29AcceptanceInventory.CatalogFingerprint(
+                    12, "28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
+                    125, "1b2af7407adbff4f9236d83dc1f0a93627cfe295647a6dfe6e745da5614a4c1b",
+                    100, "cb327581c9af8910b3e94b98d2bb814973c4dc651a248ec9aa9a9e29cfbb2925",
+                    43, "f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
+                    53, "735bef4f4132e612f1448cadf039dc9ac351c377b30d4cc93b5841e22ae36ca1",
+                    5, "7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf"),
+            List.of(
+                    "4473aaa703d609dd08fe96877477331c5dc6607be404a1ea667bfdb7505ecdca",
+                    "a81a40dd7bafb960ed4d7b10732f13d998c12845022f549b59484be09d2942fe",
+                    "1f87ce70ba546cdf7174c0d4363b57f09c5f7eee5ed2d4dcdc3c50dcfee3d4cd",
+                    "8286a4003e05b279f250fed4323e618ed9de3d6bf0b1d42c459095551fe8fff1",
+                    "30ea186928151a86bc29f2fe9bfb541794a8a794d77d0070193d5cfdf355e578",
+                    "e32a46e7f9ed5434f3cd2b8c3789f659cdffb15576319c7268be6721c75b11be"));
+
     private static final String SQL = """
             SELECT pg_catalog.jsonb_build_object(
               'tables', (SELECT jsonb_agg(jsonb_build_array(c.relname,c.relkind,c.relpersistence,c.relrowsecurity,
@@ -123,7 +181,7 @@ public final class LegalV38ProfileErasureSchema {
         var verifier = new LegalV29AcceptanceSchemaVerifier(Objects.requireNonNull(jdbc), "public");
         verifier.verify();
         int version = verifier.workshopClosureSchemaVersion();
-        if (version != 38 && version != 39 && version != 40 && version != 41 && version != 42) incompatible();
+        if (version != 38 && version != 39 && version != 40 && version != 41 && version != 42 && version != 43) incompatible();
     }
 
     /** Called only after V29's base/function checks; no recursive runtime dispatch. */
@@ -131,6 +189,22 @@ public final class LegalV38ProfileErasureSchema {
         var observed = profileSnapshot(jdbc);
         // Never combine migrated and restored fragments into an unmeasured third profile.
         if (!MIGRATED.equals(observed) && !RESTORED.equals(observed)) incompatible();
+        verifyEntryGrants(jdbc);
+    }
+
+    /** Exact V43-only paired catalogs; never mix independently accepted fragments. */
+    static void verifyV43(JdbcTemplate jdbc) {
+        var observed = profileSnapshot(jdbc);
+        String paidMetadata = LegalV43PaidSubscriptionSchema.snapshot(jdbc);
+        boolean migrated = MIGRATED_V43.equals(observed)
+                && LegalV43PaidSubscriptionSchema.MIGRATED_METADATA.equals(paidMetadata);
+        boolean restored = RESTORED_V43.equals(observed)
+                && LegalV43PaidSubscriptionSchema.RESTORED_METADATA.equals(paidMetadata);
+        if (!migrated && !restored) incompatible();
+        verifyEntryGrants(jdbc);
+    }
+
+    private static void verifyEntryGrants(JdbcTemplate jdbc) {
         Boolean unsafe = jdbc.queryForObject("""
                 SELECT EXISTS (
                   SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
@@ -144,11 +218,17 @@ public final class LegalV38ProfileErasureSchema {
     }
 
     static boolean acceptsImport(JdbcTemplate jdbc, String schema, LegalV27ImportInventory.CatalogFingerprint catalog) {
+        if (hasExactV43History(jdbc, schema)) {
+            return MIGRATED_V43.importCatalog().equals(catalog) || RESTORED_V43.importCatalog().equals(catalog);
+        }
         return (MIGRATED.importCatalog().equals(catalog) || RESTORED.importCatalog().equals(catalog))
                 && hasExactHistory(jdbc, schema);
     }
 
     static boolean acceptsEditorial(JdbcTemplate jdbc, String schema, LegalV27EditorialInventory.CatalogFingerprint catalog) {
+        if (hasExactV43History(jdbc, schema)) {
+            return MIGRATED_V43.editorialCatalog().equals(catalog) || RESTORED_V43.editorialCatalog().equals(catalog);
+        }
         return (MIGRATED.editorialCatalog().equals(catalog) || RESTORED.editorialCatalog().equals(catalog))
                 && hasExactHistory(jdbc, schema);
     }
@@ -159,6 +239,24 @@ public final class LegalV38ProfileErasureSchema {
 
     static boolean acceptsPhotos(String catalog) {
         return MIGRATED.deltas().get(4).equals(catalog) || RESTORED.deltas().get(4).equals(catalog);
+    }
+
+    static boolean acceptsLegalV43(LegalV29AcceptanceInventory.CatalogFingerprint catalog) {
+        return MIGRATED_V43.legalCatalog().equals(catalog) || RESTORED_V43.legalCatalog().equals(catalog);
+    }
+
+    static boolean acceptsPhotosV43(String catalog) {
+        return MIGRATED_V43.deltas().get(4).equals(catalog) || RESTORED_V43.deltas().get(4).equals(catalog);
+    }
+
+    private static boolean hasExactV43History(JdbcTemplate jdbc, String schema) {
+        if (!"public".equals(schema)) return false;
+        try {
+            return new LegalV29AcceptanceSchemaVerifier(jdbc, schema).workshopClosureSchemaVersion() == 43;
+        } catch (LegalEditorialOperationalException failure) {
+            if (failure.issue().code() == LegalManifestIssueCode.SCHEMA_DRIFT) return false;
+            throw failure;
+        }
     }
 
     private static boolean hasExactHistory(JdbcTemplate jdbc, String schema) {

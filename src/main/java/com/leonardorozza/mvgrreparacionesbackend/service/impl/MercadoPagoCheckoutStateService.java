@@ -37,6 +37,7 @@ public class MercadoPagoCheckoutStateService {
     private final Clock clock;
     private final WorkshopClosureGate closureGate;
     private final WorkshopClosureEffects closureEffects;
+    private final SubscriptionEntitlementService entitlementService;
 
     @Transactional
     public CheckoutPreparation prepare(Long tallerId) {
@@ -51,6 +52,9 @@ public class MercadoPagoCheckoutStateService {
                 .findFirstBySuscripcionIdAndCurrentTrueOrderByIdDesc(suscripcion.getId())
                 .orElse(null);
 
+        if (current != null) {
+            current = linkRepository.findByIdForUpdate(current.getId()).orElseThrow();
+        }
         boolean retiredByClosure=current!=null && closureEffects.blocksRenewal(current.getId());
         if(retiredByClosure && !closureEffects.cancellationConfirmed(current.getId())) {
             throw new ConflictException("La renovación anterior necesita coordinación antes de iniciar otra suscripción.");
@@ -80,8 +84,8 @@ public class MercadoPagoCheckoutStateService {
             throw new ConflictException(
                     "Ya existe una suscripción de Mercado Pago vigente o pausada. Cancelala o reactivala antes de crear otra.");
         }
-        if (suscripcion.getPlan() == PlanType.PRO
-                && suscripcion.getEstado() == EstadoSuscripcion.ACTIVA) {
+        var entitlement = entitlementService.resolve(suscripcion);
+        if (entitlement.plan() == PlanType.PRO && entitlement.tieneAccesoPro()) {
             throw new ConflictException("El taller ya tiene una suscripción PRO activa.");
         }
         if (current != null) {
@@ -103,6 +107,8 @@ public class MercadoPagoCheckoutStateService {
                 .build();
         linkRepository.saveAndFlush(link);
 
+        suscripcion.setProPaidThrough(null);
+        suscripcion.setProPaidProviderLink(null);
         suscripcion.setMpExternalReference(link.getExternalReference());
         suscripcion.setMpStatus("creating");
         // El vínculo anterior queda en el historial; el estado actual empieza limpio.
@@ -122,8 +128,7 @@ public class MercadoPagoCheckoutStateService {
 
     @Transactional
     public CheckoutResponseDto complete(Long linkId, MercadoPagoPreapprovalResponse response) {
-        SubscriptionProviderLink link = linkRepository.findByIdForUpdate(linkId)
-                .orElseThrow(() -> new PagoException("No se encontró el checkout local preparado."));
+        SubscriptionProviderLink link = lockCheckoutLink(linkId);
 
         if (hasText(link.getExternalSubscriptionId())
                 && !link.getExternalSubscriptionId().equals(response.id())) {
@@ -132,7 +137,10 @@ public class MercadoPagoCheckoutStateService {
 
         link.setExternalSubscriptionId(response.id());
         link.setCheckoutUrl(response.initPoint());
-        link.setStatus(normalize(response.status()));
+        boolean stoppedLocally = link.getCancellationConfirmedAt() != null
+                || "canceled".equals(normalize(link.getStatus())) || "cancelled".equals(normalize(link.getStatus()));
+        String observedStatus = stoppedLocally ? "canceled" : normalize(response.status());
+        link.setStatus(observedStatus);
         link.setUpdatedAt(clock.instant());
         linkRepository.save(link);
 
@@ -142,7 +150,11 @@ public class MercadoPagoCheckoutStateService {
         suscripcion.setMpPreapprovalId(response.id());
         suscripcion.setMpExternalReference(link.getExternalReference());
         suscripcion.setMpCheckoutInitPoint(response.initPoint());
-        suscripcion.setMpStatus(normalize(response.status()));
+        suscripcion.setMpStatus(observedStatus);
+        if (stoppedLocally) {
+            suscripcion.setMpNextPaymentAt(null);
+            suscripcion.setProximoCobro(null);
+        }
         suscripcionRepository.save(suscripcion);
 
         return new CheckoutResponseDto(response.id(), response.initPoint());
@@ -150,17 +162,30 @@ public class MercadoPagoCheckoutStateService {
 
     @Transactional
     public void markAttemptFailed(Long linkId) {
-        linkRepository.findByIdForUpdate(linkId).ifPresent(link -> {
-            if ("creating".equals(normalize(link.getStatus()))) {
-                link.setStatus("retryable");
-                link.setUpdatedAt(clock.instant());
-                linkRepository.save(link);
-                if (!link.isCurrent()) return;
-                Suscripcion suscripcion = link.getSuscripcion();
-                suscripcion.setMpStatus("retryable");
-                suscripcionRepository.save(suscripcion);
-            }
-        });
+        if (linkRepository.findById(linkId).isEmpty()) return;
+        SubscriptionProviderLink link = lockCheckoutLink(linkId);
+        if (link.getCancellationConfirmedAt() != null) return;
+        if ("creating".equals(normalize(link.getStatus()))) {
+            link.setStatus("retryable");
+            link.setUpdatedAt(clock.instant());
+            linkRepository.save(link);
+            if (!link.isCurrent()) return;
+            Suscripcion suscripcion = link.getSuscripcion();
+            suscripcion.setMpStatus("retryable");
+            suscripcionRepository.save(suscripcion);
+        }
+    }
+
+    private SubscriptionProviderLink lockCheckoutLink(Long linkId) {
+        var observed = linkRepository.findById(linkId)
+                .orElseThrow(() -> new PagoException("No se encontró el checkout local preparado."));
+        var subscription = suscripcionRepository.findByTallerIdForUpdate(observed.getSuscripcion().getTaller().getId())
+                .orElseThrow(() -> new PagoException("No se encontró la suscripción local preparada."));
+        var link = linkRepository.findByIdForUpdate(linkId).orElseThrow();
+        if (!java.util.Objects.equals(subscription.getId(), link.getSuscripcion().getId())) {
+            throw new ConflictException("El vínculo del checkout cambió durante la operación.");
+        }
+        return link;
     }
 
     /** Called after complete commits: denying delivery must never roll back the provider identifier. */

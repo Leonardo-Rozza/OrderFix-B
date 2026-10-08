@@ -21,13 +21,13 @@ public class PlanFeatureService {
 
     private final SuscripcionRepository suscripcionRepository;
     private final TenantService tenantService;
-    private final SubscriptionEntitlementPolicy entitlementPolicy;
+    private final SubscriptionEntitlementService entitlementService;
 
     /** Devuelve true si el taller tiene entitlement PRO, incluido el período de trial. */
     @Transactional(readOnly = true)
     public boolean esPro(Long tallerId) {
         return suscripcionRepository.findByTallerId(tallerId)
-                .map(s -> entitlementPolicy.tieneAccesoPro(s.getPlan(), s.getEstado()))
+                .map(s -> entitlementService.resolve(s).tieneAccesoPro())
                 .orElse(false);
     }
 

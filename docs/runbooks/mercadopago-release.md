@@ -75,22 +75,50 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
 | Doble click/concurrencia | Reutiliza checkout o responde conflicto; no crea dos vínculos vigentes |
 | Respuesta con vendedor, app, referencia, importe o moneda ajenos | Rechazo sin conceder PRO |
 | Firma ausente/alterada/vencida/replay | `401` o deduplicación; sin mutación de estado |
-| Preapproval `authorized` | `PRO + ACTIVA`, próxima fecha tomada de MP |
+| Preapproval `authorized` | No acredita un pago; PRO exige evidencia estricta vigente del vínculo actual y ausencia de bloqueo por cierre |
 | Preapproval `paused` | entitlement cerrado (`PRO + VENCIDA`) |
-| Preapproval `canceled` | `FREE + ACTIVA`, IDs históricos conservados |
-| Factura aprobada | factura local única y entitlement activo |
+| Preapproval `canceled` | Confirmación vinculada conserva el PRO ya pagado hasta su vencimiento; no elimina evidencia ni IDs históricos |
+| Pago real aprobado | Factura, pago y vínculo vinculados; reembolso explícito cero y `date_approved` válido fijan un mes calendario UTC |
 | Factura rechazada | factura/auditoría conservada y entitlement cerrado |
-| Reintento posterior aprobado | misma factura actualizada, sin duplicado, entitlement reactivado |
+| Reintento posterior aprobado | Misma factura sin duplicado; solo evidencia estricta del vínculo actual puede establecer acceso pagado |
 | Evento genérico `payment` | valida el pago remoto y dispara conciliación; nunca confía en el payload del webhook |
 | Reembolso total o parcial | entitlement cerrado y evento preservado para revisión |
 | Contracargo `in_process`/`settled` | entitlement cerrado |
-| Contracargo `reimbursed` favorable al vendedor | puede restaurar solo ese ciclo si sigue siendo el vigente |
+| Contracargo `reimbursed` favorable al vendedor | Solo restaura acceso ya evidenciado y no vencido del vínculo actual, sujeto a los bloqueos de cierre; no crea otro período |
 | Evento duplicado | una sola aplicación |
 | Estado viejo de la misma factura | no pisa su snapshot más reciente ni reabre PRO |
 | Factura vieja actualizada tarde | se audita, pero no supera un ciclo posterior por usar `last_modified` |
-| Timeout/error 5xx | queda reintentable con misma idempotency key o inbox durable |
+| Timeout/error 5xx | Alta/evento conserva idempotencia o inbox; al cancelar, confirmación y vencimiento quedan sin cambios y no se promete cese de cargos |
 | Webhook perdido | conciliación recupera preapproval y facturas |
-| Cancelación repetida | idempotente y sin pérdida de auditoría |
+| Cancelación repetida | Confirmación terminal idempotente, sin ampliar el período pagado ni perder auditoría |
+
+## Contrato de cancelación y período pagado
+
+- La solicitud remota usa `status=canceled`. Solo un cuerpo 2xx válido, vinculado
+  al preapproval, referencia, vendedor y aplicación esperados, confirma la baja
+  de renovación. Un cuerpo ausente, ajeno, malformado o no cancelado, una
+  redirección o un timeout no modifica el estado local.
+- El plazo nace de `date_approved` del pago real aprobado, con reembolso
+  explícitamente cero: un mes calendario en UTC, no 30 días. Una aprobación
+  del 8 de octubre vence el 8 de noviembre; la fecha de débito programada no
+  acredita ni reemplaza la aprobación. Duplicados y cambios de timestamp no
+  agregan meses.
+- Se captura el vínculo antes de la consulta y se revalida con bloqueo en orden
+  suscripción, vínculo y factura. Vínculos históricos o reemplazados son solo
+  auditoría; las restricciones del taller impiden recuperar PRO al restaurar.
+- Una primera aprobación estricta del mismo vínculo actual y taller abierto
+  puede establecer el período después de cancelar la renovación. No borra la
+  confirmación terminal ni reactiva la programación de cobros.
+- El DTO expone `accesoProHasta` y `renovacionCancelada`; `funciones` es la
+  autoridad de acceso. Al llegar al vencimiento, lecturas, límites y checkout
+  resuelven FREE/ACTIVA sin depender del cron ni borrar evidencia duradera.
+- V43 agrega cinco columnas anulables, sin defaults ni backfill. Los registros
+  históricos sin aprobación verificable no reciben un período inventado; las
+  migraciones V1–V42 y los perfiles anteriores no se reescriben.
+- Con Mercado Pago deshabilitado y un ID remoto vinculado, cancelar responde
+  502 sin modificar el PRO pagado, su vencimiento ni la confirmación nula.
+- Las pruebas locales no acreditan proveedor, sandbox, producción ni cese real
+  de cargos. Las puertas de salida, activación y despliegue siguen separadas.
 
 ## Verificación técnica previa
 
