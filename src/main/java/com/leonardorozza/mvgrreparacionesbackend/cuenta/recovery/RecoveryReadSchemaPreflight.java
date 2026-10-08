@@ -43,6 +43,11 @@ public final class RecoveryReadSchemaPreflight {
     static final String RESTORED_V38 = "0db9029d43baeb2bf4cf001b82b9fca753483165b015434aaf4109d14f2ea2a9";
     static final String MIGRATED_V38_C = "1cb01f032c2149f698f129a0f4e202ef9a7bc7ec6eda852d72f07929cd874790";
     static final String RESTORED_V38_C = "c9e66ddf17ecbbb447c00dbe28a817ed4e283292622fbd6713295068b18d86db";
+    // Independently measured exact V43 PG16 whole catalogs, including locale and genuine history.
+    static final String MIGRATED_V43 = "0824cf903e0fed6ea7a4c7a90dcbe68d12096beace20abf277b46bd23231df16";
+    static final String RESTORED_V43 = "734f03820c708458cc414f2df9daf6f098db4d9f968c5a172c1fae598af0ef7a";
+    static final String MIGRATED_V43_C = "13b6f9ad6af8a2739f2c936a6144d220da06be497854f229e4638ba2e388567e";
+    static final String RESTORED_V43_C = "e24413496e8b81d686ba5ba2e17a7e1c8295eee2de30c7eca0a8b77fbbd20ca0";
     private static final String PROTOCOL = "ordenfix-recovery-read-schema/1\n";
     private static final int MAX_CATALOG_CHARS = 4 * 1024 * 1024;
 
@@ -241,6 +246,11 @@ public final class RecoveryReadSchemaPreflight {
     public static int checkpointVersion(JdbcTemplate jdbc) {
         String observed = fingerprint(jdbc);
         if (MIGRATED_V37.equals(observed) || RESTORED_V37.equals(observed)) return 1;
+        if (MIGRATED_V43.equals(observed) || RESTORED_V43.equals(observed)
+                || MIGRATED_V43_C.equals(observed) || RESTORED_V43_C.equals(observed)) {
+            requireV43History(jdbc);
+            return 2;
+        }
         if (MIGRATED_V42.equals(observed) || RESTORED_V42.equals(observed)
                 || MIGRATED_V42_C.equals(observed) || RESTORED_V42_C.equals(observed)) {
             requireV42History(jdbc);
@@ -303,6 +313,35 @@ public final class RecoveryReadSchemaPreflight {
                       ARRAY['27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42']
                       AND bool_and(latest = (version='42')), false)
                     FROM v42_history
+                    """, Boolean.class);
+            if (!Boolean.TRUE.equals(exact)) throw new Rejected();
+        } catch (RuntimeException failure) {
+            throw new Rejected();
+        }
+    }
+
+    /** Exact V43 tail plus one rejection sentinel; older ordered-history guards are unchanged. */
+    private static void requireV43History(JdbcTemplate jdbc) {
+        try {
+            Boolean exact = jdbc.queryForObject("""
+                    WITH v43_history AS (
+                      SELECT history.version, history.installed_rank, history.type,
+                        history.script, history.checksum, history.success,
+                        history.installed_rank = (SELECT max(installed_rank) FROM public.flyway_schema_history) AS latest
+                      FROM public.flyway_schema_history history
+                      WHERE history.version IN ('27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43')
+                        OR history.installed_rank >= (
+                          SELECT min(installed_rank) FROM public.flyway_schema_history WHERE version='27')
+                      ORDER BY history.installed_rank
+                      LIMIT 18
+                    )
+                    SELECT coalesce(array_agg(version::text ORDER BY installed_rank) =
+                      ARRAY['27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43']
+                      AND bool_and(latest = (version='43'))
+                      AND bool_and(CASE WHEN version='43' THEN type='SQL'
+                        AND script='V43__pro_paid_period_cancellation.sql'
+                        AND checksum=-315764055 AND success ELSE true END), false)
+                    FROM v43_history
                     """, Boolean.class);
             if (!Boolean.TRUE.equals(exact)) throw new Rejected();
         } catch (RuntimeException failure) {

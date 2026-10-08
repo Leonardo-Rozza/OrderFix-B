@@ -38,6 +38,14 @@ public class SubscriptionPayment {
     @Column(name = "external_payment_id", length = 255)
     private String externalPaymentId;
 
+    /** Populated together only by verified actual-approved evidence. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "provider_link_id")
+    private SubscriptionProviderLink providerLink;
+
+    @Column(name = "approved_at")
+    private Instant approvedAt;
+
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 

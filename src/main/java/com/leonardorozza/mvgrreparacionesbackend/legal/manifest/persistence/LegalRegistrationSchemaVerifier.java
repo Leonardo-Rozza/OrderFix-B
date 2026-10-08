@@ -44,6 +44,15 @@ final class LegalRegistrationSchemaVerifier implements LegalDatabasePreflight {
                     8,"6dfaf7a4c45a9fdf40dd6ff7024145939afe91d18163f65384e671dbc7fe7494",
                     1,"0da85b25a072b9481fd57c3fe2b40f847dc1e720820e065cdffed3a7df7763a0");
 
+    // Independently measured exact V43 subscription catalog; the older profiles above remain frozen.
+    private static final CatalogFingerprint EXPECTED_V43 = new CatalogFingerprint(
+            1, "11ebbf93e7305bebc56324d2625fb12833a25aca6311b3bbff3c0472b2deb505",
+            21, "891de8faee44ce9ae98383ad962bccb405108b6379db5f670c5e8baf2fa48142",
+            5, "094396501ac9c89ef30aab28d2e81ef363210f9056c9be082aa9b94ed77a7b1c",
+            4, "5a2ec727e88d5eaac700cf85d52fea8cb760b806e01367f59e40148e12063e61",
+            11, "141b5c0669b1bdf0efa841031cb71108a1b990e3d27df9597f0902f95da4e8fa",
+            1, "0da85b25a072b9481fd57c3fe2b40f847dc1e720820e065cdffed3a7df7763a0");
+
     private final JdbcTemplate jdbc;
     private final String expectedSchema;
     private final LegalV29AcceptanceSchemaVerifier acceptance;
@@ -62,6 +71,7 @@ final class LegalRegistrationSchemaVerifier implements LegalDatabasePreflight {
         acceptance.verify();
         verifyTopology();
         CatalogFingerprint expected = switch (acceptance.workshopClosureSchemaVersion()) {
+            case 43 -> EXPECTED_V43;
             case 34, 35, 36, 37, 38, 39, 40, 41, 42 -> EXPECTED_V34;
             case 33 -> EXPECTED_V33;
             default -> EXPECTED;
