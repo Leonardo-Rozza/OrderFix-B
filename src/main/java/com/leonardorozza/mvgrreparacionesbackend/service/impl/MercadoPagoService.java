@@ -320,6 +320,9 @@ public class MercadoPagoService {
             logProviderFailure("consultar factura recurrente", dataId, ex);
             throw new PagoException("No se pudo consultar el cobro recurrente en Mercado Pago.", ex);
         }
+        if (response == null || response.id() == null || !response.id().equals(dataId)) {
+            throw new PagoException("La factura recurrente no coincide con el identificador solicitado.");
+        }
         applyPaymentObservation(response, null);
     }
 
