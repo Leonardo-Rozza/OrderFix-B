@@ -181,7 +181,7 @@ public final class LegalV38ProfileErasureSchema {
         var verifier = new LegalV29AcceptanceSchemaVerifier(Objects.requireNonNull(jdbc), "public");
         verifier.verify();
         int version = verifier.workshopClosureSchemaVersion();
-        if (version != 38 && version != 39 && version != 40 && version != 41 && version != 42 && version != 43) incompatible();
+        if (version != 38 && version != 39 && version != 40 && version != 41 && version != 42 && version != 43 && version != 44) incompatible();
     }
 
     /** Called only after V29's base/function checks; no recursive runtime dispatch. */
@@ -218,7 +218,7 @@ public final class LegalV38ProfileErasureSchema {
     }
 
     static boolean acceptsImport(JdbcTemplate jdbc, String schema, LegalV27ImportInventory.CatalogFingerprint catalog) {
-        if (hasExactV43History(jdbc, schema)) {
+        if (hasExactV43OrV44History(jdbc, schema)) {
             return MIGRATED_V43.importCatalog().equals(catalog) || RESTORED_V43.importCatalog().equals(catalog);
         }
         return (MIGRATED.importCatalog().equals(catalog) || RESTORED.importCatalog().equals(catalog))
@@ -226,7 +226,7 @@ public final class LegalV38ProfileErasureSchema {
     }
 
     static boolean acceptsEditorial(JdbcTemplate jdbc, String schema, LegalV27EditorialInventory.CatalogFingerprint catalog) {
-        if (hasExactV43History(jdbc, schema)) {
+        if (hasExactV43OrV44History(jdbc, schema)) {
             return MIGRATED_V43.editorialCatalog().equals(catalog) || RESTORED_V43.editorialCatalog().equals(catalog);
         }
         return (MIGRATED.editorialCatalog().equals(catalog) || RESTORED.editorialCatalog().equals(catalog))
@@ -249,10 +249,11 @@ public final class LegalV38ProfileErasureSchema {
         return MIGRATED_V43.deltas().get(4).equals(catalog) || RESTORED_V43.deltas().get(4).equals(catalog);
     }
 
-    private static boolean hasExactV43History(JdbcTemplate jdbc, String schema) {
+    private static boolean hasExactV43OrV44History(JdbcTemplate jdbc, String schema) {
         if (!"public".equals(schema)) return false;
         try {
-            return new LegalV29AcceptanceSchemaVerifier(jdbc, schema).workshopClosureSchemaVersion() == 43;
+            int version = new LegalV29AcceptanceSchemaVerifier(jdbc, schema).workshopClosureSchemaVersion();
+            return version == 43 || version == 44;
         } catch (LegalEditorialOperationalException failure) {
             if (failure.issue().code() == LegalManifestIssueCode.SCHEMA_DRIFT) return false;
             throw failure;

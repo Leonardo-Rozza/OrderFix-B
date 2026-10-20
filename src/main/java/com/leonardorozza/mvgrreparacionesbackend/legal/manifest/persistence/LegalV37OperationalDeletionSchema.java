@@ -92,7 +92,7 @@ public final class LegalV37OperationalDeletionSchema {
         var verifier = new LegalV29AcceptanceSchemaVerifier(Objects.requireNonNull(jdbc), "public");
         verifier.verify();
         int version = verifier.workshopClosureSchemaVersion();
-        if (version != 37 && version != 38 && version != 39 && version != 40 && version != 41 && version != 42 && version != 43) incompatible();
+        if (version != 37 && version != 38 && version != 39 && version != 40 && version != 41 && version != 42 && version != 43 && version != 44) incompatible();
     }
 
     /** Delta only, invoked by V29 after its full historical/legal surface; no recursive dispatch. */

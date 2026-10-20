@@ -54,7 +54,8 @@ final class LegalPrivatePhotoSchema {
         verifyCatalog(jdbc,version);
     }
     private static void verifyCatalog(JdbcTemplate jdbc,int version) {
-            if (version == 43) {
+            if (version == 43 || version == 44) {
+                if (version == 44) LegalV44EmailAdmissionSchema.verify(jdbc);
                 LegalV42RepairReadyDeliverySchema.verify(jdbc);
                 LegalV43PaidSubscriptionSchema.verify(jdbc);
             } else if (version == 42) LegalV42RepairReadyDeliverySchema.verify(jdbc);
@@ -75,7 +76,7 @@ final class LegalPrivatePhotoSchema {
                     : version>=35 ? LegalV35PhotoDeletionSchema.PHOTO_CATALOG
                     : version!=0 ? LegalV33ClosureSchema.PHOTO_CATALOG : EXPECTED;
             String catalog = snapshot(jdbc);
-            if (version == 43 ? !LegalV38ProfileErasureSchema.acceptsPhotosV43(catalog)
+            if (version == 43 || version == 44 ? !LegalV38ProfileErasureSchema.acceptsPhotosV43(catalog)
                     : (version == 38 || version == 39 || version == 40 || version == 41 || version == 42) ? !LegalV38ProfileErasureSchema.acceptsPhotos(catalog)
                     : !expected.equals(catalog) && !(version == 37 && LegalRestoredV37Catalogs.PHOTO.equals(catalog)))
                 throw new IllegalStateException("Esquema de fotos privadas incompatible");
