@@ -4,6 +4,8 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.RegisterRequestDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
 import com.leonardorozza.mvgrreparacionesbackend.utils.jwt.JwtUtils;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -412,6 +414,12 @@ class LegacyRegistrationPostCommitIT {
         }
     }
     static final class EmailObserver implements EmailSender {
+        @Override public EmailDeliveryOutcome enviarReservado(EmailDeliveryGuard.Permit permit, String recipient,
+                String subject, String plain, String html) {
+            java.util.Objects.requireNonNull(permit, "Reserved test delivery requires a permit");
+            enviar(recipient, subject, html);
+            return EmailDeliveryOutcome.ACCEPTED;
+        }
         @Override public void enviar(String recipient, String subject, String html) {
             assertThat(PROBE.created).isNotNull();
             var match = TOKEN_LINK.matcher(html); assertThat(match.find()).isTrue(); String raw = match.group(1);

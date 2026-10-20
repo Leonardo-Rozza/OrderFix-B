@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.SmtpEmailSender;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -29,6 +30,7 @@ import static org.mockito.Mockito.*;
 
 /** Observes the issuer's public return; PostgreSQL tests independently accredit its actual commit. */
 class AccountVerificationNotifierTest {
+    private static final EmailDeliveryGuard.Permit PERMIT = mock(EmailDeliveryGuard.Permit.class);
     private static final String RECIPIENT = "private-recipient@synthetic.invalid";
     private static final String NAME = "Nombre actual";
     private static final String TOKEN = "private-token-for-delivery";
@@ -60,14 +62,14 @@ class AccountVerificationNotifierTest {
         var issuer = mock(AccountVerificationTokenIssuer.class); var sender = mock(EmailSender.class);
         var returned = new AtomicBoolean();
         when(issuer.issue(7L, 19L)).thenAnswer(invocation -> { returned.set(true); return Optional.of(delivery()); });
-        doAnswer(invocation -> { assertThat(returned).isTrue(); return null; }).when(sender).enviar(anyString(), anyString(), anyString(), anyString());
+        doAnswer(invocation -> { assertThat(returned).isTrue(); return null; }).when(sender).enviarReservado(same(PERMIT), anyString(), anyString(), anyString(), anyString());
         new AccountVerificationNotifier(issuer, sender, URL).notifyVerification(7L, 19L);
         String link = URL + "/verificar-email?token=" + TOKEN;
         var order = inOrder(issuer, sender);
         order.verify(issuer).issue(7L, 19L);
         var text = ArgumentCaptor.forClass(String.class);
         var html = ArgumentCaptor.forClass(String.class);
-        order.verify(sender).enviar(eq(RECIPIENT), eq("Confirmá tu email de OrdenFix"), text.capture(), html.capture());
+        order.verify(sender).enviarReservado(same(PERMIT), eq(RECIPIENT), eq("Confirmá tu email de OrdenFix"), text.capture(), html.capture());
         assertThat(text.getValue()).contains(NAME, link, "48 horas", "Confirmar mi email");
         assertThat(html.getValue()).contains(NAME, "href=\"" + link + "\"", "48 horas", "Confirmar mi email");
         order.verifyNoMoreInteractions();
@@ -77,11 +79,11 @@ class AccountVerificationNotifierTest {
         var issuer = mock(AccountVerificationTokenIssuer.class); var sender = mock(EmailSender.class);
         String name = "<img src=x> & \"Nombre\"";
         String base = URL;
-        var value = new AccountVerificationTokenIssuer.Delivery(RECIPIENT, name, TOKEN, 3);
+        var value = new AccountVerificationTokenIssuer.Delivery(RECIPIENT, name, TOKEN, 3, PERMIT);
         when(issuer.issue(7L, 19L)).thenReturn(Optional.of(value));
         new AccountVerificationNotifier(issuer, sender, base).notifyVerification(7L, 19L);
         var html = ArgumentCaptor.forClass(String.class);
-        verify(sender).enviar(eq(RECIPIENT), eq("Confirmá tu email de OrdenFix"), anyString(), html.capture());
+        verify(sender).enviarReservado(same(PERMIT), eq(RECIPIENT), eq("Confirmá tu email de OrdenFix"), anyString(), html.capture());
         assertThat(html.getValue()).contains(HtmlUtils.htmlEscape(name),
                 HtmlUtils.htmlEscape(base + "/verificar-email?token=" + TOKEN), "vence en 3 horas");
         assertThat(html.getValue()).doesNotContain(name);
@@ -111,10 +113,10 @@ class AccountVerificationNotifierTest {
     @Test void senderFailureIsAbsorbedWithoutReissuingTheAlreadyCommittedToken() {
         var issuer = mock(AccountVerificationTokenIssuer.class); var sender = mock(EmailSender.class);
         when(issuer.issue(7L, 19L)).thenReturn(Optional.of(delivery()));
-        doThrow(new IllegalStateException(TOKEN + RECIPIENT + URL)).when(sender).enviar(anyString(), anyString(), anyString(), anyString());
+        doThrow(new IllegalStateException(TOKEN + RECIPIENT + URL)).when(sender).enviarReservado(same(PERMIT), anyString(), anyString(), anyString(), anyString());
         assertThatCode(() -> new AccountVerificationNotifier(issuer, sender, URL).notifyVerification(7L, 19L))
                 .doesNotThrowAnyException();
-        verify(issuer, times(1)).issue(7L, 19L); verify(sender, times(1)).enviar(anyString(), anyString(), anyString(), anyString());
+        verify(issuer, times(1)).issue(7L, 19L); verify(sender, times(1)).enviarReservado(same(PERMIT), anyString(), anyString(), anyString(), anyString());
         verifyNoMoreInteractions(issuer, sender);
         assertFixedWarning("DELIVERY_FAILED");
     }
@@ -126,7 +128,7 @@ class AccountVerificationNotifierTest {
         when(issuer.issue(7L, 19L)).thenReturn(Optional.of(delivery()));
         new AccountVerificationNotifier(issuer, sender, origin).notifyVerification(7L, 19L);
         var text = ArgumentCaptor.forClass(String.class); var html = ArgumentCaptor.forClass(String.class);
-        verify(sender).enviar(eq(RECIPIENT), anyString(), text.capture(), html.capture());
+        verify(sender).enviarReservado(same(PERMIT), eq(RECIPIENT), anyString(), text.capture(), html.capture());
         String link = origin.substring(0, origin.length() - 1) + "/verificar-email?token=" + TOKEN;
         assertThat(text.getValue()).contains(link).doesNotContain("//verificar-email");
         assertThat(html.getValue()).contains("href=\"" + link + "\"").doesNotContain("//verificar-email");
@@ -150,7 +152,7 @@ class AccountVerificationNotifierTest {
     @ValueSource(strings = {"", " ", "private token", "private/token", "private?token", "private#token", "private&token", "private\r\ntoken"})
     void invalidTokenNeverReachesDeliveryOrLogs(String token) {
         var issuer = mock(AccountVerificationTokenIssuer.class); var sender = mock(EmailSender.class);
-        when(issuer.issue(7L, 19L)).thenReturn(Optional.of(new AccountVerificationTokenIssuer.Delivery(RECIPIENT, NAME, token, 48)));
+        when(issuer.issue(7L, 19L)).thenReturn(Optional.of(new AccountVerificationTokenIssuer.Delivery(RECIPIENT, NAME, token, 48, PERMIT)));
         assertThatCode(() -> new AccountVerificationNotifier(issuer, sender, URL).notifyVerification(7L, 19L))
                 .doesNotThrowAnyException();
         verify(issuer, times(1)).issue(7L, 19L); verifyNoMoreInteractions(issuer); verifyNoInteractions(sender);
@@ -181,6 +183,6 @@ class AccountVerificationNotifierTest {
     }
 
     private static AccountVerificationTokenIssuer.Delivery delivery() {
-        return new AccountVerificationTokenIssuer.Delivery(RECIPIENT, NAME, TOKEN, 48);
+        return new AccountVerificationTokenIssuer.Delivery(RECIPIENT, NAME, TOKEN, 48, PERMIT);
     }
 }

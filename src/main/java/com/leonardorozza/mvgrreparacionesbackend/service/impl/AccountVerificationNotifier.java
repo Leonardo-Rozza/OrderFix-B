@@ -7,6 +7,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -27,6 +29,7 @@ public class AccountVerificationNotifier {
     }
 
     /** No enclosing transaction and no retry: an uncertain token commit must never trigger a link. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void notifyVerification(Long userId, Long tallerId) {
         final Optional<AccountVerificationTokenIssuer.Delivery> delivery;
         try {
@@ -40,7 +43,7 @@ public class AccountVerificationNotifier {
             var value = delivery.get();
             String link = AccountEmailLinks.verification(publicUrl, value.rawToken());
             var content = AccountEmailTemplate.verification(value.displayName(), link, value.validityHours());
-            emailSender.enviar(value.recipient(), content.subject(), content.plainText(), content.html());
+            emailSender.enviarReservado(value.permit(), value.recipient(), content.subject(), content.plainText(), content.html());
         } catch (RuntimeException deliveryFailure) {
             LOG.warn("Verificación de email omitida: DELIVERY_FAILED.");
         }

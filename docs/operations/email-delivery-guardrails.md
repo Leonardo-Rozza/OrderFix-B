@@ -19,6 +19,12 @@ in the admission tables. The database UTC clock determines the reservation day.
 
 ## What is counted
 
+A durable reservation is made before token replacement or SMTP. Reservations
+survive application restarts and are shared by instances using the same database.
+A single-use, recipient-bound permit prevents charging the physical attempt twice.
+SMTP runs after the reservation and token transactions have completed, without
+holding their database locks. Lock/statement/transaction waits are bounded; pool
+exhaustion or an uncertain reservation commit fails closed instead of sending.
 
 A reservation is not a delivered email. Failed, ambiguous, or abandoned admitted
 attempts are not refunded. Messages sent by other applications or provider tools
@@ -26,6 +32,13 @@ are outside this budget, so this is not proof of remaining provider quota.
 
 ## Failure behavior
 
+- Daily-limit, cooldown, or admission failure leaves the previous account token
+  unchanged. Password-reset/re-send HTTP replies remain generic to avoid account
+  enumeration. Requests within the cooldown can succeed publicly without sending.
+- A caller rollback or unconfirmed caller commit cannot trigger reset admission,
+  token replacement, or SMTP. Normal requests use an independent token transaction.
+- A later SMTP failure can still invalidate the preceding account link under the
+  existing replacement policy. Multiple simultaneously valid links are not added.
 - Repair admission denial is a pre-send failure; closure denial is retryable.
   Existing repair backoff and maximum 10 attempts are unchanged. An exception
   during SMTP remains uncertain and is never automatically treated as safe to resend.

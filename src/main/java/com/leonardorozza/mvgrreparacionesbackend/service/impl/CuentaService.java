@@ -44,6 +44,7 @@ public class CuentaService {
     private final EmailSender emailSender;
     private final AccountVerificationNotifier verificationNotifier;
     private final UserSecurityStateLock securityState;
+    private final AccountResetNotifier resetNotifier;
 
     @Value("${app.public-url:http://localhost:5173}")
     private String publicUrl;
@@ -57,43 +58,19 @@ public class CuentaService {
      * Siempre termina "bien" hacia afuera: no revela si el email existe
      * (evita enumerar cuentas). Si existe y está activo, manda el link.
      */
-    @Transactional
     public void olvidePassword(String email) {
-        userRepository.findByEmail(email)
-                .filter(u -> Boolean.TRUE.equals(u.getActive()))
-                .ifPresentOrElse(user -> {
-                    String token = emitirToken(user, TipoAuthToken.RESET_PASSWORD, resetHoras);
-                    enviarResetDespuesDelCommit(email, user.getUsername(), token);
-                }, () -> log.info("Olvido de contraseña para email no registrado o inactivo (no se revela)"));
-    }
-
-    private void enviarResetDespuesDelCommit(String recipient, String displayName, String token) {
-        // Unlike verification, this token belongs to the caller's transaction.
-        // Without its commit callback, no delivery can be accredited.
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || !TransactionSynchronizationManager.isSynchronizationActive()) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            resetNotifier.notifyReset(email);
+            return;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             log.warn("Recuperación de contraseña omitida: COMMIT_CALLBACK_UNAVAILABLE.");
             return;
         }
-        final String link;
-        try {
-            link = AccountEmailLinks.passwordReset(publicUrl, token);
-        } catch (IllegalArgumentException invalidLink) {
-            // Keep the generic account result and the caller's token transaction intact.
-            log.warn("Recuperación de contraseña omitida: INVALID_ACCOUNT_LINK.");
-            return;
-        }
-        var content = AccountEmailTemplate.passwordReset(displayName, link, resetHoras);
-        // Capture immutable presentation strings, never a managed User or AuthToken.
+        // The request is not an instruction to send until the caller's commit is confirmed.
+        // No token replacement or quota admission happens in a transaction that may roll back.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void afterCommit() {
-                try {
-                    emailSender.enviar(recipient, content.subject(), content.plainText(), content.html());
-                } catch (RuntimeException deliveryFailure) {
-                    // The token is already committed; preserve the generic account response.
-                    log.warn("Recuperación de contraseña omitida: DELIVERY_FAILED.");
-                }
-            }
+            @Override public void afterCommit() { resetNotifier.notifyReset(email); }
         });
     }
 
@@ -143,7 +120,6 @@ public class CuentaService {
     }
 
     /** Reenvía el email de verificación. Como el olvido: no revela si el email existe. */
-    @Transactional
     public void reenviarVerificacion(String email) {
         userRepository.findByEmail(email)
                 .filter(u -> Boolean.TRUE.equals(u.getActive()))

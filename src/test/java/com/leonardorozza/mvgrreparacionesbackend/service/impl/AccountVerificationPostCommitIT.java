@@ -6,6 +6,8 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.PersistenceContext;
@@ -475,6 +477,12 @@ class AccountVerificationPostCommitIT {
         final List<Captured> deliveries = new ArrayList<>();
         boolean failAfterObservation;
         void reset() { deliveries.clear(); failAfterObservation = false; }
+        @Override public EmailDeliveryOutcome enviarReservado(EmailDeliveryGuard.Permit permit, String recipient,
+                String subject, String plain, String html) {
+            java.util.Objects.requireNonNull(permit, "Reserved test delivery requires a permit");
+            enviar(recipient, subject, html);
+            return EmailDeliveryOutcome.ACCEPTED;
+        }
         @Override public void enviar(String recipient, String subject, String html) {
             var match = TOKEN_LINK.matcher(html);
             // AssertionError is deliberate: best-effort handling cannot hide a broken observation.

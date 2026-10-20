@@ -5,6 +5,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoAuthToken;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.AuthTokenRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.AccountResetTokenIssuer;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.AccountVerificationTokenIssuer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.mail.Session;
@@ -172,4 +173,17 @@ class EmailDeliveryGuardPostgresIT {
         assertThat(result.reason()).isEqualTo(EmailDeliveryGuard.Reason.UNAVAILABLE); assertThat(result.permit()).isNull();
     }
 
+    @Test void deniedVerificationAndResetCannotReplacePreviousTokens() {
+        var enabled = guard(80, NOW);
+        assertThat(enabled.reserve("owner@example.test", EmailDeliveryGuard.Channel.REPAIR).admitted()).isTrue();
+        var users = mock(UserRepository.class); var tokens = mock(AuthTokenRepository.class);
+        var workshop = Taller.builder().id(19L).activo(true).build();
+        var user = User.builder().id(7L).email("owner@example.test").username("Owner").active(true).emailVerificado(false).taller(workshop).build();
+        when(users.findSessionByIdAndTallerId(7L, 19L)).thenReturn(Optional.of(user));
+        when(users.findByEmail("owner@example.test")).thenReturn(Optional.of(user));
+        var verification = new AccountVerificationTokenIssuer(users, tokens, 48, enabled, manager);
+        var reset = new AccountResetTokenIssuer(users, tokens, 1, enabled, manager);
+        assertThat(verification.issue(7L, 19L)).isEmpty(); assertThat(reset.issue("owner@example.test")).isEmpty();
+        verifyNoInteractions(tokens); assertThat(charged()).isEqualTo(1);
+    }
 }
