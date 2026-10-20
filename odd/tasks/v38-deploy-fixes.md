@@ -31,7 +31,7 @@ No Flyway repair, schema-history edits or production operations.
   - Checks: RED/GREEN regression, schema snapshot, focused Maven tests, restore checks. Record any unavailable checks.
   - Rollback boundary: SQL V38, V38 schema/recovery constants and associated tests; do not alter historical schema profiles.
   - Commit: 97c4bc97ac1d34cfeb2d5d687145d91899b5c961. RDD: medium / under_budget; native assessment observed, no review due yet.
-- [ ] T2 — Fix and validate deploy packaging.
+- [x] T2 — Fix and validate deploy packaging (image build and isolated startup verified).
   - Route: delegated; Dockerfile plus behavioral packaging regression tests.
   - Acceptance: deploy artifact is main JAR containing V38; each generated JAR is individually inspected; forbidden configuration or inspection failure aborts packaging.
   - Checks: RED/GREEN packaging regression, full Maven verify, local Docker build if daemon/cache available.
@@ -45,7 +45,7 @@ No Flyway repair, schema-history edits or production operations.
 - T1 implementation committed locally; verification remains partial.
 - Mirror: synchronized by parent after evidence updates.
 - Running authored commit delta: 401 including final tracking update; latest functional slice is 77 lines (medium / under_budget).
-- Next step: validate the Docker image when builder dependencies are available; the full suite has not been rerun after the final assertion-only edits.
+- Next step: user-directed deployment verification; no push or Railway access authorized. Full-suite rerun after final assertion edits remains unperformed.
 
 ### T1 evidence — 2026-09-26
 - RED: offline Maven test compilation succeeded; Flyway on isolated PostgreSQL 16.15 reproduced SQLSTATE 42601, position 5726, statement line 147. Log: `/private/tmp/v38-proof/red.log`.
@@ -89,3 +89,10 @@ No Flyway repair, schema-history edits or production operations.
 - The full suite was not repeated after the two assertion-only fixes; do not label the prior full run green. Docker image build remains blocked by offline builder dependencies. No remote/production changes or push; follow-up commit and memory synchronization remain with the parent.
 
 - Follow-up commit d03fc97ab2f1239346cf43c21eb6002b237cb2d1 passed native assessment medium / under_budget against acknowledged boundary 64cc011. T1 acceptance is complete; T2 image-build check remains pending. No push or production changes.
+
+### Final Docker verification
+- User explicitly authorized anonymous public Maven Central dependency downloads for a local build, not remote deployment or credential reuse. Exact Dockerfile at main 391dd63 built successfully with cached base images and --pull=false; no source changes.
+- Image ordenfix-backend:v38-local-verified: sha256:28d20b2701f70dc723cd685b57a1fcc90ec699f8a54dcc4fd5f5d95ff659b776; effective appuser UID/GID 999. Main JAR contains source-identical V38 and no forbidden configuration files.
+- Isolated startup with a new PostgreSQL 16 database on an internal Docker network passed: 38 migrations, V38 checksum 1871846062 / success=true, zero failed migrations, health/readiness UP. Logs: /private/tmp/v38-proof/docker-build-online.log, docker-smoke-result.log, docker-smoke-flyway.txt and docker-smoke-app.log.
+- Negative startup without DEVICE_CREDENTIALS_ENCRYPTION_KEY failed closed; startup with a fresh synthetic 32-byte Base64 key passed. Verify the deployed variable separately when authorized; no production credentials were inspected.
+- Temporary containers, PostgreSQL volume and internal network removed; verified image retained. T1/T2 acceptance checks are complete, subject to the documented full-suite rerun caveat. Railway and production remain unverified. This evidence-only tracking update is not committed; source work-unit commits remain unchanged.
