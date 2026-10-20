@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
+import com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -21,6 +24,7 @@ class RepairReadyEmailTransportConfigurationTest {
     private static final String CAPTURE = "ordenfix.reparaciones.email.enabled";
     private static final String DELIVERY = "ordenfix.reparaciones.email.delivery-enabled";
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withBean(EmailDeliveryGuard.class, EmailDeliveryTestFixtures::admitting)
             .withInitializer(context -> {
                 context.getEnvironment().getPropertySources().remove("systemEnvironment");
                 context.getEnvironment().getPropertySources().remove("systemProperties");

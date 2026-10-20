@@ -1,6 +1,10 @@
 package com.leonardorozza.mvgrreparacionesbackend.support;
 
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
+import org.springframework.context.annotation.Bean;
+import java.util.Objects;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
@@ -39,6 +43,18 @@ public class RecordingEmailSender implements EmailSender {
     public void capturePasswordResetEmails(Path directory) {
         if (directory != null && !Files.isDirectory(directory)) throw new IllegalArgumentException("Mailbox directory does not exist");
         passwordResetMailbox = directory;
+    }
+
+    /** Isolated application fixtures use an explicit admission double, never a production bypass. */
+    @Bean @Primary
+    EmailDeliveryGuard testEmailDeliveryGuard() { return EmailDeliveryTestFixtures.admitting(); }
+
+    @Override
+    public EmailDeliveryOutcome enviarReservado(EmailDeliveryGuard.Permit permit, String para, String asunto,
+                                                String cuerpoTexto, String cuerpoHtml) {
+        Objects.requireNonNull(permit, "Reserved test delivery requires a permit");
+        enviar(para, asunto, cuerpoHtml);
+        return EmailDeliveryOutcome.ACCEPTED;
     }
 
     @Override

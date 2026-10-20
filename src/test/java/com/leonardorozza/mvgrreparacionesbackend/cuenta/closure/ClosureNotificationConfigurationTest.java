@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
+import com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.PropertiesPropertySource;
@@ -27,6 +30,7 @@ class ClosureNotificationConfigurationTest {
     private static final String SCHEDULED_ALIAS = "ORDENFIX_CLOSURE_NOTIFICATIONS_SCHEDULED";
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withBean(EmailDeliveryGuard.class, EmailDeliveryTestFixtures::admitting)
             .withInitializer(context -> {
                 context.getEnvironment().getPropertySources().remove("systemEnvironment");
                 context.getEnvironment().getPropertySources().remove("systemProperties");

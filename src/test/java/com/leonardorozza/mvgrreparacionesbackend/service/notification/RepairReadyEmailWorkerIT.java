@@ -31,6 +31,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.util.UUID;
+import static com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures.admitting;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -411,7 +412,7 @@ class RepairReadyEmailWorkerIT {
         return provider;
     }
     private SmtpRepairReadyEmailTransport smtp(ObjectProvider<JavaMailSender> provider) {
-        return new SmtpRepairReadyEmailTransport(provider, "Sender <no-reply@synthetic.invalid>", "https://repair.synthetic.invalid", true, true, true, "false");
+        return new SmtpRepairReadyEmailTransport(provider, "Sender <no-reply@synthetic.invalid>", "https://repair.synthetic.invalid", true, true, true, "false", admitting());
     }
 
     /** Delegates the physical PostgreSQL commit, then reports connection uncertainty once. */

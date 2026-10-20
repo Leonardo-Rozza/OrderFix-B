@@ -21,6 +21,7 @@ import org.springframework.web.util.HtmlUtils;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures.admitting;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -159,7 +160,7 @@ class AccountVerificationNotifierTest {
     @Test void disabledAccountMailNeverResolvesSmtpForTheCanonicalVerificationLink() {
         var issuer = mock(AccountVerificationTokenIssuer.class);
         @SuppressWarnings("unchecked") ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
-        var sender = new SmtpEmailSender(provider, false, "OrdenFix <sender@synthetic.invalid>");
+        var sender = new SmtpEmailSender(provider, false, "OrdenFix <sender@synthetic.invalid>", admitting());
         when(issuer.issue(7L, 19L)).thenReturn(Optional.of(delivery()));
         new AccountVerificationNotifier(issuer, sender, URL + "/").notifyVerification(7L, 19L);
         verify(issuer, times(1)).issue(7L, 19L);

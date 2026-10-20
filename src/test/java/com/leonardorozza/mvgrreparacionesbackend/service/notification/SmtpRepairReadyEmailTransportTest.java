@@ -30,6 +30,7 @@ import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.leonardorozza.mvgrreparacionesbackend.service.notification.RepairReadyEmailTransport.Result.*;
+import static com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures.admitting;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.*;
@@ -291,7 +292,7 @@ class SmtpRepairReadyEmailTransportTest {
     private SmtpRepairReadyEmailTransport sender() { return sender(FROM, ORIGIN, true, true, true, "false"); }
     private SmtpRepairReadyEmailTransport sender(String from, String origin, boolean capture,
             boolean enabled, boolean delivery, String quarantine) {
-        return new SmtpRepairReadyEmailTransport(provider, from, origin, capture, enabled, delivery, quarantine);
+        return new SmtpRepairReadyEmailTransport(provider, from, origin, capture, enabled, delivery, quarantine, admitting());
     }
     private RepairReadyEmailTransport.Request request() { return new RepairReadyEmailTransport.Request(RECIPIENT, CODE); }
 }

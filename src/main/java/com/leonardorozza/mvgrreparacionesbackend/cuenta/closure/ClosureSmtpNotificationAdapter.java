@@ -1,6 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
 import com.leonardorozza.mvgrreparacionesbackend.service.email.WorkshopClosureEmailTemplate;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
@@ -33,15 +35,17 @@ public final class ClosureSmtpNotificationAdapter implements ClosureNotification
     private final String from;
     private final String publicUrl;
     private final TransactionTemplate read;
+    private final EmailDeliveryGuard guard;
 
     public ClosureSmtpNotificationAdapter(JdbcTemplate jdbc, PlatformTransactionManager manager, Clock clock,
             ObjectProvider<JavaMailSender> sender, @Value("${mail.from:}") String from,
-            @Value("${app.public-url:http://localhost:5173}") String publicUrl) {
+            @Value("${app.public-url:http://localhost:5173}") String publicUrl, EmailDeliveryGuard guard) {
         this.jdbc = Objects.requireNonNull(jdbc);
         this.clock = Objects.requireNonNull(clock);
         this.sender = Objects.requireNonNull(sender);
         this.from = from;
         this.publicUrl = publicUrl;
+        this.guard = Objects.requireNonNull(guard);
         read = new TransactionTemplate(manager);
         read.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         read.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -51,14 +55,15 @@ public final class ClosureSmtpNotificationAdapter implements ClosureNotification
 
     @Override
     public Result send(Event event) {
-        if (TransactionSynchronizationManager.isActualTransactionActive() || !valid(event)) return Result.UNCERTAIN;
+        if (TransactionSynchronizationManager.isActualTransactionActive() || !valid(event)) return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         JavaMailSender transport;
         MimeMessage message;
+        Target target;
         try {
-            Target target = resolve(event);
-            if (target == null || !recipientValid(target.email())) return Result.UNCERTAIN;
+            target = resolve(event);
+            if (target == null || !recipientValid(target.email())) return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
             transport = sender.getIfAvailable();
-            if (transport == null) return Result.RETRYABLE;
+            if (transport == null) return finish(Result.RETRYABLE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
             String accountUrl = accountUrl(publicUrl);
             var content = event.kind() == Kind.CLOSED
                     ? WorkshopClosureEmailTemplate.closed(target.confirmedAt(), target.reversibleUntil(), accountUrl)
@@ -76,20 +81,50 @@ public final class ClosureSmtpNotificationAdapter implements ClosureNotification
             html.setText(content.html(), "UTF-8", "html");
             alternatives.addBodyPart(html);
             message.setContent(alternatives);
-            // Preparing MIME/provider setup may consume the lease or overlap an owner change.
-            if (!valid(event) || !target.equals(resolve(event)) || !valid(event)) return Result.UNCERTAIN;
         } catch (Exception beforeSend) {
             // Nothing has called SMTP send yet. Do not expose provider details, addresses or SQL.
-            return Result.RETRYABLE;
+            return finish(Result.RETRYABLE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
+        }
+        final EmailDeliveryGuard.Admission admission;
+        try { admission = guard.reserve(target.email(), EmailDeliveryGuard.Channel.CLOSURE); }
+        catch (RuntimeException unavailable) {
+            return finish(Result.RETRYABLE, EmailDeliveryOutcome.UNAVAILABLE);
+        }
+        if (admission == null || !admission.admitted()) {
+            return finish(Result.RETRYABLE, denial(admission));
+        }
+        try {
+            // Admission can wait: refresh the lease and owner before consuming the permit.
+            if (!valid(event) || !target.equals(resolve(event)) || !valid(event)) return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
+            if (!guard.consume(admission.permit(), target.email())) {
+                return finish(Result.RETRYABLE, EmailDeliveryOutcome.UNAVAILABLE);
+            }
+        } catch (RuntimeException unavailable) {
+            return finish(Result.RETRYABLE, EmailDeliveryOutcome.UNAVAILABLE);
         }
         try {
             // No transaction or row/advisory lock is held during external I/O.
             transport.send(message);
-            return Result.ACCEPTED;
+            return finish(Result.ACCEPTED, EmailDeliveryOutcome.ACCEPTED);
         } catch (Exception possiblyAccepted) {
             // Even MailSendException can follow provider acceptance. There is no atomic SMTP/SQL ACK.
-            return Result.UNCERTAIN;
+            return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         }
+    }
+
+    private Result finish(Result result, EmailDeliveryOutcome outcome) {
+        guard.record(EmailDeliveryGuard.Channel.CLOSURE, outcome);
+        return result;
+    }
+
+    private static EmailDeliveryOutcome denial(EmailDeliveryGuard.Admission admission) {
+        if (admission == null || admission.reason() == null) return EmailDeliveryOutcome.UNAVAILABLE;
+        return switch (admission.reason()) {
+            case DISABLED -> EmailDeliveryOutcome.DISABLED;
+            case DAILY_LIMIT -> EmailDeliveryOutcome.DAILY_LIMIT;
+            case COOLDOWN -> EmailDeliveryOutcome.COOLDOWN;
+            default -> EmailDeliveryOutcome.UNAVAILABLE;
+        };
     }
 
     private boolean valid(Event event) {

@@ -12,4 +12,9 @@ public interface EmailSender {
     default void enviar(String para, String asunto, String cuerpoTexto, String cuerpoHtml) {
         enviar(para, asunto, cuerpoHtml);
     }
+    /** A reserved account send must never reserve again or silently bypass admission. */
+    default EmailDeliveryOutcome enviarReservado(EmailDeliveryGuard.Permit permit, String para, String asunto,
+                                                 String cuerpoTexto, String cuerpoHtml) {
+        throw new UnsupportedOperationException("Reserved email delivery is not implemented");
+    }
 }

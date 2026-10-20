@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
+import static com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures.admitting;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.*;
@@ -68,7 +69,7 @@ class SmtpEmailSenderTest {
 
     @ParameterizedTest @ValueSource(booleans = {false, true})
     void disabledSenderDoesNotResolveSmtpOrExposeDeliveryData(boolean alternatives) {
-        send(new SmtpEmailSender(provider, false, FROM), alternatives);
+        send(new SmtpEmailSender(provider, false, FROM, admitting()), alternatives);
 
         verifyNoInteractions(provider, mail);
         assertThat(events.list).singleElement().satisfies(event -> {
@@ -163,7 +164,7 @@ class SmtpEmailSenderTest {
         when(provider.getIfAvailable()).thenReturn(mail);
         when(mail.createMimeMessage()).thenReturn(new MimeMessage(Session.getInstance(new Properties())));
 
-        assertThatCode(() -> send(new SmtpEmailSender(provider, true, "invalid@@synthetic.invalid"), alternatives))
+        assertThatCode(() -> send(new SmtpEmailSender(provider, true, "invalid@@synthetic.invalid", admitting()), alternatives))
                 .doesNotThrowAnyException();
 
         verify(mail, never()).send(any(MimeMessage.class));
@@ -248,7 +249,7 @@ class SmtpEmailSenderTest {
         else sender.enviar(RECIPIENT, SUBJECT, BODY);
     }
 
-    private SmtpEmailSender sender() { return new SmtpEmailSender(provider, true, FROM); }
+    private SmtpEmailSender sender() { return new SmtpEmailSender(provider, true, FROM, admitting()); }
 
     private void assertSanitizedLogs() {
         assertThat(events.list).allSatisfy(event -> {

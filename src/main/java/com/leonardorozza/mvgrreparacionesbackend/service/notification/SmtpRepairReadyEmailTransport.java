@@ -1,6 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
 import com.leonardorozza.mvgrreparacionesbackend.service.email.RepairReadyEmailTemplate;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
@@ -28,13 +30,14 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
     private final boolean mailEnabled;
     private final boolean deliveryEnabled;
     private final String quarantine;
+    private final EmailDeliveryGuard guard;
 
     public SmtpRepairReadyEmailTransport(ObjectProvider<JavaMailSender> provider,
             @Value("${mail.from:}") String from, @Value("${app.public-url:http://localhost:5173}") String publicUrl,
             @Value("${ordenfix.reparaciones.email.enabled:false}") boolean captureEnabled,
             @Value("${mail.enabled:false}") boolean mailEnabled,
             @Value("${ordenfix.reparaciones.email.delivery-enabled:false}") boolean deliveryEnabled,
-            @Value("${ordenfix.recovery.quarantine:false}") String quarantine) {
+            @Value("${ordenfix.recovery.quarantine:false}") String quarantine, EmailDeliveryGuard guard) {
         this.provider = Objects.requireNonNull(provider);
         this.from = from;
         this.publicUrl = publicUrl;
@@ -42,11 +45,12 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
         this.mailEnabled = mailEnabled;
         this.deliveryEnabled = deliveryEnabled;
         this.quarantine = quarantine;
+        this.guard = Objects.requireNonNull(guard);
     }
 
     @Override
     public Result send(Request request, Permit permit) {
-        if (blocked()) return Result.DISABLED;
+        if (blocked()) return finish(Result.DISABLED, EmailDeliveryOutcome.DISABLED);
         JavaMailSender transport;
         MimeMessage message;
         try {
@@ -54,11 +58,11 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
             InternetAddress recipient = singleAddress(request.recipient(), false);
             InternetAddress sender = singleAddress(from, true);
             var content = RepairReadyEmailTemplate.completed(trackingUrl(publicUrl, request.trackingCode()));
-            if (blocked()) return Result.DISABLED;
-            if (!permitted(permit)) return Result.PRE_SEND_FAILURE;
-            if (blocked()) return Result.DISABLED;
+            if (blocked()) return finish(Result.DISABLED, EmailDeliveryOutcome.DISABLED);
+            if (!permitted(permit)) return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
+            if (blocked()) return finish(Result.DISABLED, EmailDeliveryOutcome.DISABLED);
             transport = provider.getIfAvailable();
-            if (transport == null) return Result.PRE_SEND_FAILURE;
+            if (transport == null) return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
             message = transport.createMimeMessage();
             var helper = new MimeMessageHelper(message, "UTF-8");
             helper.setFrom(sender);
@@ -74,19 +78,50 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
             message.setContent(alternatives);
         } catch (Exception beforeSend) {
             // No send occurred. Do not retain/log addresses, bearer links, provider details or causes.
-            return Result.PRE_SEND_FAILURE;
+            return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
         }
         // Provider/MIME initialization must not introduce SMTP under a caller transaction.
-        if (blocked()) return Result.DISABLED;
-        if (!permitted(permit)) return Result.PRE_SEND_FAILURE;
-        if (blocked()) return Result.DISABLED;
+        if (blocked()) return finish(Result.DISABLED, EmailDeliveryOutcome.DISABLED);
+        final EmailDeliveryGuard.Admission admission;
+        try { admission = guard.reserve(request.recipient(), EmailDeliveryGuard.Channel.REPAIR); }
+        catch (RuntimeException unavailable) {
+            return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.UNAVAILABLE);
+        }
+        if (admission == null || !admission.admitted()) {
+            return finish(Result.PRE_SEND_FAILURE, denial(admission));
+        }
+        // Admission may wait for a database lock: recheck the event authorization afterwards.
+        if (!permitted(permit)) return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
+        if (blocked()) return finish(Result.DISABLED, EmailDeliveryOutcome.DISABLED);
+        try {
+            if (!guard.consume(admission.permit(), request.recipient())) {
+                return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.UNAVAILABLE);
+            }
+        } catch (RuntimeException unavailable) {
+            return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.UNAVAILABLE);
+        }
         try {
             transport.send(message);
-            return Result.ACCEPTED;
+            return finish(Result.ACCEPTED, EmailDeliveryOutcome.ACCEPTED);
         } catch (Exception possiblyAccepted) {
             // A send exception may follow acceptance; this adapter never retries or manufactures a SQL ACK.
-            return Result.UNCERTAIN;
+            return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         }
+    }
+
+    private Result finish(Result result, EmailDeliveryOutcome outcome) {
+        guard.record(EmailDeliveryGuard.Channel.REPAIR, outcome);
+        return result;
+    }
+
+    private static EmailDeliveryOutcome denial(EmailDeliveryGuard.Admission admission) {
+        if (admission == null || admission.reason() == null) return EmailDeliveryOutcome.UNAVAILABLE;
+        return switch (admission.reason()) {
+            case DISABLED -> EmailDeliveryOutcome.DISABLED;
+            case DAILY_LIMIT -> EmailDeliveryOutcome.DAILY_LIMIT;
+            case COOLDOWN -> EmailDeliveryOutcome.COOLDOWN;
+            default -> EmailDeliveryOutcome.UNAVAILABLE;
+        };
     }
 
     private boolean blocked() {

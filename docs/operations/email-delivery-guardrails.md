@@ -1,5 +1,45 @@
 # Keep email attempts inside the shared application budget
 
+All three SMTP paths use database admission: account verification/password reset,
+repair-ready messages, and closure/restoration notices. This feature does not
+activate mail, contact a provider, expose metrics, or change health readiness.
+
+## Configuration
+
+| Environment variable | Default | Meaning |
+| --- | --- | --- |
+| `EMAIL_DAILY_ATTEMPT_LIMIT` | `80` | Shared reservations per UTC calendar day |
+| `EMAIL_RECIPIENT_COOLDOWN_SECONDS` | `60` | Minimum interval for the same normalized recipient, across message types |
+| `MAIL_ENABLED` | `false` | Existing mail switch; changing limits does not enable it |
+
+Limits must be positive integers and consistent across application replicas.
+The recipient key is SHA-256 of the trimmed, lowercased address. It is pseudonymous,
+not anonymous; restrict database access. No recipient address or message is stored
+in the admission tables. The database UTC clock determines the reservation day.
+
+## What is counted
+
+
+A reservation is not a delivered email. Failed, ambiguous, or abandoned admitted
+attempts are not refunded. Messages sent by other applications or provider tools
+are outside this budget, so this is not proof of remaining provider quota.
+
+## Failure behavior
+
+- Repair admission denial is a pre-send failure; closure denial is retryable.
+  Existing repair backoff and maximum 10 attempts are unchanged. An exception
+  during SMTP remains uncertain and is never automatically treated as safe to resend.
+- An SMTP rejection, including quota rejection, does not turn global health DOWN.
+  A healthy application or a generic HTTP success does not prove inbox delivery.
+
+## Local diagnostics
+
+Internal Micrometer counters are `ordenfix.email.admission` (channel/reason) and
+`ordenfix.email.delivery` (channel/outcome). Labels come only from bounded enums;
+never add email addresses, tokens, subjects, message bodies, or provider responses.
+Logs report sanitized outcome codes. Registry failures do not change delivery
+results. No public metrics endpoint or remote alert is enabled by this feature.
+
 ## Schema and verification boundaries
 
 V44 adds the two admission tables and narrowly extends current legal schema

@@ -43,6 +43,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures.admitting;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -93,7 +94,7 @@ class ClosureSmtpNotificationIT {
         });
         doAnswer(call -> { assertOutsideTransaction(); delivered.add(copy(call.getArgument(0))); return null; })
                 .when(mail).send(any(MimeMessage.class));
-        adapter = new ClosureSmtpNotificationAdapter(jdbc,manager,clock,provider,FROM,PUBLIC_URL);
+        adapter = new ClosureSmtpNotificationAdapter(jdbc,manager,clock,provider,FROM,PUBLIC_URL,admitting());
     }
 
     @ParameterizedTest @ValueSource(strings={"CLOSED","RESTORED","HISTORICAL_CLOSED"})
@@ -147,7 +148,7 @@ class ClosureSmtpNotificationIT {
     @ParameterizedTest @ValueSource(strings={"http://synthetic.invalid","https://synthetic.invalid?token=synthetic","https://user@synthetic.invalid","https://synthetic.invalid#synthetic"})
     void unsafePublicOriginsFailBeforeSmtpAndAreRetryable(String publicUrl) {
         transition(false);var event=claimedEvent();String before=fingerprint();
-        var configured=new ClosureSmtpNotificationAdapter(jdbc,manager,clock,provider,FROM,publicUrl);
+        var configured=new ClosureSmtpNotificationAdapter(jdbc,manager,clock,provider,FROM,publicUrl,admitting());
         assertThat(configured.send(event)).isEqualTo(ClosureNotificationPort.Result.RETRYABLE);
         assertThat(fingerprint()).isEqualTo(before);
         verify(mail,never()).send(any(MimeMessage.class));
