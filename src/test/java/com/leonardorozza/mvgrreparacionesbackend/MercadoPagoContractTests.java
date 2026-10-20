@@ -17,6 +17,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -25,6 +26,7 @@ import java.io.IOException;
 import java.util.stream.Stream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -489,6 +491,42 @@ class MercadoPagoContractTests {
                 eq("9001"), any(MercadoPagoAuthorizedPaymentResponse.class), any(MercadoPagoSubscriptionStateService.PaymentContext.class),
                 nullable(MercadoPagoApprovedPaymentEvidenceClient.ApprovedPaymentEvidence.class));
         verify(inboxService).markProcessed(32L);
+        server.verify();
+    }
+
+    @Test
+    void recurrentWebhookRejectsUnexpectedInvoiceBeforePaymentFetch() {
+        var claim = new PaymentEventInboxService.EventClaim(
+                true, 44L, "subscription_authorized_payment", "9001");
+        when(inboxService.register(anyString(), anyString(), anyString(), anyString(), anyInt()))
+                .thenReturn(claim);
+        var approvalEvidence = spy(new MercadoPagoApprovedPaymentEvidenceClient(
+                properties, restClient, responseValidator));
+        var webhookService = new MercadoPagoService(
+                properties, restClient, tenantService, checkoutStateService, subscriptionStateService,
+                inboxService, responseValidator, signatureValidator, Runnable::run, approvalEvidence);
+        var paymentFetches = new AtomicInteger();
+
+        server.expect(requestTo(API_URL + "/authorized_payments/9001"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(authorizedPaymentJson().replace("\"id\":9001", "\"id\":9002"),
+                        MediaType.APPLICATION_JSON));
+        server.expect(ExpectedCount.between(0, 1), requestTo(API_URL + "/v1/payments/7001"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(request -> paymentFetches.incrementAndGet())
+                .andRespond(withSuccess(
+                        paymentJson("7001", 100200300L, "24900.00", "approved", "accredited", "0.00"),
+                        MediaType.APPLICATION_JSON));
+
+        webhookService.procesarNotificacion(
+                "subscription_authorized_payment", "9001", "event-invoice-mismatch", "request-invoice-mismatch");
+
+        assertThat(paymentFetches.get())
+                .as("An unexpected invoice must be rejected before fetching its payment")
+                .isZero();
+        verify(inboxService).markFailed(eq(44L), isA(PagoException.class));
+        verify(inboxService, never()).markProcessed(44L);
+        verifyNoInteractions(subscriptionStateService, approvalEvidence);
         server.verify();
     }
 
