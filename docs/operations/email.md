@@ -453,3 +453,16 @@ SMTP real, recepción en casillas ni el recorrido desplegado. Los flags público
 siguen apagados; activar proveedor, correo real o despliegue requiere autorización
 independiente. La interfaz y la verificación coordinada de publicación permanecen
 pendientes.
+
+## Migración HTTPS: cliente compartido (H1)
+
+`ResendEmailClient` prepara y valida el mensaje sin acceder a la red; el adaptador
+de negocio debe consumir su permiso después de preparar y antes de enviar. El
+cliente utiliza un único POST a `https://api.resend.com/emails`, con Bearer auth,
+texto/HTML UTF-8, sin redirecciones ni reintentos. La respuesta se limita a 16 KiB
+y el plazo total, incluida la lectura del cuerpo, es de 10 segundos como máximo.
+Una respuesta sin un identificador válido o cualquier resultado ambiguo conserva
+`UNCERTAIN`; la aceptación del proveedor no demuestra entrega al buzón. Las pruebas
+usan exclusivamente HTTP local o un transporte simulado. Esta primera unidad aún
+no conecta los adaptadores de cuentas, reparaciones ni cierre; no habilita correo
+ni cambia la configuración o el despliegue actuales.
