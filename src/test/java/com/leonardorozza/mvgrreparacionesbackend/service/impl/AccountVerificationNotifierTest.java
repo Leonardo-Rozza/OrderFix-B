@@ -2,9 +2,9 @@ package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
-import com.leonardorozza.mvgrreparacionesbackend.service.email.SmtpEmailSender;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.ResendEmailClient;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.ResendEmailSender;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
@@ -159,10 +159,10 @@ class AccountVerificationNotifierTest {
         assertFixedWarning("DELIVERY_FAILED");
     }
 
-    @Test void disabledAccountMailNeverResolvesSmtpForTheCanonicalVerificationLink() {
+    @Test void disabledAccountMailNeverResolvesHttpsForTheCanonicalVerificationLink() {
         var issuer = mock(AccountVerificationTokenIssuer.class);
-        @SuppressWarnings("unchecked") ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
-        var sender = new SmtpEmailSender(provider, false, "OrdenFix <sender@synthetic.invalid>", admitting());
+        @SuppressWarnings("unchecked") ObjectProvider<ResendEmailClient> provider = mock(ObjectProvider.class);
+        var sender = new ResendEmailSender(provider, false, "OrdenFix <sender@synthetic.invalid>", admitting());
         when(issuer.issue(7L, 19L)).thenReturn(Optional.of(delivery()));
         new AccountVerificationNotifier(issuer, sender, URL + "/").notifyVerification(7L, 19L);
         verify(issuer, times(1)).issue(7L, 19L);

@@ -1,25 +1,21 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.email;
 
-import jakarta.mail.Session;
-import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.mail.javamail.JavaMailSender;
 
-import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
-import static org.mockito.ArgumentMatchers.*;
 
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-class SmtpEmailSenderGuardrailsTest {
+class ResendEmailSenderGuardrailsTest {
     @Test
-    void eightyFirstDailyAttemptDoesNotReachSmtp() {
-        JavaMailSender transport = mock(JavaMailSender.class);
-        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+    void eightyFirstDailyAttemptDoesNotReachHttps() {
+        ResendEmailClient transport = mock(ResendEmailClient.class);
+        ObjectProvider<ResendEmailClient> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(transport);
-        when(transport.createMimeMessage()).thenAnswer(ignored -> new MimeMessage(Session.getInstance(new Properties())));
+        when(transport.prepare(any())).thenReturn(mock(ResendEmailClient.Prepared.class));
+        when(transport.send(any())).thenReturn(ResendEmailClient.Result.ACCEPTED);
         EmailDeliveryGuard guard = mock(EmailDeliveryGuard.class);
         var count = new AtomicInteger();
         when(guard.reserve(anyString(), any())).thenAnswer(call -> count.incrementAndGet() <= 80
@@ -27,10 +23,11 @@ class SmtpEmailSenderGuardrailsTest {
                 : new EmailDeliveryGuard.Admission(EmailDeliveryGuard.Reason.DAILY_LIMIT, null));
         when(guard.consume(any(), anyString())).thenReturn(true);
         // The PostgreSQL test independently accredits the shared count; this boundary must honor denial.
-        SmtpEmailSender sender = new SmtpEmailSender(provider, true, "noreply@example.test", guard);
+        ResendEmailSender sender = new ResendEmailSender(provider, true, "noreply@example.test", guard);
         for (int index = 0; index < 81; index++) {
             sender.enviar("recipient" + index + "@example.test", "Verification", "text", "<p>Verification</p>");
         }
-        verify(transport, times(80)).send(any(MimeMessage.class));
+        verify(transport, times(80)).prepare(any());
+        verify(transport, times(80)).send(any());
     }
 }

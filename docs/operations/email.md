@@ -466,3 +466,14 @@ Una respuesta sin un identificador válido o cualquier resultado ambiguo conserv
 usan exclusivamente HTTP local o un transporte simulado. Esta primera unidad aún
 no conecta los adaptadores de cuentas, reparaciones ni cierre; no habilita correo
 ni cambia la configuración o el despliegue actuales.
+
+## Migración HTTPS: cuentas (H2)
+
+El envío de verificación y recuperación de contraseña ahora usa
+`ResendEmailSender` y el cliente HTTPS compartido. `API_KEY_RESEND` configura
+esa integración directamente: `MAIL_PASSWORD` ya no afecta los correos de cuenta.
+`MAIL_ENABLED` sigue apagado por defecto; el remitente y las plantillas no cambian.
+La preparación ocurre antes de consumir el permiso, y una respuesta ambigua no
+provoca reintentos ni cambios de token. Los adaptadores de reparaciones y cierre
+todavía conservan SMTP hasta sus respectivas unidades; esta etapa no retira su
+configuración ni habilita envíos, acceso al proveedor o despliegues reales.

@@ -8,8 +8,6 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepo
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.AccountResetTokenIssuer;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.AccountVerificationTokenIssuer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import jakarta.mail.Session;
-import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.ObjectProvider;
@@ -18,7 +16,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.transaction.*;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -34,7 +31,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/** Opt-in, owned PostgreSQL only: no Testcontainers, ambient DB configuration or real SMTP. */
+/** Opt-in, owned PostgreSQL only: no Testcontainers, ambient DB configuration or real provider requests. */
 @EnabledIfSystemProperty(named = "ordenfix.mail.guard.postgres.fixture", matches = ".+")
 class EmailDeliveryGuardPostgresIT {
     private static DriverManagerDataSource source;
@@ -134,23 +131,23 @@ class EmailDeliveryGuardPostgresIT {
         assertThat(enabled.consume(permit, "owner@example.test")).isFalse();
     }
 
-    @Test void actualSmtpFailureConsumesOnceAndAdmissionIsCommittedBeforeSmtp() throws Exception {
-        var enabled = guard(80, NOW); var transport = mock(JavaMailSender.class);
-        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+    @Test void actualHttpsFailureConsumesOnceAndAdmissionIsCommittedBeforeHttps() throws Exception {
+        var enabled = guard(80, NOW); var transport = mock(ResendEmailClient.class);
+        ObjectProvider<ResendEmailClient> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(transport);
-        when(transport.createMimeMessage()).thenAnswer(call -> new MimeMessage(Session.getInstance(new Properties())));
+        when(transport.prepare(any())).thenReturn(mock(ResendEmailClient.Prepared.class));
         doAnswer(call -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             assertThat(charged()).isEqualTo(1);
             try (Connection independent = source.getConnection(); var statement = independent.createStatement()) {
                 statement.executeQuery("SELECT attempt_count FROM public.email_send_daily_budget FOR UPDATE NOWAIT").close();
             }
-            throw new IllegalStateException("synthetic SMTP failure");
-        }).when(transport).send(any(MimeMessage.class));
-        var sender = new SmtpEmailSender(provider, true, "noreply@example.test", enabled);
+            throw new IllegalStateException("synthetic HTTPS failure");
+        }).when(transport).send(any(ResendEmailClient.Prepared.class));
+        var sender = new ResendEmailSender(provider, true, "noreply@example.test", enabled);
         sender.enviar("owner@example.test", "Account", "text", "<p>text</p>");
         sender.enviar("owner@example.test", "Account", "text", "<p>text</p>");
-        verify(transport, times(1)).send(any(MimeMessage.class));
+        verify(transport, times(1)).send(any(ResendEmailClient.Prepared.class));
         assertThat(charged()).isEqualTo(1);
     }
 

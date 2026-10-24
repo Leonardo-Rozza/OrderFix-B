@@ -1,30 +1,25 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.email;
 
-import jakarta.mail.internet.MimeBodyPart;
-import jakarta.mail.internet.MimeMessage;
-import jakarta.mail.internet.MimeMultipart;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import java.util.Objects;
 
-/** Best-effort SMTP with shared admission and no sensitive provider details in logs. */
+/** Best-effort HTTPS with shared admission and no sensitive provider details in logs. */
 @Service
 @Slf4j
-public class SmtpEmailSender implements EmailSender {
-    private final ObjectProvider<JavaMailSender> mailSenderProvider;
+public class ResendEmailSender implements EmailSender {
+    private final ObjectProvider<ResendEmailClient> clientProvider;
     private final boolean enabled;
     private final String from;
     private final EmailDeliveryGuard guard;
 
-    public SmtpEmailSender(ObjectProvider<JavaMailSender> mailSenderProvider,
+    public ResendEmailSender(ObjectProvider<ResendEmailClient> clientProvider,
                            @Value("${mail.enabled:false}") boolean enabled,
                            @Value("${mail.from:}") String from, EmailDeliveryGuard guard) {
-        this.mailSenderProvider = Objects.requireNonNull(mailSenderProvider);
+        this.clientProvider = Objects.requireNonNull(clientProvider);
         this.enabled = enabled;
         this.from = from;
         this.guard = Objects.requireNonNull(guard);
@@ -32,12 +27,12 @@ public class SmtpEmailSender implements EmailSender {
 
     @Override
     public void enviar(String para, String asunto, String cuerpoHtml) {
-        enviarDirecto(para, asunto, null, cuerpoHtml, false);
+        enviarDirecto(para, asunto, null, cuerpoHtml);
     }
 
     @Override
     public void enviar(String para, String asunto, String cuerpoTexto, String cuerpoHtml) {
-        enviarDirecto(para, asunto, cuerpoTexto, cuerpoHtml, true);
+        enviarDirecto(para, asunto, cuerpoTexto, cuerpoHtml);
     }
 
     /** The account issuer already reserved before replacing its previous token. */
@@ -45,46 +40,30 @@ public class SmtpEmailSender implements EmailSender {
     public EmailDeliveryOutcome enviarReservado(EmailDeliveryGuard.Permit permit, String para, String asunto,
                                                 String cuerpoTexto, String cuerpoHtml) {
         if (!enabled) return disabled();
-        return enviarMensaje(permit, para, asunto, cuerpoTexto, cuerpoHtml, true);
+        return enviarMensaje(permit, para, asunto, cuerpoTexto, cuerpoHtml);
     }
 
     private EmailDeliveryOutcome enviarDirecto(String para, String asunto, String cuerpoTexto,
-                                               String cuerpoHtml, boolean alternatives) {
+                                               String cuerpoHtml) {
         if (!enabled) return disabled();
         final EmailDeliveryGuard.Admission admission;
         try { admission = guard.reserve(para, EmailDeliveryGuard.Channel.ACCOUNT); }
         catch (RuntimeException unavailable) { return finish(EmailDeliveryOutcome.UNAVAILABLE); }
         if (admission == null || !admission.admitted()) return finish(denial(admission));
-        return enviarMensaje(admission.permit(), para, asunto, cuerpoTexto, cuerpoHtml, alternatives);
+        return enviarMensaje(admission.permit(), para, asunto, cuerpoTexto, cuerpoHtml);
     }
 
     private EmailDeliveryOutcome enviarMensaje(EmailDeliveryGuard.Permit permit, String para, String asunto,
-                                               String cuerpoTexto, String cuerpoHtml, boolean alternatives) {
-        JavaMailSender mailSender;
-        MimeMessage mensaje;
+                                               String cuerpoTexto, String cuerpoHtml) {
+        ResendEmailClient client;
+        ResendEmailClient.Prepared prepared;
         try {
-            mailSender = mailSenderProvider.getIfAvailable();
-            if (mailSender == null) {
-                log.warn("Email transaccional omitido: SMTP no configurado.");
+            client = clientProvider.getIfAvailable();
+            if (client == null) {
+                log.warn("Email transaccional omitido: HTTPS no configurado.");
                 return finish(EmailDeliveryOutcome.PRE_SEND_FAILURE);
             }
-            mensaje = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mensaje, "UTF-8");
-            helper.setFrom(from);
-            helper.setTo(para);
-            helper.setSubject(asunto);
-            if (alternatives) {
-                MimeMultipart content = new MimeMultipart("alternative");
-                MimeBodyPart plain = new MimeBodyPart();
-                plain.setText(cuerpoTexto, "UTF-8", "plain");
-                content.addBodyPart(plain);
-                MimeBodyPart html = new MimeBodyPart();
-                html.setText(cuerpoHtml, "UTF-8", "html");
-                content.addBodyPart(html);
-                mensaje.setContent(content);
-            } else {
-                helper.setText(cuerpoHtml, true);
-            }
+            prepared = client.prepare(new ResendEmailClient.Message(from, para, asunto, cuerpoTexto, cuerpoHtml));
         } catch (Exception beforeSend) {
             log.error("No se pudo enviar el email transaccional ({}).", beforeSend.getClass().getSimpleName());
             return finish(EmailDeliveryOutcome.PRE_SEND_FAILURE);
@@ -95,9 +74,12 @@ public class SmtpEmailSender implements EmailSender {
             return finish(EmailDeliveryOutcome.UNAVAILABLE);
         }
         try {
-            mailSender.send(mensaje);
-            log.info("Email transaccional enviado.");
-            return finish(EmailDeliveryOutcome.ACCEPTED);
+            if (client.send(prepared) == ResendEmailClient.Result.ACCEPTED) {
+                log.info("Email transaccional aceptado por el proveedor.");
+                return finish(EmailDeliveryOutcome.ACCEPTED);
+            }
+            log.warn("No se pudo acreditar el envío del email transaccional.");
+            return finish(EmailDeliveryOutcome.UNCERTAIN);
         } catch (Exception possiblyAccepted) {
             log.error("No se pudo enviar el email transaccional ({}).", possiblyAccepted.getClass().getSimpleName());
             return finish(EmailDeliveryOutcome.UNCERTAIN);
