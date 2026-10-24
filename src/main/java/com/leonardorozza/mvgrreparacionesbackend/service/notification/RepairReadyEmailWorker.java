@@ -31,7 +31,7 @@ public final class RepairReadyEmailWorker {
         this.quarantine = quarantine;
     }
 
-    /** True means one durable attempt was handled, not that SMTP accepted or an inbox received it. */
+    /** True means one durable attempt was handled, not that the provider accepted or an inbox received it. */
     public boolean runNext() {
         if (blocked()) return false;
         RepairReadyEmailTransport transport;

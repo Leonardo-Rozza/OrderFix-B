@@ -10,15 +10,12 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.jdbc.datasource.AbstractDataSource;
-import org.springframework.mail.javamail.JavaMailSender;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.ResendEmailClient;
 import org.springframework.transaction.support.TransactionTemplate;
-import jakarta.mail.Session;
-import jakarta.mail.internet.MimeMessage;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.Properties;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -104,26 +101,26 @@ class RepairReadyEmailWorkerIT {
         }
     }
 
-    @Test void unknownPermitCommitStopsBeforeJavaMailSenderResolution() {
+    @Test void unknownPermitCommitStopsBeforeResendEmailClientResolution() {
         var failing = new CommitThenThrow(fixture.event(), "EN_CURSO");
         var durable = store(new DataSourceTransactionManager(failing));
-        JavaMailSender mail = mock(JavaMailSender.class);
-        ObjectProvider<JavaMailSender> senderProvider = mailProvider(mail);
-        var smtp = smtp(senderProvider);
+        ResendEmailClient client = mock(ResendEmailClient.class);
+        ObjectProvider<ResendEmailClient> senderProvider = clientProvider(client);
+        var https = https(senderProvider);
         RepairReadyEmailTransport transport = (request, permit) -> {
             failing.armed.set(true);
-            return smtp.send(request, permit);
+            return https.send(request, permit);
         };
         assertThat(worker(durable, transport).runNext()).isTrue();
         assertThat(failing.failures.get()).isEqualTo(1);
-        verifyNoInteractions(senderProvider, mail);
+        verifyNoInteractions(senderProvider, client);
         assertThat(state()).isEqualTo("FALLO_PREVIO");
     }
 
     @ParameterizedTest @ValueSource(strings = {"email", "equipment", "tracking", "customer", "lease", "token", "state", "closed"})
-    void currentRecipientEquipmentAndTrackingChangesDuringMimeRefuseStaleRequest(String change) {
-        JavaMailSender mail = mock(JavaMailSender.class);
-        when(mail.createMimeMessage()).thenAnswer(call -> {
+    void currentRecipientEquipmentAndTrackingChangesDuringPreparationRefuseStaleRequest(String change) {
+        ResendEmailClient client = mock(ResendEmailClient.class);
+        when(client.prepare(any())).thenAnswer(call -> {
             switch (change) {
                 case "email" -> jdbc.update("UPDATE clientes SET email=? WHERE id=?", UUID.randomUUID()+"@new.synthetic.invalid", fixture.customer());
                 case "lease" -> expire(fixture.event());
@@ -141,13 +138,13 @@ class RepairReadyEmailWorkerIT {
                     }
                 }
             }
-            return new MimeMessage(Session.getInstance(new Properties()));
+            return mock(ResendEmailClient.Prepared.class);
         });
-        assertThat(worker(store(manager), smtp(mailProvider(mail))).runNext()).isTrue();
-        verify(mail, never()).send(any(MimeMessage.class));
+        assertThat(worker(store(manager), https(clientProvider(client))).runNext()).isTrue();
+        verify(client, never()).send(any(ResendEmailClient.Prepared.class));
         if (change.equals("lease") || change.equals("token")) {
             assertThat(state()).isEqualTo("EN_CURSO");
-            assertThat(worker(store(manager), smtp(mailProvider(mail))).runNext()).isFalse();
+            assertThat(worker(store(manager), https(clientProvider(client))).runNext()).isFalse();
             assertThat(state()).isEqualTo(change.equals("lease") ? "INCIERTO" : "EN_CURSO");
         } else assertThat(state()).isEqualTo("FALLO_PREVIO");
     }
@@ -307,18 +304,18 @@ class RepairReadyEmailWorkerIT {
                 else jdbc.update("UPDATE equipos SET cliente_id=? WHERE id=?", foreign.customer(), fixture.equipment());
             }
         }
-        JavaMailSender mail = mock(JavaMailSender.class);
-        boolean claimed = worker(store(manager), smtp(mailProvider(mail))).runNext();
+        ResendEmailClient client = mock(ResendEmailClient.class);
+        boolean claimed = worker(store(manager), https(clientProvider(client))).runNext();
         if (reason.equals("missing")) {
             assertThat(claimed).isTrue();
             assertThat(state()).isEqualTo("SIN_EMAIL");
             jdbc.update("UPDATE clientes SET email=? WHERE id=?", UUID.randomUUID()+"@corrected.synthetic.invalid", fixture.customer());
-            assertThat(worker(store(manager), smtp(mailProvider(mail))).runNext()).isFalse();
+            assertThat(worker(store(manager), https(clientProvider(client))).runNext()).isFalse();
             assertThat(state()).isEqualTo("SIN_EMAIL");
         }
         else if (reason.equals("invalid")) { assertThat(claimed).isTrue(); assertThat(state()).isEqualTo("FALLO_PREVIO"); }
         else { assertThat(claimed).isFalse(); assertThat(attempts()).isEqualTo(reason.equals("cap") ? 10 : 0); }
-        verifyNoInteractions(mail);
+        verifyNoInteractions(client);
     }
 
     @Test void exclusiveWorkshopAdmissionStopsClaimBeforeEventLock() throws Exception {
@@ -406,13 +403,13 @@ class RepairReadyEmailWorkerIT {
         }
         assertThat(waiting).as("ACK actually waited on the held PostgreSQL row lock").isTrue();
     }
-    @SuppressWarnings("unchecked") private ObjectProvider<JavaMailSender> mailProvider(JavaMailSender mail) {
-        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
-        when(provider.getIfAvailable()).thenReturn(mail);
+    @SuppressWarnings("unchecked") private ObjectProvider<ResendEmailClient> clientProvider(ResendEmailClient client) {
+        ObjectProvider<ResendEmailClient> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(client);
         return provider;
     }
-    private SmtpRepairReadyEmailTransport smtp(ObjectProvider<JavaMailSender> provider) {
-        return new SmtpRepairReadyEmailTransport(provider, "Sender <no-reply@synthetic.invalid>", "https://repair.synthetic.invalid", true, true, true, "false", admitting());
+    private ResendRepairReadyEmailTransport https(ObjectProvider<ResendEmailClient> provider) {
+        return new ResendRepairReadyEmailTransport(provider, "Sender <no-reply@synthetic.invalid>", "https://repair.synthetic.invalid", true, true, true, "false", admitting());
     }
 
     /** Delegates the physical PostgreSQL commit, then reports connection uncertainty once. */

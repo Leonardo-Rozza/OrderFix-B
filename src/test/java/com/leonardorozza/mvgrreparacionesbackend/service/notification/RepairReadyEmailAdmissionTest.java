@@ -2,16 +2,12 @@ package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
-import jakarta.mail.Session;
-import jakarta.mail.internet.MimeMessage;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.ResendEmailClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.mail.MailSendException;
-import org.springframework.mail.javamail.JavaMailSender;
 
-import java.util.Properties;
 
 import static com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures.admitting;
 import static com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures.denying;
@@ -20,9 +16,10 @@ import static org.mockito.Mockito.*;
 
 class RepairReadyEmailAdmissionTest {
     private static final String RECIPIENT = "owner@synthetic.invalid";
-    private final JavaMailSender mail = mock(JavaMailSender.class);
+    private final ResendEmailClient client = mock(ResendEmailClient.class);
+    private final ResendEmailClient.Prepared prepared = mock(ResendEmailClient.Prepared.class);
     @SuppressWarnings("unchecked")
-    private final ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+    private final ObjectProvider<ResendEmailClient> provider = mock(ObjectProvider.class);
 
     @ParameterizedTest
     @EnumSource(value = EmailDeliveryGuard.Reason.class, names = {"DAILY_LIMIT", "COOLDOWN", "UNAVAILABLE"})
@@ -30,17 +27,17 @@ class RepairReadyEmailAdmissionTest {
         wire();
         var guard = denying(reason);
         assertThat(sender(guard).send(request(), () -> true)).isEqualTo(RepairReadyEmailTransport.Result.PRE_SEND_FAILURE);
-        verify(mail, never()).send(any(MimeMessage.class));
+        verify(client, never()).send(any(ResendEmailClient.Prepared.class));
         verify(guard).reserve(RECIPIENT, EmailDeliveryGuard.Channel.REPAIR);
         verify(guard, never()).consume(any(), anyString());
     }
 
-    @Test void aDatabaseExceptionBeforeSmtpRemainsPreSend() {
+    @Test void aDatabaseExceptionBeforeHttpsRemainsPreSend() {
         wire();
         var guard = mock(EmailDeliveryGuard.class);
         when(guard.reserve(anyString(), any())).thenThrow(new IllegalStateException("private database detail"));
         assertThat(sender(guard).send(request(), () -> true)).isEqualTo(RepairReadyEmailTransport.Result.PRE_SEND_FAILURE);
-        verify(mail, never()).send(any(MimeMessage.class));
+        verify(client, never()).send(any(ResendEmailClient.Prepared.class));
         verify(guard).record(EmailDeliveryGuard.Channel.REPAIR, EmailDeliveryOutcome.UNAVAILABLE);
     }
 
@@ -49,27 +46,62 @@ class RepairReadyEmailAdmissionTest {
         var guard = admitting();
         when(guard.consume(any(), anyString())).thenReturn(false);
         assertThat(sender(guard).send(request(), () -> true)).isEqualTo(RepairReadyEmailTransport.Result.PRE_SEND_FAILURE);
-        verify(mail, never()).send(any(MimeMessage.class));
+        verify(client, never()).send(any(ResendEmailClient.Prepared.class));
     }
 
-    @Test void aPhysicalAttemptConsumesOnePermitAndKeepsSmtpAmbiguity() {
+    @Test void aPhysicalAttemptConsumesOnePermitAndKeepsHttpsAmbiguity() {
         wire();
         var guard = admitting();
-        doThrow(new MailSendException("private provider credential"))
-                .when(mail).send(any(MimeMessage.class));
+        doThrow(new IllegalStateException("private provider credential"))
+                .when(client).send(any(ResendEmailClient.Prepared.class));
         assertThat(sender(guard).send(request(), () -> true)).isEqualTo(RepairReadyEmailTransport.Result.UNCERTAIN);
         verify(guard, times(1)).reserve(RECIPIENT, EmailDeliveryGuard.Channel.REPAIR);
         verify(guard, times(1)).consume(any(), eq(RECIPIENT));
-        verify(mail, times(1)).send(any(MimeMessage.class));
+        verify(client, times(1)).send(any(ResendEmailClient.Prepared.class));
         verify(guard).record(EmailDeliveryGuard.Channel.REPAIR, EmailDeliveryOutcome.UNCERTAIN);
     }
 
-    private void wire() {
-        when(provider.getIfAvailable()).thenReturn(mail);
-        when(mail.createMimeMessage()).thenAnswer(ignored -> new MimeMessage(Session.getInstance(new Properties())));
+    @Test void messagePreparationPrecedesOneReservationAndFinalConsumption() {
+        wire();
+        var guard = admitting();
+        assertThat(sender(guard).send(request(), () -> true)).isEqualTo(RepairReadyEmailTransport.Result.ACCEPTED);
+        var order = inOrder(client, guard);
+        order.verify(client).prepare(any());
+        order.verify(guard).reserve(RECIPIENT, EmailDeliveryGuard.Channel.REPAIR);
+        order.verify(guard).consume(any(), eq(RECIPIENT));
+        order.verify(client).send(prepared);
+        verify(guard, times(1)).reserve(RECIPIENT, EmailDeliveryGuard.Channel.REPAIR);
+        verify(guard, times(1)).consume(any(), eq(RECIPIENT));
     }
-    private SmtpRepairReadyEmailTransport sender(EmailDeliveryGuard guard) {
-        return new SmtpRepairReadyEmailTransport(provider, "Sender <sender@synthetic.invalid>",
+
+    @Test void missingApiCredentialsFailBeforeReservationOrConsumption() {
+        var guard = admitting();
+        try (var unconfigured = new ResendEmailClient("")) {
+            when(provider.getIfAvailable()).thenReturn(unconfigured);
+            assertThat(sender(guard).send(request(), () -> true)).isEqualTo(RepairReadyEmailTransport.Result.PRE_SEND_FAILURE);
+        }
+        verify(guard, never()).reserve(anyString(), any());
+        verify(guard, never()).consume(any(), anyString());
+        verify(guard).record(EmailDeliveryGuard.Channel.REPAIR, EmailDeliveryOutcome.PRE_SEND_FAILURE);
+    }
+
+    @Test void failedPreparationDoesNotReserveConsumeOrSend() {
+        wire();
+        var guard = admitting();
+        doThrow(new IllegalStateException("private preparation detail")).when(client).prepare(any());
+        assertThat(sender(guard).send(request(), () -> true)).isEqualTo(RepairReadyEmailTransport.Result.PRE_SEND_FAILURE);
+        verify(guard, never()).reserve(anyString(), any());
+        verify(guard, never()).consume(any(), anyString());
+        verify(client, never()).send(any());
+    }
+
+    private void wire() {
+        when(provider.getIfAvailable()).thenReturn(client);
+        when(client.prepare(any())).thenReturn(prepared);
+        when(client.send(prepared)).thenReturn(ResendEmailClient.Result.ACCEPTED);
+    }
+    private ResendRepairReadyEmailTransport sender(EmailDeliveryGuard guard) {
+        return new ResendRepairReadyEmailTransport(provider, "Sender <sender@synthetic.invalid>",
                 "https://repair.synthetic.invalid", true, true, true, "false", guard);
     }
     private RepairReadyEmailTransport.Request request() {

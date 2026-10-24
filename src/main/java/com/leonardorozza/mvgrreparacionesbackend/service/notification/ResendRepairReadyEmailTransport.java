@@ -3,27 +3,23 @@ package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.RepairReadyEmailTemplate;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.ResendEmailClient;
 import jakarta.mail.internet.InternetAddress;
-import jakarta.mail.internet.MimeBodyPart;
-import jakarta.mail.internet.MimeMessage;
-import jakarta.mail.internet.MimeMultipart;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.net.URI;
 import java.util.Objects;
 
-/** Fenced SMTP adapter only: no event claiming, recipient lookup, scheduling or retry. */
+/** Fenced HTTPS adapter only: no event claiming, recipient lookup, scheduling or retry. */
 @Service
 @ConditionalOnProperty(name = {"mail.enabled", "ordenfix.reparaciones.email.enabled",
         "ordenfix.reparaciones.email.delivery-enabled"}, havingValue = "true")
-public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTransport {
-    private final ObjectProvider<JavaMailSender> provider;
+public final class ResendRepairReadyEmailTransport implements RepairReadyEmailTransport {
+    private final ObjectProvider<ResendEmailClient> provider;
     private final String from;
     private final String publicUrl;
     private final boolean captureEnabled;
@@ -32,7 +28,7 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
     private final String quarantine;
     private final EmailDeliveryGuard guard;
 
-    public SmtpRepairReadyEmailTransport(ObjectProvider<JavaMailSender> provider,
+    public ResendRepairReadyEmailTransport(ObjectProvider<ResendEmailClient> provider,
             @Value("${mail.from:}") String from, @Value("${app.public-url:http://localhost:5173}") String publicUrl,
             @Value("${ordenfix.reparaciones.email.enabled:false}") boolean captureEnabled,
             @Value("${mail.enabled:false}") boolean mailEnabled,
@@ -51,36 +47,25 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
     @Override
     public Result send(Request request, Permit permit) {
         if (blocked()) return finish(Result.DISABLED, EmailDeliveryOutcome.DISABLED);
-        JavaMailSender transport;
-        MimeMessage message;
+        ResendEmailClient transport;
+        ResendEmailClient.Prepared prepared;
         try {
             if (request == null) throw new IllegalArgumentException("Invalid repair email request");
-            InternetAddress recipient = singleAddress(request.recipient(), false);
-            InternetAddress sender = singleAddress(from, true);
+            singleAddress(request.recipient(), false);
+            singleAddress(from, true);
             var content = RepairReadyEmailTemplate.completed(trackingUrl(publicUrl, request.trackingCode()));
             if (blocked()) return finish(Result.DISABLED, EmailDeliveryOutcome.DISABLED);
             if (!permitted(permit)) return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
             if (blocked()) return finish(Result.DISABLED, EmailDeliveryOutcome.DISABLED);
             transport = provider.getIfAvailable();
             if (transport == null) return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
-            message = transport.createMimeMessage();
-            var helper = new MimeMessageHelper(message, "UTF-8");
-            helper.setFrom(sender);
-            helper.setTo(recipient);
-            helper.setSubject(content.subject());
-            var alternatives = new MimeMultipart("alternative");
-            var plain = new MimeBodyPart();
-            plain.setText(content.plainText(), "UTF-8", "plain");
-            alternatives.addBodyPart(plain);
-            var html = new MimeBodyPart();
-            html.setText(content.html(), "UTF-8", "html");
-            alternatives.addBodyPart(html);
-            message.setContent(alternatives);
+            prepared = transport.prepare(new ResendEmailClient.Message(from, request.recipient(),
+                    content.subject(), content.plainText(), content.html()));
         } catch (Exception beforeSend) {
             // No send occurred. Do not retain/log addresses, bearer links, provider details or causes.
             return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
         }
-        // Provider/MIME initialization must not introduce SMTP under a caller transaction.
+        // Provider preparation must not introduce HTTPS under a caller transaction.
         if (blocked()) return finish(Result.DISABLED, EmailDeliveryOutcome.DISABLED);
         final EmailDeliveryGuard.Admission admission;
         try { admission = guard.reserve(request.recipient(), EmailDeliveryGuard.Channel.REPAIR); }
@@ -101,8 +86,10 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
             return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.UNAVAILABLE);
         }
         try {
-            transport.send(message);
-            return finish(Result.ACCEPTED, EmailDeliveryOutcome.ACCEPTED);
+            if (transport.send(prepared) == ResendEmailClient.Result.ACCEPTED) {
+                return finish(Result.ACCEPTED, EmailDeliveryOutcome.ACCEPTED);
+            }
+            return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         } catch (Exception possiblyAccepted) {
             // A send exception may follow acceptance; this adapter never retries or manufactures a SQL ACK.
             return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
@@ -133,7 +120,7 @@ public final class SmtpRepairReadyEmailTransport implements RepairReadyEmailTran
         try {
             return permit != null && permit.allows();
         } catch (Exception refusedOrUnknown) {
-            // Authorization never entered SMTP. Do not retain or log private database details.
+            // Authorization never entered HTTPS. Do not retain or log private database details.
             return false;
         }
     }

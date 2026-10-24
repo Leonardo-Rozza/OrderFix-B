@@ -477,3 +477,16 @@ La preparación ocurre antes de consumir el permiso, y una respuesta ambigua no
 provoca reintentos ni cambios de token. Los adaptadores de reparaciones y cierre
 todavía conservan SMTP hasta sus respectivas unidades; esta etapa no retira su
 configuración ni habilita envíos, acceso al proveedor o despliegues reales.
+
+## Migración HTTPS: reparación completada (H3)
+
+`ResendRepairReadyEmailTransport` utiliza el cliente HTTPS compartido para los
+avisos de reparación completada, sin alterar las plantillas ni el enlace de
+seguimiento. Conserva la autorización antes de preparar y nuevamente después de
+reservar la admisión; solo consume el permiso después de validar el mensaje y
+confirmar que no hay una transacción del llamador activa. Los flags y la
+cuarentena mantienen sus valores y controles existentes. Una respuesta ambigua
+permanece `UNCERTAIN` y no provoca un reenvío automático. Las pruebas físicas
+usan PostgreSQL local y transporte simulado; no acreditan entrega a una casilla.
+Los avisos de cierre aún conservan SMTP hasta H4; no se habilitan envíos ni se
+modifica la configuración desplegada en esta etapa.
