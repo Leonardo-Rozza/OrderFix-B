@@ -3,16 +3,12 @@ package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.WorkshopClosureEmailTemplate;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.ResendEmailClient;
 import jakarta.mail.internet.InternetAddress;
-import jakarta.mail.internet.MimeBodyPart;
-import jakarta.mail.internet.MimeMessage;
-import jakarta.mail.internet.MimeMultipart;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -25,20 +21,20 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
 
-/** Leased closure notices only. SMTP acceptance is not delivery; an ambiguous send is never retried. */
+/** Leased closure notices only. Provider acceptance is not delivery; an ambiguous send is never retried. */
 @Service
 @ConditionalOnProperty(name = {"mail.enabled", "ordenfix.cuenta.cierre.notifications-enabled"}, havingValue = "true")
-public final class ClosureSmtpNotificationAdapter implements ClosureNotificationPort {
+public final class ClosureResendNotificationAdapter implements ClosureNotificationPort {
     private final JdbcTemplate jdbc;
     private final Clock clock;
-    private final ObjectProvider<JavaMailSender> sender;
+    private final ObjectProvider<ResendEmailClient> sender;
     private final String from;
     private final String publicUrl;
     private final TransactionTemplate read;
     private final EmailDeliveryGuard guard;
 
-    public ClosureSmtpNotificationAdapter(JdbcTemplate jdbc, PlatformTransactionManager manager, Clock clock,
-            ObjectProvider<JavaMailSender> sender, @Value("${mail.from:}") String from,
+    public ClosureResendNotificationAdapter(JdbcTemplate jdbc, PlatformTransactionManager manager, Clock clock,
+            ObjectProvider<ResendEmailClient> sender, @Value("${mail.from:}") String from,
             @Value("${app.public-url:http://localhost:5173}") String publicUrl, EmailDeliveryGuard guard) {
         this.jdbc = Objects.requireNonNull(jdbc);
         this.clock = Objects.requireNonNull(clock);
@@ -56,8 +52,8 @@ public final class ClosureSmtpNotificationAdapter implements ClosureNotification
     @Override
     public Result send(Event event) {
         if (TransactionSynchronizationManager.isActualTransactionActive() || !valid(event)) return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
-        JavaMailSender transport;
-        MimeMessage message;
+        ResendEmailClient transport;
+        ResendEmailClient.Prepared prepared;
         Target target;
         try {
             target = resolve(event);
@@ -68,21 +64,12 @@ public final class ClosureSmtpNotificationAdapter implements ClosureNotification
             var content = event.kind() == Kind.CLOSED
                     ? WorkshopClosureEmailTemplate.closed(target.confirmedAt(), target.reversibleUntil(), accountUrl)
                     : WorkshopClosureEmailTemplate.restored(target.recordedAt(), accountUrl);
-            message = transport.createMimeMessage();
-            var helper = new MimeMessageHelper(message, "UTF-8");
-            helper.setFrom(singleAddress(from, true));
-            helper.setTo(singleAddress(target.email(), false));
-            helper.setSubject(content.subject());
-            var alternatives = new MimeMultipart("alternative");
-            var plain = new MimeBodyPart();
-            plain.setText(content.plainText(), "UTF-8");
-            alternatives.addBodyPart(plain);
-            var html = new MimeBodyPart();
-            html.setText(content.html(), "UTF-8", "html");
-            alternatives.addBodyPart(html);
-            message.setContent(alternatives);
+            singleAddress(from, true);
+            singleAddress(target.email(), false);
+            prepared = transport.prepare(new ResendEmailClient.Message(from, target.email(), content.subject(),
+                    content.plainText(), content.html()));
         } catch (Exception beforeSend) {
-            // Nothing has called SMTP send yet. Do not expose provider details, addresses or SQL.
+            // Nothing has called HTTPS send yet. Do not expose provider details, addresses or SQL.
             return finish(Result.RETRYABLE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
         }
         final EmailDeliveryGuard.Admission admission;
@@ -104,10 +91,12 @@ public final class ClosureSmtpNotificationAdapter implements ClosureNotification
         }
         try {
             // No transaction or row/advisory lock is held during external I/O.
-            transport.send(message);
-            return finish(Result.ACCEPTED, EmailDeliveryOutcome.ACCEPTED);
+            if (transport.send(prepared) == ResendEmailClient.Result.ACCEPTED) {
+                return finish(Result.ACCEPTED, EmailDeliveryOutcome.ACCEPTED);
+            }
+            return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         } catch (Exception possiblyAccepted) {
-            // Even MailSendException can follow provider acceptance. There is no atomic SMTP/SQL ACK.
+            // A transport failure can follow provider acceptance. There is no atomic HTTPS/SQL ACK.
             return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         }
     }

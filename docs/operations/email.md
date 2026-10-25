@@ -490,3 +490,17 @@ permanece `UNCERTAIN` y no provoca un reenvío automático. Las pruebas físicas
 usan PostgreSQL local y transporte simulado; no acreditan entrega a una casilla.
 Los avisos de cierre aún conservan SMTP hasta H4; no se habilitan envíos ni se
 modifica la configuración desplegada en esta etapa.
+
+## Migración HTTPS: cierre y restauración (H4)
+
+`ClosureResendNotificationAdapter` usa el cliente HTTPS compartido para los
+avisos de cierre y restauración, incluidos los cierres históricos válidos.
+Conserva las plantillas, los flags y la identidad de la operación. Después de
+reservar la admisión vuelve a consultar al titular, el evento y su lease antes
+de consumir el permiso; el envío ocurre fuera de las transacciones de base de
+datos. Un resultado ambiguo permanece `UNCERTAIN`, sin reenvío automático ni
+confirmación SQL fabricada. `API_KEY_RESEND` configura el proveedor; aceptar el
+mensaje no acredita recepción en una casilla. La prueba de transporte usa HTTP
+solo en loopback y credenciales sintéticas, sin un endpoint configurable en
+producción. La limpieza de configuración SMTP y la validación final quedan para
+H5; esta etapa no habilita correo ni modifica el despliegue.

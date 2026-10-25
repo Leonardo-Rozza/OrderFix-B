@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.ResendEmailClient;
 import com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures;
 
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,7 @@ import java.util.Properties;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-/** Registers only the two opt-in components. No application imports, databases or SMTP connection. */
+/** Registers only the two opt-in components. No application imports, databases or provider connection. */
 class ClosureNotificationConfigurationTest {
     private static final String ENABLED = "ordenfix.cuenta.cierre.notifications-enabled";
     private static final String SCHEDULED = "ordenfix.cuenta.cierre.notifications-scheduled";
@@ -35,25 +36,25 @@ class ClosureNotificationConfigurationTest {
                 context.getEnvironment().getPropertySources().remove("systemEnvironment");
                 context.getEnvironment().getPropertySources().remove("systemProperties");
             })
-            .withUserConfiguration(ClosureSmtpNotificationAdapter.class, WorkshopClosureNotificationScheduler.class);
+            .withUserConfiguration(ClosureResendNotificationAdapter.class, WorkshopClosureNotificationScheduler.class);
 
     @Test void missingFlagsRegisterNothingAndRequireNoDependencies() {
         runner.run(context -> assertThat(context).hasNotFailed()
-                .doesNotHaveBean(ClosureSmtpNotificationAdapter.class)
+                .doesNotHaveBean(ClosureResendNotificationAdapter.class)
                 .doesNotHaveBean(WorkshopClosureNotificationScheduler.class));
     }
 
     @Test void mailDisabledCannotBeBypassedByEitherClosureFlag() {
         runner.withPropertyValues("mail.enabled=false", ENABLED + "=true", SCHEDULED + "=true")
                 .run(context -> assertThat(context).hasNotFailed()
-                        .doesNotHaveBean(ClosureSmtpNotificationAdapter.class)
+                        .doesNotHaveBean(ClosureResendNotificationAdapter.class)
                         .doesNotHaveBean(WorkshopClosureNotificationScheduler.class));
     }
 
     @Test void schedulingCannotBypassTheNotificationOptIn() {
         runner.withPropertyValues("mail.enabled=true", ENABLED + "=false", SCHEDULED + "=true")
                 .run(context -> assertThat(context).hasNotFailed()
-                        .doesNotHaveBean(ClosureSmtpNotificationAdapter.class)
+                        .doesNotHaveBean(ClosureResendNotificationAdapter.class)
                         .doesNotHaveBean(WorkshopClosureNotificationScheduler.class));
     }
 
@@ -62,9 +63,22 @@ class ClosureNotificationConfigurationTest {
         withDependencies(runner, dependencies)
                 .withPropertyValues("mail.enabled=true", ENABLED + "=true", SCHEDULED + "=false")
                 .run(context -> {
-                    assertThat(context).hasNotFailed().hasSingleBean(ClosureSmtpNotificationAdapter.class)
+                    assertThat(context).hasNotFailed().hasSingleBean(ClosureResendNotificationAdapter.class)
                             .hasSingleBean(ClosureNotificationPort.class)
                             .doesNotHaveBean(WorkshopClosureNotificationScheduler.class);
+                    dependencies.assertNoWork();
+                });
+    }
+
+    @Test void enabledClosureNotificationsUseTheHttpsAdapterWithoutSmtp() {
+        var dependencies = new Dependencies();
+        withDependencies(runner, dependencies)
+                .withPropertyValues("mail.enabled=true", ENABLED + "=true", SCHEDULED + "=false")
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(ClosureNotificationPort.class);
+                    assertThat(context.getBean(ClosureNotificationPort.class).getClass().getSimpleName())
+                            .isEqualTo("ClosureResendNotificationAdapter");
+                    assertThat(context).doesNotHaveBean(JavaMailSender.class);
                     dependencies.assertNoWork();
                 });
     }
@@ -74,7 +88,7 @@ class ClosureNotificationConfigurationTest {
         withDependencies(runner, dependencies)
                 .withPropertyValues("mail.enabled=true", ENABLED + "=true", SCHEDULED + "=true")
                 .run(context -> {
-                    assertThat(context).hasNotFailed().hasSingleBean(ClosureSmtpNotificationAdapter.class)
+                    assertThat(context).hasNotFailed().hasSingleBean(ClosureResendNotificationAdapter.class)
                             .hasSingleBean(ClosureNotificationPort.class)
                             .hasSingleBean(WorkshopClosureNotificationScheduler.class);
                     dependencies.assertNoWork();
@@ -85,14 +99,14 @@ class ClosureNotificationConfigurationTest {
         for (String value : new String[]{"", "false", "yes", "1"}) {
             runner.withPropertyValues("mail.enabled=true", ENABLED + "=" + value, SCHEDULED + "=true")
                     .run(context -> assertThat(context).hasNotFailed()
-                            .doesNotHaveBean(ClosureSmtpNotificationAdapter.class)
+                            .doesNotHaveBean(ClosureResendNotificationAdapter.class)
                             .doesNotHaveBean(WorkshopClosureNotificationScheduler.class));
         }
     }
 
     @Test void publicPropertiesKeepBothFlagsOffWithoutLoadingLocalSecretsOrImports() {
         withPublicProperties(runner).run(context -> {
-            assertThat(context).hasNotFailed().doesNotHaveBean(ClosureSmtpNotificationAdapter.class)
+            assertThat(context).hasNotFailed().doesNotHaveBean(ClosureResendNotificationAdapter.class)
                     .doesNotHaveBean(WorkshopClosureNotificationScheduler.class);
             assertThat(context.getEnvironment().getProperty("mail.enabled", Boolean.class)).isFalse();
             assertThat(context.getEnvironment().getProperty(ENABLED, Boolean.class)).isFalse();
@@ -108,14 +122,14 @@ class ClosureNotificationConfigurationTest {
         var configured = withDependencies(withPublicProperties(runner), dependencies)
                 .withPropertyValues("MAIL_ENABLED=true", ENABLED_ALIAS + "=true");
         configured.run(context -> {
-            assertThat(context).hasNotFailed().hasSingleBean(ClosureSmtpNotificationAdapter.class)
+            assertThat(context).hasNotFailed().hasSingleBean(ClosureResendNotificationAdapter.class)
                     .doesNotHaveBean(WorkshopClosureNotificationScheduler.class);
             assertThat(context.getEnvironment().getProperty(ENABLED, Boolean.class)).isTrue();
             assertThat(context.getEnvironment().getProperty(SCHEDULED, Boolean.class)).isFalse();
             dependencies.assertNoWork();
         });
         configured.withPropertyValues(SCHEDULED_ALIAS + "=true").run(context -> {
-            assertThat(context).hasNotFailed().hasSingleBean(ClosureSmtpNotificationAdapter.class)
+            assertThat(context).hasNotFailed().hasSingleBean(ClosureResendNotificationAdapter.class)
                     .hasSingleBean(WorkshopClosureNotificationScheduler.class);
             assertThat(context.getEnvironment().getProperty(SCHEDULED, Boolean.class)).isTrue();
             dependencies.assertNoWork();
@@ -125,7 +139,7 @@ class ClosureNotificationConfigurationTest {
     private static ApplicationContextRunner withDependencies(ApplicationContextRunner context, Dependencies dependencies) {
         return context.withBean(JdbcTemplate.class, () -> dependencies.jdbc)
                 .withBean(PlatformTransactionManager.class, () -> dependencies.manager)
-                .withBean(JavaMailSender.class, () -> dependencies.mail)
+                .withBean(ResendEmailClient.class, () -> dependencies.client)
                 .withBean(WorkshopClosureEffectWorker.class, () -> dependencies.worker)
                 .withBean(Clock.class, () -> Clock.fixed(Instant.parse("2026-09-19T12:00:00Z"), ZoneOffset.UTC))
                 .withPropertyValues("mail.from=OrdenFix <notificaciones@synthetic.invalid>",
@@ -149,7 +163,7 @@ class ClosureNotificationConfigurationTest {
     private static final class Dependencies {
         final JdbcTemplate jdbc = mock(JdbcTemplate.class);
         final PlatformTransactionManager manager = mock(PlatformTransactionManager.class);
-        final JavaMailSender mail = mock(JavaMailSender.class);
+        final ResendEmailClient client = mock(ResendEmailClient.class);
         final WorkshopClosureEffectWorker worker = mock(WorkshopClosureEffectWorker.class);
 
         void assertNoWork() {
@@ -159,7 +173,10 @@ class ClosureNotificationConfigurationTest {
                 return method.startsWith("query") || method.startsWith("update") || method.startsWith("batchUpdate")
                         || method.equals("execute") || method.equals("call");
             });
-            verifyNoInteractions(manager, mail, worker);
+            verifyNoInteractions(manager, worker);
+            // Reused context fixtures may already have closed the client's prior bean lifecycle.
+            assertThat(mockingDetails(client).getInvocations()).allSatisfy(invocation ->
+                    assertThat(invocation.getMethod().getName()).isEqualTo("close"));
         }
     }
 }

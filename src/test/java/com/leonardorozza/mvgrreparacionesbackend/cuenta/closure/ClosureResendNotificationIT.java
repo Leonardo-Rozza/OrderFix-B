@@ -3,12 +3,12 @@ package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports;
-import jakarta.mail.Message;
-import jakarta.mail.Session;
-import jakarta.mail.internet.ContentType;
-import jakarta.mail.internet.InternetAddress;
-import jakarta.mail.internet.MimeMessage;
-import jakarta.mail.internet.MimeMultipart;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.ResendEmailClient;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.ResendEmailClientFixtures;
+import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
+import com.sun.net.httpserver.HttpServer;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,19 +21,15 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.mail.MailSendException;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import java.io.*;
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.*;
@@ -47,14 +43,14 @@ import static com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTes
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Real closure guards and leases, synthetic MIME and one loopback-only SMTP exchange. No external provider. */
+/** Real closure guards and leases, synthetic messages and one loopback-only HTTP exchange. No external provider. */
 @Testcontainers
 @Timeout(120)
-class ClosureSmtpNotificationIT {
+class ClosureResendNotificationIT {
     private static final String FROM = "OrdenFix <noreply@synthetic.invalid>";
     private static final String PUBLIC_URL = "https://synthetic.invalid";
     @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
-            .withDatabaseName("closure_smtp").withUsername("fixture").withPassword("synthetic-smtp-owner")
+            .withDatabaseName("closure_https").withUsername("fixture").withPassword("synthetic-https-owner")
             .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
                     new PortBinding(Ports.Binding.bindIp("127.0.0.1"),ExposedPort.tcp(5432))));
     static JdbcTemplate jdbc;
@@ -63,10 +59,11 @@ class ClosureSmtpNotificationIT {
     long taller,user;
     UUID closure;
     String email;
-    JavaMailSender mail;
-    ObjectProvider<JavaMailSender> provider;
-    ClosureSmtpNotificationAdapter adapter;
-    List<MimeMessage> delivered;
+    ResendEmailClient client;
+    ObjectProvider<ResendEmailClient> provider;
+    ClosureResendNotificationAdapter adapter;
+    List<ResendEmailClient.Message> delivered;
+    Map<ResendEmailClient.Prepared, ResendEmailClient.Message> preparedMessages;
 
     @BeforeAll static void database() {
         assertThat(PG.getContainerInfo().getNetworkSettings().getPorts().getBindings().get(ExposedPort.tcp(5432)))
@@ -80,21 +77,24 @@ class ClosureSmtpNotificationIT {
     @BeforeEach void seed() throws Exception {
         jdbc.execute("TRUNCATE public.cuenta_cierre_efectos");
         clock = new MutableClock(Instant.now().truncatedTo(ChronoUnit.MICROS));
-        taller = jdbc.queryForObject("INSERT INTO talleres(nombre) VALUES('SMTP synthetic') RETURNING id",Long.class);
+        taller = jdbc.queryForObject("INSERT INTO talleres(nombre) VALUES('HTTPS synthetic') RETURNING id",Long.class);
         jdbc.update("INSERT INTO suscripciones(taller_id,plan,estado) VALUES(?,'FREE','TRIAL')",taller);
         email = UUID.randomUUID()+"@synthetic.invalid";
         user = jdbc.queryForObject("INSERT INTO users(username,email,password,role,taller_id,active,email_verificado,token_version) VALUES(?,?,'not-a-login-secret','ADMIN',?,true,true,0) RETURNING id",
                 Long.class,UUID.randomUUID().toString(),email,taller);
         closure = UUID.randomUUID();
         delivered = new CopyOnWriteArrayList<>();
-        mail = mock(JavaMailSender.class); provider = mock(ObjectProvider.class);
-        when(provider.getIfAvailable()).thenReturn(mail);
-        when(mail.createMimeMessage()).thenAnswer(call -> {
-            assertOutsideTransaction(); return emptyMessage();
+        preparedMessages = new ConcurrentHashMap<>();
+        client = mock(ResendEmailClient.class); provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(client);
+        when(client.prepare(any())).thenAnswer(call -> {
+            assertOutsideTransaction(); return prepared(call.getArgument(0));
         });
-        doAnswer(call -> { assertOutsideTransaction(); delivered.add(copy(call.getArgument(0))); return null; })
-                .when(mail).send(any(MimeMessage.class));
-        adapter = new ClosureSmtpNotificationAdapter(jdbc,manager,clock,provider,FROM,PUBLIC_URL,admitting());
+        when(client.send(any(ResendEmailClient.Prepared.class))).thenAnswer(call -> {
+            assertOutsideTransaction(); delivered.add(preparedMessage(call.getArgument(0)));
+            return ResendEmailClient.Result.ACCEPTED;
+        });
+        adapter = new ClosureResendNotificationAdapter(jdbc,manager,clock,provider,FROM,PUBLIC_URL,admitting());
     }
 
     @ParameterizedTest @ValueSource(strings={"CLOSED","RESTORED","HISTORICAL_CLOSED"})
@@ -111,11 +111,11 @@ class ClosureSmtpNotificationIT {
         assertThat(state(id)).isEqualTo("CONFIRMADO");
         assertThat(jdbc.queryForObject("SELECT intentos FROM cuenta_cierre_efectos WHERE efecto_id=?",Integer.class,id)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT confirmed_at IS NOT NULL AND lease_token IS NULL AND lease_until IS NULL FROM cuenta_cierre_efectos WHERE efecto_id=?",Boolean.class,id)).isTrue();
-        assertThat(delivered).hasSize(1); assertMime(delivered.getFirst(),type);
+        assertThat(delivered).hasSize(1); assertMessage(delivered.getFirst(),type);
         String confirmed=fingerprint();
         assertThat(worker(adapter).runNextNotification()).isFalse();
         assertThat(fingerprint()).isEqualTo(confirmed);
-        verify(mail,times(1)).send(any(MimeMessage.class));
+        verify(client,times(1)).send(any(ResendEmailClient.Prepared.class));
     }
 
     @Test void anUnverifiedRecipientIsNotSentEvenForAValidHistoricalEvent() {
@@ -124,11 +124,11 @@ class ClosureSmtpNotificationIT {
         jdbc.update("UPDATE users SET email_verificado=false WHERE id=?",user);
         assertThat(worker(adapter).runNextNotification()).isTrue();
         assertThat(state(effectId("AVISO_CIERRE"))).isEqualTo("INCIERTO");
-        verify(mail,never()).send(any(MimeMessage.class));
+        verify(client,never()).send(any(ResendEmailClient.Prepared.class));
     }
 
     @ParameterizedTest @ValueSource(strings={"EFFECT","WORKSHOP","USER","CLOSURE","KIND","OCCURRED_AT","LEASE_TOKEN","LEASE_UNTIL"})
-    void forgedEventFieldsCannotReachSmtpOrMutateTheEffect(String field) {
+    void forgedEventFieldsCannotReachHttpsOrMutateTheEffect(String field) {
         transition(false); var valid=claimedEvent();
         var forged=new ClosureNotificationPort.Event(
                 field.equals("EFFECT")?UUID.randomUUID():valid.operationKey(),
@@ -142,16 +142,16 @@ class ClosureSmtpNotificationIT {
         String before=fingerprint();
         assertThat(adapter.send(forged)).isEqualTo(ClosureNotificationPort.Result.UNCERTAIN);
         assertThat(fingerprint()).isEqualTo(before);
-        verify(mail,never()).send(any(MimeMessage.class));
+        verify(client,never()).send(any(ResendEmailClient.Prepared.class));
     }
 
     @ParameterizedTest @ValueSource(strings={"http://synthetic.invalid","https://synthetic.invalid?token=synthetic","https://user@synthetic.invalid","https://synthetic.invalid#synthetic"})
-    void unsafePublicOriginsFailBeforeSmtpAndAreRetryable(String publicUrl) {
+    void unsafePublicOriginsFailBeforeHttpsAndAreRetryable(String publicUrl) {
         transition(false);var event=claimedEvent();String before=fingerprint();
-        var configured=new ClosureSmtpNotificationAdapter(jdbc,manager,clock,provider,FROM,publicUrl,admitting());
+        var configured=new ClosureResendNotificationAdapter(jdbc,manager,clock,provider,FROM,publicUrl,admitting());
         assertThat(configured.send(event)).isEqualTo(ClosureNotificationPort.Result.RETRYABLE);
         assertThat(fingerprint()).isEqualTo(before);
-        verify(mail,never()).send(any(MimeMessage.class));
+        verify(client,never()).send(any(ResendEmailClient.Prepared.class));
     }
 
     @ParameterizedTest @ValueSource(strings={"one@synthetic.invalid,two@synthetic.invalid","Group:one@synthetic.invalid;","one@synthetic.invalid\r\nBcc:other@synthetic.invalid"})
@@ -161,26 +161,26 @@ class ClosureSmtpNotificationIT {
         var event=claimedEvent();String before=fingerprint();
         assertThat(adapter.send(event)).isEqualTo(ClosureNotificationPort.Result.UNCERTAIN);
         assertThat(fingerprint()).isEqualTo(before);
-        verify(mail,never()).send(any(MimeMessage.class));
+        verify(client,never()).send(any(ResendEmailClient.Prepared.class));
     }
 
-    @Test void aCallerTransactionCannotReachSmtp() {
+    @Test void aCallerTransactionCannotReachHttps() {
         transition(false);var event=claimedEvent();String before=fingerprint();
         new TransactionTemplate(manager).executeWithoutResult(status ->
                 assertThat(adapter.send(event)).isEqualTo(ClosureNotificationPort.Result.UNCERTAIN));
-        assertThat(fingerprint()).isEqualTo(before);verifyNoInteractions(provider,mail);
+        assertThat(fingerprint()).isEqualTo(before);verifyNoInteractions(provider,client);
     }
 
     @Test void aDifferentRealWorkshopAndOwnerCannotReuseTheOriginalLease() {
         transition(false);var event=claimedEvent();
-        long otherWorkshop=jdbc.queryForObject("INSERT INTO talleres(nombre) VALUES('other synthetic SMTP') RETURNING id",Long.class);
+        long otherWorkshop=jdbc.queryForObject("INSERT INTO talleres(nombre) VALUES('other synthetic HTTPS') RETURNING id",Long.class);
         long otherUser=jdbc.queryForObject("INSERT INTO users(username,email,password,role,taller_id,active,email_verificado,token_version) VALUES(?,?,'synthetic','ADMIN',?,true,true,0) RETURNING id",
                 Long.class,UUID.randomUUID().toString(),UUID.randomUUID()+"@synthetic.invalid",otherWorkshop);
         var forged=new ClosureNotificationPort.Event(event.operationKey(),event.closureReference(),otherWorkshop,otherUser,
                 event.kind(),event.occurredAt(),event.leaseToken(),event.leaseUntil());
         String before=fingerprint();
         assertThat(adapter.send(forged)).isEqualTo(ClosureNotificationPort.Result.UNCERTAIN);
-        assertThat(fingerprint()).isEqualTo(before);verify(mail,never()).send(any(MimeMessage.class));
+        assertThat(fingerprint()).isEqualTo(before);verify(client,never()).send(any(ResendEmailClient.Prepared.class));
     }
 
     @SuppressWarnings("unchecked")
@@ -200,7 +200,7 @@ class ClosureSmtpNotificationIT {
     @Test void aMissingNotificationPortDoesNotClaimAnEffect() {
         transition(false);String before=fingerprint();
         assertThat(worker(null).runNextNotification()).isFalse();
-        assertThat(fingerprint()).isEqualTo(before);verifyNoInteractions(provider,mail);
+        assertThat(fingerprint()).isEqualTo(before);verifyNoInteractions(provider,client);
     }
 
     @Test void replayingAnAlreadyAcknowledgedEventCannotSendAgain() {
@@ -210,18 +210,19 @@ class ClosureSmtpNotificationIT {
         String confirmed=fingerprint();
         assertThat(adapter.send(observed.get())).isEqualTo(ClosureNotificationPort.Result.UNCERTAIN);
         assertThat(fingerprint()).isEqualTo(confirmed);
-        verify(mail,times(1)).send(any(MimeMessage.class));
+        verify(client,times(1)).send(any(ResendEmailClient.Prepared.class));
     }
 
     @Test void preparationFailureRetriesOnlyAfterBackoffWithTheSameOperationIdentity() {
         transition(false); UUID id=effectId("AVISO_CIERRE");
-        when(mail.createMimeMessage()).thenThrow(new IllegalStateException("synthetic preparation failure"))
-                .thenAnswer(call -> {assertOutsideTransaction(); return emptyMessage();});
+        doThrow(new IllegalStateException("synthetic preparation failure"))
+                .doAnswer(call -> {assertOutsideTransaction(); return prepared(call.getArgument(0));})
+                .when(client).prepare(any());
         List<ClosureNotificationPort.Event> events=new CopyOnWriteArrayList<>();
         ClosureNotificationPort capture=event -> {events.add(event);return adapter.send(event);};
         assertThat(worker(capture).runNextNotification()).isTrue();
         assertThat(state(id)).isEqualTo("PENDIENTE");
-        verify(mail,never()).send(any(MimeMessage.class));
+        verify(client,never()).send(any(ResendEmailClient.Prepared.class));
         String waiting=fingerprint();
         assertThat(worker(capture).runNextNotification()).isFalse();
         assertThat(fingerprint()).isEqualTo(waiting);
@@ -232,25 +233,25 @@ class ClosureSmtpNotificationIT {
         assertThat(events).hasSize(2);assertThat(events.get(1).operationKey()).isEqualTo(events.get(0).operationKey());
         assertThat(events.get(1).leaseToken()).isNotEqualTo(events.get(0).leaseToken());
         assertThat(jdbc.queryForObject("SELECT intentos FROM cuenta_cierre_efectos WHERE efecto_id=?",Integer.class,id)).isEqualTo(2);
-        verify(mail,times(1)).send(any(MimeMessage.class));
+        verify(client,times(1)).send(any(ResendEmailClient.Prepared.class));
     }
 
     @Test void anExceptionAfterSendMayHaveAcceptedTheMessageAndIsNeverAutomaticallyRetried() throws Exception {
         transition(false); UUID id=effectId("AVISO_CIERRE");
         doAnswer(call -> {
-            assertOutsideTransaction(); delivered.add(copy(call.getArgument(0)));
-            throw new MailSendException("synthetic transport lost acknowledgement");
-        }).when(mail).send(any(MimeMessage.class));
+            assertOutsideTransaction(); delivered.add(preparedMessage(call.getArgument(0)));
+            throw new IllegalStateException("synthetic transport lost acknowledgement");
+        }).when(client).send(any(ResendEmailClient.Prepared.class));
         assertThat(worker(adapter).runNextNotification()).isTrue();
         assertThat(state(id)).isEqualTo("INCIERTO");
         assertThat(delivered).hasSize(1);
         clock.advance(Duration.ofDays(1)); String uncertain=fingerprint();
         assertThat(worker(adapter).runNextNotification()).isFalse();
         assertThat(fingerprint()).isEqualTo(uncertain);
-        verify(mail,times(1)).send(any(MimeMessage.class));
+        verify(client,times(1)).send(any(ResendEmailClient.Prepared.class));
     }
 
-    @Test void acceptedSmtpWithRolledBackSqlAcknowledgementExpiresWithoutAnotherSend() {
+    @Test void acceptedHttpsWithRolledBackSqlAcknowledgementExpiresWithoutAnotherSend() {
         transition(false); UUID id=effectId("AVISO_CIERRE"); var fault=new AtomicBoolean();
         JdbcTemplate failingAck=new JdbcTemplate(jdbc.getDataSource()) {
             @Override public int update(String sql,Object... args) {
@@ -267,7 +268,7 @@ class ClosureSmtpNotificationIT {
         clock.advance(Duration.ofSeconds(121));
         assertThat(worker(adapter).runNextNotification()).isFalse();
         assertThat(state(id)).isEqualTo("INCIERTO");
-        verify(mail,times(1)).send(any(MimeMessage.class)); assertThat(delivered).hasSize(1);
+        verify(client,times(1)).send(any(ResendEmailClient.Prepared.class)); assertThat(delivered).hasSize(1);
     }
 
     @Test void twoWorkersCannotSendTheSameLiveLease() throws Exception {
@@ -275,8 +276,8 @@ class ClosureSmtpNotificationIT {
         var entered=new CountDownLatch(1);var release=new CountDownLatch(1);
         doAnswer(call -> {
             assertOutsideTransaction(); entered.countDown(); assertThat(release.await(5,TimeUnit.SECONDS)).isTrue();
-            delivered.add(copy(call.getArgument(0)));return null;
-        }).when(mail).send(any(MimeMessage.class));
+            delivered.add(preparedMessage(call.getArgument(0)));return ResendEmailClient.Result.ACCEPTED;
+        }).when(client).send(any(ResendEmailClient.Prepared.class));
         try (var pool=Executors.newFixedThreadPool(2)) {
             var first=pool.submit(() -> worker(adapter).runNextNotification());
             assertThat(entered.await(5,TimeUnit.SECONDS)).isTrue();
@@ -285,70 +286,85 @@ class ClosureSmtpNotificationIT {
             assertThat(first.get(5,TimeUnit.SECONDS)).isTrue();
         }
         assertThat(state(id)).isEqualTo("CONFIRMADO");
-        verify(mail,times(1)).send(any(MimeMessage.class));assertThat(delivered).hasSize(1);
+        verify(client,times(1)).send(any(ResendEmailClient.Prepared.class));assertThat(delivered).hasSize(1);
     }
 
     @ParameterizedTest @ValueSource(strings={"PREPARATION","SEND"})
     void leaseExpirationCannotAccreditAStaleAcknowledgementOrCauseResending(String phase) throws Exception {
         transition(false); UUID id=effectId("AVISO_CIERRE");
-        if (phase.equals("PREPARATION")) when(mail.createMimeMessage()).thenAnswer(call -> {
-            assertOutsideTransaction();clock.advance(Duration.ofSeconds(121));return emptyMessage();
-        });
+        if (phase.equals("PREPARATION")) doAnswer(call -> {
+            assertOutsideTransaction();clock.advance(Duration.ofSeconds(121));return prepared(call.getArgument(0));
+        }).when(client).prepare(any());
         else doAnswer(call -> {
-            assertOutsideTransaction();delivered.add(copy(call.getArgument(0)));clock.advance(Duration.ofSeconds(121));return null;
-        }).when(mail).send(any(MimeMessage.class));
+            assertOutsideTransaction();delivered.add(preparedMessage(call.getArgument(0)));clock.advance(Duration.ofSeconds(121));return ResendEmailClient.Result.ACCEPTED;
+        }).when(client).send(any(ResendEmailClient.Prepared.class));
         assertThat(worker(adapter).runNextNotification()).isTrue();
         assertThat(state(id)).isEqualTo("EN_CURSO");
         assertThat(worker(adapter).runNextNotification()).isFalse();
         assertThat(state(id)).isEqualTo("INCIERTO");
-        verify(mail,times(phase.equals("SEND")?1:0)).send(any(MimeMessage.class));
+        verify(client,times(phase.equals("SEND")?1:0)).send(any(ResendEmailClient.Prepared.class));
     }
 
     @Test void theSecondPreSendReadRejectsAnOwnerDeactivatedDuringPreparation() {
         transition(false);UUID id=effectId("AVISO_CIERRE");
-        when(mail.createMimeMessage()).thenAnswer(call -> {
-            assertOutsideTransaction();jdbc.update("UPDATE users SET active=false WHERE id=?",user);return emptyMessage();
-        });
+        doAnswer(call -> {
+            assertOutsideTransaction();jdbc.update("UPDATE users SET active=false WHERE id=?",user);return prepared(call.getArgument(0));
+        }).when(client).prepare(any());
         assertThat(worker(adapter).runNextNotification()).isTrue();
         assertThat(state(id)).isEqualTo("INCIERTO");
-        verify(mail,never()).send(any(MimeMessage.class));
+        verify(client,never()).send(any(ResendEmailClient.Prepared.class));
     }
 
-    @Test void oneRealLoopbackSmtpAcceptanceConfirmsExactlyOneNotice() throws Exception {
-        transition(false);UUID id=effectId("AVISO_CIERRE");
-        try (var smtp=new LocalSmtp()) {
-            var transport=new JavaMailSenderImpl();transport.setHost("127.0.0.1");transport.setPort(smtp.port());
-            transport.setDefaultEncoding("UTF-8");
-            var properties=transport.getJavaMailProperties();
-            properties.setProperty("mail.smtp.auth","false");properties.setProperty("mail.smtp.starttls.enable","false");
-            properties.setProperty("mail.smtp.connectiontimeout","2000");properties.setProperty("mail.smtp.timeout","2000");
-            properties.setProperty("mail.smtp.writetimeout","2000");
+    @Test void ownerDeactivationDuringAdmissionIsRefreshedBeforeConsumption() {
+        transition(false); UUID id = effectId("AVISO_CIERRE");
+        var guard = admitting();
+        when(guard.reserve(email, EmailDeliveryGuard.Channel.CLOSURE)).thenAnswer(call -> {
+            assertOutsideTransaction();
+            jdbc.update("UPDATE users SET active=false WHERE id=?", user);
+            return new EmailDeliveryGuard.Admission(EmailDeliveryGuard.Reason.ADMITTED,
+                    mock(EmailDeliveryGuard.Permit.class));
+        });
+        var guarded = new ClosureResendNotificationAdapter(jdbc, manager, clock, provider, FROM, PUBLIC_URL, guard);
+        assertThat(worker(guarded).runNextNotification()).isTrue();
+        assertThat(state(id)).isEqualTo("INCIERTO");
+        verify(client).prepare(any());
+        verify(guard, never()).consume(any(), anyString());
+        verify(client, never()).send(any());
+    }
+
+    @Test void oneRealLoopbackHttpsAcceptanceConfirmsExactlyOneNotice() throws Exception {
+        transition(false); UUID id = effectId("AVISO_CIERRE");
+        try (var http = new LocalHttp();
+             var transport = ResendEmailClientFixtures.loopback("re_synthetic_closure_key", http.origin(), Duration.ofSeconds(3))) {
             when(provider.getIfAvailable()).thenReturn(transport);
             assertThat(worker(adapter).runNextNotification()).isTrue();
             assertThat(state(id)).isEqualTo("CONFIRMADO");
-            assertMime(smtp.message(),"AVISO_CIERRE");
+            JsonNode request = http.message();
+            assertThat(request.size()).isEqualTo(5);
+            assertThat(request.get("from").textValue()).isEqualTo(FROM);
+            assertThat(request.get("to").size()).isEqualTo(1);
+            assertThat(request.get("to").get(0).textValue()).isEqualTo(email);
+            assertThat(http.authorization()).isEqualTo("Bearer re_synthetic_closure_key");
+            assertThat(http.contentType()).startsWith("application/json");
+            assertMessage(new ResendEmailClient.Message(request.get("from").textValue(),
+                    request.get("to").get(0).textValue(), request.get("subject").textValue(),
+                    request.get("text").textValue(), request.get("html").textValue()), "AVISO_CIERRE");
             assertThat(worker(adapter).runNextNotification()).isFalse();
-            verifyNoInteractions(mail);
+            assertThat(http.requests()).isEqualTo(1);
+            verifyNoInteractions(client);
         }
     }
 
-    private void assertMime(MimeMessage message,String type) throws Exception {
-        assertThat(message.getAllRecipients()).hasSize(1);
-        assertThat(((InternetAddress)message.getRecipients(Message.RecipientType.TO)[0]).getAddress()).isEqualTo(email);
-        assertThat(message.getRecipients(Message.RecipientType.CC)).isNull();assertThat(message.getRecipients(Message.RecipientType.BCC)).isNull();
-        assertThat(((InternetAddress)message.getFrom()[0]).getAddress()).isEqualTo("noreply@synthetic.invalid");
-        assertThat(message.getSubject()).contains("OrdenFix");
-        assertThat(new ContentType(message.getContentType()).getBaseType()).isEqualTo("multipart/alternative");
-        var content=(MimeMultipart)message.getContent();assertThat(content.getCount()).isEqualTo(2);
-        for(int i=0;i<2;i++) {
-            var part=content.getBodyPart(i);var mime=new ContentType(part.getContentType());
-            assertThat(mime.getBaseType()).isEqualTo(i==0?"text/plain":"text/html");
-            assertThat(mime.getParameter("charset")).isEqualToIgnoringCase("UTF-8");
-            String body=(String)part.getContent();
-            assertThat(body).contains("OrdenFix",PUBLIC_URL).doesNotContain("not-a-login-secret");
-            if(type.equals("AVISO_CIERRE"))assertThat(body.toLowerCase(Locale.ROOT)).contains("cierre");
+    private void assertMessage(ResendEmailClient.Message message, String type) {
+        assertThat(message.recipient()).isEqualTo(email);
+        assertThat(message.from()).isEqualTo(FROM);
+        assertThat(message.subject()).contains("OrdenFix");
+        assertThat(message.text()).isNotBlank();
+        assertThat(message.html()).isNotBlank();
+        for (String body : List.of(message.text(), message.html())) {
+            assertThat(body).contains("OrdenFix", PUBLIC_URL).doesNotContain("not-a-login-secret");
+            if (type.equals("AVISO_CIERRE")) assertThat(body.toLowerCase(Locale.ROOT)).contains("cierre");
             else assertThat(body.toLowerCase(Locale.ROOT)).contains("restaur");
-            assertThat(part.getFileName()).isNull();assertThat(part.getDisposition()).isNull();
         }
     }
 
@@ -391,10 +407,13 @@ class ClosureSmtpNotificationIT {
         return new WorkshopClosureEffectWorker(connection,manager,clock,renew,notify);
     }
     private static void assertOutsideTransaction(){assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();}
-    private static MimeMessage emptyMessage(){return new MimeMessage(Session.getInstance(new Properties()));}
-    private static MimeMessage copy(MimeMessage original) throws Exception {
-        original.saveChanges();var bytes=new ByteArrayOutputStream();original.writeTo(bytes);
-        return new MimeMessage(Session.getInstance(new Properties()),new ByteArrayInputStream(bytes.toByteArray()));
+    private ResendEmailClient.Prepared prepared(ResendEmailClient.Message message) {
+        var result = mock(ResendEmailClient.Prepared.class);
+        preparedMessages.put(result, message);
+        return result;
+    }
+    private ResendEmailClient.Message preparedMessage(ResendEmailClient.Prepared prepared) {
+        return Objects.requireNonNull(preparedMessages.get(prepared), "No synthetic message was prepared");
     }
     private static String hex(){return UUID.randomUUID().toString().replace("-","").repeat(2);}
     private static final class MutableClock extends Clock {
@@ -404,41 +423,48 @@ class ClosureSmtpNotificationIT {
         @Override public Instant instant(){return now.get();}
     }
 
-    /** Minimal one-message SMTP peer bound exclusively to loopback; captures bytes before replying 250. */
-    private static final class LocalSmtp implements AutoCloseable {
-        private final ServerSocket listener=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"));
-        private final ExecutorService thread=Executors.newSingleThreadExecutor();
-        private final AtomicReference<Socket> client=new AtomicReference<>();
-        private final Future<byte[]> received;
-        LocalSmtp() throws IOException {
-            listener.setSoTimeout(5000);
-            received=thread.submit(() -> {
-                try(Socket socket=listener.accept()) {
-                    client.set(socket);socket.setSoTimeout(5000);
-                    var in=new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.ISO_8859_1));
-                    var out=new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(),StandardCharsets.US_ASCII));
-                    reply(out,"220 localhost synthetic SMTP");byte[] message=null;
-                    for(String line;(line=in.readLine())!=null;) {
-                        if(line.startsWith("EHLO ")||line.startsWith("HELO "))reply(out,"250 localhost");
-                        else if(line.startsWith("MAIL FROM:")||line.startsWith("RCPT TO:")||line.equals("RSET"))reply(out,"250 OK");
-                        else if(line.equals("DATA")) {
-                            if(message!=null)throw new AssertionError("unexpected duplicate DATA");
-                            reply(out,"354 End with a dot");var body=new StringBuilder();
-                            while((line=in.readLine())!=null&&!line.equals("."))body.append(line.startsWith("..")?line.substring(1):line).append("\r\n");
-                            if(line==null)throw new EOFException("incomplete synthetic DATA");
-                            message=body.toString().getBytes(StandardCharsets.ISO_8859_1);reply(out,"250 Accepted");
-                        } else if(line.equals("QUIT")){reply(out,"221 Bye");break;}
-                        else throw new AssertionError("Unexpected SMTP command");
-                    }
-                    return Objects.requireNonNull(message,"No SMTP message received");
+    /** One-message JSON peer bound only to literal loopback; no provider account or TLS claim. */
+    private static final class LocalHttp implements AutoCloseable {
+        private final HttpServer listener = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        private final CompletableFuture<JsonNode> received = new CompletableFuture<>();
+        private final java.util.concurrent.atomic.AtomicInteger requests = new java.util.concurrent.atomic.AtomicInteger();
+        private volatile String authorization;
+        private volatile String contentType;
+
+        LocalHttp() throws IOException {
+            listener.setExecutor(executor);
+            listener.createContext("/emails", exchange -> {
+                try {
+                    assertThat(exchange.getRequestMethod()).isEqualTo("POST");
+                    assertThat(exchange.getRequestURI().toString()).isEqualTo("/emails");
+                    assertThat(requests.incrementAndGet()).isEqualTo(1);
+                    authorization = exchange.getRequestHeaders().getFirst("Authorization");
+                    contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+                    byte[] payload = exchange.getRequestBody().readNBytes(65_537);
+                    assertThat(payload.length).isLessThanOrEqualTo(65_536);
+                    received.complete(new ObjectMapper().readTree(payload));
+                    byte[] response = "{\"id\":\"synthetic-closure-accepted\"}".getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, response.length);
+                    exchange.getResponseBody().write(response);
+                } catch (Throwable failure) {
+                    received.completeExceptionally(failure);
+                } finally {
+                    exchange.close();
                 }
             });
+            listener.start();
         }
-        int port(){return listener.getLocalPort();}
-        MimeMessage message() throws Exception {return new MimeMessage(Session.getInstance(new Properties()),new ByteArrayInputStream(received.get(5,TimeUnit.SECONDS)));}
-        private static void reply(BufferedWriter out,String line) throws IOException {out.write(line+"\r\n");out.flush();}
-        @Override public void close() throws IOException {
-            listener.close();Socket socket=client.get();if(socket!=null)socket.close();received.cancel(true);thread.shutdownNow();
+        URI origin() { return URI.create("http://127.0.0.1:" + listener.getAddress().getPort()); }
+        JsonNode message() throws Exception { return received.get(5, TimeUnit.SECONDS); }
+        String authorization() { return authorization; }
+        String contentType() { return contentType; }
+        int requests() { return requests.get(); }
+        @Override public void close() throws InterruptedException {
+            listener.stop(0);
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
         }
     }
 }
