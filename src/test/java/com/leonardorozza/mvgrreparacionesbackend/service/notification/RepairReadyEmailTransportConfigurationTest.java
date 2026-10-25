@@ -80,7 +80,7 @@ class RepairReadyEmailTransportConfigurationTest {
             assertThat(context.getEnvironment().getProperty(DELIVERY, Boolean.class)).isFalse();
             assertThat(context.getEnvironment().getProperty("spring.config.import")).isNull();
             assertThat(context.getEnvironment().getProperty("SPRING_CONFIG_IMPORT")).isNull();
-            assertThat(context.getEnvironment().getProperty("spring.mail.password")).isEmpty();
+            assertThat(context.getEnvironment().getProperty("spring.mail.password")).isNull();
         });
     }
 

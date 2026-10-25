@@ -7,7 +7,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.PropertiesPropertySource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.support.PropertiesLoaderUtils;
-import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.JavaMailSender;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -19,54 +19,63 @@ class EmailConfigurationTest {
     private final ApplicationContextRunner context = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(MailSenderAutoConfiguration.class))
             .withInitializer(app -> {
-                // Carga sólo el contrato público: no procesa imports ni secretos del desarrollador.
-                Properties properties;
-                try {
-                    properties = PropertiesLoaderUtils.loadProperties(new FileSystemResource("src/main/resources/application.properties"));
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
+                // Load only the public contract, without developer imports or credentials.
                 app.getEnvironment().getPropertySources().remove("systemEnvironment");
                 app.getEnvironment().getPropertySources().remove("systemProperties");
-                app.getEnvironment().getPropertySources().addLast(new PropertiesPropertySource("mail-contract", properties));
+                app.getEnvironment().getPropertySources()
+                        .addLast(new PropertiesPropertySource("mail-contract", publicProperties()));
             });
 
     @Test
-    void defaultsDoNotEnableDeliveryOrLoadLocalSecrets() {
+    void defaultsKeepEveryDeliveryGateOffWithoutLoadingLocalSecrets() {
         context.run(app -> {
-            assertThat(app).hasNotFailed();
-            assertThat(app.getEnvironment().getProperty("mail.enabled", Boolean.class)).isFalse();
+            assertThat(app).hasNotFailed().doesNotHaveBean(JavaMailSender.class);
+            for (String gate : new String[]{"mail.enabled", "ordenfix.reparaciones.email.enabled",
+                    "ordenfix.reparaciones.email.delivery-enabled", "ordenfix.reparaciones.email.scheduler-enabled",
+                    "ordenfix.cuenta.cierre.notifications-enabled", "ordenfix.cuenta.cierre.notifications-scheduled"}) {
+                assertThat(app.getEnvironment().getProperty(gate, Boolean.class)).as(gate).isFalse();
+            }
+            assertThat(app.getEnvironment().getProperty("ordenfix.email.daily-attempt-limit", Integer.class)).isEqualTo(80);
+            assertThat(app.getEnvironment().getProperty("ordenfix.email.recipient-cooldown-seconds", Integer.class)).isEqualTo(60);
+            assertThat(app.getEnvironment().getProperty("management.health.mail.enabled", Boolean.class)).isFalse();
             assertThat(app.getEnvironment().getProperty("spring.config.import")).isNull();
             assertThat(app.getEnvironment().getProperty("SPRING_CONFIG_IMPORT")).isNull();
-            assertThat(app.getBean(JavaMailSenderImpl.class).getPassword()).isEmpty();
+            assertThat(app.getEnvironment().getProperty("API_KEY_RESEND")).isNull();
+            assertThat(app.getEnvironment().getProperty("MAIL_PASSWORD")).isNull();
         });
     }
 
     @Test
-    void resendKeyBindsToSmtpWithRequiredTlsAndFiniteTimeoutsWithoutConnecting() {
-        context.withPropertyValues("API_KEY_RESEND=synthetic-resend-key", "MAIL_ENABLED=true").run(app -> {
+    void publicConfigurationContainsNoSmtpSettings() {
+        assertThat(publicProperties().stringPropertyNames()).noneMatch(name -> name.startsWith("spring.mail."));
+    }
+
+    @Test
+    void enabledHttpsConfigurationNeverAutoConfiguresASmtpSender() {
+        context.withPropertyValues("API_KEY_RESEND=synthetic-resend-key", "MAIL_ENABLED=true",
+                "MAIL_PASSWORD=synthetic-obsolete-password").run(app -> {
+            assertThat(app).hasNotFailed().doesNotHaveBean(JavaMailSender.class);
+            assertThat(app.getEnvironment().getProperty("mail.enabled", Boolean.class)).isTrue();
+            assertThat(app.getEnvironment().getProperty("spring.mail.password")).isNull();
+        });
+    }
+
+    @Test
+    void explicitSenderAndPublicOriginOverridesRemainIndependentOfDeliveryGates() {
+        context.withPropertyValues("MAIL_FROM=OrdenFix <sender@synthetic.invalid>",
+                "APP_PUBLIC_URL=https://frontend.synthetic.invalid").run(app -> {
             assertThat(app).hasNotFailed();
-            JavaMailSenderImpl sender = app.getBean(JavaMailSenderImpl.class);
-            assertThat(sender.getHost()).isEqualTo("smtp.resend.com");
-            assertThat(sender.getPort()).isEqualTo(587);
-            assertThat(sender.getUsername()).isEqualTo("resend");
-            assertThat(sender.getPassword()).isEqualTo("synthetic-resend-key");
-            assertThat(sender.getJavaMailProperties())
-                    .containsEntry("mail.smtp.auth", "true")
-                    .containsEntry("mail.smtp.starttls.enable", "true")
-                    .containsEntry("mail.smtp.starttls.required", "true")
-                    .containsEntry("mail.smtp.ssl.checkserveridentity", "true")
-                    .containsEntry("mail.smtp.connectiontimeout", "5000")
-                    .containsEntry("mail.smtp.timeout", "10000")
-                    .containsEntry("mail.smtp.writetimeout", "10000");
+            assertThat(app.getEnvironment().getProperty("mail.from")).isEqualTo("OrdenFix <sender@synthetic.invalid>");
+            assertThat(app.getEnvironment().getProperty("app.public-url")).isEqualTo("https://frontend.synthetic.invalid");
+            assertThat(app.getEnvironment().getProperty("mail.enabled", Boolean.class)).isFalse();
         });
     }
 
-    @Test
-    void explicitPasswordWinsAndLocalAliasResolvesWithoutDuplicatingCredentials() {
-        context.withPropertyValues("API_KEY_RESEND=synthetic-new-key", "MAIL_PASSWORD=synthetic-explicit-key").run(app ->
-                assertThat(app.getBean(JavaMailSenderImpl.class).getPassword()).isEqualTo("synthetic-explicit-key"));
-        context.withPropertyValues("API_KEY_RESEND=synthetic-new-key", "MAIL_PASSWORD=${API_KEY_RESEND}").run(app ->
-                assertThat(app.getBean(JavaMailSenderImpl.class).getPassword()).isEqualTo("synthetic-new-key"));
+    private static Properties publicProperties() {
+        try {
+            return PropertiesLoaderUtils.loadProperties(new FileSystemResource("src/main/resources/application.properties"));
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
     }
 }

@@ -1,11 +1,17 @@
 # Email transaccional — Resend y dominio OrdenFix
 
-Fecha: 2026-09-12. Proveedor existente: Resend por SMTP, desde el backend Java.
-Alcance: verificación de cuenta, recuperación de contraseña y avisos opt-in de cierre/restauración. No agrega marketing,
-envíos de reparaciones o cobros, endpoints de prueba ni un transporte nuevo.
-La captura local de eventos de reparación se describe al final; todavía no envía correos.
+## Estado actual del código — HTTPS
 
-## Estado comprobado
+Los tres recorridos usan el cliente compartido `ResendEmailClient` mediante HTTPS:
+verificación/recuperación de cuenta, reparación completada y cierre/restauración.
+No hay fallback SMTP. El endpoint de producción es fijo: `https://api.resend.com/emails`.
+Los envíos y los opt-ins independientes permanecen apagados por defecto.
+
+Esta migración local no acredita el despliegue de esta rama, las variables actuales
+de Railway, el estado actual del dominio en Resend ni recepción en casillas reales.
+Las pruebas históricas de entrega SMTP que siguen no son pruebas de entrega HTTPS.
+
+## Evidencia histórica — SMTP y dominio, 2026-09-12
 
 **Corte B, 2026-09-12:** `cuenta.orden-fix.com.ar` está Verified en Resend,
 región São Paulo (`sa-east-1`). Los tres registros pedidos por el proveedor se
@@ -64,20 +70,49 @@ arranque habitual; este corte no ejecuta la aplicación con credenciales reales.
 
 | Propiedad externa | Uso |
 | --- | --- |
-| `MAIL_ENABLED` | `false` por defecto; `true` permite envíos reales. |
-| `API_KEY_RESEND` | Nueva clave de Resend. Se admite directamente si falta `MAIL_PASSWORD`. |
-| `MAIL_PASSWORD` | Tiene prioridad cuando existe; puede referenciar `${API_KEY_RESEND}` dentro del archivo privado. |
-| `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` | `smtp.resend.com` / `587` / `resend`. Puerto STARTTLS; no cambiar sólo el puerto a 465. |
-| `MAIL_FROM` | Identidad de envío autorizada por Resend. Producción necesita dominio verificado. |
-| `APP_PUBLIC_URL` | URL del frontend para los enlaces de verificación y recuperación. Local: `http://localhost:5173`; salida: origen HTTPS realmente desplegado. |
+| `MAIL_ENABLED` | `false` por defecto; `true` permite el transporte, sujeto a las demás barreras. |
+| `API_KEY_RESEND` | Credencial de envío HTTPS directa, requerida para preparar un mensaje real. |
+| `MAIL_FROM` | Identidad autorizada por Resend; producción necesita un dominio verificado. |
+| `APP_PUBLIC_URL` | Origen HTTPS del frontend desplegado, sin credenciales, ruta, query ni fragmento. Local: `http://localhost:5173`. |
+| `EMAIL_DAILY_ATTEMPT_LIMIT` / `EMAIL_RECIPIENT_COOLDOWN_SECONDS` | `80` / `60`; límites compartidos que no activan envíos. |
 
-El transporte exige STARTTLS, comprueba el nombre del certificado y limita conexión a
-5 segundos, lectura y escritura a 10 segundos cada una. Los tiempos limitan operaciones
-SMTP, no prometen un máximo global de la petición. No se registra contenido, destinatario,
-token ni mensaje de error del proveedor. El correo de recuperación se envía después del
-commit; si hay rollback no se envía. Una falla de correo conserva la respuesta genérica
-para evitar revelar si existe la cuenta. No hay reintento durable ni garantía de entrega;
-el usuario puede volver a solicitar un enlace dentro de los límites existentes.
+`MAIL_PASSWORD`, `MAIL_HOST`, `MAIL_PORT` y `MAIL_USERNAME` ya no configuran el
+transporte. No se interpreta `MAIL_PASSWORD=${API_KEY_RESEND}` como sustituto de
+la variable `API_KEY_RESEND`: la clave debe estar disponible con su propio nombre
+en el backend. No copiarla a `VITE_*`, Git, logs ni capturas de configuración.
+
+El cliente usa POST con Bearer auth, texto/HTML UTF-8, sin redirecciones ni
+reintentos automáticos. La conexión está acotada a 5 s y el plazo completo de
+petición y lectura de respuesta a 10 s; la respuesta se limita a 16 KiB. La
+preparación ocurre antes de consumir el permiso final. Los envíos se ejecutan
+fuera de las transacciones SQL; la admisión, las plantillas y las respuestas
+públicas genéricas conservan su contrato. Un resultado ambiguo no autoriza un
+reenvío automático. Aceptación del proveedor no significa entrega a la casilla.
+
+### Preparar Railway sin activar envíos
+
+1. Confirmar qué rama/artefacto está desplegado y cargar `API_KEY_RESEND`, `MAIL_FROM`
+   y `APP_PUBLIC_URL` en el servicio **backend**, sin exponer sus valores.
+2. Mantener `MAIL_ENABLED=false` y los flags de reparación/cierre desactivados hasta
+   autorizar la activación y una prueba con cuenta propia. La captura de reparación,
+   delivery y scheduler son opt-ins separados; cierre separa notificaciones y scheduler.
+3. En un corte autorizado, comprobar aceptación y luego recepción/enlaces reales.
+   Un HTTP genérico de recuperación o un health saludable no acredita envío. El
+   indicador SMTP de health se mantiene desactivado defensivamente; no prueba HTTPS.
+
+Si no sale correo, revisar primero la versión desplegada, las barreras y la
+presencia de `API_KEY_RESEND` con su nombre exacto, sin imprimir su valor. Después,
+revisar solamente códigos/outcomes sanitizados y el panel del proveedor bajo
+una autorización separada. No forzar estados inciertos ni usar un reenvío real
+como diagnóstico automático. No se han inspeccionado variables de Railway en este corte.
+
+## Etapas anteriores y límites de su evidencia
+
+Las secciones históricas siguientes conservan las pruebas, contratos y decisiones
+de cada corte. Sus referencias a SMTP, MIME, `JavaMailSender` o adaptadores todavía
+pendientes describen aquella etapa; el transporte vigente es HTTPS según el
+contrato anterior y H1–H5 al final. No reinterpretar aceptación SMTP histórica
+como entrega HTTPS ni como verificación actual de DNS o del despliegue.
 
 ## Enlaces de cuenta — validación local 2026-10-03
 
@@ -504,3 +539,13 @@ mensaje no acredita recepción en una casilla. La prueba de transporte usa HTTP
 solo en loopback y credenciales sintéticas, sin un endpoint configurable en
 producción. La limpieza de configuración SMTP y la validación final quedan para
 H5; esta etapa no habilita correo ni modifica el despliegue.
+
+## Migración HTTPS: configuración (H5)
+
+Las propiedades públicas ya no configuran `spring.mail.*` ni crean un sender SMTP.
+Se conservan la clave directa `API_KEY_RESEND`, `MAIL_FROM`, `APP_PUBLIC_URL`, los
+límites 80/60 y todas las barreras apagadas por defecto. La dependencia de mail se
+retiene para validación local `InternetAddress`, no como un transporte alternativo.
+Las pruebas de configuración no siguen imports privados ni usan claves reales.
+Activar el proveedor, desplegar y comprobar entrega en una casilla son pasos
+separados; esta limpieza no los ejecuta ni los acredita.

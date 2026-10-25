@@ -95,16 +95,23 @@ cualquier `X-Forwarded-For` recibido del cliente y escribe uno confiable. De lo 
 ### Email, plan y runtime
 
 Ver [Email transaccional](docs/operations/email.md) para arranque local, evidencia de
-credenciales y dominio `orden-fix.com.ar`. La clave va en backend, nunca en `VITE_*`.
-SMTP usa STARTTLS obligatorio con validación de certificado y timeouts 5/10/10 segundos.
+configuración HTTPS e historial del dominio `orden-fix.com.ar`. La clave va en backend, nunca en `VITE_*`.
+Los tres recorridos usan `https://api.resend.com/emails`, sin fallback SMTP ni reintento
+automático: conexión hasta 5 s y plazo completo de envío/respuesta hasta 10 s.
 
 | Variable | Obligatoria | Default | Para qué |
 |----------|:--:|---------|----------|
 | `MAIL_ENABLED` | ⬜ | `false` | Habilita emails reales; desactivado no registra destinatario ni contenido |
-| `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` | ⬜ | `smtp.resend.com` / `587` / `resend` | Conexión SMTP |
-| `MAIL_PASSWORD` / `API_KEY_RESEND` | ✅ una si mail está activo | — | Clave SMTP; `MAIL_PASSWORD` tiene prioridad y admite referencia al segundo nombre en el archivo privado |
+| `API_KEY_RESEND` | ✅ si mail está activo | — | Clave de envío HTTPS; `MAIL_PASSWORD` no la reemplaza |
 | `MAIL_FROM` | ⬜ | `OrdenFix <onboarding@resend.dev>` | Remitente; usar dominio verificado en producción |
+| `APP_PUBLIC_URL` | ✅ para enlaces públicos | `http://localhost:5173` | Origen HTTPS del frontend desplegado, sin ruta, query ni fragmento |
 | `FREE_MAX_REPARACIONES` | ⬜ | `25` | Tope mensual del plan FREE |
+
+En Railway, cargar `API_KEY_RESEND` explícitamente en el servicio backend: una variable
+`MAIL_PASSWORD` existente no configura HTTPS. Mantener `MAIL_ENABLED=false` hasta validar
+el entorno y autorizar un envío propio. Reparaciones y cierre conservan sus opt-ins
+independientes; ver la guía antes de activarlos. No se requiere host, puerto ni usuario SMTP.
+Health saludable o aceptación del proveedor no demuestran recepción en una casilla.
 
 > **Importante:** Java necesita ~512 MB de RAM. Evitá instancias de 256 MB.
 
