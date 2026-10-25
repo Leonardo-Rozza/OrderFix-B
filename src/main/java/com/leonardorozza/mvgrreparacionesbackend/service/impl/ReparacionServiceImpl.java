@@ -44,6 +44,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,6 +76,7 @@ public class ReparacionServiceImpl implements ReparacionService {
     private final RepuestoRepository repuestoRepository;
     private final ArticuloRepository articuloRepository;
     private final TallerRepository tallerRepository;
+    private final JdbcTemplate jdbc;
     private final ReparacionMapper reparacionMapper;
     private final TenantService tenantService;
     private final PlanLimitService planLimitService;
@@ -597,9 +599,14 @@ public class ReparacionServiceImpl implements ReparacionService {
         Taller taller = tallerRepository.findByIdForUpdate(tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Taller no encontrado con ID: " + tallerId));
 
+        // The lock does not refresh an already managed Taller. Read only the counter
+        // from the same transaction, preserving pending subscription changes.
+        OrderCounter counter = jdbc.queryForObject("""
+                SELECT anio_secuencia_orden, secuencia_orden FROM talleres WHERE id = ?
+                """, (row, index) -> new OrderCounter(row.getObject("anio_secuencia_orden", Integer.class),
+                row.getInt("secuencia_orden")), tallerId);
         int anio = LocalDate.now().getYear();
-        Integer anioActual = taller.getAnioSecuenciaOrden();
-        int secuencia = (anioActual != null && anioActual == anio) ? taller.getSecuenciaOrden() + 1 : 1;
+        int secuencia = (counter.year() != null && counter.year() == anio) ? counter.sequence() + 1 : 1;
 
         taller.setAnioSecuenciaOrden(anio);
         taller.setSecuenciaOrden(secuencia);
@@ -607,4 +614,6 @@ public class ReparacionServiceImpl implements ReparacionService {
 
         return String.format("ORD-%d-%04d", anio, secuencia);
     }
+
+    private record OrderCounter(Integer year, int sequence) { }
 }

@@ -4,11 +4,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantContext;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.*;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.*;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.service.ReparacionService;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionResponseDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.UserSecurityStateLock;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -65,6 +70,8 @@ class WorkshopClosureHttpIT {
     @Autowired WorkshopClosureStore store;
     @Autowired WorkshopClosureGate gate;
     @Autowired ReparacionService repairs;
+    @PersistenceContext EntityManager entityManager;
+    @Autowired Clock clock;
     @Autowired PasswordEncoder passwords;
     @Autowired WebApplicationContext context;
     @Autowired FilterChainProxy securityFilters;
@@ -133,6 +140,141 @@ class WorkshopClosureHttpIT {
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM reparaciones WHERE taller_id=?",Long.class,actor.workshop())).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?",Integer.class,actor.workshop())).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CURRENT", "PREVIOUS", "UNSET"})
+    void preloadedWorkshopUsesCommittedCounterWithoutUpgradingForeignKeyShareLocks(String yearState) throws Exception {
+        int year = LocalDate.now().getYear();
+        Integer storedYear = switch (yearState) {
+            case "CURRENT" -> year;
+            case "PREVIOUS" -> year - 1;
+            default -> null;
+        };
+        jdbc.update("UPDATE talleres SET secuencia_orden=7, anio_secuencia_orden=? WHERE id=?", storedYear, actor.workshop());
+        var loaded = new CountDownLatch(2);
+        var firstCommitted = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(() -> {
+                TenantContext.setTallerId(actor.workshop());
+                try {
+                    var created = tx(() -> {
+                        preloadCounterWithForeignKeyShare(storedYear, 7);
+                        loaded.countDown();
+                        await(loaded);
+                        return createFixtureRepair(actor.equipment());
+                    });
+                    firstCommitted.countDown();
+                    return created;
+                } finally {
+                    TenantContext.clear();
+                }
+            });
+            var second = executor.submit(() -> {
+                TenantContext.setTallerId(actor.workshop());
+                try {
+                    return tx(() -> {
+                        Taller stale = preloadCounterWithForeignKeyShare(storedYear, 7);
+                        loaded.countDown();
+                        await(loaded);
+                        await(firstCommitted);
+                        assertThat(entityManager.find(Taller.class, actor.workshop())).isSameAs(stale);
+                        assertThat(stale.getSecuenciaOrden()).isEqualTo(7);
+                        assertThat(stale.getAnioSecuenciaOrden()).isEqualTo(storedYear);
+                        return createFixtureRepair(actor.equipment());
+                    });
+                } finally {
+                    TenantContext.clear();
+                }
+            });
+            var a = first.get(8, TimeUnit.SECONDS);
+            var b = second.get(8, TimeUnit.SECONDS);
+            int firstSequence = "CURRENT".equals(yearState) ? 8 : 1;
+            assertThat(a.getId()).isNotEqualTo(b.getId());
+            assertThat(a.getNumeroOrden()).isEqualTo(orderNumber(year, firstSequence));
+            assertThat(b.getNumeroOrden()).isEqualTo(orderNumber(year, firstSequence + 1));
+            assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop()))
+                    .isEqualTo(firstSequence + 1);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(DISTINCT numero_orden) FROM reparaciones WHERE taller_id=?",
+                Long.class, actor.workshop())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT anio_secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop()))
+                .isEqualTo(year);
+    }
+
+    @Test void twoAllocationsInOneTransactionObserveTheFirstPendingIncrement() {
+        int year = LocalDate.now().getYear();
+        jdbc.update("UPDATE talleres SET secuencia_orden=7, anio_secuencia_orden=? WHERE id=?", year, actor.workshop());
+        TenantContext.setTallerId(actor.workshop());
+        var numbers = tx(() -> List.of(createFixtureRepair(actor.equipment()).getNumeroOrden(),
+                createFixtureRepair(actor.equipment()).getNumeroOrden()));
+        assertThat(numbers).containsExactly(orderNumber(year, 8), orderNumber(year, 9));
+        assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop()))
+                .isEqualTo(9);
+    }
+
+    @Test void rolledBackRepairDoesNotConsumeItsOrderNumber() {
+        int year = LocalDate.now().getYear();
+        jdbc.update("UPDATE talleres SET secuencia_orden=7, anio_secuencia_orden=? WHERE id=?", year, actor.workshop());
+        TenantContext.setTallerId(actor.workshop());
+        var transaction = new TransactionTemplate(manager);
+        String rolledBack = transaction.execute(status -> {
+            String number = createFixtureRepair(actor.equipment()).getNumeroOrden();
+            status.setRollbackOnly();
+            return number;
+        });
+        assertThat(rolledBack).isEqualTo(orderNumber(year, 8));
+        assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop()))
+                .isEqualTo(7);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM reparaciones WHERE taller_id=?", Long.class, actor.workshop())).isZero();
+        assertThat(tx(() -> createFixtureRepair(actor.equipment())).getNumeroOrden()).isEqualTo(rolledBack);
+        assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop()))
+                .isEqualTo(8);
+    }
+
+    @Test void allocationPreservesPendingSubscriptionUsageAndKeepsWorkshopCountersIndependent() {
+        int year = LocalDate.now().getYear();
+        long other = jdbc.queryForObject("INSERT INTO talleres(nombre,secuencia_orden,anio_secuencia_orden) VALUES('Other counter',41,?) RETURNING id",
+                Long.class, year);
+        jdbc.update("UPDATE suscripciones SET consumo_mes=?, reparaciones_mes=3 WHERE taller_id=?",
+                YearMonth.now(clock).toString(), actor.workshop());
+        TenantContext.setTallerId(actor.workshop());
+        assertThat(tx(() -> createFixtureRepair(actor.equipment())).getNumeroOrden()).isEqualTo(orderNumber(year, 1));
+        assertThat(jdbc.queryForObject("SELECT reparaciones_mes FROM suscripciones WHERE taller_id=?", Integer.class, actor.workshop()))
+                .isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, other)).isEqualTo(41);
+        assertThat(jdbc.queryForObject("SELECT anio_secuencia_orden FROM talleres WHERE id=?", Integer.class, other)).isEqualTo(year);
+        jdbc.update("INSERT INTO suscripciones(taller_id,plan,estado,fecha_inicio) VALUES(?,'FREE','TRIAL',CURRENT_DATE)", other);
+        long otherCustomer = jdbc.queryForObject("INSERT INTO clientes(nombre,apellido,telefono,taller_id) VALUES('Other','Customer','00000001',?) RETURNING id",
+                Long.class, other);
+        long otherEquipment = jdbc.queryForObject("INSERT INTO equipos(marca,modelo,cliente_id,taller_id) VALUES('Other','Equipment',?,?) RETURNING id",
+                Long.class, otherCustomer, other);
+        TenantContext.setTallerId(other);
+        assertThat(tx(() -> createFixtureRepair(otherEquipment)).getNumeroOrden()).isEqualTo(orderNumber(year, 42));
+        assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, other)).isEqualTo(42);
+        assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop())).isEqualTo(1);
+    }
+
+    private Taller preloadCounterWithForeignKeyShare(Integer year, int sequence) {
+        assertThat(jdbc.queryForObject("SHOW transaction_isolation", String.class)).isEqualTo("read committed");
+        Taller workshop = entityManager.find(Taller.class, actor.workshop());
+        assertThat(workshop.getSecuenciaOrden()).isEqualTo(sequence);
+        assertThat(workshop.getAnioSecuenciaOrden()).isEqualTo(year);
+        assertThat(jdbc.queryForObject("SELECT id FROM talleres WHERE id=? FOR KEY SHARE", Long.class, actor.workshop()))
+                .isEqualTo(actor.workshop());
+        return workshop;
+    }
+
+    private ReparacionResponseDTO createFixtureRepair(long equipment) {
+        var request = new ReparacionRequestDTO();
+        request.setEquipoId(equipment);
+        request.setDescripcionProblema("Order numbering fixture");
+        request.setFechaIngreso(LocalDate.now());
+        return repairs.crear(request);
+    }
+
+    private static String orderNumber(int year, int sequence) {
+        return String.format("ORD-%d-%04d", year, sequence);
     }
 
     @Test void restoringWhileDownloadOwnsTheUserRowRejectsDownloadAdmissionWithoutALockCycle() throws Exception {
