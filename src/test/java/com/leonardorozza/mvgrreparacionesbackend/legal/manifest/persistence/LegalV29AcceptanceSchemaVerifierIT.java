@@ -197,17 +197,24 @@ class LegalV29AcceptanceSchemaVerifierIT {
     void excessMigrationHistoryIsBoundedByOneRejectionSentinel() {
         var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         transaction.executeWithoutResult(status -> {
-            jdbc.execute("""
+            int admittedVersions = 44 - 27 + 1;
+            int rejectionSentinel = admittedVersions + 1;
+            assertThat(jdbc.update("""
                     INSERT INTO flyway_schema_history
                         (installed_rank, version, description, type, script, checksum,
                          installed_by, installed_on, execution_time, success)
                     SELECT previous.rank + candidate.ordinal, (29 + candidate.ordinal)::text,
                            'unknown', 'SQL', 'unexpected.sql', 1, current_user, now(), 0, true
                     FROM (SELECT max(installed_rank) AS rank FROM flyway_schema_history) previous
-                    CROSS JOIN generate_series(1, 18) AS candidate(ordinal)
-                    """);
-            // Seventeen admitted versions (V27–V43), plus one bounded rejection sentinel.
-            assertThat(verifier.snapshot().flyway()).hasSize(18);
+                    CROSS JOIN generate_series(1, ?) AS candidate(ordinal)
+                    """, admittedVersions)).isEqualTo(admittedVersions);
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM flyway_schema_history
+                    WHERE installed_rank >= (SELECT installed_rank FROM flyway_schema_history WHERE version='27')
+                    """, Integer.class)).isGreaterThan(rejectionSentinel);
+            // Eighteen admitted versions (V27–V44), plus one bounded rejection sentinel.
+            assertThat(verifier.snapshot().flyway()).hasSize(rejectionSentinel)
+                    .allSatisfy(state -> assertThat(state.latest()).isFalse());
             assertThatThrownBy(verifier::verify).isInstanceOf(LegalEditorialOperationalException.class);
             status.setRollbackOnly();
         });

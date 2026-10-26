@@ -385,10 +385,18 @@ class LegalAcceptanceHistoryReaderIT {
             Map<String, List<String>> historicalRows = evidenceRows(historyOwner);
             assertThat(historicalRows.get("legal_aceptaciones")).hasSize(2);
             assertThat(historicalRows.get("legal_aceptacion_documentos")).hasSize(2);
-            org.flywaydb.core.Flyway.configure().dataSource(historyDataSource)
-                    .locations("classpath:db/migration").load().migrate();
+            var upgrade = org.flywaydb.core.Flyway.configure().dataSource(historyDataSource)
+                    .locations("classpath:db/migration").load();
+            var latestResolved = java.util.Arrays.stream(upgrade.info().all())
+                    .map(migration -> migration.getVersion())
+                    .filter(java.util.Objects::nonNull)
+                    .max(java.util.Comparator.naturalOrder()).orElseThrow();
+            assertThat(upgrade.info().pending()).isNotEmpty();
+            upgrade.migrate();
+            assertThat(upgrade.info().pending()).isEmpty();
             assertThat(historyOwner.queryForObject(
-                    "SELECT max(version::integer) FROM flyway_schema_history WHERE success", Integer.class)).isEqualTo(42);
+                    "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1",
+                    String.class)).isEqualTo(latestResolved.getVersion());
             assertThat(historyOwner.queryForMap("""
                     SELECT revision_scheme, perfil, agregado_id FROM legal_aceptacion_lotes WHERE id=?
                     """, legacyLot)).containsEntry("revision_scheme", "SCOPE_V1")
