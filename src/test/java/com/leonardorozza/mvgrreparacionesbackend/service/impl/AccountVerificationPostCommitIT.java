@@ -63,6 +63,9 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /** Real JPA and PostgreSQL; mail observes committed tokens and never contacts a transport. */
 @SpringBootTest
@@ -84,6 +87,7 @@ class AccountVerificationPostCommitIT {
     @Autowired private AccountVerificationNotifier notifier;
     @Autowired private UserRepository users;
     @Autowired private EmailObserver emails;
+    @Autowired private EmailDeliveryGuard guard;
     @Autowired private EntityManagerFactory entityManagerFactory;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private DataSource dataSource;
@@ -194,7 +198,7 @@ class AccountVerificationPostCommitIT {
         assertThat(sent.observedRows()).singleElement().satisfies(row -> assertThat(row.userId()).isEqualTo(identity.userId()));
     }
 
-    @Test void issuerSuspendsTheOuterJpaContextAndCannotObserveItsUncommittedAccountChanges() {
+    @Test void notifierSuspendsTheOuterJpaContextAndCannotObserveItsUncommittedAccountChanges() {
         Identity identity = seed(); var accountBefore = accountRows(identity);
         TransactionTemplate outer = transaction(); outer.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         AtomicReference<String> raw = new AtomicReference<>();
@@ -209,10 +213,10 @@ class AccountVerificationPostCommitIT {
                     .setParameter("name", "Uncommitted actor").setParameter("id", identity.userId()).executeUpdate();
             managed.setActive(false); managed.setUsername("Uncommitted actor");
 
-            var issued = issuer.issue(identity.userId(), identity.workshopId()).orElseThrow();
+            notifier.notifyVerification(identity.userId(), identity.workshopId());
 
-            raw.set(issued.rawToken()); assertThat(issued.recipient()).isEqualTo(identity.email());
-            assertThat(issued.displayName()).isEqualTo("Verification actor");
+            Captured sent = onlyEmail(identity); raw.set(sent.rawToken());
+            assertThat(sent.html()).contains("Hola Verification actor,").doesNotContain("Uncommitted actor");
             TxObservation inner = onlyTokenTransaction(); assertNewMutableTransaction(inner);
             assertThat(inner.pid()).isNotEqualTo(pid); assertThat(inner.entityManagerResource()).isNotSameAs(resource);
             assertThat(TransactionSynchronizationManager.getResource(entityManagerFactory)).isSameAs(resource);
@@ -222,15 +226,16 @@ class AccountVerificationPostCommitIT {
             assertThat(managed.getActive()).isFalse(); assertThat(managed.getUsername()).isEqualTo("Uncommitted actor");
             assertThat(managed.getEmail()).isEqualTo(identity.email());
             assertThat(status.isRollbackOnly()).isFalse();
-            assertThat(emails.deliveries).isEmpty();
+            assertThat(emails.deliveries).hasSize(1);
             assertThat(tokenRows(identity)).singleElement().satisfies(row -> assertThat(row.hash()).isEqualTo(sha(raw.get())));
             status.setRollbackOnly();
         });
         assertThat(accountRows(identity)).isEqualTo(accountBefore);
         assertThat(tokenRows(identity)).singleElement().satisfies(row -> assertThat(row.hash()).isEqualTo(sha(raw.get())));
+        assertThat(emails.deliveries).hasSize(1); assertNoAmbientTransaction();
     }
 
-    @Test void issuerReadsCommittedChangesByIdsEvenWhenTheOuterContextKeepsTheOldEmail() {
+    @Test void notifierReadsCommittedChangesByIdsEvenWhenTheOuterContextKeepsTheOldEmail() {
         Identity identity = seed(); Identity replacement = seed();
         String changed = UUID.randomUUID() + "@verification.synthetic.invalid";
         transaction().executeWithoutResult(status -> {
@@ -239,17 +244,53 @@ class AccountVerificationPostCommitIT {
             owner().update("UPDATE users SET email = ?, username = ? WHERE id = ?", changed, "Durable actor", identity.userId());
             owner().update("UPDATE users SET email = ? WHERE id = ?", identity.email(), replacement.userId());
 
-            var issued = issuer.issue(identity.userId(), identity.workshopId()).orElseThrow();
+            notifier.notifyVerification(identity.userId(), identity.workshopId());
 
-            assertThat(issued.recipient()).isEqualTo(changed); assertThat(issued.displayName()).isEqualTo("Durable actor");
+            Captured sent = onlyEmail(new Identity(identity.userId(), identity.workshopId(), changed));
+            assertThat(sent.html()).contains("Hola Durable actor,").doesNotContain("Hola Verification actor,");
             assertThat(old.getEmail()).isEqualTo(identity.email());
             assertThat(entityManager.find(User.class, identity.userId())).isSameAs(old);
             assertThat(TransactionSynchronizationManager.getResource(entityManagerFactory)).isSameAs(resource);
             assertThat(tokenRows(replacement)).isEmpty();
-            assertThat(tokenRows(identity)).singleElement().satisfies(row -> assertThat(row.hash()).isEqualTo(sha(issued.rawToken())));
+            assertThat(tokenRows(identity)).singleElement().satisfies(row -> assertThat(row.hash()).isEqualTo(sha(sent.rawToken())));
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            assertThat(status.isRollbackOnly()).isFalse();
             status.setRollbackOnly();
         });
-        assertThat(emails.deliveries).isEmpty(); assertNoAmbientTransaction();
+        assertThat(emails.deliveries).hasSize(1); assertNoAmbientTransaction();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {TransactionDefinition.ISOLATION_READ_COMMITTED, TransactionDefinition.ISOLATION_REPEATABLE_READ})
+    void directIssuerRejectsAnActiveCallerWithoutAdmissionTokenChangesOrContextLoss(int isolation) {
+        Identity identity = seed(); notifier.notifyVerification(identity.userId(), identity.workshopId());
+        var tokensBefore = tokenRows(identity); var accountsBefore = accountRows(identity);
+        assertThat(tokensBefore).hasSize(1);
+        emails.reset(); PROBE.observations.clear();
+        assertThat(mockingDetails(guard).isMock()).isTrue();
+        clearInvocations(guard);
+        TransactionTemplate outer = transaction(); outer.setIsolationLevel(isolation);
+        outer.executeWithoutResult(status -> {
+            User pending = users.findSessionByIdAndTallerId(identity.userId(), identity.workshopId()).orElseThrow();
+            Object resource = TransactionSynchronizationManager.getResource(entityManagerFactory);
+            pending.setUsername("Pending direct issuer actor");
+
+            assertThat(issuer.issue(identity.userId(), identity.workshopId())).isEmpty();
+
+            verifyNoInteractions(guard);
+            assertThat(PROBE.observations).isEmpty(); assertThat(emails.deliveries).isEmpty();
+            assertThat(tokenRows(identity)).isEqualTo(tokensBefore); assertThat(accountRows(identity)).isEqualTo(accountsBefore);
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            assertThat(TransactionSynchronizationManager.getResource(entityManagerFactory)).isSameAs(resource);
+            assertThat(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel()).isEqualTo(isolation);
+            assertThat(entityManager.find(User.class, identity.userId())).isSameAs(pending);
+            assertThat(pending.getUsername()).isEqualTo("Pending direct issuer actor");
+            assertThat(status.isRollbackOnly()).isFalse();
+            status.setRollbackOnly();
+        });
+        verifyNoInteractions(guard);
+        assertThat(tokenRows(identity)).isEqualTo(tokensBefore); assertThat(accountRows(identity)).isEqualTo(accountsBefore);
+        assertThat(PROBE.observations).isEmpty(); assertThat(emails.deliveries).isEmpty(); assertNoAmbientTransaction();
     }
 
     @Test void theDeliveredTokenIsReallyConsumableOnceAndPersistsItsUsedTimestamp() {
@@ -484,6 +525,7 @@ class AccountVerificationPostCommitIT {
             return EmailDeliveryOutcome.ACCEPTED;
         }
         @Override public void enviar(String recipient, String subject, String html) {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             var match = TOKEN_LINK.matcher(html);
             // AssertionError is deliberate: best-effort handling cannot hide a broken observation.
             assertThat(match.find()).isTrue(); String rawToken = match.group(1);
