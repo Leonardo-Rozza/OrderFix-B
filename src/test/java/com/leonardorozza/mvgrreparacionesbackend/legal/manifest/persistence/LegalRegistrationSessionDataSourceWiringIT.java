@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionProviderLink;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
@@ -476,7 +477,8 @@ class LegalRegistrationSessionDataSourceWiringIT {
     static class BootJpaConfiguration {
         @Bean static CaptureOriginalPostProcessor captureWiringOriginal(Probe probe) { return new CaptureOriginalPostProcessor(probe); }
         @Bean static PersistenceManagedTypes wiringManagedTypes() {
-            return PersistenceManagedTypes.of(User.class.getName(), Taller.class.getName(), Suscripcion.class.getName());
+            return PersistenceManagedTypes.of(User.class.getName(), Taller.class.getName(),
+                    Suscripcion.class.getName(), SubscriptionProviderLink.class.getName());
         }
         @Bean UserRepository wiringUserRepository(EntityManagerFactory factory) {
             return new JpaRepositoryFactory(SharedEntityManagerCreator.createSharedEntityManager(factory)).getRepository(UserRepository.class);

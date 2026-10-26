@@ -230,7 +230,8 @@ final class LegalRegistrationHttpITSupport {
             HibernateJpaAutoConfiguration.class, TransactionAutoConfiguration.class})
     static class JpaConfiguration {
         @Bean static PersistenceManagedTypes registrationManagedTypes() {
-            return PersistenceManagedTypes.of(User.class.getName(), Taller.class.getName(), Suscripcion.class.getName(), AuthToken.class.getName());
+            return PersistenceManagedTypes.of(User.class.getName(), Taller.class.getName(), Suscripcion.class.getName(),
+                    SubscriptionProviderLink.class.getName(), AuthToken.class.getName());
         }
         @Bean UserRepository registrationUsers(EntityManagerFactory factory, SessionProbe probe) {
             var real = repository(factory, UserRepository.class);

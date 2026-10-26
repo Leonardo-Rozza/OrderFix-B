@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionProviderLink;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
@@ -390,7 +391,8 @@ class LegalRegistrationSessionDataSourceIT {
                 factoryBean.setPersistenceUnitName("registration-session-jdbc-it");
                 factoryBean.setDataSource(source);
                 factoryBean.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
-                factoryBean.setManagedTypes(PersistenceManagedTypes.of(User.class.getName(), Taller.class.getName(), Suscripcion.class.getName()));
+                factoryBean.setManagedTypes(PersistenceManagedTypes.of(User.class.getName(), Taller.class.getName(),
+                        Suscripcion.class.getName(), SubscriptionProviderLink.class.getName()));
                 factoryBean.setJpaPropertyMap(Map.of(
                         "hibernate.hbm2ddl.auto", "validate",
                         "hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect",

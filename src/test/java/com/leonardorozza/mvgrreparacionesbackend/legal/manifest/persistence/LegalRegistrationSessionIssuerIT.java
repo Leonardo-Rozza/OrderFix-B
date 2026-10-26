@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionProviderLink;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
@@ -476,7 +477,8 @@ class LegalRegistrationSessionIssuerIT {
             HibernateJpaAutoConfiguration.class, TransactionAutoConfiguration.class})
     static class BootSessionConfiguration {
         @Bean static PersistenceManagedTypes sessionManagedTypes() {
-            return PersistenceManagedTypes.of(User.class.getName(), Taller.class.getName(), Suscripcion.class.getName());
+            return PersistenceManagedTypes.of(User.class.getName(), Taller.class.getName(),
+                    Suscripcion.class.getName(), SubscriptionProviderLink.class.getName());
         }
         @Bean UserRepository issuerUserRepository(EntityManagerFactory factory, Probe probe) {
             UserRepository real = new JpaRepositoryFactory(SharedEntityManagerCreator.createSharedEntityManager(factory))
