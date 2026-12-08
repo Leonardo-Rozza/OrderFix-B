@@ -61,7 +61,7 @@ class AccountSessionPolicyIT {
     private static final String NEW_PASSWORD = "current-session-password-456";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_account_session_policy")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

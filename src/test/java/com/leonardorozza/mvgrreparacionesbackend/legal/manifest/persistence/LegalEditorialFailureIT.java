@@ -104,7 +104,7 @@ class LegalEditorialFailureIT {
             "CANARY_10B_RECONCILIATION_MUST_NOT_LEAK";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_editorial_failure_10b")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

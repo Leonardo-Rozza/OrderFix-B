@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.*;
 /** PostgreSQL 16, the actual V34 history, frozen canonical writers and a separate maintenance credential. */
 @Testcontainers
 class LegalAcceptanceRetentionIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_maintenance_retention").withUsername("ordenfix").withPassword("fixture-owner-only");
     @TempDir static Path directory;
     private static LegalV29AcceptanceITSupport fixture;

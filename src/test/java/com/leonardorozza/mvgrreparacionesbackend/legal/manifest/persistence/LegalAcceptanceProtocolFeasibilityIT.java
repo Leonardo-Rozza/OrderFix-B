@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 @Execution(ExecutionMode.SAME_THREAD)
 class LegalAcceptanceProtocolFeasibilityIT {
 
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName(DATABASE)
             .withUsername("ordenfix")
             .withPassword("ordenfix");

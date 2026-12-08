@@ -20,7 +20,7 @@ class LegalV28AggregatePrivilegeVerifierIT {
     private static final String ROLE = "ordenfix_legal_aggregate_it";
     private static final String PASSWORD = "legal-aggregate-test-only";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16-alpine")
+            new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_aggregate_privileges")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Real restricted writes; only the physical COMMIT/cleanup acknowledgement is fault-injected. */
 class LegalAcceptanceCommitIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_acceptance_commit").withUsername("ordenfix").withPassword("ordenfix");
     private static final long EXPIRED = Duration.ofSeconds(15).toNanos();
     private static LegalAcceptanceServiceITSupport fixture;

@@ -51,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Testcontainers
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class ExportHttpIT {
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_export_http").withUsername("ordenfix").withPassword("ordenfix");
     @Autowired WebApplicationContext context;
     @Autowired FilterChainProxy security;

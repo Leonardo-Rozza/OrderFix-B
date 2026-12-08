@@ -58,7 +58,7 @@ class LegalPublicRequirementsSharedBudgetIT {
     private static final String PASSWORD = "public-shared-budget-test-only";
     private static final Duration LOCAL_BUDGET = Duration.ofSeconds(15);
     private static final String METADATA_SQL = "AS markdown_octets";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_public_requirements_shared_budget")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

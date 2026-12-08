@@ -58,7 +58,7 @@ class LegalPublicRequirementsHttpCapacityIT {
     private static final String ROLE = "ordenfix_public_requirements_http_capacity_it";
     private static final String PASSWORD = "public-requirements-http-capacity-test-only";
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_public_requirements_http_capacity")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

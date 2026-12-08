@@ -53,7 +53,7 @@ class LegalRequiredSetAggregateServiceIT {
     private static final String ROLE = "ordenfix_legal_aggregate_service_it";
     private static final String PASSWORD = "legal-aggregate-service-test-only";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16-alpine")
+            new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_aggregate_service")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

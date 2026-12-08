@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Whole writer on PostgreSQL16: real crypto, account, canonical evidence and durable result. */
 class LegalRegistrationWriterIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_registration_writer").withUsername("ordenfix").withPassword("ordenfix");
     private static LegalRegistrationWriterITSupport fixture;
     @TempDir Path directory;

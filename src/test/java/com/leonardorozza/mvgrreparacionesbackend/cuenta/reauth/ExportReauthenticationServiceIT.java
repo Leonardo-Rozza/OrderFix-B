@@ -81,7 +81,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ExportReauthenticationServiceIT {
     private static final String PASSWORD = "reauth-synthetic-password-123";
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_export_reauthentication").withUsername("ordenfix").withPassword("ordenfix");
 
     @Autowired private ExportReauthenticationService reauthentication;

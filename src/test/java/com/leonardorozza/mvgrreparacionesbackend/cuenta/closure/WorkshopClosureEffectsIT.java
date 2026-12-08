@@ -22,7 +22,7 @@ import static org.mockito.Mockito.*;
 /** PostgreSQL V34, synthetic ports and a consumer fixture. Command authorization is tested separately. */
 @Testcontainers
 class WorkshopClosureEffectsIT {
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("closure_effects").withUsername("fixture").withPassword("fixture-password");
     static JdbcTemplate jdbc;static DataSourceTransactionManager manager;
     WorkshopClosureEffects effects;WorkshopClosureGate gate;MutableClock clock;

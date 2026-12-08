@@ -36,7 +36,7 @@ import static org.mockito.Mockito.spy;
 /** PostgreSQL locks, real REPLACE, pool saturation and cancellation with the isolated reader. */
 class LegalPublicDocumentReadConcurrencyIT {
 
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_public_document_concurrency")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static final String ROLE = "ordenfix_public_document_concurrency_it";

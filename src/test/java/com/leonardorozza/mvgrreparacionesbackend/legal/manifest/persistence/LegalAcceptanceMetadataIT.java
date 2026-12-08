@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /** Real cipher and restricted PostgreSQL writes inside the caller's V29 reservation/transaction. */
 class LegalAcceptanceMetadataIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_v29_metadata").withUsername("ordenfix").withPassword("ordenfix");
     private static LegalIdempotencyCoordinatorITSupport fixture;
     @TempDir Path directory;

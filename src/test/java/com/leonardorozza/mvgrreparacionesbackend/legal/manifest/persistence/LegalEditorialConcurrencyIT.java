@@ -91,7 +91,7 @@ class LegalEditorialConcurrencyIT {
             "legal_documento_reemplazo_sucesoras_id_seq";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_editorial_concurrency")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

@@ -51,7 +51,7 @@ class LegalPublicRequirementsCommitIT {
     private static final String ROLE = "ordenfix_legal_public_requirements_commit_it";
     private static final String PASSWORD = "legal-public-requirements-commit-test-only";
     private static final Duration BUDGET = Duration.ofSeconds(15);
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_public_requirements_commit")
             .withUsername("ordenfix").withPassword("ordenfix");
 

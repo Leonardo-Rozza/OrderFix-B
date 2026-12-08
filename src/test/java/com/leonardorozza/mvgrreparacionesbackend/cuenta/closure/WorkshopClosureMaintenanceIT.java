@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Synthetic residual rows and legal V33 transitions; C authorization is covered by its command IT. */
 @Testcontainers
 class WorkshopClosureMaintenanceIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("closure_maintenance").withUsername("fixture").withPassword("fixture-password");
     static JdbcTemplate jdbc;
     static DataSourceTransactionManager manager;

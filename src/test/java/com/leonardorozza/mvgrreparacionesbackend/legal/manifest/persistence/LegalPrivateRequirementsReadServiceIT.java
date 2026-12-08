@@ -36,7 +36,7 @@ import static org.mockito.Mockito.*;
 class LegalPrivateRequirementsReadServiceIT {
     private static final String ROLE = "ordenfix_legal_private_requirements_service";
     private static final String PASSWORD = "private-service-test-only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_private_requirements_service")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

@@ -54,7 +54,7 @@ class LegalRequiredSetAggregateCapacityIT {
     private static final String SELECT_MEMBERS_SQL = "FROM legal_requisito_agregado_scopes";
     private static final List<ContextoLegal> ALL_CONTEXTS = List.of(ContextoLegal.values());
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16-alpine")
+            new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_aggregate_capacity")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

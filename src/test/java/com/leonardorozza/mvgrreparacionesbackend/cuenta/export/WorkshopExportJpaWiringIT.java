@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkshopExportJpaWiringIT {
-    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_export_jpa").withUsername("ordenfix").withPassword("ordenfix");
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactionManager;

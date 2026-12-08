@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class TechnicianAssignmentPostgresIT extends TechnicianAssignmentTests {
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("technician_assignment")
             .withUsername("synthetic_owner").withPassword("synthetic_password")
             .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(

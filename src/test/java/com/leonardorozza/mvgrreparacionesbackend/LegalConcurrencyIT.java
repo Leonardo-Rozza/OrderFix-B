@@ -33,7 +33,7 @@ class LegalConcurrencyIT {
     private static final String SHA_256 = "a".repeat(64);
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_concurrency")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

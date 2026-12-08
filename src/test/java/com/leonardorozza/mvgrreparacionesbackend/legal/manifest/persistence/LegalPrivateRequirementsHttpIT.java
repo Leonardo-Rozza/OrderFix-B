@@ -103,7 +103,7 @@ class LegalPrivateRequirementsHttpIT {
     private static final String PREFIX = LegalPrivateRequirementsDatabaseConfiguration.PROPERTY_PREFIX;
     private static final String FLAG = LegalPrivateRequirementsDatabaseConfiguration.ENABLED_PROPERTY;
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_private_requirements_http")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

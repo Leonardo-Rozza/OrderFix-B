@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.*;
 
 /** V37 admits only the bounded operational capability, without widening existing legal/photo roles. */
 class LegalV37CompatibilityIT {
-    private static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_acceptance_v37").withUsername("owner").withPassword("v37-synthetic");
     private static final String PHOTO_ROLE = "ordenfix_photo_v37";
     private static final String EXECUTOR_ROLE = "ordenfix_deletion_v37";

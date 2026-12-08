@@ -68,7 +68,7 @@ class LegalRegistrationSessionDataSourceWiringIT {
     private static final String PASSWORD = "session-wiring-app-test-only";
     private static final String OTHER_ROLE = "ordenfix_session_wiring_other_it";
     private static final String OTHER_PASSWORD = "session-wiring-other+test%only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_session_wiring")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

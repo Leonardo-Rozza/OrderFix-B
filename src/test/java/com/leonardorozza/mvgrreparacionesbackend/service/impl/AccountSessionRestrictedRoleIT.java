@@ -55,7 +55,7 @@ class AccountSessionRestrictedRoleIT {
     private static final String SECRET = "restricted-session-synthetic-jwt-secret-32-bytes";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_session_restricted").withUsername("ordenfix").withPassword("ordenfix");
 
     private static JdbcTemplate owner;

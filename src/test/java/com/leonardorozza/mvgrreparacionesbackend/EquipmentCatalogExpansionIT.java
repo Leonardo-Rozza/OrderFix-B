@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Real 38→39 upgrade and new writes on disposable PG16. No provider, guard bypass or inferred category. */
 @Testcontainers
 class EquipmentCatalogExpansionIT {
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_catalog_expansion").withUsername("owner").withPassword("synthetic-equipment");
     private static JdbcTemplate current;
     private static long workshop,client;

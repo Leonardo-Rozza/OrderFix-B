@@ -10,7 +10,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class LegalV37SchemaSnapshot {
     @Test
     void captureOperationalDeletionCatalogs() {
-        try (var postgres = new PostgreSQLContainer("postgres:16-alpine")
+        try (var postgres = new PostgreSQLContainer("postgres:16.14-alpine")
                 .withDatabaseName("ordenfix_v37_schema_snapshot")
                 .withUsername("owner").withPassword("synthetic-v37-snapshot")) {
             postgres.start();

@@ -84,7 +84,7 @@ class LegacyRegistrationPostCommitIT {
     private static final Pattern TOKEN_LINK = Pattern.compile("href=\"[^\"]*/verificar-email\\?token=([A-Za-z0-9_-]+)\"");
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legacy_registration_post_commit")
             .withUsername("ordenfix").withPassword("ordenfix");
 

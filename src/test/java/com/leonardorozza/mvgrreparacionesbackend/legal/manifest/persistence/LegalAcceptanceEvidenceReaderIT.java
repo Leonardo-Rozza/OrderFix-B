@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Real PostgreSQL historical evidence through the restricted authenticated V29 reservation. */
 class LegalAcceptanceEvidenceReaderIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_v29_acceptance_evidence").withUsername("ordenfix").withPassword("ordenfix");
     private static LegalIdempotencyCoordinatorITSupport fixture;
     @TempDir Path directory;
@@ -230,7 +230,7 @@ class LegalAcceptanceEvidenceReaderIT {
     }
 
     @Test void genuineScopeV1EvidenceSurvivesUpgradeWithoutInventingPublicationTimeRules() throws Exception {
-        try (var postgres = new PostgreSQLContainer("postgres:16-alpine")
+        try (var postgres = new PostgreSQLContainer("postgres:16.14-alpine")
                 .withDatabaseName("ordenfix_legal_v29_evidence_scope").withUsername("ordenfix").withPassword("ordenfix")) {
             postgres.start();
             var legacy = seedLegacy(postgres, directory.resolve("legacy"), getClass());

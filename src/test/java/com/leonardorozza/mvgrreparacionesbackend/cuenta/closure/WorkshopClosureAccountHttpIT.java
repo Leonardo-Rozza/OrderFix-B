@@ -56,7 +56,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Testcontainers
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkshopClosureAccountHttpIT extends ExportSchedulingPausedTestSupport {
- @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16-alpine")
+ @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
   .withDatabaseName("ordenfix_closure_account_http").withUsername("closure").withPassword("fixture-only");
  @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
   r.add("spring.datasource.url",PG::getJdbcUrl); r.add("spring.datasource.username",PG::getUsername);

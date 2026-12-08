@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.*;
 @Testcontainers
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkshopClosureBrowserE2E extends ExportSchedulingPausedTestSupport {
- @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16-alpine")
+ @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
   .withDatabaseName("ordenfix_closure_browser").withUsername("closure").withPassword("synthetic-only");
  @DynamicPropertySource static void database(DynamicPropertyRegistry r){
   r.add("spring.datasource.url",PG::getJdbcUrl);r.add("spring.datasource.username",PG::getUsername);

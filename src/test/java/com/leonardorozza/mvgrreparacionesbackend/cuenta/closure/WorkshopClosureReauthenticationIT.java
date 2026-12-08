@@ -61,7 +61,7 @@ import static org.assertj.core.api.Assertions.*;
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkshopClosureReauthenticationIT {
     private static final String PASSWORD="closure-reauth-synthetic-123";
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("closure_reauth_synthetic").withUsername("closure").withPassword("closure");
     @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
         r.add("spring.datasource.url",PG::getJdbcUrl); r.add("spring.datasource.username",PG::getUsername);

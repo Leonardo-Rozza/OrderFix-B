@@ -26,7 +26,7 @@ class LegalRequiredSetAggregateDatabaseIsolationIT {
     private static final String WEB_ROLE = "ordenfix_legal_web_isolation_it";
     private static final String WEB_PASSWORD = "legal-web-isolation-test-only";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16-alpine")
+            new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_aggregate_isolation")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

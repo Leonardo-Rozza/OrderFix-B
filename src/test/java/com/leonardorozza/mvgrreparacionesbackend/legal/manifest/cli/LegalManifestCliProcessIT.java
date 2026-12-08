@@ -114,7 +114,7 @@ class LegalManifestCliProcessIT {
             "location",
             "message");
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_manifest_cli_process")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

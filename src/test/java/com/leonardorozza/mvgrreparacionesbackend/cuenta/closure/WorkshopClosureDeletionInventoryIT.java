@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Disposable PostgreSQL, complete Flyway history and normal store/gates. No trigger or constraint bypass. */
 @Testcontainers
 class WorkshopClosureDeletionInventoryIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("closure_inventory_synthetic").withUsername("inventory_fixture").withPassword("fixture-only");
     private static JdbcTemplate jdbc;
     private static DataSourceTransactionManager manager;

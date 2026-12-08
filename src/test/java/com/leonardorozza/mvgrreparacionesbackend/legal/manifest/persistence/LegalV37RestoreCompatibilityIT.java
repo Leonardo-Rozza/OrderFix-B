@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 @Testcontainers
 @Timeout(120)
 class LegalV37RestoreCompatibilityIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("restore_lab").withUsername("fixture").withPassword("synthetic-restore-owner")
             .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
                     new PortBinding(Ports.Binding.bindIp("127.0.0.1"), ExposedPort.tcp(5432))));

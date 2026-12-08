@@ -69,7 +69,7 @@ class LegalPublicRequirementsHttpDeadlineIT {
     private static final Duration BUDGET = Duration.ofSeconds(15);
     private static final Duration FETCH_BUDGET = Duration.ofSeconds(3);
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_public_requirements_http_deadline")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

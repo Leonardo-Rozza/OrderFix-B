@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** Frozen V29 catalog accreditation; each corruption is isolated by PostgreSQL rollback.
  * V30/V31/V32 compatibility is checked separately in each public-schema PostgreSQL instance. */
 class LegalV29AcceptanceSchemaVerifierIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_v29_schema").withUsername("ordenfix").withPassword("ordenfix");
     private static DataSource dataSource;
     private static JdbcTemplate jdbc;
@@ -55,7 +55,7 @@ class LegalV29AcceptanceSchemaVerifierIT {
     @ParameterizedTest
     @ValueSource(strings = {"30", "31", "32"})
     void photoAndReauthenticationMigrationsPreserveExistingLegalConsumers(String version) {
-        try (var photos = new PostgreSQLContainer("postgres:16-alpine")
+        try (var photos = new PostgreSQLContainer("postgres:16.14-alpine")
                 .withDatabaseName("ordenfix_legal_compat_schema")
                 .withUsername("ordenfix").withPassword("ordenfix")) {
             photos.start();

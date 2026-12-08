@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Exact effective ACL and real PostgreSQL denials for the registration writer only. */
 @Execution(ExecutionMode.SAME_THREAD)
 class LegalRegistrationPrivilegeVerifierIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_registration_privileges").withUsername("ordenfix").withPassword("ordenfix");
     private static final String ROLE = "ordenfix_registration_privilege_it";
     private static final String PASSWORD = "registration-privilege-fixture";

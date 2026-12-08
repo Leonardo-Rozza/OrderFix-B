@@ -681,7 +681,7 @@ class WorkshopClosureBackupRecoveryIT {
     }
 
     private static PostgreSQLContainer postgres(String name) {
-        return new PostgreSQLContainer("postgres:16-alpine").withDatabaseName(name)
+        return new PostgreSQLContainer("postgres:16.14-alpine").withDatabaseName(name)
                 .withUsername("fixture").withPassword("fixture-password")
                 .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
                         new PortBinding(Ports.Binding.bindIp("127.0.0.1"), ExposedPort.tcp(5432))));

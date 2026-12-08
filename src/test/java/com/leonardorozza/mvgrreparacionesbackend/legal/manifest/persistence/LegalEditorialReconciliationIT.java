@@ -84,7 +84,7 @@ class LegalEditorialReconciliationIT {
             "ordenfix-legal-reconciliation-it";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_reconciliation")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

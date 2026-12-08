@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.*;
 @Testcontainers
 @Timeout(180)
 class LegalV41CompatibilityIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("v41_source").withUsername("owner").withPassword("synthetic-v41-owner");
     private static final List<Database> CURRENT = new ArrayList<>();
     private static final String EXECUTOR = "v41_profile_executor";

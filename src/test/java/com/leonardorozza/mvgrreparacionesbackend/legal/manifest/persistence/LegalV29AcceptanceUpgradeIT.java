@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 @Testcontainers
 class LegalV29AcceptanceUpgradeIT {
-    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_v29_upgrade").withUsername("ordenfix").withPassword("ordenfix");
 
     @Test void genuineScopeAndAggregateHistorySurviveUpgradeWithoutBackfillOrRewriting() throws Exception {

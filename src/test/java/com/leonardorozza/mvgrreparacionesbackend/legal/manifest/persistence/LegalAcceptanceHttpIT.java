@@ -42,7 +42,7 @@ import static org.assertj.core.api.Assertions.fail;
 
 /** Socket HTTP, production security/bridge and PostgreSQL; JWT identities alone are synthetic. */
 class LegalAcceptanceHttpIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_acceptance_http").withUsername("ordenfix").withPassword("ordenfix");
     private static LegalAcceptanceServiceITSupport fixture;
     @TempDir Path directory;

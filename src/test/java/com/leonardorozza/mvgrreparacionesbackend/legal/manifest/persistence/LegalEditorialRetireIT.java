@@ -93,7 +93,7 @@ class LegalEditorialRetireIT {
             "legal_idempotencia_resultados");
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_editorial_retire")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

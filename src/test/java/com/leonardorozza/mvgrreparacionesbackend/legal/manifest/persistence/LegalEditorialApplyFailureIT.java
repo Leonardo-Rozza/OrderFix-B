@@ -75,7 +75,7 @@ class LegalEditorialApplyFailureIT {
     private static final String CANARY = "CANARY_9D2_DO_NOT_EXPOSE";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_apply_failure")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

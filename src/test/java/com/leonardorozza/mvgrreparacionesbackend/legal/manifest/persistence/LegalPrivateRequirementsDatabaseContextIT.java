@@ -52,7 +52,7 @@ class LegalPrivateRequirementsDatabaseContextIT {
 
     private static final String ROLE = "ordenfix_legal_private_requirements_context_it";
     private static final String PASSWORD = "legal-private-requirements-context-test-only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_private_requirements_context")
             .withUsername("ordenfix").withPassword("ordenfix");
 

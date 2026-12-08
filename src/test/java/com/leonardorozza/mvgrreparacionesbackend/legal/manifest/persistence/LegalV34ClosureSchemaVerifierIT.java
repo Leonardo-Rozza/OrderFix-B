@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** V34 extends exact consumer accreditation; every corruption rolls back in its own transaction. */
 class LegalV34ClosureSchemaVerifierIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_registration_confirmed_closure").withUsername("owner").withPassword("disposable-closure-schema");
     private static DataSource source;
     private static JdbcTemplate jdbc;

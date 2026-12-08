@@ -363,7 +363,7 @@ class LegalEditorialCapacityIT {
             "compatibility-flyway-history", " LIMIT 19");
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_editorial_capacity")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

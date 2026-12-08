@@ -72,7 +72,7 @@ class LegalPublicRequirementsHttpConcurrencyIT {
     private static final String ROLE = "ordenfix_requirements_http_concurrency_it";
     private static final String DOCUMENT_ROLE = "ordenfix_requirements_history_reader_it";
     private static final String PASSWORD = "requirements-http-concurrency-test-only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName(DATABASE).withUsername("ordenfix").withPassword("ordenfix");
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Runnable NO_CHECKPOINT = () -> { };

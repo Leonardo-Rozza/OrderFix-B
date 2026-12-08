@@ -58,7 +58,7 @@ class LegalRegistrationSessionDataSourceIT {
     private static final String ROLE = "ordenfix_registration_session_app_it";
     private static final String PASSWORD = "registration-session-app-test-only";
     private static final String ORIGINAL_NAME = "Session JDBC actor";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_registration_session_jpa")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

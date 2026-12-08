@@ -58,7 +58,7 @@ class LegalPersistenceIT {
     private static final String REVISION = "sha256:" + hex('e');
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_persistence_test")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

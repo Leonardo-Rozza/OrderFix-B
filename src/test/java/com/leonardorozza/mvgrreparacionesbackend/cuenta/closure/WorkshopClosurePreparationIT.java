@@ -60,7 +60,7 @@ import static org.mockito.Mockito.reset;
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkshopClosurePreparationIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_closure_preparation").withUsername("ordenfix").withPassword("ordenfix");
     private static final String PASSWORD = "closure-preparation-synthetic-password";
     private static final String PRIVATE_DIAGNOSTIC = "SYNTHETIC_PRIVATE_SQL_PROVIDER_DIAGNOSTIC";

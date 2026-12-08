@@ -94,7 +94,7 @@ class LegalRegistrationBrowserE2E {
     private static LegalRegistrationHttpITSupport fixture;
     private static Path publicationDirectory;
 
-    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_registration_browser").withUsername("ordenfix").withPassword("ordenfix");
 
     @Autowired ConfigurableApplicationContext application;

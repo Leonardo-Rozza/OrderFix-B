@@ -41,7 +41,7 @@ class LegalEditorialPrivilegeVerifierIT {
     private static final String EDITORIAL_ROLE = "ordenfix_legal_editorial_it";
     private static final String EDITORIAL_PASSWORD = "legal-editorial-test-only";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16-alpine")
+            new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_editorial_privileges")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

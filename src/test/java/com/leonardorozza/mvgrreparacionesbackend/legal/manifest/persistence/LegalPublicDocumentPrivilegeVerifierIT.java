@@ -24,7 +24,7 @@ class LegalPublicDocumentPrivilegeVerifierIT {
     private static final String PASSWORD = "legal-public-document-test-only";
     private static final String SCHEMA = "public";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16-alpine")
+            new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_public_document_privileges")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

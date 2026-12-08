@@ -53,7 +53,7 @@ class LegalInitialPromotionFailureIT {
             "ordenfix-legal-initial-promotion-failure-it";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_initial_promotion_failure")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

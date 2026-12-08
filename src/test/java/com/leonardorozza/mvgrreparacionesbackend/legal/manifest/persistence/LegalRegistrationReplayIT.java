@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Replay crosses the real ledger, current JPA policy and JWT signing; servlet transport is mocked. */
 class LegalRegistrationReplayIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_registration_http_replay").withUsername("ordenfix").withPassword("ordenfix");
     static LegalRegistrationHttpITSupport fixture;
     @TempDir Path directory;

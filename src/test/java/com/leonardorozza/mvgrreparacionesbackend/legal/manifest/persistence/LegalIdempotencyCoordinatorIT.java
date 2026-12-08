@@ -42,7 +42,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /** Real V29 preflight/coordinator/store under restricted Spring transactions; no mocked persistence or writer facade. */
 class LegalIdempotencyCoordinatorIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_v29_idempotency").withUsername("ordenfix").withPassword("ordenfix");
     private static LegalIdempotencyCoordinatorITSupport fixture;
     @TempDir Path directory;

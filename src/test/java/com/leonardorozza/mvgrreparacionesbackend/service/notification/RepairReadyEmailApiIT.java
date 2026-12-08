@@ -73,7 +73,7 @@ class RepairReadyEmailApiIT {
     private static final String PASSWORD = "api-synthetic-password";
     private static final ObjectMapper JSON = new ObjectMapper();
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ready_email_api_synthetic").withUsername("fixture").withPassword("fixture")
             .withLabel("ordenfix.proof", "repair-ready-email-e2a");
     @DynamicPropertySource

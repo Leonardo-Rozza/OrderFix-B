@@ -46,7 +46,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LegalManifestCliIsolationIT {
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_manifest_cli_isolation")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

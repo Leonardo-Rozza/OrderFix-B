@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RepairReadyEmailCaptureIT extends IntegrationTestBase {
     private static final String TABLE = "reparacion_email_eventos";
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_ready_email_capture")
             .withUsername("ordenfix").withPassword("ordenfix")
             .withLabel("ordenfix.proof", "repair-ready-email-e1");

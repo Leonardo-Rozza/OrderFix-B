@@ -93,7 +93,7 @@ class LegalManifestImportProcessIT {
             "message");
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_manifest_import_process")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

@@ -71,7 +71,7 @@ class LegalEditorialSplitMergeIT {
             "ffffffff-ffff-ffff-ffff-ffffffffffff");
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_editorial_split_merge")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

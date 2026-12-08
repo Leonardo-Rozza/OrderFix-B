@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.*;
 @Testcontainers
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class MercadoPagoClosureIT {
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_mp_closure").withUsername("ordenfix").withPassword("fixture-owner");
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager manager;

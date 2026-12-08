@@ -56,7 +56,7 @@ class LegalPublicDocumentReadServiceIT {
     private static final LocaleLegal LOCALE = LocaleLegal.ES_AR;
     private static final String DOCUMENT_SELECT = "FROM public.legal_documento_versiones versions";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16-alpine")
+            new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_public_document_service")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

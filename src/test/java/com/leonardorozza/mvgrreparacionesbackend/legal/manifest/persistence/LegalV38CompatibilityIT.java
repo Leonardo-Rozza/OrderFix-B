@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.*;
 @Testcontainers
 @Timeout(120)
 class LegalV38CompatibilityIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_acceptance_v38_source").withUsername("owner").withPassword("synthetic-v38-owner")
             .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
                     new PortBinding(Ports.Binding.bindIp("127.0.0.1"), ExposedPort.tcp(5432))));

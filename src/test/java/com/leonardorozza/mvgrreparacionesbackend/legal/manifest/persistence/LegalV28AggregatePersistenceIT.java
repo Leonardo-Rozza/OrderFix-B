@@ -46,7 +46,7 @@ class LegalV28AggregatePersistenceIT {
     private static final String ROLE = "ordenfix_legal_aggregate_persistence_it";
     private static final String PASSWORD = "legal-aggregate-persistence-test-only";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16-alpine")
+            new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_aggregate_persistence")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

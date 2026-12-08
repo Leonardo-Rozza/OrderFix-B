@@ -42,7 +42,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /** Deferred input on the real restricted graph; physical completion faults stay local to this test. */
 class LegalAcceptanceDeferredPayloadIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_acceptance_deferred").withUsername("ordenfix").withPassword("ordenfix");
     private static final long EXPIRED = Duration.ofSeconds(15).toNanos();
     private static LegalAcceptanceServiceITSupport fixture;

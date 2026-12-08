@@ -66,7 +66,7 @@ class PrivatePhotoBrowserE2E {
     private static JdbcTemplate owner;
     private static LegalRestrictedAcceptanceRoleFixture.Credentials privateCredentials;
     @TempDir static Path ownedDirectory;
-    @Container static final PostgreSQLContainer POSTGRES=new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer POSTGRES=new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_acceptance_photos_browser").withUsername("ordenfix").withPassword("ordenfix");
     @Autowired JdbcTemplate applicationJdbc;
     @Autowired PrivatePhotoStorage storage;

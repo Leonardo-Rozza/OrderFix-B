@@ -34,7 +34,7 @@ class LegalPublicRequirementsPrivilegeVerifierIT {
     private static final String ROLE = "ordenfix_public_requirements_privilege_it";
     private static final String PASSWORD = "public-requirements-privilege-test-only";
     private static final String SCHEMA = "public";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_public_requirements_privileges")
             .withUsername("ordenfix").withPassword("ordenfix");
     @TempDir

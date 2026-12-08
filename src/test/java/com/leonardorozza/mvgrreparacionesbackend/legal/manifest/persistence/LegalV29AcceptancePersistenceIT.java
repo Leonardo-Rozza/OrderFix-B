@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 @Testcontainers
 class LegalV29AcceptancePersistenceIT {
-    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_v29_persistence").withUsername("ordenfix").withPassword("ordenfix");
     @TempDir static Path directory;
     static LegalV29AcceptanceITSupport fixture;

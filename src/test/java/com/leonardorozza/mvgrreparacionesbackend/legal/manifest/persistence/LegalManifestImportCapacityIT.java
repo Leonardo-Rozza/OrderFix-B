@@ -84,7 +84,7 @@ class LegalManifestImportCapacityIT {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_manifest_capacity")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

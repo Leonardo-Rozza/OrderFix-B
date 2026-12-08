@@ -14,7 +14,7 @@ import java.util.HexFormat;
 class LegalV33SchemaSnapshot {
     @Test
     void captureCleanClosureCatalogs() throws Exception {
-        try (var postgres = new PostgreSQLContainer("postgres:16-alpine")
+        try (var postgres = new PostgreSQLContainer("postgres:16.14-alpine")
                 .withDatabaseName("ordenfix_v33_schema_snapshot")
                 .withUsername("ordenfix").withPassword("disposable-snapshot")) {
             postgres.start();

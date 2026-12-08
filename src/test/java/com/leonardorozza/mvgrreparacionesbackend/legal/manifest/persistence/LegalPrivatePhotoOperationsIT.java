@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.*;
 class LegalPrivatePhotoOperationsIT {
     static final String ROLE="ordenfix_private_photos";
     static final String PASSWORD="private-photo-synthetic-role";
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_acceptance_photos").withUsername("owner").withPassword("fixture-owner-password");
     @TempDir static Path directory;
     static JdbcTemplate owner;

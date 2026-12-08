@@ -53,7 +53,7 @@ class LegalEditorialPlannerIT {
             "2026-08-28T15:00:00.123456Z");
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_editorial_planner")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

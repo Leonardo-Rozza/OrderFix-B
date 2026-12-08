@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Execution(ExecutionMode.SAME_THREAD)
 class LegalRegistrationDatabaseIsolationIT {
 
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_registration_isolation").withUsername("ordenfix").withPassword("ordenfix");
     private static final String ROLE = "ordenfix_registration_isolation_it";
     private static final String PASSWORD = "registration-isolation-fixture";

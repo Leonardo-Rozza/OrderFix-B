@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.*;
 @Testcontainers
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkshopClosureStoreIT {
- @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16-alpine")
+ @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
    .withDatabaseName("closure_store_synthetic").withUsername("closure").withPassword("closure");
  @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
   r.add("spring.datasource.url",PG::getJdbcUrl);r.add("spring.datasource.username",PG::getUsername);

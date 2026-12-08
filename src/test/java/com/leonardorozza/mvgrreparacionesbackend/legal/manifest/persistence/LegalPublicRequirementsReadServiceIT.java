@@ -52,7 +52,7 @@ class LegalPublicRequirementsReadServiceIT {
     private static final String ROLE = "ordenfix_legal_public_requirements_service_it";
     private static final String PASSWORD = "legal-public-requirements-service-test-only";
     private static final String TEXT_GATE = "ELSE NULL END AS text_utf8";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_public_requirements_service")
             .withUsername("ordenfix").withPassword("ordenfix");
 

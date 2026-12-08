@@ -61,7 +61,7 @@ class LegalRequiredSetAggregateConcurrencyIT {
             "ordenfix-legal-aggregate-concurrency-observer";
     private static final int FUTURE_TIMEOUT_SECONDS = 20;
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16-alpine")
+            new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_aggregate_concurrency")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

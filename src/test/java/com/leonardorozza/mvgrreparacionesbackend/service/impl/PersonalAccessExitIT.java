@@ -67,7 +67,7 @@ class PersonalAccessExitIT extends IntegrationTestBase {
     private static final String NEW_PASSWORD = "personal-access-updated-456";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_personal_access_exit")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

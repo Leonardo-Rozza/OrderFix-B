@@ -49,7 +49,7 @@ import static org.mockito.Mockito.*;
 class ClosureResendNotificationIT {
     private static final String FROM = "OrdenFix <noreply@synthetic.invalid>";
     private static final String PUBLIC_URL = "https://synthetic.invalid";
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("closure_https").withUsername("fixture").withPassword("synthetic-https-owner")
             .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
                     new PortBinding(Ports.Binding.bindIp("127.0.0.1"),ExposedPort.tcp(5432))));

@@ -49,7 +49,7 @@ import static org.mockito.Mockito.*;
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ExportJobServiceIT {
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_export_jobs").withUsername("ordenfix").withPassword("ordenfix");
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager manager;

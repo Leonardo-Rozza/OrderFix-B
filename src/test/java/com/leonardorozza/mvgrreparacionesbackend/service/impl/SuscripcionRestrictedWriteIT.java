@@ -62,7 +62,7 @@ class SuscripcionRestrictedWriteIT {
     private static final List<String> SQL = new CopyOnWriteArrayList<>();
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_subscription_write").withUsername("ordenfix").withPassword("ordenfix");
 
     private static JdbcTemplate owner;

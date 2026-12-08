@@ -32,7 +32,7 @@ import static org.mockito.Mockito.*;
 class LegalAcceptanceHistoryReaderIT {
     private static final String ROLE = "ordenfix_legal_private_requirements_history";
     private static final String PASSWORD = "history-read-test-only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_private_requirements_history")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

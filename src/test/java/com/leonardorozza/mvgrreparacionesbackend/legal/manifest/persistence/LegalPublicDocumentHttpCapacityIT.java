@@ -62,7 +62,7 @@ class LegalPublicDocumentHttpCapacityIT {
     private static final String ROLE = "ordenfix_public_document_http_capacity_it";
     private static final String PASSWORD = "public-document-http-capacity-test-only";
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_public_document_http_capacity")
             .withUsername("ordenfix").withPassword("ordenfix");
     @TempDir

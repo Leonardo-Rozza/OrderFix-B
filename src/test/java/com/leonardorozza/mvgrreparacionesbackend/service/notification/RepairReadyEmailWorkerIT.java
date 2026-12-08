@@ -36,7 +36,7 @@ import static org.mockito.Mockito.*;
 /** Real PostgreSQL and committed delivery protocol; transport is always synthetic. */
 @Testcontainers
 class RepairReadyEmailWorkerIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("repair_email_worker").withUsername("fixture").withPassword("fixture-password")
             .withLabel("ordenfix.proof", "repair-ready-email-e2w");
     static DriverManagerDataSource source;

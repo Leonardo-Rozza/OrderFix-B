@@ -70,7 +70,7 @@ class PostgresMigrationIT {
                     .toList());
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_migration_test")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

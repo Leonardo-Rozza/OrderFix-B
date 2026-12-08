@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Each catalog mutation is genuine PostgreSQL DDL and is isolated by rollback. */
 class LegalRegistrationSchemaVerifierIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_registration_schema")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static final String ROLE = "ordenfix_registration_schema_consumer";

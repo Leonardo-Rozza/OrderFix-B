@@ -48,7 +48,7 @@ class LegalImportDatabaseIsolationIT {
         username = System.getProperty("ordenfix.test.postgresql.username", "ordenfix");
         password = System.getProperty("ordenfix.test.postgresql.password", "");
         if (jdbcUrl == null) {
-            postgres = new PostgreSQLContainer("postgres:16-alpine")
+            postgres = new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_import_isolation")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

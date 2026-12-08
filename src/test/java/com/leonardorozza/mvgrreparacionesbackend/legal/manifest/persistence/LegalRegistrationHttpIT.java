@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** HTTP contract through mock servlet transport, real restricted registration, JPA, BCrypt and JWT. */
 class LegalRegistrationHttpIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_registration_http").withUsername("ordenfix").withPassword("ordenfix");
     static LegalRegistrationHttpITSupport fixture;
     @TempDir Path directory;

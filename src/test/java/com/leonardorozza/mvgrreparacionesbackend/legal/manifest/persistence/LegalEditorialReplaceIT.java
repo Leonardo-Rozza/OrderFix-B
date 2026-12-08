@@ -71,7 +71,7 @@ class LegalEditorialReplaceIT {
     private static final String EDITORIAL_PASSWORD = "replace-it-only";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
             .withDatabaseName("ordenfix_legal_editorial_replace")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

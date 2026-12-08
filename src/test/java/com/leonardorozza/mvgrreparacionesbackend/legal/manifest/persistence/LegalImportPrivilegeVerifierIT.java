@@ -58,7 +58,7 @@ class LegalImportPrivilegeVerifierIT {
                 "ordenfix.test.postgresql.password",
                 "");
         if (jdbcUrl == null) {
-            postgres = new PostgreSQLContainer("postgres:16-alpine")
+            postgres = new PostgreSQLContainer("postgres:16.14-alpine")
                     .withDatabaseName("ordenfix_legal_privilege_verifier")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");
