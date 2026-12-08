@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,7 +23,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 /** Tests concrete SQL grants; consumer-specific production privilege verifiers arrive in later cuts. */
 @Testcontainers
 class LegalV29AcceptancePrivilegeVerifierIT {
-    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_v29_privileges").withUsername("ordenfix").withPassword("ordenfix");
     @TempDir static Path directory;
     static final String ACCEPTOR = "ordenfix_v29_acceptor";
@@ -212,7 +214,7 @@ class LegalV29AcceptancePrivilegeVerifierIT {
     @FunctionalInterface interface SqlAction { void run(JdbcTemplate jdbc) throws Exception; }
 
     @Test void existingAggregateConsumerRejectsEverySupplementaryV29Capability() {
-        try (var database = new PostgreSQLContainer("postgres:16.14-alpine")
+        try (var database = new PostgreSQLContainer(TestPostgres.IMAGE)
                 .withDatabaseName("ordenfix_legal_aggregate_v29_boundary")
                 .withUsername("ordenfix").withPassword("ordenfix")) {
             database.start();

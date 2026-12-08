@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CobroConcurrencyIT extends IntegrationTestBase {
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_cobro_concurrency")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

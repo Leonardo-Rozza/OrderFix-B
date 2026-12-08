@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -32,7 +34,7 @@ class LegalV28UpgradeIT {
     private static final UUID AGGREGATE_ACCEPTANCE_ID = uuid("v28-upgrade:acceptance");
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_v28_upgrade")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

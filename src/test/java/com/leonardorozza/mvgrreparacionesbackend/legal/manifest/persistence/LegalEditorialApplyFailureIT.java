@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestIssue;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestIssueCode;
@@ -75,7 +77,7 @@ class LegalEditorialApplyFailureIT {
     private static final String CANARY = "CANARY_9D2_DO_NOT_EXPOSE";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_apply_failure")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

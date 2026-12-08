@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalRegistrationServiceITSupport.*;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalRegistrationWriterITSupport.Request;
 import org.junit.jupiter.api.*;
@@ -24,7 +26,7 @@ import static org.assertj.core.api.Assertions.*;
 
 /** A deterministic owner clock surrounds real restricted PostgreSQL transactions and commit evidence. */
 class LegalRegistrationSharedBudgetIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_registration_shared_budget").withUsername("ordenfix").withPassword("ordenfix");
     private static LegalRegistrationServiceITSupport fixture;
     @TempDir Path directory;

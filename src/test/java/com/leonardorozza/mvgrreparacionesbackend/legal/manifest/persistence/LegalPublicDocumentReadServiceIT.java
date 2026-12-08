@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalDocumentSummary;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestLimits;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalPublicDocumentReadITSupport.Seed;
@@ -56,7 +58,7 @@ class LegalPublicDocumentReadServiceIT {
     private static final LocaleLegal LOCALE = LocaleLegal.ES_AR;
     private static final String DOCUMENT_SELECT = "FROM public.legal_documento_versiones versions";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16.14-alpine")
+            new PostgreSQLContainer(TestPostgres.IMAGE)
                     .withDatabaseName("ordenfix_legal_public_document_service")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

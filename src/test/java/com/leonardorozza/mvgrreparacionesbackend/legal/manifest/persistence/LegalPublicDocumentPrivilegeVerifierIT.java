@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestIssueCode;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -24,7 +26,7 @@ class LegalPublicDocumentPrivilegeVerifierIT {
     private static final String PASSWORD = "legal-public-document-test-only";
     private static final String SCHEMA = "public";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16.14-alpine")
+            new PostgreSQLContainer(TestPostgres.IMAGE)
                     .withDatabaseName("ordenfix_legal_public_document_privileges")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

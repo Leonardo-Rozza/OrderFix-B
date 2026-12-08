@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
@@ -30,7 +32,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Disposable PostgreSQL, complete Flyway history and normal store/gates. No trigger or constraint bypass. */
 @Testcontainers
 class WorkshopClosureDeletionInventoryIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("closure_inventory_synthetic").withUsername("inventory_fixture").withPassword("fixture-only");
     private static JdbcTemplate jdbc;
     private static DataSourceTransactionManager manager;

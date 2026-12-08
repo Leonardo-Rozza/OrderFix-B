@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports;
@@ -16,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Timeout(180)
 class LegalV38SchemaSnapshot {
     @Test void captureMigratedAndRestoredProfiles() throws Exception {
-        try (var pg = new PostgreSQLContainer("postgres:16.14-alpine")
+        try (var pg = new PostgreSQLContainer(TestPostgres.IMAGE)
                 .withDatabaseName("ordenfix_v38_schema_source").withUsername("fixture").withPassword("synthetic-v38-owner")
                 .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
                         new PortBinding(Ports.Binding.bindIp("127.0.0.1"), ExposedPort.tcp(5432))))) {

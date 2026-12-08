@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand.Acceptance;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand.Registration;
@@ -42,7 +44,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /** Real V29 preflight/coordinator/store under restricted Spring transactions; no mocked persistence or writer facade. */
 class LegalIdempotencyCoordinatorIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_v29_idempotency").withUsername("ordenfix").withPassword("ordenfix");
     private static LegalIdempotencyCoordinatorITSupport fixture;
     @TempDir Path directory;

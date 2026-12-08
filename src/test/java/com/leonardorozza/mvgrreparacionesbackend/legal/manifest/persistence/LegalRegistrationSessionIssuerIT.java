@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionProviderLink;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
@@ -83,7 +85,7 @@ class LegalRegistrationSessionIssuerIT {
     private static final String NEW_PASSWORD = "registration-session-password-456";
     private static final BCryptPasswordEncoder HASHER = new BCryptPasswordEncoder();
     private static final String PASSWORD_HASH = HASHER.encode(PASSWORD);
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_registration_session_issuer")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.leonardorozza.mvgrreparacionesbackend.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
@@ -40,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RepairReadyEmailCaptureIT extends IntegrationTestBase {
     private static final String TABLE = "reparacion_email_eventos";
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_ready_email_capture")
             .withUsername("ordenfix").withPassword("ordenfix")
             .withLabel("ordenfix.proof", "repair-ready-email-e1");

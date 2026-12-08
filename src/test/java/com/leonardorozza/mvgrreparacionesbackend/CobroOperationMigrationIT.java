@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.*;
 @Testcontainers
 class CobroOperationMigrationIT {
     @Container
-    static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer PG = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_charge_operation")
             .withUsername("owner").withPassword("synthetic-charge-operation");
 

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalApplicableScopeResolver;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalApplicableScopeSet;
@@ -47,7 +49,7 @@ class LegalPublicRequirementsDatabaseContextIT {
 
     private static final String ROLE = "ordenfix_legal_public_requirements_context_it";
     private static final String PASSWORD = "legal-public-requirements-context-test-only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_public_requirements_context")
             .withUsername("ordenfix").withPassword("ordenfix");
 

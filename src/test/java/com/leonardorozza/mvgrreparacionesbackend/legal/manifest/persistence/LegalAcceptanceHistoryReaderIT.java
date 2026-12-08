@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.ContextoLegal;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PerfilAgregadoLegal;
 import com.zaxxer.hikari.HikariDataSource;
@@ -32,7 +34,7 @@ import static org.mockito.Mockito.*;
 class LegalAcceptanceHistoryReaderIT {
     private static final String ROLE = "ordenfix_legal_private_requirements_history";
     private static final String PASSWORD = "history-read-test-only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_private_requirements_history")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

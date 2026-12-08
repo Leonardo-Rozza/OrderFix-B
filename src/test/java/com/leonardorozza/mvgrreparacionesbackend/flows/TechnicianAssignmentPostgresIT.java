@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.flows;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports;
@@ -31,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class TechnicianAssignmentPostgresIT extends TechnicianAssignmentTests {
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("technician_assignment")
             .withUsername("synthetic_owner").withPassword("synthetic_password")
             .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(

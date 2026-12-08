@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestIssueCode;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -20,7 +22,7 @@ class LegalV28AggregatePrivilegeVerifierIT {
     private static final String ROLE = "ordenfix_legal_aggregate_it";
     private static final String PASSWORD = "legal-aggregate-test-only";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16.14-alpine")
+            new PostgreSQLContainer(TestPostgres.IMAGE)
                     .withDatabaseName("ordenfix_legal_aggregate_privileges")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

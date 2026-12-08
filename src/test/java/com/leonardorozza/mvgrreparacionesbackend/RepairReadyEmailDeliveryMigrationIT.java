@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Real PostgreSQL delivery metadata; no application, scheduler or mail transport starts. */
 @Testcontainers
 class RepairReadyEmailDeliveryMigrationIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ready_email_delivery_migration").withUsername("owner").withPassword("synthetic")
             .withLabel("ordenfix.proof", "repair-ready-email-e2m");
 

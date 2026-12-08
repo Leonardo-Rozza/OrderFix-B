@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalRegistrationServiceITSupport.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,7 +23,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /** Commit/cleanup fault injection surrounds real PostgreSQL writes; durable replay is separate evidence. */
 class LegalRegistrationCommitIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_registration_commit").withUsername("ordenfix").withPassword("ordenfix");
     private static LegalRegistrationServiceITSupport fixture;
     @TempDir Path directory;

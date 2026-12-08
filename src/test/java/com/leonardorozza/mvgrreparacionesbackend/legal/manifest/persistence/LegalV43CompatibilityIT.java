@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestIssueCode;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
@@ -29,7 +31,7 @@ import static org.assertj.core.api.Assertions.*;
 @Testcontainers
 @Timeout(180)
 class LegalV43CompatibilityIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("v43_source").withUsername("owner").withPassword("synthetic-v43-owner");
     private static final List<Database> CURRENT = new ArrayList<>();
     private static final List<List<Database>> UPGRADES = new ArrayList<>();

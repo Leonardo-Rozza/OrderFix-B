@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestIssueCode;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
@@ -30,7 +32,7 @@ class LegalV27ImportSchemaVerifierIT {
         username = System.getProperty("ordenfix.test.postgresql.username", "ordenfix");
         password = System.getProperty("ordenfix.test.postgresql.password", "");
         if (jdbcUrl == null) {
-            postgres = new PostgreSQLContainer("postgres:16.14-alpine")
+            postgres = new PostgreSQLContainer(TestPostgres.IMAGE)
                     .withDatabaseName("ordenfix_legal_schema_verifier")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

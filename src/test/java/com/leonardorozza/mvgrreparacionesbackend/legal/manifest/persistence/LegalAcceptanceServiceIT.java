@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand.Acceptance;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand.Document;
@@ -60,7 +62,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /** Full internal writes using production primitives and the exact restricted PostgreSQL role. */
 class LegalAcceptanceServiceIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_acceptance_service").withUsername("ordenfix").withPassword("ordenfix");
     private static final String STALE_REVISION = "sha256:" + "a".repeat(64);
     private static final String WRONG_DIGEST = "f".repeat(64);

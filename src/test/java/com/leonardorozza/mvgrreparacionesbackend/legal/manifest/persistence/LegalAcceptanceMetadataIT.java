@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalActorSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalRequestMetadata;
@@ -37,7 +39,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /** Real cipher and restricted PostgreSQL writes inside the caller's V29 reservation/transaction. */
 class LegalAcceptanceMetadataIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_v29_metadata").withUsername("ordenfix").withPassword("ordenfix");
     private static LegalIdempotencyCoordinatorITSupport fixture;
     @TempDir Path directory;

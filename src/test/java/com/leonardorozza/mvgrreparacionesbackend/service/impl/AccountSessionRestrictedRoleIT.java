@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.*;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.AuthTokenRepository;
@@ -55,7 +57,7 @@ class AccountSessionRestrictedRoleIT {
     private static final String SECRET = "restricted-session-synthetic-jwt-secret-32-bytes";
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_session_restricted").withUsername("ordenfix").withPassword("ordenfix");
 
     private static JdbcTemplate owner;

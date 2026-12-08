@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionProviderLink;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
@@ -68,7 +70,7 @@ class LegalRegistrationSessionDataSourceWiringIT {
     private static final String PASSWORD = "session-wiring-app-test-only";
     private static final String OTHER_ROLE = "ordenfix_session_wiring_other_it";
     private static final String OTHER_PASSWORD = "session-wiring-other+test%only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_session_wiring")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

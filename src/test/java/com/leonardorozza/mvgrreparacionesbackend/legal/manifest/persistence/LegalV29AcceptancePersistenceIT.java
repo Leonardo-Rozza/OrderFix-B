@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,7 +22,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 @Testcontainers
 class LegalV29AcceptancePersistenceIT {
-    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_v29_persistence").withUsername("ordenfix").withPassword("ordenfix");
     @TempDir static Path directory;
     static LegalV29AcceptanceITSupport fixture;

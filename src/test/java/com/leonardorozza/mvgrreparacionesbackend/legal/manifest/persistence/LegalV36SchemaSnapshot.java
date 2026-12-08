@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -9,7 +11,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /** Explicit opt-in clean-PG diagnostic. No new baseline replaces a frozen prior catalog. */
 class LegalV36SchemaSnapshot {
     @Test void captureHistoryAndPreservedCatalogs() {
-        try(var pg=new PostgreSQLContainer("postgres:16.14-alpine").withDatabaseName("ordenfix_v36_snapshot")
+        try(var pg=new PostgreSQLContainer(TestPostgres.IMAGE).withDatabaseName("ordenfix_v36_snapshot")
                 .withUsername("owner").withPassword("synthetic-v36-snapshot")) {
             pg.start();var source=new DriverManagerDataSource(pg.getJdbcUrl(),pg.getUsername(),pg.getPassword());
             Flyway.configure().dataSource(source).locations("classpath:db/migration").target("36").load().migrate();

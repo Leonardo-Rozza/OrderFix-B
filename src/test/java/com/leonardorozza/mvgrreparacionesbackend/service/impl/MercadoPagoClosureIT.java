@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.*;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.pago.mercadopago.*;
 import org.junit.jupiter.api.*;
@@ -36,7 +38,7 @@ import static org.assertj.core.api.Assertions.*;
 @Testcontainers
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class MercadoPagoClosureIT {
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_mp_closure").withUsername("ordenfix").withPassword("fixture-owner");
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager manager;

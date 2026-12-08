@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.MvgrReparacionesBackendApplication;
@@ -94,7 +96,7 @@ class LegalRegistrationBrowserE2E {
     private static LegalRegistrationHttpITSupport fixture;
     private static Path publicationDirectory;
 
-    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_registration_browser").withUsername("ordenfix").withPassword("ordenfix");
 
     @Autowired ConfigurableApplicationContext application;

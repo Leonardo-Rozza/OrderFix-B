@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,7 +12,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class LegalV37SchemaSnapshot {
     @Test
     void captureOperationalDeletionCatalogs() {
-        try (var postgres = new PostgreSQLContainer("postgres:16.14-alpine")
+        try (var postgres = new PostgreSQLContainer(TestPostgres.IMAGE)
                 .withDatabaseName("ordenfix_v37_schema_snapshot")
                 .withUsername("owner").withPassword("synthetic-v37-snapshot")) {
             postgres.start();

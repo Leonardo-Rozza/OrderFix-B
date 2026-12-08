@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalPublicRegistrationRequirements;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalPublicRequirementsValidator;
 import com.zaxxer.hikari.HikariDataSource;
@@ -51,7 +53,7 @@ class LegalPublicRequirementsCommitIT {
     private static final String ROLE = "ordenfix_legal_public_requirements_commit_it";
     private static final String PASSWORD = "legal-public-requirements-commit-test-only";
     private static final Duration BUDGET = Duration.ofSeconds(15);
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_public_requirements_commit")
             .withUsername("ordenfix").withPassword("ordenfix");
 

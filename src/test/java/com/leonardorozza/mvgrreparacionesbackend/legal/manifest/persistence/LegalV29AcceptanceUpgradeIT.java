@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalApplicableScopeResolver;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalRequiredSetAggregateProvenanceCalculator;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalRequiredSetAggregateRevisionCalculator;
@@ -25,7 +27,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 @Testcontainers
 class LegalV29AcceptanceUpgradeIT {
-    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_v29_upgrade").withUsername("ordenfix").withPassword("ordenfix");
 
     @Test void genuineScopeAndAggregateHistorySurviveUpgradeWithoutBackfillOrRewriting() throws Exception {

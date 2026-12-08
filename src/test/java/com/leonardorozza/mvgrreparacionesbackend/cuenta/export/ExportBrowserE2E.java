@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.export;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
@@ -42,7 +44,7 @@ import static org.assertj.core.api.Assertions.*;
 @Testcontainers
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class ExportBrowserE2E {
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_export_browser").withUsername("ordenfix").withPassword("ordenfix");
     @Autowired JdbcTemplate jdbc;
     @Autowired ExportJobService jobs;

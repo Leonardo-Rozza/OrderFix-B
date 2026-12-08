@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,7 +33,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Disposable PostgreSQL, synthetic operational records and all closure guards enabled. */
 @Testcontainers
 class WorkshopOperationalDeletionIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("operational_deletion").withUsername("fixture").withPassword("fixture-password");
     private static final String ENTRY = "public.cuenta_cierre_borrar_lote_v37(uuid,bigint,uuid,text)";
     private static final String SQL = """

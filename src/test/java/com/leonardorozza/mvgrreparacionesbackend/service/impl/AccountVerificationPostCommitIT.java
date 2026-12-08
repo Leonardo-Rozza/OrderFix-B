@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
@@ -78,7 +80,7 @@ class AccountVerificationPostCommitIT {
     private static final Pattern TOKEN_LINK = Pattern.compile("href=\"[^\"]*/verificar-email\\?token=([A-Za-z0-9_-]+)\"");
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_account_verification_post_commit")
             .withUsername("ordenfix").withPassword("ordenfix");
 

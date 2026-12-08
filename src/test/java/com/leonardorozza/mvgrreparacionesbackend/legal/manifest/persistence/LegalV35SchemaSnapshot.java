@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,7 +16,7 @@ import java.util.HexFormat;
 class LegalV35SchemaSnapshot {
     @Test
     void captureCleanPhotoDeletionCatalogs() throws Exception {
-        try (var postgres = new PostgreSQLContainer("postgres:16.14-alpine")
+        try (var postgres = new PostgreSQLContainer(TestPostgres.IMAGE)
                 .withDatabaseName("ordenfix_v35_schema_snapshot")
                 .withUsername("ordenfix").withPassword("disposable-snapshot")) {
             postgres.start();

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,7 +32,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Real configuration, restricted LOGIN and PostgreSQL commit/rollback. No real provider or data. */
 @Testcontainers
 class LegalAcceptanceMaintenanceIsolationIT {
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_maintenance_isolation").withUsername("fixture").withPassword("fixture-password");
     static final String ROLE="legal_maintenance_isolation", PASSWORD="synthetic-maintenance-password";
     static JdbcTemplate owner;

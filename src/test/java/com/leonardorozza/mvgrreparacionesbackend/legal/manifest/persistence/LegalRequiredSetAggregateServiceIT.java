@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.AudienciaLegal;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.ContextoLegal;
@@ -53,7 +55,7 @@ class LegalRequiredSetAggregateServiceIT {
     private static final String ROLE = "ordenfix_legal_aggregate_service_it";
     private static final String PASSWORD = "legal-aggregate-service-test-only";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16.14-alpine")
+            new PostgreSQLContainer(TestPostgres.IMAGE)
                     .withDatabaseName("ordenfix_legal_aggregate_service")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

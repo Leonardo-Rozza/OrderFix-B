@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalApplicableScopeResolver;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalApplicabilityPolicy;
@@ -54,7 +56,7 @@ class LegalRequiredSetAggregateCapacityIT {
     private static final String SELECT_MEMBERS_SQL = "FROM legal_requisito_agregado_scopes";
     private static final List<ContextoLegal> ALL_CONTEXTS = List.of(ContextoLegal.values());
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16.14-alpine")
+            new PostgreSQLContainer(TestPostgres.IMAGE)
                     .withDatabaseName("ordenfix_legal_aggregate_capacity")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.*;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExportArtifactCodec;
@@ -44,7 +46,7 @@ import static org.assertj.core.api.Assertions.*;
 class LegalPrivatePhotoOperationsIT {
     static final String ROLE="ordenfix_private_photos";
     static final String PASSWORD="private-photo-synthetic-role";
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_acceptance_photos").withUsername("owner").withPassword("fixture-owner-password");
     @TempDir static Path directory;
     static JdbcTemplate owner;

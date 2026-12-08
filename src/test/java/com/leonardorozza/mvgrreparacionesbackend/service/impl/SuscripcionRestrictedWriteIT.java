@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.*;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerRepository;
@@ -62,7 +64,7 @@ class SuscripcionRestrictedWriteIT {
     private static final List<String> SQL = new CopyOnWriteArrayList<>();
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_subscription_write").withUsername("ordenfix").withPassword("ordenfix");
 
     private static JdbcTemplate owner;

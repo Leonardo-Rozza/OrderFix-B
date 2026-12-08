@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalApplicableScopeResolver;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalApplicableScopeSet;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.AudienciaLegal;
@@ -61,7 +63,7 @@ class LegalRequiredSetAggregateConcurrencyIT {
             "ordenfix-legal-aggregate-concurrency-observer";
     private static final int FUTURE_TIMEOUT_SECONDS = 20;
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16.14-alpine")
+            new PostgreSQLContainer(TestPostgres.IMAGE)
                     .withDatabaseName("ordenfix_legal_aggregate_concurrency")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

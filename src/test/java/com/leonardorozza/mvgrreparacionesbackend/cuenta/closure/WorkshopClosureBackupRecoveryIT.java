@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports;
@@ -681,7 +683,7 @@ class WorkshopClosureBackupRecoveryIT {
     }
 
     private static PostgreSQLContainer postgres(String name) {
-        return new PostgreSQLContainer("postgres:16.14-alpine").withDatabaseName(name)
+        return new PostgreSQLContainer(TestPostgres.IMAGE).withDatabaseName(name)
                 .withUsername("fixture").withPassword("fixture-password")
                 .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
                         new PortBinding(Ports.Binding.bindIp("127.0.0.1"), ExposedPort.tcp(5432))));

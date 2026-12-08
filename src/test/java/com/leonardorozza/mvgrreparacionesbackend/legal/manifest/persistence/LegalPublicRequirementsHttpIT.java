@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -87,11 +89,11 @@ class LegalPublicRequirementsHttpIT {
     private static final String PASSWORD = "legal-public-requirements-http-test-only";
     private static final String DOCUMENT_ROLE = "ordenfix_legal_public_document_14d_http_it";
     private static final String DOCUMENT_PASSWORD = "legal-public-document-14d-http-test-only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_public_requirements_http")
             .withUsername("ordenfix").withPassword("ordenfix");
     // Each fixture deliberately preserves its own ephemeral-database prefix and restricted role.
-    private static final PostgreSQLContainer DOCUMENT_POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer DOCUMENT_POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_public_document_14d_http")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static final ObjectMapper JSON = new ObjectMapper();

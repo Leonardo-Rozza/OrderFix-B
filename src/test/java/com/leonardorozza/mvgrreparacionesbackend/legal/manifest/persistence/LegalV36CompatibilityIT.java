@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestIssueCode;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
@@ -19,7 +21,7 @@ import static org.assertj.core.api.Assertions.*;
 
 /** V36 admits only the exact new history. No equipment data capability is added to legal/photo roles. */
 class LegalV36CompatibilityIT {
-    private static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_acceptance_v36").withUsername("owner").withPassword("v36-synthetic");
     private static final String ROLE="ordenfix_photo_v36";
     private static DataSource source;

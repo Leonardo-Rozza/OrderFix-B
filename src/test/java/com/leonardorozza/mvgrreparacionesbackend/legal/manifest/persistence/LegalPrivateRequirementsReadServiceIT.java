@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAuthenticatedRequirements;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
@@ -36,7 +38,7 @@ import static org.mockito.Mockito.*;
 class LegalPrivateRequirementsReadServiceIT {
     private static final String ROLE = "ordenfix_legal_private_requirements_service";
     private static final String PASSWORD = "private-service-test-only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_private_requirements_service")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

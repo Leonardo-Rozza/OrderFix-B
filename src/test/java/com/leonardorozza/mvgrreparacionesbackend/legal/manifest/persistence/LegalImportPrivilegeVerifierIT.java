@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestIssueCode;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestStatus;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalManifestValidation;
@@ -58,7 +60,7 @@ class LegalImportPrivilegeVerifierIT {
                 "ordenfix.test.postgresql.password",
                 "");
         if (jdbcUrl == null) {
-            postgres = new PostgreSQLContainer("postgres:16.14-alpine")
+            postgres = new PostgreSQLContainer(TestPostgres.IMAGE)
                     .withDatabaseName("ordenfix_legal_privilege_verifier")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

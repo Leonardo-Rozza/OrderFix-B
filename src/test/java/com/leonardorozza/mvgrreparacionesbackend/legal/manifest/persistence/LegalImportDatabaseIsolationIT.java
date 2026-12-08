@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.config.DataLoader;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.MercadoPagoEventRetryScheduler;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.MercadoPagoReconciliationScheduler;
@@ -48,7 +50,7 @@ class LegalImportDatabaseIsolationIT {
         username = System.getProperty("ordenfix.test.postgresql.username", "ordenfix");
         password = System.getProperty("ordenfix.test.postgresql.password", "");
         if (jdbcUrl == null) {
-            postgres = new PostgreSQLContainer("postgres:16.14-alpine")
+            postgres = new PostgreSQLContainer(TestPostgres.IMAGE)
                     .withDatabaseName("ordenfix_legal_import_isolation")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

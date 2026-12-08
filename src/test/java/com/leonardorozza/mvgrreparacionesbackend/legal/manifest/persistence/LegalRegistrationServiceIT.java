@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand.Acceptance;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand.Document;
@@ -30,7 +32,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /** PostgreSQL16 service semantics and causal request races, with real restricted writers and crypto. */
 class LegalRegistrationServiceIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_registration_service").withUsername("ordenfix").withPassword("ordenfix");
     private static final String STALE = "sha256:" + "a".repeat(64);
     private static LegalRegistrationServiceITSupport fixture;

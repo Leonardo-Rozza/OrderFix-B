@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.cli;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.MvgrReparacionesBackendApplication;
 import com.leonardorozza.mvgrreparacionesbackend.config.DataLoader;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalDryRunDatabaseConfiguration;
@@ -46,7 +48,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LegalManifestCliIsolationIT {
 
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_manifest_cli_isolation")
             .withUsername("ordenfix")
             .withPassword("ordenfix");

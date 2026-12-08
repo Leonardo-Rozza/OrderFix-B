@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureGate;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureStore;
 import java.time.Clock;
@@ -36,7 +38,7 @@ import static org.mockito.Mockito.*;
 /** Real PostgreSQL and committed delivery protocol; transport is always synthetic. */
 @Testcontainers
 class RepairReadyEmailWorkerIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("repair_email_worker").withUsername("fixture").withPassword("fixture-password")
             .withLabel("ordenfix.proof", "repair-ready-email-e2w");
     static DriverManagerDataSource source;

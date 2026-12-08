@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExportSchedulingPausedTestSupport;
@@ -44,7 +46,7 @@ import static org.assertj.core.api.Assertions.*;
 @Testcontainers
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkshopClosureBrowserE2E extends ExportSchedulingPausedTestSupport {
- @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
+ @Container static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)
   .withDatabaseName("ordenfix_closure_browser").withUsername("closure").withPassword("synthetic-only");
  @DynamicPropertySource static void database(DynamicPropertyRegistry r){
   r.add("spring.datasource.url",PG::getJdbcUrl);r.add("spring.datasource.username",PG::getUsername);

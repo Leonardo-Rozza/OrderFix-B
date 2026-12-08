@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.auth0.jwt.JWT;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
@@ -81,7 +83,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ExportReauthenticationServiceIT {
     private static final String PASSWORD = "reauth-synthetic-password-123";
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_export_reauthentication").withUsername("ordenfix").withPassword("ordenfix");
 
     @Autowired private ExportReauthenticationService reauthentication;

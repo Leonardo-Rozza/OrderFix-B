@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -26,7 +28,7 @@ class LegalRequiredSetAggregateDatabaseIsolationIT {
     private static final String WEB_ROLE = "ordenfix_legal_web_isolation_it";
     private static final String WEB_PASSWORD = "legal-web-isolation-test-only";
     private static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:16.14-alpine")
+            new PostgreSQLContainer(TestPostgres.IMAGE)
                     .withDatabaseName("ordenfix_legal_aggregate_isolation")
                     .withUsername("ordenfix")
                     .withPassword("ordenfix");

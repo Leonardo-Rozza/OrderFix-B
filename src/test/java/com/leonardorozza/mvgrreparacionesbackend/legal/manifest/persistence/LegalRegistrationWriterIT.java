@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommandValidator;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalRegistrationWriterITSupport.*;
@@ -21,7 +23,7 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Whole writer on PostgreSQL16: real crypto, account, canonical evidence and durable result. */
 class LegalRegistrationWriterIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_registration_writer").withUsername("ordenfix").withPassword("ordenfix");
     private static LegalRegistrationWriterITSupport fixture;
     @TempDir Path directory;

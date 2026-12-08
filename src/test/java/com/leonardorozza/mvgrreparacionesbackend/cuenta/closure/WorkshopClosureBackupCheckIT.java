@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
 import org.springframework.jdbc.core.*;
@@ -20,7 +22,7 @@ import static org.mockito.Mockito.*;
 /** Disposable PostgreSQL and real V33/V34 guards. No provider, production backup or write operation in the checker. */
 @Testcontainers
 class WorkshopClosureBackupCheckIT {
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("closure_backup_check").withUsername("fixture").withPassword("fixture-password");
     static JdbcTemplate jdbc;static DataSourceTransactionManager manager;static WorkshopClosureGate gate;static WorkshopClosureStore store;
     WorkshopClosureBackupCheck check;

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -20,7 +22,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Real PostgreSQL 16 ACL accreditation and denial, confined to a dedicated disposable cluster. */
 @Execution(ExecutionMode.SAME_THREAD)
 class LegalAcceptanceMaintenancePrivilegeVerifierIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_maintenance_privileges")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static final String ROLE = "ordenfix_maintenance_privilege_it";

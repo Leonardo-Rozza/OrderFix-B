@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalPublicRegistrationRequirements;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalPublicRequirementsValidator;
 import com.zaxxer.hikari.HikariDataSource;
@@ -58,7 +60,7 @@ class LegalPublicRequirementsSharedBudgetIT {
     private static final String PASSWORD = "public-shared-budget-test-only";
     private static final Duration LOCAL_BUDGET = Duration.ofSeconds(15);
     private static final String METADATA_SQL = "AS markdown_octets";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_public_requirements_shared_budget")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static JdbcTemplate owner;

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,7 +25,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Synthetic residual rows and legal V33 transitions; C authorization is covered by its command IT. */
 @Testcontainers
 class WorkshopClosureMaintenanceIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("closure_maintenance").withUsername("fixture").withPassword("fixture-password");
     static JdbcTemplate jdbc;
     static DataSourceTransactionManager manager;

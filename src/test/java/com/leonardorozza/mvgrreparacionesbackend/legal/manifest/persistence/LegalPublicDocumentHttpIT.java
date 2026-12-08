@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.config.CorsConfig;
@@ -61,7 +63,7 @@ class LegalPublicDocumentHttpIT {
     private static final String IMMUTABLE = "public, max-age=31536000, immutable";
     private static final String ROLE = "ordenfix_legal_public_document_http_it";
     private static final String PASSWORD = "legal-public-document-http-test-only";
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_public_document_http")
             .withUsername("ordenfix").withPassword("ordenfix");
     private static final ObjectMapper JSON = new ObjectMapper();

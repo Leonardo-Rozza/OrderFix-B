@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantContext;
 import org.junit.jupiter.api.AfterEach;
@@ -74,7 +76,7 @@ class RepairReadyEmailApiIT {
     private static final String PASSWORD = "api-synthetic-password";
     private static final ObjectMapper JSON = new ObjectMapper();
     @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ready_email_api_synthetic").withUsername("fixture").withPassword("fixture")
             .withLabel("ordenfix.proof", "repair-ready-email-e2a");
     @DynamicPropertySource

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.MvgrReparacionesBackendApplication;
@@ -66,7 +68,7 @@ class PrivatePhotoBrowserE2E {
     private static JdbcTemplate owner;
     private static LegalRestrictedAcceptanceRoleFixture.Credentials privateCredentials;
     @TempDir static Path ownedDirectory;
-    @Container static final PostgreSQLContainer POSTGRES=new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer POSTGRES=new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_acceptance_photos_browser").withUsername("ordenfix").withPassword("ordenfix");
     @Autowired JdbcTemplate applicationJdbc;
     @Autowired PrivatePhotoStorage storage;

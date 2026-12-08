@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantContext;
@@ -60,7 +62,7 @@ import static org.mockito.Mockito.reset;
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkshopClosurePreparationIT {
-    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_closure_preparation").withUsername("ordenfix").withPassword("ordenfix");
     private static final String PASSWORD = "closure-preparation-synthetic-password";
     private static final String PRIVATE_DIAGNOSTIC = "SYNTHETIC_PRIVATE_SQL_PROVIDER_DIAGNOSTIC";

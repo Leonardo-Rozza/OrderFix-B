@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommand;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalAcceptanceCommandValidator;
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalActorSnapshot;
@@ -32,7 +34,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Real configuration/transactions and G2 primitives; service acceptance semantics belong to I3. */
 @Execution(ExecutionMode.SAME_THREAD)
 class LegalAcceptanceDatabaseIsolationIT {
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.14-alpine")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_acceptance_isolation").withUsername("ordenfix").withPassword("ordenfix");
     private static final String ROLE = "ordenfix_acceptance_isolation_it";
     private static final String PASSWORD = "acceptance-isolation-fixture";

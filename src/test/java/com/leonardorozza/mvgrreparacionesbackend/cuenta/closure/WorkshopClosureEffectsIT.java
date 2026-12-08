@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.ObjectProvider;
@@ -22,7 +24,7 @@ import static org.mockito.Mockito.*;
 /** PostgreSQL V34, synthetic ports and a consumer fixture. Command authorization is tested separately. */
 @Testcontainers
 class WorkshopClosureEffectsIT {
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer("postgres:16.14-alpine")
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("closure_effects").withUsername("fixture").withPassword("fixture-password");
     static JdbcTemplate jdbc;static DataSourceTransactionManager manager;
     WorkshopClosureEffects effects;WorkshopClosureGate gate;MutableClock clock;

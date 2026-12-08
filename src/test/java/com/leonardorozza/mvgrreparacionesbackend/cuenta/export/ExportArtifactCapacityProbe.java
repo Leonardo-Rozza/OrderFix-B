@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.export;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoImageValidator;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,7 +30,7 @@ public final class ExportArtifactCapacityProbe {
         long started=System.nanoTime();AtomicLong peak=new AtomicLong();
         var sampler=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"capacity-heap-sampler");t.setDaemon(true);return t;});
         sampler.scheduleAtFixedRate(()->peak.accumulateAndGet(ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed(),Math::max),0,20,TimeUnit.MILLISECONDS);
-        try(var postgres=new PostgreSQLContainer("postgres:16.14-alpine").withDatabaseName("ordenfix_export_capacity_probe")
+        try(var postgres=new PostgreSQLContainer(TestPostgres.IMAGE).withDatabaseName("ordenfix_export_capacity_probe")
                 .withUsername("probe").withPassword("synthetic-capacity-only")) {
             postgres.start();
             var jdbc=new JdbcTemplate(new DriverManagerDataSource(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword()));

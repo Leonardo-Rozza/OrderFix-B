@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 
+import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Explicit synthetic diagnostic, excluded from normal test naming. No baseline learned at runtime. */
 class LegalV37RestoreSchemaSnapshot {
     @Test void captureMigratedAndRestoredCatalogs() throws Exception {
-        try (var pg = new PostgreSQLContainer("postgres:16.14-alpine")
+        try (var pg = new PostgreSQLContainer(TestPostgres.IMAGE)
                 .withDatabaseName("restore_source").withUsername("fixture").withPassword("synthetic-restore")) {
             pg.start();
             var source = new JdbcTemplate(new DriverManagerDataSource(pg.getJdbcUrl(), pg.getUsername(), pg.getPassword()));
