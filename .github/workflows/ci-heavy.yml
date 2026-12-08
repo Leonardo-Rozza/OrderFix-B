@@ -1,0 +1,56 @@
+name: CI heavy (legal + recovery)
+
+# Legal schema-compatibility and recovery ITs migrate and fingerprint full PostgreSQL catalogs per
+# case (~1 hour). They only change outcome when migrations, legal, recovery or closure code change,
+# so they run on those paths, nightly, and on demand.
+on:
+  push:
+    paths:
+      - "src/main/resources/db/migration/**"
+      - "src/main/java/**/legal/**"
+      - "src/main/java/**/cuenta/recovery/**"
+      - "src/main/java/**/cuenta/closure/**"
+      - "src/test/java/**/legal/**"
+      - "src/test/java/**/cuenta/recovery/**"
+      - "src/test/java/**/*RecoveryIT.java"
+      - "pom.xml"
+      - ".github/workflows/ci-heavy.yml"
+  pull_request:
+    paths:
+      - "src/main/resources/db/migration/**"
+      - "src/main/java/**/legal/**"
+      - "src/main/java/**/cuenta/recovery/**"
+      - "src/main/java/**/cuenta/closure/**"
+      - "src/test/java/**/legal/**"
+      - "src/test/java/**/cuenta/recovery/**"
+      - "src/test/java/**/*RecoveryIT.java"
+      - "pom.xml"
+      - ".github/workflows/ci-heavy.yml"
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration-heavy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Verify Docker for Testcontainers
+        run: docker info
+
+      - name: Legal compatibility and recovery integration tests
+        run: ./mvnw --batch-mode --no-transfer-progress clean verify -Pit-heavy

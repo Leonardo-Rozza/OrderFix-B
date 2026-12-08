@@ -356,4 +356,56 @@
         </plugins>
     </build>
 
+    <!--
+        Integration test tiers. A plain `verify` still runs every IT.
+        - it-fast: unit tests + business ITs (minutes); excludes the schema-compatibility suites.
+        - it-heavy: only the legal schema-compatibility and recovery ITs (they migrate and fingerprint
+          full catalogs per case, ~90% of IT time); unit tests are skipped because it-fast runs them.
+    -->
+    <profiles>
+        <profile>
+            <id>it-fast</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/legal/**/*IT.java</exclude>
+                                <exclude>**/cuenta/recovery/**/*IT.java</exclude>
+                                <exclude>**/*RecoveryIT.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-heavy</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <skipTests>true</skipTests>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <includes combine.self="override">
+                                <include>**/legal/**/*IT.java</include>
+                                <include>**/cuenta/recovery/**/*IT.java</include>
+                                <include>**/*RecoveryIT.java</include>
+                            </includes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
 </project>
