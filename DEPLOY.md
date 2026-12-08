@@ -111,6 +111,21 @@ En Railway, cargar `API_KEY_RESEND` explícitamente en el servicio backend: una 
 `MAIL_PASSWORD` existente no configura HTTPS. Mantener `MAIL_ENABLED=false` hasta validar
 el entorno y autorizar un envío propio. Reparaciones y cierre conservan sus opt-ins
 independientes; ver la guía antes de activarlos. No se requiere host, puerto ni usuario SMTP.
+
+Opt-ins por canal (todos requieren además `MAIL_ENABLED=true` y `API_KEY_RESEND`):
+
+| Variable | Default | Para qué |
+|----------|---------|----------|
+| `ORDENFIX_REPARACIONES_EMAIL_ENABLED` | `false` | Captura eventos "equipo listo" para avisar al cliente |
+| `ORDENFIX_REPARACIONES_EMAIL_DELIVERYENABLED` | `false` | Registra el transporte HTTPS de esos avisos |
+| `ORDENFIX_REPARACIONES_EMAIL_SCHEDULERENABLED` | `false` | Agenda el worker que los envía |
+| `ORDENFIX_CLOSURE_NOTIFICATIONS_ENABLED` | `false` | Registra el adaptador de avisos de cierre de cuenta |
+| `ORDENFIX_CLOSURE_NOTIFICATIONS_SCHEDULED` | `false` | Agenda el envío de avisos de cierre |
+
+Los tres primeros no tienen placeholder en `application.properties`: Spring los toma por
+binding relajado de variables de entorno (`ordenfix.reparaciones.email.delivery-enabled` →
+`ORDENFIX_REPARACIONES_EMAIL_DELIVERYENABLED`, sin guiones). Verificación y reset de
+contraseña sólo necesitan `MAIL_ENABLED`, `API_KEY_RESEND` y `MAIL_FROM`.
 Health saludable o aceptación del proveedor no demuestran recepción en una casilla.
 
 > **Importante:** Java necesita ~512 MB de RAM. Evitá instancias de 256 MB.
