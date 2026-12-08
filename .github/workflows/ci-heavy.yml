@@ -2,7 +2,7 @@ name: CI heavy (legal + recovery)
 
 # Legal schema-compatibility and recovery ITs migrate and fingerprint full PostgreSQL catalogs per
 # case (~1 hour). They only change outcome when migrations, legal, recovery or closure code change,
-# so they run on those paths, nightly, and on demand.
+# so they run on those paths and on demand.
 on:
   push:
     paths:
@@ -26,8 +26,6 @@ on:
       - "src/test/java/**/*RecoveryIT.java"
       - "pom.xml"
       - ".github/workflows/ci-heavy.yml"
-  schedule:
-    - cron: "0 6 * * *"
   workflow_dispatch:
 
 permissions:
