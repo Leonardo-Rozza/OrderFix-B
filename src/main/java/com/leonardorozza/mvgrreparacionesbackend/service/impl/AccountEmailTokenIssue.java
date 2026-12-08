@@ -1,7 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.AuthToken;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoAuthToken;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.AuthTokenRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
@@ -50,22 +50,23 @@ final class AccountEmailTokenIssue {
         write.setTimeout(5);
     }
 
-    Optional<Delivery> issue(Supplier<Optional<User>> lookup, TipoAuthToken kind, Long expectedUser, Long expectedWorkshop) {
+    Optional<Delivery> issue(Supplier<Optional<AccountSessionSnapshot>> lookup, TipoAuthToken kind,
+            Long expectedUser, Long expectedWorkshop) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) return Optional.empty();
-        // Both repository queries fetch the workshop graph. Capture scalars, not managed entities.
-        User target = lookup.get().orElse(null);
-        if (!valid(target, kind) || (expectedUser != null && !Objects.equals(expectedUser, target.getId()))
-                || (expectedWorkshop != null && !Objects.equals(expectedWorkshop, target.getTaller().getId()))) return Optional.empty();
-        Long userId = target.getId();
-        Long workshopId = target.getTaller().getId();
-        String recipient = target.getEmail();
+        // Only scalar snapshots cross the phases: no managed workshop/subscription graph is retained.
+        AccountSessionSnapshot target = lookup.get().orElse(null);
+        if (!valid(target, kind) || (expectedUser != null && !Objects.equals(expectedUser, target.userId()))
+                || (expectedWorkshop != null && !Objects.equals(expectedWorkshop, target.tallerId()))) return Optional.empty();
+        Long userId = target.userId();
+        Long workshopId = target.tallerId();
+        String recipient = target.email();
         var admission = guard.reserve(recipient, EmailDeliveryGuard.Channel.ACCOUNT);
         if (admission == null || !admission.admitted()) return Optional.empty();
         return write.execute(status -> {
-            User current = users.findSessionByIdAndTallerId(userId, workshopId).orElse(null);
-            if (!valid(current, kind) || !Objects.equals(recipient, current.getEmail())
-                    || !Objects.equals(userId, current.getId())
-                    || !Objects.equals(workshopId, current.getTaller().getId())) return Optional.empty();
+            AccountSessionSnapshot current = users.findSessionSnapshotByIdAndTallerId(userId, workshopId).orElse(null);
+            if (!valid(current, kind) || !Objects.equals(recipient, current.email())
+                    || !Objects.equals(userId, current.userId())
+                    || !Objects.equals(workshopId, current.tallerId())) return Optional.empty();
             LocalDateTime expiresAt = Objects.requireNonNull(now.get()).plusHours(hours);
             byte[] bytes = new byte[32];
             String raw;
@@ -73,17 +74,18 @@ final class AccountEmailTokenIssue {
             finally { Arrays.fill(bytes, (byte) 0); }
             String hash = sha256(raw);
             tokens.deleteByUserIdAndTipo(userId, kind);
-            tokens.save(AuthToken.builder().user(current).tipo(kind).tokenHash(hash).expiraEn(expiresAt).build());
-            return Optional.of(new Delivery(current.getEmail(), current.getUsername(), raw, hours, admission.permit()));
+            // A real managed reference inside this write transaction: it carries only the id for the foreign key.
+            tokens.save(AuthToken.builder().user(users.getReferenceById(userId)).tipo(kind).tokenHash(hash).expiraEn(expiresAt).build());
+            return Optional.of(new Delivery(current.email(), current.username(), raw, hours, admission.permit()));
         });
     }
 
-    private static boolean valid(User user, TipoAuthToken kind) {
-        return user != null && user.getId() != null && user.getId() > 0 && user.getTaller() != null
-                && user.getTaller().getId() != null && user.getTaller().getId() > 0
-                && Boolean.TRUE.equals(user.getActive()) && Boolean.TRUE.equals(user.getTaller().getActivo())
-                && (kind != TipoAuthToken.VERIFICACION_EMAIL || !Boolean.TRUE.equals(user.getEmailVerificado()))
-                && user.getEmail() != null && !user.getEmail().isBlank();
+    private static boolean valid(AccountSessionSnapshot user, TipoAuthToken kind) {
+        return user != null && user.userId() != null && user.userId() > 0
+                && user.tallerId() != null && user.tallerId() > 0
+                && Boolean.TRUE.equals(user.active()) && Boolean.TRUE.equals(user.tallerActivo())
+                && (kind != TipoAuthToken.VERIFICACION_EMAIL || !Boolean.TRUE.equals(user.emailVerificado()))
+                && user.email() != null && !user.email().isBlank();
     }
     private static String sha256(String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);

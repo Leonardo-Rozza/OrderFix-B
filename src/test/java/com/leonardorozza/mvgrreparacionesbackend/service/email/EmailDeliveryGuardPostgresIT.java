@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.email;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoAuthToken;
@@ -176,7 +177,7 @@ class EmailDeliveryGuardPostgresIT {
         var users = mock(UserRepository.class); var tokens = mock(AuthTokenRepository.class);
         var workshop = Taller.builder().id(19L).activo(true).build();
         var user = User.builder().id(7L).email("owner@example.test").username("Owner").active(true).emailVerificado(false).taller(workshop).build();
-        when(users.findSessionByIdAndTallerId(7L, 19L)).thenReturn(Optional.of(user));
+        when(users.findSessionSnapshotByIdAndTallerId(7L, 19L)).thenReturn(Optional.of(AccountSessionSnapshot.fromUser(user)));
         when(users.findByEmail("owner@example.test")).thenReturn(Optional.of(user));
         var verification = new AccountVerificationTokenIssuer(users, tokens, 48, enabled, manager);
         var reset = new AccountResetTokenIssuer(users, tokens, 1, enabled, manager);

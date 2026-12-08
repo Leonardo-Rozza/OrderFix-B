@@ -2,8 +2,10 @@ package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.*;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.AuthTokenRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
+import com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures;
 import com.leonardorozza.mvgrreparacionesbackend.support.RestrictedSubscriptionRole;
 import com.leonardorozza.mvgrreparacionesbackend.utils.jwt.JwtUtils;
 import jakarta.persistence.EntityManagerFactory;
@@ -28,6 +30,7 @@ import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypes;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -41,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Session issuance under an application role that cannot read the protected paid subscription columns.
+ * Session and verification-token work under an application role that cannot read the protected paid subscription columns.
  * Real PostgreSQL, Flyway, JPA, BCrypt and JWT; the role has ordinary-column subscription grants only.
  */
 @Testcontainers
@@ -108,6 +111,51 @@ class AccountSessionRestrictedRoleIT {
                 .isInstanceOf(BadCredentialsException.class);
     }
 
+    @Test
+    void verificationTokenIsCommittedWithoutReadingProtectedPaidSubscriptionColumns() {
+        Seed seed = seed(true);
+        var issuer = context.getBean(AccountVerificationTokenIssuer.class);
+
+        var delivery = issuer.issue(seed.userId(), seed.workshopId()).orElseThrow();
+        var replacement = issuer.issue(seed.userId(), seed.workshopId()).orElseThrow();
+
+        assertThat(delivery.recipient()).isEqualTo(seed.email());
+        assertThat(delivery.displayName()).isEqualTo("Restricted actor");
+        assertThat(replacement.rawToken()).isNotEqualTo(delivery.rawToken());
+        assertThat(owner.queryForList("SELECT tipo, user_id FROM auth_tokens WHERE user_id = ?", seed.userId()))
+                .singleElement().satisfies(row -> {
+                    assertThat(row.get("tipo")).isEqualTo("VERIFICACION_EMAIL");
+                    assertThat(((Number) row.get("user_id")).longValue()).isEqualTo(seed.userId());
+                });
+        assertThat(owner.queryForObject("SELECT token_hash FROM auth_tokens WHERE user_id = ?", String.class, seed.userId()))
+                .isEqualTo(sha256(replacement.rawToken())).isNotEqualTo(replacement.rawToken());
+    }
+
+    @Test
+    void verificationTokenStaysGenericForVerifiedInactiveOrMismatchedAccounts() {
+        Seed verified = seed(true);
+        owner.update("UPDATE users SET email_verificado = true WHERE id = ?", verified.userId());
+        Seed inactive = seed(true);
+        owner.update("UPDATE talleres SET activo = false WHERE id = ?", inactive.workshopId());
+        Seed mismatch = seed(true);
+        var issuer = context.getBean(AccountVerificationTokenIssuer.class);
+
+        assertThat(issuer.issue(verified.userId(), verified.workshopId())).isEmpty();
+        assertThat(issuer.issue(inactive.userId(), inactive.workshopId())).isEmpty();
+        assertThat(issuer.issue(mismatch.userId(), mismatch.workshopId() + 999)).isEmpty();
+        assertThat(owner.queryForObject("SELECT count(*) FROM auth_tokens WHERE user_id IN (?,?,?)", Long.class,
+                verified.userId(), inactive.userId(), mismatch.userId())).isZero();
+    }
+
+    private static String sha256(String value) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException unavailable) {
+            throw new IllegalStateException(unavailable);
+        }
+    }
+
     private static AccountSessionPolicy policy() { return context.getBean(AccountSessionPolicy.class); }
 
     private static Seed seed(boolean subscription) {
@@ -139,6 +187,13 @@ class AccountSessionRestrictedRoleIT {
         }
         @Bean PasswordEncoder encoder() { return new BCryptPasswordEncoder(); }
         @Bean JwtUtils jwt() { return new JwtUtils(SECRET, 3_600_000, "ordenfix-restricted-it", "ordenfix-api-restricted-it", 30); }
+        @Bean AuthTokenRepository tokens(EntityManagerFactory factory) {
+            return new JpaRepositoryFactory(SharedEntityManagerCreator.createSharedEntityManager(factory)).getRepository(AuthTokenRepository.class);
+        }
+        @Bean AccountVerificationTokenIssuer verificationIssuer(UserRepository users, AuthTokenRepository tokens,
+                PlatformTransactionManager manager) {
+            return new AccountVerificationTokenIssuer(users, tokens, 48, EmailDeliveryTestFixtures.admitting(), manager);
+        }
         @Bean AccountSessionPolicy policy(UserRepository users, PasswordEncoder encoder, JwtUtils jwt) {
             return new AccountSessionPolicy(users, encoder, jwt);
         }

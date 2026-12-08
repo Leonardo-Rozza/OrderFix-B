@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.AuthToken;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -50,11 +51,12 @@ class AccountVerificationTokenIssuerTest {
         assertThat(random.calls).hasValue(1); assertThat(random.observed).containsOnly((byte) 0);
         var saved = ArgumentCaptor.forClass(AuthToken.class);
         var order = inOrder(fixture.users, fixture.tokens);
-        order.verify(fixture.users, times(2)).findSessionByIdAndTallerId(USER_ID, WORKSHOP_ID);
+        order.verify(fixture.users, times(2)).findSessionSnapshotByIdAndTallerId(USER_ID, WORKSHOP_ID);
         order.verify(fixture.tokens).deleteByUserIdAndTipo(USER_ID, TipoAuthToken.VERIFICACION_EMAIL);
+        order.verify(fixture.users).getReferenceById(USER_ID);
         order.verify(fixture.tokens).save(saved.capture()); order.verifyNoMoreInteractions();
         AuthToken token = saved.getValue();
-        assertThat(token.getUser()).isSameAs(fixture.current); assertThat(token.getTipo()).isEqualTo(TipoAuthToken.VERIFICACION_EMAIL);
+        assertThat(token.getUser()).isSameAs(fixture.reference); assertThat(token.getTipo()).isEqualTo(TipoAuthToken.VERIFICACION_EMAIL);
         assertThat(token.getTokenHash()).isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(raw.getBytes(StandardCharsets.UTF_8)))).matches("[0-9a-f]{64}").isNotEqualTo(raw);
         assertThat(token.getExpiraEn()).isEqualTo(NOW.plusHours(hours)); assertThat(token.getUsadoEn()).isNull();
@@ -90,7 +92,7 @@ class AccountVerificationTokenIssuerTest {
         var delivery = fixture.issuer().issue(USER_ID, WORKSHOP_ID).orElseThrow();
         assertThat(delivery.recipient()).isEqualTo("Changed.Case@Example.COM");
         assertThat(delivery.displayName()).isEqualTo("Nombre cambiado");
-        verify(fixture.users, times(2)).findSessionByIdAndTallerId(USER_ID, WORKSHOP_ID); verifyNoMoreInteractions(fixture.users);
+        verify(fixture.users, times(2)).findSessionSnapshotByIdAndTallerId(USER_ID, WORKSHOP_ID); verify(fixture.users).getReferenceById(USER_ID); verifyNoMoreInteractions(fixture.users);
     }
 
     @Test void rejectsInvalidIdsWithoutLookupRandomnessOrTokenInvalidation() {
@@ -107,7 +109,7 @@ class AccountVerificationTokenIssuerTest {
     void inapplicableCurrentAccountsNeverInvalidateOrIssueAToken(String condition) {
         var fixture = new Fixture();
         switch (condition) {
-            case "absent" -> when(fixture.users.findSessionByIdAndTallerId(USER_ID, WORKSHOP_ID)).thenReturn(Optional.empty());
+            case "absent" -> when(fixture.users.findSessionSnapshotByIdAndTallerId(USER_ID, WORKSHOP_ID)).thenReturn(Optional.empty());
             case "foreign-user" -> fixture.current.setId(USER_ID + 1);
             case "foreign-workshop" -> fixture.current.getTaller().setId(WORKSHOP_ID + 1);
             case "no-workshop" -> fixture.current.setTaller(null);
@@ -146,13 +148,13 @@ class AccountVerificationTokenIssuerTest {
         for (String phase : new String[]{"read", "delete", "save"}) {
             var fixture = new Fixture(); var failure = new IllegalStateException("private persistence failure");
             switch (phase) {
-                case "read" -> when(fixture.users.findSessionByIdAndTallerId(USER_ID, WORKSHOP_ID)).thenThrow(failure);
+                case "read" -> when(fixture.users.findSessionSnapshotByIdAndTallerId(USER_ID, WORKSHOP_ID)).thenThrow(failure);
                 case "delete" -> doThrow(failure).when(fixture.tokens).deleteByUserIdAndTipo(USER_ID, TipoAuthToken.VERIFICACION_EMAIL);
                 case "save" -> when(fixture.tokens.save(any(AuthToken.class))).thenThrow(failure);
                 default -> throw new AssertionError(phase);
             }
             assertThatThrownBy(() -> fixture.issuer().issue(USER_ID, WORKSHOP_ID)).isSameAs(failure);
-            verify(fixture.users, times(phase.equals("read") ? 1 : 2)).findSessionByIdAndTallerId(USER_ID, WORKSHOP_ID);
+            verify(fixture.users, times(phase.equals("read") ? 1 : 2)).findSessionSnapshotByIdAndTallerId(USER_ID, WORKSHOP_ID);
             if (phase.equals("read")) verifyNoInteractions(fixture.tokens);
             else {
                 verify(fixture.tokens, times(1)).deleteByUserIdAndTipo(USER_ID, TipoAuthToken.VERIFICACION_EMAIL);
@@ -172,7 +174,7 @@ class AccountVerificationTokenIssuerTest {
         var issuer = new AccountVerificationTokenIssuer(fixture.users, fixture.tokens, 48,
                 new FixedRandom(), () -> NOW, guard, transactionManager());
         assertThat(issuer.issue(USER_ID, WORKSHOP_ID)).isEmpty();
-        verify(fixture.users, times(2)).findSessionByIdAndTallerId(USER_ID, WORKSHOP_ID);
+        verify(fixture.users, times(2)).findSessionSnapshotByIdAndTallerId(USER_ID, WORKSHOP_ID);
         verifyNoInteractions(fixture.tokens);
     }
 
@@ -182,7 +184,12 @@ class AccountVerificationTokenIssuerTest {
         final User current = User.builder().id(USER_ID).username("Nombre actual").email("current@synthetic.invalid")
                 .active(true).emailVerificado(false).role(UserRole.ADMIN)
                 .taller(Taller.builder().id(WORKSHOP_ID).activo(true).build()).build();
-        Fixture() { when(users.findSessionByIdAndTallerId(USER_ID, WORKSHOP_ID)).thenReturn(Optional.of(current)); }
+        final User reference = User.builder().id(USER_ID).build();
+        Fixture() {
+            when(users.findSessionSnapshotByIdAndTallerId(USER_ID, WORKSHOP_ID))
+                    .thenAnswer(call -> Optional.of(AccountSessionSnapshot.fromUser(current)));
+            when(users.getReferenceById(USER_ID)).thenReturn(reference);
+        }
         AccountVerificationTokenIssuer issuer() { return new AccountVerificationTokenIssuer(users, tokens, 48, new FixedRandom(), () -> NOW, admitting(), transactionManager()); }
     }
     private static final class FixedRandom extends SecureRandom {

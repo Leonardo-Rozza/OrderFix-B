@@ -32,7 +32,7 @@ public class AccountVerificationTokenIssuer {
     }
     public Optional<Delivery> issue(Long userId, Long tallerId) {
         if (userId == null || userId <= 0 || tallerId == null || tallerId <= 0) return Optional.empty();
-        return issue.issue(() -> users.findSessionByIdAndTallerId(userId, tallerId), TipoAuthToken.VERIFICACION_EMAIL, userId, tallerId)
+        return issue.issue(() -> users.findSessionSnapshotByIdAndTallerId(userId, tallerId), TipoAuthToken.VERIFICACION_EMAIL, userId, tallerId)
                 .map(value -> new Delivery(value.recipient(), value.displayName(), value.rawToken(), value.validityHours(), value.permit()));
     }
     public record Delivery(String recipient, String displayName, String rawToken, int validityHours,

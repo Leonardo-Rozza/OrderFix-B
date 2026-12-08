@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -278,7 +279,7 @@ class CuentaResetSchedulingTest {
 
     private void givenAccount(User user) {
         when(users.findByEmail(RECIPIENT)).thenReturn(Optional.of(user));
-        when(users.findSessionByIdAndTallerId(41L, 72L)).thenReturn(Optional.of(user));
+        when(users.findSessionSnapshotByIdAndTallerId(41L, 72L)).thenReturn(Optional.of(AccountSessionSnapshot.fromUser(user)));
     }
     private String capturedHtml() {
         var html = ArgumentCaptor.forClass(String.class);
