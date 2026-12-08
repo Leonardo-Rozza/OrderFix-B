@@ -56,7 +56,7 @@ public final class WorkshopClosureEffectWorker {
         return true;
     }
     private Claim claim(boolean renewals,boolean notifications) {
-        Instant now=clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Instant now=WorkshopClosureEffects.storedPrecision(clock.instant());
         // A lost email ACK is ambiguous. Bound recovery work and do not blindly resend.
         jdbc.update("""
                 UPDATE public.cuenta_cierre_efectos SET estado='INCIERTO',lease_token=NULL,lease_until=NULL
@@ -117,7 +117,7 @@ public final class WorkshopClosureEffectWorker {
         var locked=jdbc.queryForList("SELECT efecto_id FROM public.cuenta_cierre_efectos WHERE efecto_id=? AND estado='EN_CURSO' AND lease_token=? FOR UPDATE",
                 UUID.class,claim.id(),claim.lease());
         if(locked.isEmpty() || !clock.instant().isBefore(claim.deadline())) return;
-        Instant now=clock.instant();
+        Instant now=WorkshopClosureEffects.storedPrecision(clock.instant());
         String state=switch(outcome) {case CONFIRMED->"CONFIRMADO";case UNCERTAIN->"INCIERTO";
             case RETRY->claim.attempt()>=10?"INCIERTO":"PENDIENTE";};
         int changed=jdbc.update("""

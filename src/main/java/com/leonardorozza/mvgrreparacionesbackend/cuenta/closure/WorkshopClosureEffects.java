@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -17,8 +18,9 @@ public class WorkshopClosureEffects {
     private final JdbcTemplate jdbc;
     public WorkshopClosureEffects(JdbcTemplate jdbc) { this.jdbc=Objects.requireNonNull(jdbc); }
 
-    public void enqueueClose(UUID operationId, UUID closureReference, long tallerId, long userId, Instant now) {
-        requireInput(operationId,closureReference,tallerId,userId,now);
+    public void enqueueClose(UUID operationId, UUID closureReference, long tallerId, long userId, Instant instant) {
+        requireInput(operationId,closureReference,tallerId,userId,instant);
+        Instant now=storedPrecision(instant);
         List<Link> links=jdbc.query("""
                 SELECT l.id,l.provider,l.external_reference,l.external_subscription_id
                   FROM public.subscription_provider_links l JOIN public.suscripciones s ON s.id=l.suscripcion_id
@@ -56,7 +58,7 @@ public class WorkshopClosureEffects {
 
     public void enqueueRestore(UUID operationId, UUID closureReference, long tallerId, long userId, Instant now) {
         requireInput(operationId,closureReference,tallerId,userId,now);
-        enqueue(operationId,closureReference,tallerId,userId,now,"AVISO_RESTAURACION","PENDIENTE");
+        enqueue(operationId,closureReference,tallerId,userId,storedPrecision(now),"AVISO_RESTAURACION","PENDIENTE");
     }
 
     private void enqueue(UUID operation,UUID reference,long taller,long user,Instant now,String type,String state) {
@@ -91,6 +93,11 @@ public class WorkshopClosureEffects {
                 """,Boolean.class,linkId));
     }
 
+    /**
+     * PostgreSQL keeps microseconds and rounds finer instants, possibly up. Without truncation an effect enqueued at
+     * a Linux nanosecond instant would look "available later" to a worker comparing against the same instant.
+     */
+    static Instant storedPrecision(Instant instant) { return instant.truncatedTo(ChronoUnit.MICROS); }
     private static boolean text(String value) { return value!=null && !value.isBlank(); }
     private static void requireInput(UUID operation,UUID reference,long taller,long user,Instant now) {
         if(operation==null || reference==null || taller<=0 || user<=0 || now==null) throw new IllegalArgumentException("Invalid closure effect context");

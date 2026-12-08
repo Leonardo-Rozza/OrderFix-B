@@ -34,7 +34,9 @@ class WorkshopClosureEffectsIT {
     }
     @BeforeEach void seed() {
         jdbc.execute("TRUNCATE TABLE cuenta_cierre_efectos");
-        effects=new WorkshopClosureEffects(jdbc);gate=new WorkshopClosureGate(jdbc);clock=new MutableClock(Instant.now());
+        effects=new WorkshopClosureEffects(jdbc);gate=new WorkshopClosureGate(jdbc);
+        // Linux clocks carry nanoseconds that PostgreSQL rounds (possibly up) to microseconds; pin that case on every OS.
+        clock=new MutableClock(Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS).plusNanos(999));
         taller=jdbc.queryForObject("INSERT INTO talleres(nombre) VALUES('effects synthetic') RETURNING id",Long.class);
         subscription=jdbc.queryForObject("INSERT INTO suscripciones(taller_id,plan,estado) VALUES(?,'FREE','TRIAL') RETURNING id",Long.class,taller);
         user=jdbc.queryForObject("INSERT INTO users(username,email,password,role,taller_id,active,email_verificado,token_version) VALUES(?,?,?,'ADMIN',?,true,true,0) RETURNING id",
