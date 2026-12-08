@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
@@ -56,7 +57,7 @@ class AccountSessionPolicyCheckpointTest {
             assertThat(f.events.get(position + 1)).as("checkpoint after %s", phase).isEqualTo("CHECK");
         }
         ArgumentCaptor<AuthenticatedUserPrincipal> principal = ArgumentCaptor.forClass(AuthenticatedUserPrincipal.class);
-        verify(f.users).findSessionByIdAndTallerId(USER_ID, WORKSHOP_ID);
+        verify(f.users).findSessionSnapshotByIdAndTallerId(USER_ID, WORKSHOP_ID);
         verify(f.passwords).matches(PASSWORD, HASH);
         verify(f.tokens).generateToken(principal.capture(), eq(WORKSHOP_ID));
         assertThat(principal.getValue().getUserId()).isEqualTo(USER_ID);
@@ -173,7 +174,7 @@ class AccountSessionPolicyCheckpointTest {
         AuthResponseDto result = f.policy.issueSession(USER_ID, WORKSHOP_ID, PASSWORD);
         assertThat(result).isEqualTo(new AuthResponseDto("synthetic-jwt", "Bearer", "current@example.test", false));
         assertThat(f.events).containsExactly("REPOSITORY", "PASSWORD", "JWT");
-        verify(f.users).findSessionByIdAndTallerId(USER_ID, WORKSHOP_ID);
+        verify(f.users).findSessionSnapshotByIdAndTallerId(USER_ID, WORKSHOP_ID);
         verify(f.passwords).matches(PASSWORD, HASH);
         verify(f.tokens).generateToken(any(AuthenticatedUserPrincipal.class), eq(WORKSHOP_ID));
         verifyNoMoreInteractions(f.users, f.passwords, f.tokens);
@@ -254,9 +255,9 @@ class AccountSessionPolicyCheckpointTest {
         };
 
         Fixture() {
-            when(users.findSessionByIdAndTallerId(USER_ID, WORKSHOP_ID)).thenAnswer(call -> {
+            when(users.findSessionSnapshotByIdAndTallerId(USER_ID, WORKSHOP_ID)).thenAnswer(call -> {
                 operation(Phase.REPOSITORY);
-                return missingAccount ? Optional.empty() : Optional.of(user);
+                return missingAccount ? Optional.empty() : Optional.of(AccountSessionSnapshot.fromUser(user));
             });
             when(passwords.matches(PASSWORD, HASH)).thenAnswer(call -> {
                 operation(Phase.PASSWORD);

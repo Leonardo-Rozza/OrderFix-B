@@ -237,7 +237,7 @@ final class LegalRegistrationHttpITSupport {
             var real = repository(factory, UserRepository.class);
             return (UserRepository) Proxy.newProxyInstance(UserRepository.class.getClassLoader(), new Class<?>[]{UserRepository.class},
                     (proxy, method, arguments) -> {
-                        if (method.getName().equals("findSessionByIdAndTallerId")
+                        if (method.getName().equals("findSessionSnapshotByIdAndTallerId")
                                 && TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
                             probe.sessionReads.incrementAndGet();
                         }

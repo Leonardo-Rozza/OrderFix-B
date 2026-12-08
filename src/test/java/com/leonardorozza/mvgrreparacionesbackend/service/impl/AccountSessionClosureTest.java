@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosurePolicy;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
@@ -95,7 +96,8 @@ class AccountSessionClosureTest {
         final User user = actor();
         final AccountSessionPolicy policy = new AccountSessionPolicy(users, passwords, jwt, clock);
         Fixture() {
-            when(users.findSessionByIdAndTallerId(10L, 20L)).thenReturn(Optional.of(user));
+            when(users.findSessionSnapshotByIdAndTallerId(10L, 20L))
+                    .thenAnswer(call -> Optional.of(AccountSessionSnapshot.fromUser(user)));
             when(passwords.matches("fixture-password", "fixture-hash")).thenReturn(true);
         }
         com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto issue() {

@@ -1,7 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
 import com.leonardorozza.mvgrreparacionesbackend.utils.jwt.JwtUtils;
@@ -61,26 +61,27 @@ public class AccountSessionPolicy {
             throw rejected();
         }
 
-        User user = checked(checkpoint, () -> userRepository.findSessionByIdAndTallerId(userId, tallerId))
+        AccountSessionSnapshot account = checked(checkpoint,
+                () -> userRepository.findSessionSnapshotByIdAndTallerId(userId, tallerId))
                 .orElseThrow(AccountSessionPolicy::rejected);
-        if (!Objects.equals(userId, user.getId()) || user.getTaller() == null
-                || !Objects.equals(tallerId, user.getTaller().getId())
-                || !Boolean.TRUE.equals(user.getActive())
-                || WorkshopClosureAccess.mode(user, clock.instant()) == WorkshopClosureAccess.Mode.DENIED
-                || user.getRole() == null || user.getTokenVersion() < 0
-                || user.getEmail() == null || user.getEmail().isBlank()
-                || user.getPassword() == null || user.getPassword().isBlank()) {
+        if (!Objects.equals(userId, account.userId()) || account.tallerId() == null
+                || !Objects.equals(tallerId, account.tallerId())
+                || !Boolean.TRUE.equals(account.active())
+                || WorkshopClosureAccess.modeFromSnapshot(account, clock.instant()) == WorkshopClosureAccess.Mode.DENIED
+                || account.role() == null || account.tokenVersion() < 0
+                || account.email() == null || account.email().isBlank()
+                || account.password() == null || account.password().isBlank()) {
             throw rejected();
         }
-        if (!checked(checkpoint, () -> passwordEncoder.matches(password, user.getPassword()))) {
+        if (!checked(checkpoint, () -> passwordEncoder.matches(password, account.password()))) {
             throw rejected();
         }
 
         // BCrypt and token generation must not carry a restricted login beyond the grace deadline.
-        AuthenticatedUserPrincipal principal = new AuthenticatedUserPrincipal(user, clock.instant());
+        AuthenticatedUserPrincipal principal = AuthenticatedUserPrincipal.fromSnapshot(account, clock.instant());
         if (!principal.isEnabled()) throw rejected();
         String token = checked(checkpoint, () -> jwtUtils.generateToken(principal, principal.getTallerId()));
-        if (WorkshopClosureAccess.mode(user, clock.instant()) == WorkshopClosureAccess.Mode.DENIED) throw rejected();
+        if (WorkshopClosureAccess.modeFromSnapshot(account, clock.instant()) == WorkshopClosureAccess.Mode.DENIED) throw rejected();
         return new AuthResponseDto(token, "Bearer", principal.getUsername(), principal.isEmailVerificado());
     }
 

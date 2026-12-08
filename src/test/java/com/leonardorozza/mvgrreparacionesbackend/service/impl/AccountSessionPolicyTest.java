@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
@@ -66,7 +67,7 @@ class AccountSessionPolicyTest {
     @ValueSource(booleans = {false, true})
     void issuesFromCurrentDurableIdentityAndPreservesSoftEmailVerification(boolean verified) {
         User current = currentUser(HASH, verified);
-        when(users.findSessionByIdAndTallerId(USER_ID, TALLER_ID)).thenReturn(Optional.of(current));
+        when(users.findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID)).thenReturn(Optional.of(AccountSessionSnapshot.fromUser(current)));
         when(passwords.matches(PASSWORD, HASH)).thenReturn(true);
         when(tokens.generateToken(any(AuthenticatedUserPrincipal.class), eq(TALLER_ID)))
                 .thenReturn("fresh-jwt");
@@ -75,7 +76,7 @@ class AccountSessionPolicyTest {
 
         var principal = ArgumentCaptor.forClass(AuthenticatedUserPrincipal.class);
         var order = inOrder(users, passwords, tokens);
-        order.verify(users).findSessionByIdAndTallerId(USER_ID, TALLER_ID);
+        order.verify(users).findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID);
         order.verify(passwords).matches(PASSWORD, HASH);
         order.verify(tokens).generateToken(principal.capture(), eq(TALLER_ID));
         assertThat(response).isEqualTo(new AuthResponseDto("fresh-jwt", "Bearer", CURRENT_EMAIL, verified));
@@ -96,8 +97,8 @@ class AccountSessionPolicyTest {
         previous.setRole(UserRole.ADMIN);
         previous.setTokenVersion(16L);
         User current = currentUser(HASH, true);
-        when(users.findSessionByIdAndTallerId(USER_ID, TALLER_ID))
-                .thenReturn(Optional.of(previous), Optional.of(current));
+        when(users.findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID))
+                .thenReturn(Optional.of(AccountSessionSnapshot.fromUser(previous)), Optional.of(AccountSessionSnapshot.fromUser(current)));
         when(passwords.matches(PASSWORD, "hash-previo")).thenReturn(true);
         when(passwords.matches(PASSWORD, HASH)).thenReturn(true);
         when(tokens.generateToken(any(AuthenticatedUserPrincipal.class), eq(TALLER_ID)))
@@ -107,7 +108,7 @@ class AccountSessionPolicyTest {
         AuthResponseDto second = policy.issueSession(USER_ID, TALLER_ID, PASSWORD);
 
         var principal = ArgumentCaptor.forClass(AuthenticatedUserPrincipal.class);
-        verify(users, times(2)).findSessionByIdAndTallerId(USER_ID, TALLER_ID);
+        verify(users, times(2)).findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID);
         verify(passwords).matches(PASSWORD, "hash-previo");
         verify(passwords).matches(PASSWORD, HASH);
         verify(tokens, times(2)).generateToken(principal.capture(), eq(TALLER_ID));
@@ -127,8 +128,8 @@ class AccountSessionPolicyTest {
 
     @Test
     void rejectsOldPasswordAgainstTheCurrentHashAndThenAcceptsCurrentPassword() {
-        when(users.findSessionByIdAndTallerId(USER_ID, TALLER_ID))
-                .thenReturn(Optional.of(currentUser(HASH, false)));
+        when(users.findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID))
+                .thenReturn(Optional.of(AccountSessionSnapshot.fromUser(currentUser(HASH, false))));
         when(passwords.matches("password-previa", HASH)).thenReturn(false);
         when(passwords.matches(PASSWORD, HASH)).thenReturn(true);
         when(tokens.generateToken(any(AuthenticatedUserPrincipal.class), eq(TALLER_ID)))
@@ -138,7 +139,7 @@ class AccountSessionPolicyTest {
         verifyNoInteractions(tokens);
         assertThat(policy.issueSession(USER_ID, TALLER_ID, PASSWORD).token()).isEqualTo("fresh-jwt");
 
-        verify(users, times(2)).findSessionByIdAndTallerId(USER_ID, TALLER_ID);
+        verify(users, times(2)).findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID);
         verify(passwords).matches("password-previa", HASH);
         verify(passwords).matches(PASSWORD, HASH);
         verify(tokens).generateToken(any(AuthenticatedUserPrincipal.class), eq(TALLER_ID));
@@ -148,15 +149,15 @@ class AccountSessionPolicyTest {
     @Test
     void keepsPasswordWhitespaceExactlyAsSubmitted() {
         String password = "  contraseña-actual \t";
-        when(users.findSessionByIdAndTallerId(USER_ID, TALLER_ID))
-                .thenReturn(Optional.of(currentUser(HASH, false)));
+        when(users.findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID))
+                .thenReturn(Optional.of(AccountSessionSnapshot.fromUser(currentUser(HASH, false))));
         when(passwords.matches(password, HASH)).thenReturn(true);
         when(tokens.generateToken(any(AuthenticatedUserPrincipal.class), eq(TALLER_ID)))
                 .thenReturn("fresh-jwt");
 
         assertThat(policy.issueSession(USER_ID, TALLER_ID, password).token()).isEqualTo("fresh-jwt");
 
-        verify(users).findSessionByIdAndTallerId(USER_ID, TALLER_ID);
+        verify(users).findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID);
         verify(passwords).matches(password, HASH);
         verify(tokens).generateToken(any(AuthenticatedUserPrincipal.class), eq(TALLER_ID));
         verifyNoMoreInteractions(users, passwords, tokens);
@@ -179,11 +180,11 @@ class AccountSessionPolicyTest {
 
     @Test
     void rejectsMissingDurableIdentityWithoutLookingUpAnEmail() {
-        when(users.findSessionByIdAndTallerId(USER_ID, TALLER_ID)).thenReturn(Optional.empty());
+        when(users.findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID)).thenReturn(Optional.empty());
 
         assertBadCredentials(() -> policy.issueSession(USER_ID, TALLER_ID, PASSWORD));
 
-        verify(users).findSessionByIdAndTallerId(USER_ID, TALLER_ID);
+        verify(users).findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID);
         verifyNoInteractions(passwords, tokens);
         verifyNoMoreInteractions(users);
     }
@@ -192,11 +193,11 @@ class AccountSessionPolicyTest {
     @EnumSource(SnapshotFault.class)
     void rejectsInvalidCurrentAccountBeforeCheckingThePasswordOrIssuingJwt(SnapshotFault fault) {
         User current = faultedUser(fault);
-        when(users.findSessionByIdAndTallerId(USER_ID, TALLER_ID)).thenReturn(Optional.of(current));
+        when(users.findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID)).thenReturn(Optional.of(AccountSessionSnapshot.fromUser(current)));
 
         assertBadCredentials(() -> policy.issueSession(USER_ID, TALLER_ID, PASSWORD));
 
-        verify(users).findSessionByIdAndTallerId(USER_ID, TALLER_ID);
+        verify(users).findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID);
         verifyNoInteractions(passwords, tokens);
         verifyNoMoreInteractions(users);
     }
@@ -204,11 +205,11 @@ class AccountSessionPolicyTest {
     @Test
     void propagatesRepositoryFailureWithoutClaimingInvalidCredentialsOrIssuingJwt() {
         var failure = new DataAccessResourceFailureException("database unavailable");
-        when(users.findSessionByIdAndTallerId(USER_ID, TALLER_ID)).thenThrow(failure);
+        when(users.findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID)).thenThrow(failure);
 
         assertThatThrownBy(() -> policy.issueSession(USER_ID, TALLER_ID, PASSWORD)).isSameAs(failure);
 
-        verify(users).findSessionByIdAndTallerId(USER_ID, TALLER_ID);
+        verify(users).findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID);
         verifyNoInteractions(passwords, tokens);
         verifyNoMoreInteractions(users);
     }
@@ -216,13 +217,13 @@ class AccountSessionPolicyTest {
     @Test
     void propagatesPasswordEncoderFailureWithoutIssuingJwt() {
         var failure = new IllegalStateException("password service unavailable");
-        when(users.findSessionByIdAndTallerId(USER_ID, TALLER_ID))
-                .thenReturn(Optional.of(currentUser(HASH, false)));
+        when(users.findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID))
+                .thenReturn(Optional.of(AccountSessionSnapshot.fromUser(currentUser(HASH, false))));
         when(passwords.matches(PASSWORD, HASH)).thenThrow(failure);
 
         assertThatThrownBy(() -> policy.issueSession(USER_ID, TALLER_ID, PASSWORD)).isSameAs(failure);
 
-        verify(users).findSessionByIdAndTallerId(USER_ID, TALLER_ID);
+        verify(users).findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID);
         verify(passwords).matches(PASSWORD, HASH);
         verifyNoInteractions(tokens);
         verifyNoMoreInteractions(users, passwords);
@@ -231,14 +232,14 @@ class AccountSessionPolicyTest {
     @Test
     void propagatesJwtFailureWithoutWritingAccountState() {
         var failure = new IllegalStateException("token service unavailable");
-        when(users.findSessionByIdAndTallerId(USER_ID, TALLER_ID))
-                .thenReturn(Optional.of(currentUser(HASH, false)));
+        when(users.findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID))
+                .thenReturn(Optional.of(AccountSessionSnapshot.fromUser(currentUser(HASH, false))));
         when(passwords.matches(PASSWORD, HASH)).thenReturn(true);
         when(tokens.generateToken(any(AuthenticatedUserPrincipal.class), eq(TALLER_ID))).thenThrow(failure);
 
         assertThatThrownBy(() -> policy.issueSession(USER_ID, TALLER_ID, PASSWORD)).isSameAs(failure);
 
-        verify(users).findSessionByIdAndTallerId(USER_ID, TALLER_ID);
+        verify(users).findSessionSnapshotByIdAndTallerId(USER_ID, TALLER_ID);
         verify(passwords).matches(PASSWORD, HASH);
         verify(tokens).generateToken(any(AuthenticatedUserPrincipal.class), eq(TALLER_ID));
         verifyNoMoreInteractions(users, passwords, tokens);

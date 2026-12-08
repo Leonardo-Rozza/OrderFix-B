@@ -2,10 +2,12 @@ package com.leonardorozza.mvgrreparacionesbackend.config.security;
 
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureAccess;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Identity rebuilt from the persisted user/workshop on each request. Restricted access remains
@@ -25,17 +27,26 @@ public final class AuthenticatedUserPrincipal
     }
 
     public AuthenticatedUserPrincipal(User user, Instant observedAt) {
-        this(user, WorkshopClosureAccess.mode(user, observedAt));
+        this(AccountSessionSnapshot.fromUser(user), observedAt);
     }
 
-    private AuthenticatedUserPrincipal(User user, WorkshopClosureAccess.Mode mode) {
-        super(user.getEmail(), user.getPassword(), mode != WorkshopClosureAccess.Mode.DENIED,
-                true, true, true, user.getRole() == null ? List.of()
-                        : List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
-        this.userId = user.getId();
-        this.tallerId = user.getTaller() != null ? user.getTaller().getId() : null;
-        this.tokenVersion = user.getTokenVersion();
-        this.emailVerificado = Boolean.TRUE.equals(user.getEmailVerificado());
+    /** Builds the principal from scalar state, without loading a managed account or workshop graph. */
+    public static AuthenticatedUserPrincipal fromSnapshot(AccountSessionSnapshot state, Instant observedAt) {
+        return new AuthenticatedUserPrincipal(Objects.requireNonNull(state, "state"), observedAt);
+    }
+
+    private AuthenticatedUserPrincipal(AccountSessionSnapshot state, Instant observedAt) {
+        this(state, WorkshopClosureAccess.modeFromSnapshot(state, observedAt));
+    }
+
+    private AuthenticatedUserPrincipal(AccountSessionSnapshot state, WorkshopClosureAccess.Mode mode) {
+        super(state.email(), state.password(), mode != WorkshopClosureAccess.Mode.DENIED,
+                true, true, true, state.role() == null ? List.of()
+                        : List.of(new SimpleGrantedAuthority("ROLE_" + state.role().name())));
+        this.userId = state.userId();
+        this.tallerId = state.tallerId();
+        this.tokenVersion = state.tokenVersion();
+        this.emailVerificado = Boolean.TRUE.equals(state.emailVerificado());
         this.workshopAccessMode = mode;
     }
 

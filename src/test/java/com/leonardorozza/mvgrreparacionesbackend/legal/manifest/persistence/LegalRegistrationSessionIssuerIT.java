@@ -486,7 +486,7 @@ class LegalRegistrationSessionIssuerIT {
             return (UserRepository) Proxy.newProxyInstance(UserRepository.class.getClassLoader(), new Class<?>[]{UserRepository.class},
                     (proxy, method, args) -> {
                         if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method, args);
-                        boolean sessionQuery = method.getName().equals("findSessionByIdAndTallerId");
+                        boolean sessionQuery = method.getName().equals("findSessionSnapshotByIdAndTallerId");
                         if (sessionQuery) { probe.repositoryCalls++; probe.stage("repository"); }
                         Object result = invoke(real, method, args);
                         if (sessionQuery && probe.fault == Fault.REPOSITORY_EXPIRY) probe.expire();

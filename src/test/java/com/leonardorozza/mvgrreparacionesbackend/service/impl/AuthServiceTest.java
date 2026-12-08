@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
@@ -128,14 +129,14 @@ class AuthServiceTest {
             persisted.set(current);
             var authenticated = authenticated(authenticatedPrincipal); authenticated.eraseCredentials(); return authenticated;
         });
-        when(repository.findSessionByIdAndTallerId(17L, 29L)).thenAnswer(invocation -> Optional.of(persisted.get()));
+        when(repository.findSessionSnapshotByIdAndTallerId(17L, 29L)).thenAnswer(invocation -> Optional.of(AccountSessionSnapshot.fromUser(persisted.get())));
         when(encoder.matches(PASSWORD, "current-hash")).thenReturn(true);
         when(jwt.generateToken(any(AuthenticatedUserPrincipal.class), eq(29L))).thenReturn("synthetic-new-token");
 
         var response = service.login(EMAIL, PASSWORD);
         var issued = ArgumentCaptor.forClass(AuthenticatedUserPrincipal.class);
         var order = inOrder(manager, repository, encoder, jwt);
-        order.verify(manager).authenticate(any()); order.verify(repository).findSessionByIdAndTallerId(17L, 29L);
+        order.verify(manager).authenticate(any()); order.verify(repository).findSessionSnapshotByIdAndTallerId(17L, 29L);
         order.verify(encoder).matches(PASSWORD, "current-hash"); order.verify(jwt).generateToken(issued.capture(), eq(29L));
         assertThat(issued.getValue()).isNotSameAs(authenticatedPrincipal);
         assertThat(issued.getValue().getUsername()).isEqualTo("updated@example.invalid");
@@ -156,7 +157,7 @@ class AuthServiceTest {
         when(manager.authenticate(any())).thenAnswer(invocation -> {
             persisted.set(current); return authenticated(authenticatedPrincipal);
         });
-        when(repository.findSessionByIdAndTallerId(17L, 29L)).thenAnswer(invocation -> Optional.of(persisted.get()));
+        when(repository.findSessionSnapshotByIdAndTallerId(17L, 29L)).thenAnswer(invocation -> Optional.of(AccountSessionSnapshot.fromUser(persisted.get())));
         when(encoder.matches(PASSWORD, "changed-password-hash")).thenReturn(false);
 
         assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD))).isInstanceOf(BadCredentialsException.class)
