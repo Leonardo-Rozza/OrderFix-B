@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.Estado
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.DynamicInsert;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -14,7 +15,12 @@ import java.time.Instant;
 
 /**
  * Suscripción de un taller. Una por taller. Refleja el plan vigente y su estado de cobro.
+ * <p>
+ * {@code @DynamicInsert}: un alta omite las columnas nulas, en particular las protegidas del período
+ * pagado ({@code pro_paid_through}, {@code pro_paid_provider_link_id}), que solo el flujo de cobro escribe.
+ * Los UPDATE siguen incluyendo todas las columnas para poder fijar y limpiar el período pagado.
  */
+@DynamicInsert
 @Entity
 @Table(name = "suscripciones")
 @Getter

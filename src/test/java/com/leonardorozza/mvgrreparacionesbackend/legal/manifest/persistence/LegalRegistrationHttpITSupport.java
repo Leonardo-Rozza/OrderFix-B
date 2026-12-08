@@ -10,6 +10,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.*;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.*;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.*;
+import com.leonardorozza.mvgrreparacionesbackend.support.RestrictedSubscriptionRole;
 import com.leonardorozza.mvgrreparacionesbackend.utils.jwt.JwtUtils;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
@@ -149,6 +150,8 @@ final class LegalRegistrationHttpITSupport {
                 properties.put("spring.datasource.hikari.initialization-fail-timeout", "-1");
                 properties.put("spring.jpa.hibernate.ddl-auto", "validate");
                 properties.put("spring.jpa.open-in-view", "false");
+                // Same setting as src/main/resources/application.properties: inserts must not need SELECT on paid columns.
+                properties.put("spring.jpa.properties.hibernate.jdbc.use_get_generated_keys", "false");
                 properties.put("server.forward-headers-strategy", "none");
                 properties.put("security.jwt.secret", JWT_SECRET);
                 properties.put("DEVICE_CREDENTIALS_ENCRYPTION_KEY", Base64.getEncoder().encodeToString(
@@ -258,7 +261,21 @@ final class LegalRegistrationHttpITSupport {
         }
         @Bean Clock registrationClock() { return Clock.systemUTC(); }
         @Bean LocalValidatorFactoryBean registrationValidator() { return new LocalValidatorFactoryBean(); }
-        @Bean EmailSender registrationEmailSender(SessionProbe probe) { return probe::email; }
+        /** Admission double: durable email admission is covered elsewhere; token writes stay real. */
+        @Bean com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard registrationEmailGuard() {
+            return com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures.admitting();
+        }
+        @Bean EmailSender registrationEmailSender(SessionProbe probe) {
+            return new EmailSender() {
+                @Override public void enviar(String to, String subject, String html) { probe.email(to, subject, html); }
+                @Override public com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome enviarReservado(
+                        com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard.Permit permit,
+                        String to, String subject, String text, String html) {
+                    probe.email(to, subject, html);
+                    return com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome.ACCEPTED;
+                }
+            };
+        }
     }
     static final class ObservingJwt extends JwtUtils {
         final SessionProbe probe;
@@ -293,7 +310,9 @@ final class LegalRegistrationHttpITSupport {
         owner.execute("CREATE ROLE " + APP_ROLE + " LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '" + APP_PASSWORD + "'");
         owner.execute("GRANT CONNECT ON DATABASE " + postgres.getDatabaseName() + " TO " + APP_ROLE);
         owner.execute("GRANT USAGE ON SCHEMA public TO " + APP_ROLE);
-        owner.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE users,talleres,suscripciones,auth_tokens TO " + APP_ROLE);
+        owner.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE users,talleres,auth_tokens TO " + APP_ROLE);
+        // Ordinary columns only: no protected paid columns and no table-wide privileges on suscripciones.
+        RestrictedSubscriptionRole.grant(owner, APP_ROLE);
         owner.execute("GRANT USAGE, SELECT ON SEQUENCE users_id_seq,talleres_id_seq,suscripciones_id_seq,auth_tokens_id_seq TO " + APP_ROLE);
     }
     /** The older public-role fixture deliberately accepts a different database prefix. Reuse its
