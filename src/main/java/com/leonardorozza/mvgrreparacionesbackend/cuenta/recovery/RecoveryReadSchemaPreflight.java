@@ -48,6 +48,9 @@ public final class RecoveryReadSchemaPreflight {
     static final String RESTORED_V43 = "734f03820c708458cc414f2df9daf6f098db4d9f968c5a172c1fae598af0ef7a";
     static final String MIGRATED_V43_C = "13b6f9ad6af8a2739f2c936a6144d220da06be497854f229e4638ba2e388567e";
     static final String RESTORED_V43_C = "e24413496e8b81d686ba5ba2e17a7e1c8295eee2de30c7eca0a8b77fbbd20ca0";
+    // Exact en_US.utf8 profiles with datcollversion=NULL; the original "2.41" profiles stay accredited.
+    static final String MIGRATED_V43_EN_US_NULL_COLLATION_VERSION = "5f47d1eb47c613aa403ff264fa47942b7087729b975d37271b71b7a4923e84dd";
+    static final String RESTORED_V43_EN_US_NULL_COLLATION_VERSION = "9ff73a846e696247f6903f27068a3b71e084a30cbe34820a7648f1618ddc0ec9";
     private static final String PROTOCOL = "ordenfix-recovery-read-schema/1\n";
     private static final int MAX_CATALOG_CHARS = 4 * 1024 * 1024;
 
@@ -247,7 +250,9 @@ public final class RecoveryReadSchemaPreflight {
         String observed = fingerprint(jdbc);
         if (MIGRATED_V37.equals(observed) || RESTORED_V37.equals(observed)) return 1;
         if (MIGRATED_V43.equals(observed) || RESTORED_V43.equals(observed)
-                || MIGRATED_V43_C.equals(observed) || RESTORED_V43_C.equals(observed)) {
+                || MIGRATED_V43_C.equals(observed) || RESTORED_V43_C.equals(observed)
+                || MIGRATED_V43_EN_US_NULL_COLLATION_VERSION.equals(observed)
+                || RESTORED_V43_EN_US_NULL_COLLATION_VERSION.equals(observed)) {
             requireV43History(jdbc);
             return 2;
         }

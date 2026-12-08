@@ -488,18 +488,20 @@ class RecoveryProfileDeletionIT {
         }
     }
 
-    @ParameterizedTest(name = "V43 strict paid recovery locale={0}, restored={1}")
-    @CsvSource({"C,false", "C,true", "en_US.utf8,false", "en_US.utf8,true"})
-    void v43RecoveryRejectsPaidMetadataAndHistoryDriftWithoutWrites(String locale, boolean logicalRestore) throws Exception {
+    @ParameterizedTest(name = "V43 strict paid recovery locale={0}, restored={1}, catalog version={2}")
+    @CsvSource(value = {"C,false,NATIVE", "C,true,NATIVE", "en_US.utf8,false,NULL", "en_US.utf8,true,NULL",
+            "en_US.utf8,false,2.41", "en_US.utf8,true,2.41"})
+    void v43RecoveryRejectsPaidMetadataAndHistoryDriftWithoutWrites(
+            String locale, boolean logicalRestore, String catalogVersion) throws Exception {
         Database migrated = freshDatabase(locale, locale);
         Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration").target("43").load().migrate();
         Database baseline = logicalRestore ? restore(migrated) : migrated;
+        String nativeVersion = collationVersion(baseline);
+        applySyntheticV43CatalogVersion(baseline, catalogVersion);
         capture(baseline);
         String approved = fingerprint(baseline);
-        String expected = "C".equals(locale)
-                ? (logicalRestore ? RecoveryReadSchemaPreflight.RESTORED_V43_C : RecoveryReadSchemaPreflight.MIGRATED_V43_C)
-                : (logicalRestore ? RecoveryReadSchemaPreflight.RESTORED_V43 : RecoveryReadSchemaPreflight.MIGRATED_V43);
-        assertThat(approved).isEqualTo(expected);
+        assertThat(approved).isEqualTo(expectedV43Fingerprint(baseline, logicalRestore));
+        restoreNativeCollationVersion(baseline, nativeVersion);
         for (String mutation : List.of(
                 "ALTER TABLE suscripciones ALTER COLUMN pro_paid_through TYPE timestamp without time zone",
                 "ALTER TABLE subscription_payments ALTER COLUMN approved_at SET DEFAULT CURRENT_TIMESTAMP",
@@ -522,6 +524,8 @@ class RecoveryProfileDeletionIT {
                 "UPDATE flyway_schema_history SET version='44' WHERE version='43'",
                 "INSERT INTO flyway_schema_history(installed_rank,version,description,type,script,checksum,installed_by,installed_on,execution_time,success) SELECT 44,version,description,type,script,checksum,installed_by,installed_on,execution_time,success FROM flyway_schema_history WHERE version='43'")) {
             Database corrupted = cloneDatabase(baseline);
+            applySyntheticV43CatalogVersion(corrupted, catalogVersion);
+            assertThat(fingerprint(corrupted)).as("clone starts at the accredited profile").isEqualTo(approved);
             corrupted.jdbc().execute(mutation);
             assertThat(fingerprint(corrupted)).as(mutation).isNotEqualTo(approved);
             String before = physical(corrupted);
@@ -530,15 +534,23 @@ class RecoveryProfileDeletionIT {
         }
     }
 
-    @ParameterizedTest(name = "V43 ordered/read-only recovery locale={0}, restored={1}")
-    @CsvSource({"C,false", "C,true", "en_US.utf8,false", "en_US.utf8,true"})
-    void v43RecoveryRequiresExactOrderedLatestHistoryAndKeepsBoundedReadOnlyPreflight(String locale, boolean logicalRestore) throws Exception {
+    @ParameterizedTest(name = "V43 ordered/read-only recovery locale={0}, restored={1}, catalog version={2}")
+    @CsvSource(value = {"C,false,NATIVE", "C,true,NATIVE", "en_US.utf8,false,NULL", "en_US.utf8,true,NULL",
+            "en_US.utf8,false,2.41", "en_US.utf8,true,2.41"})
+    void v43RecoveryRequiresExactOrderedLatestHistoryAndKeepsBoundedReadOnlyPreflight(
+            String locale, boolean logicalRestore, String catalogVersion) throws Exception {
         Database migrated = freshDatabase(locale, locale);
         Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration").target("43").load().migrate();
         Database baseline = logicalRestore ? restore(migrated) : migrated;
+        String nativeVersion = collationVersion(baseline);
+        applySyntheticV43CatalogVersion(baseline, catalogVersion);
         String approved = fingerprint(baseline);
+        assertThat(approved).isEqualTo(expectedV43Fingerprint(baseline, logicalRestore));
+        restoreNativeCollationVersion(baseline, nativeVersion);
         for (String change : List.of("REORDER", "NOT_LATEST", "OLDER_TAIL")) {
             Database database = cloneDatabase(baseline);
+            applySyntheticV43CatalogVersion(database, catalogVersion);
+            assertThat(fingerprint(database)).as("clone starts at the accredited profile").isEqualTo(approved);
             switch (change) {
                 case "REORDER" -> {
                     database.jdbc().execute("UPDATE flyway_schema_history SET installed_rank=-1 WHERE version='27'");
@@ -579,6 +591,86 @@ class RecoveryProfileDeletionIT {
         };
         assertThatThrownBy(() -> new RecoverySnapshotReader(failing, baseline.manager()).capture(environment, UUID.randomUUID()))
                 .isInstanceOf(RecoverySnapshotReader.Rejected.class).hasNoCause().hasMessageNotContaining("synthetic-private-v43-query");
+    }
+
+    @ParameterizedTest(name = "V43 rejects unknown database collation version, restored={0}")
+    @ValueSource(booleans = {false, true})
+    void v43RecoveryRejectsUnknownCollationVersionWithoutWrites(boolean logicalRestore) throws Exception {
+        Database migrated = freshDatabase("en_US.utf8", "en_US.utf8");
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("43").load().migrate();
+        Database database = logicalRestore ? restore(migrated) : migrated;
+        String approved = fingerprint(database);
+        assertThat(approved).isEqualTo(expectedV43Fingerprint(database, logicalRestore));
+        assertThat(capture(database).formatVersion()).isEqualTo(2);
+        database.jdbc().update("UPDATE pg_catalog.pg_database SET datcollversion=? WHERE datname=current_database()",
+                "synthetic-unaccredited-version");
+        String rejected = fingerprint(database), before = physical(database);
+        assertThat(rejected).isNotEqualTo(approved);
+        assertThatThrownBy(() -> capture(database)).isInstanceOf(RecoverySnapshotReader.Rejected.class).hasNoCause();
+        assertThat(fingerprint(database)).isEqualTo(rejected);
+        assertThat(physical(database)).isEqualTo(before);
+    }
+
+    @ParameterizedTest(name = "genuine V44 stays unsupported for recovery, restored={0}")
+    @ValueSource(booleans = {false, true})
+    void v44MigrationRemainsUnaccreditedForRecoveryWithoutWrites(boolean logicalRestore) throws Exception {
+        Database migrated = freshDatabase();
+        Flyway.configure().dataSource(migrated.jdbc().getDataSource()).locations("classpath:db/migration")
+                .target("44").load().migrate();
+        Database database = logicalRestore ? restore(migrated) : migrated;
+        assertThat(database.jdbc().queryForObject(
+                "SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1", String.class))
+                .isEqualTo("44");
+        String schema = fingerprint(database), before = physical(database);
+        assertThatThrownBy(() -> capture(database)).isInstanceOf(RecoverySnapshotReader.Rejected.class)
+                .hasNoCause().hasMessage("No se pudo capturar el checkpoint de recuperación.");
+        assertThat(fingerprint(database)).isEqualTo(schema);
+        assertThat(physical(database)).isEqualTo(before);
+    }
+
+    private static String expectedV43Fingerprint(Database database, boolean logicalRestore) {
+        String locale = database.jdbc().queryForObject(
+                "SELECT datcollate FROM pg_database WHERE datname=current_database()", String.class);
+        String version = database.jdbc().queryForObject(
+                "SELECT datcollversion FROM pg_database WHERE datname=current_database()", String.class);
+        if ("C".equals(locale)) {
+            assertThat(version).isNull();
+            return logicalRestore ? RecoveryReadSchemaPreflight.RESTORED_V43_C : RecoveryReadSchemaPreflight.MIGRATED_V43_C;
+        }
+        assertThat(locale).isEqualTo("en_US.utf8");
+        return switch (version) {
+            case null -> logicalRestore ? RecoveryReadSchemaPreflight.RESTORED_V43_EN_US_NULL_COLLATION_VERSION
+                    : RecoveryReadSchemaPreflight.MIGRATED_V43_EN_US_NULL_COLLATION_VERSION;
+            case "2.41" -> logicalRestore ? RecoveryReadSchemaPreflight.RESTORED_V43 : RecoveryReadSchemaPreflight.MIGRATED_V43;
+            default -> throw new AssertionError("Unaccredited fixture collation version: " + version);
+        };
+    }
+
+    /** Synthetic catalog-profile validation only; this does not certify another OS or libc runtime. */
+    private static void applySyntheticV43CatalogVersion(Database database, String version) {
+        if ("NATIVE".equals(version)) return;
+        assertThat(version).isIn("NULL", "2.41");
+        assertThat(database.jdbc().update(
+                "UPDATE pg_catalog.pg_database SET datcollversion=? WHERE datname=current_database()",
+                "NULL".equals(version) ? null : version)).isOne();
+    }
+
+    private static String collationVersion(Database database) {
+        return database.jdbc().queryForObject(
+                "SELECT datcollversion FROM pg_database WHERE datname=current_database()", String.class);
+    }
+
+    /**
+     * Restores the runtime's own collation version before the database is used as a createdb template:
+     * PostgreSQL refuses to copy a template whose synthetic version it cannot determine on this runtime.
+     * Each clone re-applies the synthetic profile and asserts it still starts at the accredited fingerprint.
+     */
+    private static void restoreNativeCollationVersion(Database database, String nativeVersion) {
+        assertThat(database.jdbc().update(
+                "UPDATE pg_catalog.pg_database SET datcollversion=? WHERE datname=current_database()",
+                nativeVersion)).isOne();
+        assertThat(collationVersion(database)).isEqualTo(nativeVersion);
     }
 
     /** Independent raw whole-public catalog evidence; optional artifact output is confined to the local proof. */
