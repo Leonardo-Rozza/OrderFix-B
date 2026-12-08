@@ -8,6 +8,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -77,7 +78,9 @@ public class Cobro {
     }
 
     public void anular(LocalDateTime fecha, User usuario, String motivo) {
-        this.anuladoAt = Objects.requireNonNull(fecha, "La fecha de anulación es obligatoria");
+        // Microsegundos: la precisión que guarda la base, para que la respuesta coincida con la relectura.
+        this.anuladoAt = Objects.requireNonNull(fecha, "La fecha de anulación es obligatoria")
+                .truncatedTo(ChronoUnit.MICROS);
         this.anuladoPor = Objects.requireNonNull(usuario, "El usuario que anula es obligatorio");
         this.motivoAnulacion = Objects.requireNonNull(motivo, "El motivo de anulación es obligatorio");
     }
