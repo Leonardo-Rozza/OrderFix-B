@@ -51,7 +51,7 @@ attribution lines; Docker pulls only with explicit user approval.
 - [x] P5 Fix remaining 18.x behavior differences found by the suite: V44 `attstattarget IS NULL`, V44 owner ACL with
   `MAINTAIN`, five PG-major assertions, `LegalEditorialCapacityIT` read budgets (+116 NOT NULL rows). Route: inline.
 - [x] P6 Document the PostgreSQL version policy in `DEPLOY.md` (pin Railway to 18.7). Route: inline.
-- [ ] P7 Full `clean verify` green on 18.7.
+- [x] P7 Full `clean verify` green on 18.7 (rebased onto `main` 32fba7b; see evidence: one transient connection error, class re-run green).
 
 ## Evidence
 ### P2 baseline on postgres:18.7 (2026-12-08, 20:36 min, `-Dmaven.test.failure.ignore=true`)
@@ -130,3 +130,19 @@ Budgets updated with a comment; `./mvnw -o -B verify -Dtest=NONE -Dit.test=Legal
   Only well-formed numeric stamps are dropped; every other option (and any malformed `pg_attver`) still
   changes the hash; order is preserved; a stamp-only column yields NULL exactly like stock PostgreSQL.
   Probe on 18.7: `{pg_attver=24696432}` -> NULL; `{pg_attver=24696432,n_distinct=5}` -> `{n_distinct=5}`.
+
+### P7 final verification on the branch rebased onto `main` 32fba7b (2026-12-09)
+- Rebase: 7a9d892/9c03d98 -> 817eb2a/278ad95 plus docs; no conflicts. `main` adds no migration and does not touch the verifiers;
+  no hard-coded test image or PG16 version assertion remains.
+- Production precondition reproduced: `LegalAcceptanceHistoryHttpIT` on `main` production code with only the test image set to 18.7
+  fails in schema accreditation ("La base no posee el schema legal V27 editorial exacto requerido"). On this branch
+  `LegalAcceptanceHistoryHttpIT` + `LegalAcceptanceHistoryReaderIT`: 68 tests, 0 failures.
+- `./mvnw -o -B clean verify` (1:04 h): surefire 8,881 / 0. Failsafe 2,479 run, 0 failures, 1 error, 13 skipped. The error:
+  `LegalV33ClosureSchemaVerifierIT.migrate` could not open its first JDBC connection (`PSQLException` in
+  `ConnectionFactoryImpl.enableSSL` during connection setup, before Flyway ran). Re-run alone
+  (`-Dit.test=LegalV33ClosureSchemaVerifierIT`): 55 tests, 0 failures. Treated as a transient container connection failure; not a
+  catalog or behavior difference.
+- Review: native RDD candidate assessed `high` (183 files, 1,234 lines); the user declined review for this candidate.
+- Production note (not fixed here): with `ordenfix.legal.account-read.enabled` unset the history controller is not registered and an
+  unmapped route reaches the global `Exception` handler (500). With the flag on, a verifier failure maps to 503, and main's
+  constructor-time accreditation would reject 18.7 at startup.
