@@ -19,8 +19,8 @@ public class CorsConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-
-                config.setAllowedOriginPatterns(allowedOrigins);
+        // Patterns (not exact origins) allow wildcard hosts such as https://*.vercel.app in CORS_ORIGINS.
+        config.setAllowedOriginPatterns(allowedOrigins);
 
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH"));
         config.setAllowedHeaders(List.of("*"));
