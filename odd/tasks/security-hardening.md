@@ -19,7 +19,7 @@ Close the verified security gaps from the 2026-12-08 architecture/security revie
 
 ## TDD
 ON — retained explicit session approval (see `odd/tasks/employee-email-status.md:15`). Observed RED before production edits, then GREEN, then refactor.
-- Backend runner: `JAVA_HOME=/Users/leonardorozza/Library/Java/JavaVirtualMachines/corretto-21.0.10/Contents/Home ./mvnw -o -B test -Dtest='<Pattern>*Test*' -Dsurefire.failIfNoSpecifiedTests=false`
+- Backend runner: `JAVA_HOME pointing to a Java 21 JDK ./mvnw -o -B test -Dtest='<Pattern>*Test*' -Dsurefire.failIfNoSpecifiedTests=false`
 - Frontend runner: `npx vitest run <file>` and `npm run build`.
 
 ## Delivery
@@ -32,6 +32,11 @@ Forecast ~700 authored lines across both repos, one commit per task. Strategy: w
 - [x] T4 Per-account login backoff (in-memory, keyed by normalized email, same generic response; counts unknown emails too to avoid enumeration).
 - [x] T5 Excel export: quote-prefix text cells starting with `= + - @ \t \r`.
 - [x] T6 Frontend `vercel.json` security headers including an enforced CSP compatible with the Vite build, Google Fonts and Sentry.
+- [x] T7 Login backoff hardening: key by (normalized email + resolved client IP); atomic reserve-before-authenticate; eviction prefers non-locked entries; single source of defaults, drop AuthService convenience constructor.
+- [x] T8 `TrustedProxyClientAddressResolver`: malformed XFF token stops the walk at the last valid untrusted hop (or peer); canonicalize every returned address.
+- [x] T9 Email diagnostics: reason code (SENDER/RECIPIENT/SUBJECT/BODY) in `ResendEmailClient.prepare` + sender log; fail fast at startup when `mail.enabled=true` and `mail.from` is not a single valid mailbox; docs (`docs/operations/email.md`, DEPLOY.md MAIL_FROM).
+- [x] T10 Hikari `max-lifetime` / `keepalive-time` for Railway Postgres idle closes; DEPLOY.md variables.
+- [x] T11 Review cleanups: `CorsConfig` indentation + comment; doc JAVA_HOME path; progress notes (cron removal, HSTS).
 
 ## Acceptance
 Each task has a focused test observed RED then GREEN; fast tier (`-Pit-fast`) relevant suites green; frontend build + vitest green.
@@ -46,6 +51,16 @@ Backend T1-T5 and frontend T6 done on `main` in each repo (unpushed).
 - T5 `2ed077b` fix(security): quote-prefix formula-like Excel text cells. Prefixed style cached per (format, band) in `Estilos`, applied in `terminarHoja` (which overwrites per-cell styles). RED: new `ExportServiceTest` case failed (`[=Cliente de prueba] expected: true`). GREEN: `*Export*Test*` suites all pass incl. `ExportTests` flow.
 - T6 frontend `ebf200d` feat(security): add Vercel security response headers. Enforced CSP (`script-src 'self'`, Google Fonts hosts, `connect-src 'self' https:` until the prod API origin is pinned), X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy; no HSTS (Vercel serves it). RED: `src/config/securityHeaders.test.ts` 2/3 failed. GREEN: 3/3 (parent re-ran it), `npm run build` ok, full vitest 1242 passed. Unverified until deployed: CSP violations in the browser console, `curl -I` on the deployed URL.
 - Combined run: `-Dtest='*RateLimit*Test*,*Webhook*Test*,*Auth*Test*,*Export*Test*,*Security*Test*,*Cors*Test*,TrustedProxy*Test*,LoginAttempt*Test*,MercadoPago*Test*,SecurityHeadersTest'` -> 504 tests, 0 failures, BUILD SUCCESS. Full `verify` / `-Pit-fast` not run.
+
+## Follow-up (T7-T11, same day, backend, unpushed)
+- T7 `9701807` fix(security): scope login backoff by email and client IP, reserve attempts atomically. Key = normalized email + address from `TrustedProxyClientAddressResolver` (AuthController builds it from `RateLimitProperties`, same as the filter). `reserveAttempt` counts under the lock before `authenticate`; success clears; no `recordFailure`. Eviction prefers the oldest non-locked entry (runs before inserting, so the new key is never the victim), oldest locked only when all are locked. Defaults are constants shared by the `@Value` placeholders; no-arg constructor and `AuthService` convenience constructor removed. RED: 6/12 `LoginAttemptLimiterTest` failed against a stub with legacy semantics (incl. 20-thread race, IP scoping, locked-entry flooding, all-locked eviction). GREEN: 12/12, `AuthServiceTest` 12/12, `AuthTests` 8/8, `LegalRegistrationControllerTest` 6/6 (constructor/login signature adjusted in it and `LegalRegistrationHttpITSupport`, compile only).
+- T8 `d87a498` fix(security): stop proxy chain walk at malformed hop and canonicalize client address. RED: 4 failures in `TrustedProxyClientAddressResolverTest` (malformed left token returned the peer; IPv6 spellings not canonical). GREEN: 11/11 plus `PublicEndpointRateLimitFilterTests` 15/15. Behavior change: `1.1.1.1,,2.2.2.2` now resolves to `2.2.2.2` (was peer); IPv6 now always prints the uncompressed `getHostAddress()` form, IPv4-mapped collapses to IPv4.
+- T9 `2c82e05` feat(email): report which message part is invalid and fail fast on invalid MAIL_FROM. Incident cause: `MAIL_FROM` set with literal double quotes, rejected by `InternetAddress.parse(strict)`. `ResendEmailClient.InvalidMessageException` carries `Reason` (SENDER/RECIPIENT/SUBJECT/BODY), still an `IllegalArgumentException`; sender logs `(remitente inválido)` etc., never values. New `MailFromValidator` component fails startup when `mail.enabled=true` and `mail.from` is not one valid mailbox (message hints "sin comillas", does not print the value). RED: 7 sender, 7 client and 9 validator tests failed against stubs. GREEN: client 58, sender 22, validator 12, all `*Email*`/`Resend*` suites 476 tests. Docs: `docs/operations/email.md` (config row + diagnostic table), DEPLOY.md MAIL_FROM row. A single-quoted sender is a syntactically valid mailbox and is accepted. Existing mail-enabled ITs use the main-default (valid) sender or runner contexts that do not scan the validator.
+- T10 `49363d0` fix(db): `spring.datasource.hikari.max-lifetime=${DB_MAX_LIFETIME_MS:300000}` and `keepalive-time=${DB_KEEPALIVE_TIME_MS:60000}` plus DEPLOY.md rows. Config-only, no committed test. `src/test/resources/application.properties` shadows the main file and sets no Hikari values (no conflict, but tests do not exercise the new lines); a throwaway `ApplicationContextRunner` check (not committed) confirmed the property names bind to `HikariDataSource` (300000 / 60000). The legal module builds its own Hikari pools in code; they are not affected by these properties.
+- T11 `5716fa4` style(security): `CorsConfig` indentation + comment on origin patterns; this document's JAVA_HOME made generic.
+- Not part of this hardening: the nightly cron removal (`e5c542a`) was a separate, user-requested CI change.
+- HSTS: likely not emitted behind Railway's TLS-terminating proxy (Spring sees plain HTTP and `forward-headers-strategy` is unset); no change made. The frontend on Vercel serves HSTS.
+- Follow-up combined run: `-Dtest='*RateLimit*Test*,*Auth*Test*,*Login*Test*,*TrustedProxy*Test*,*Email*Test*,*Resend*Test*,*Security*Test*,*Cors*Test*,MailFromValidatorTest,LegalRegistrationControllerTest'` -> 687 tests, 0 failures, BUILD SUCCESS. Full `verify` / `-Pit-fast` not run.
 
 ## Engram mirror
 Pending: Engram tools unavailable in this session.
