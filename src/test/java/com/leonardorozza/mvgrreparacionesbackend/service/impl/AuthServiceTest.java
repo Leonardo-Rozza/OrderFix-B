@@ -167,6 +167,48 @@ class AuthServiceTest {
         verifyNoInteractions(jwt); verify(repository, never()).findByEmail(any());
     }
 
+    @Test void infrastructureFailuresDoNotCountTowardLockoutButCredentialFailuresDo() {
+        var shared = limiter();
+        service = new AuthService(manager, policy, shared);
+        var outage = new org.springframework.security.authentication.InternalAuthenticationServiceException("db down");
+        when(manager.authenticate(any())).thenThrow(outage)
+                .thenThrow(new IllegalStateException("boom"));
+        for (int i = 0; i < 10; i++) {
+            assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD, CLIENT))).isNotNull().isNotInstanceOf(
+                    com.leonardorozza.mvgrreparacionesbackend.exceptions.TooManyLoginAttemptsException.class);
+        }
+        reset(manager);
+        when(manager.authenticate(any())).thenThrow(new BadCredentialsException("bad"));
+        for (int i = 0; i < 5; i++) {
+            assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD, CLIENT))).isInstanceOf(BadCredentialsException.class);
+        }
+        assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD, CLIENT)))
+                .isInstanceOf(com.leonardorozza.mvgrreparacionesbackend.exceptions.TooManyLoginAttemptsException.class);
+    }
+
+    @Test void unknownUserAndAccountStatusFailuresStillCount() {
+        var shared = limiter();
+        service = new AuthService(manager, policy, shared);
+        when(manager.authenticate(any()))
+                .thenThrow(new org.springframework.security.core.userdetails.UsernameNotFoundException("x"))
+                .thenThrow(new org.springframework.security.authentication.DisabledException("x"))
+                .thenThrow(new org.springframework.security.authentication.LockedException("x"))
+                .thenThrow(new BadCredentialsException("x"))
+                .thenThrow(new BadCredentialsException("x"));
+        for (int i = 0; i < 5; i++) assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD, CLIENT))).isNotNull();
+        assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD, CLIENT)))
+                .isInstanceOf(com.leonardorozza.mvgrreparacionesbackend.exceptions.TooManyLoginAttemptsException.class);
+    }
+
+    @Test void sessionIssuingInfrastructureFailureIsReleased() {
+        var principal = new AuthenticatedUserPrincipal(user());
+        when(manager.authenticate(any())).thenReturn(authenticated(principal));
+        when(policy.issueSession(17L, 29L, PASSWORD)).thenThrow(new IllegalStateException("db down"));
+        for (int i = 0; i < 10; i++) {
+            assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD, CLIENT))).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
     private static LoginAttemptLimiter limiter() {
         return new LoginAttemptLimiter(java.time.Clock.systemUTC(), 5, java.time.Duration.ofMinutes(15),
                 java.time.Duration.ofMinutes(15), 100);

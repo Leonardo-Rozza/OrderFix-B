@@ -5,7 +5,9 @@ import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -25,8 +27,20 @@ public class AuthService {
     public AuthResponseDto login(String email, String password, String clientAddress) {
         // Backoff por cuenta+IP antes de gastar BCrypt: el intento se reserva de forma atómica,
         // también para emails inexistentes (sin enumeración). El éxito limpia el contador.
-        loginAttemptLimiter.reserveAttempt(email, clientAddress);
-        AuthResponseDto response = authenticate(email, password);
+        LoginAttemptLimiter.Reservation reservation = loginAttemptLimiter.reserveAttempt(email, clientAddress);
+        AuthResponseDto response;
+        try {
+            response = authenticate(email, password);
+        } catch (BadCredentialsException | UsernameNotFoundException | AccountStatusException credentialFailure) {
+            // Credential-guessing signals (wrong password, unknown user, disabled/locked/expired
+            // account) stay counted: they also keep the response uniform for unknown emails.
+            throw credentialFailure;
+        } catch (RuntimeException | Error infrastructureFailure) {
+            // Anything else (DB outage, InternalAuthenticationServiceException, bugs) says nothing
+            // about the credentials and must not lock a real user out.
+            loginAttemptLimiter.release(reservation);
+            throw infrastructureFailure;
+        }
         loginAttemptLimiter.recordSuccess(email, clientAddress);
         return response;
     }

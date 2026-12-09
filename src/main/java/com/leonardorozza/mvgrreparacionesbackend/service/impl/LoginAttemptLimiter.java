@@ -19,6 +19,7 @@ import java.util.Map;
  * {@code window} the key is rejected for {@code lockout}. Unknown emails are counted exactly
  * like known ones so the behavior never reveals whether an account exists. The store is bounded:
  * when full, the oldest non-locked entry is evicted and a locked one only if all are locked.
+ * A reservation can be released when authentication fails for a non-credential reason.
  * State is per instance and lost on restart.
  */
 @Component
@@ -60,7 +61,7 @@ public class LoginAttemptLimiter {
      *
      * @throws TooManyLoginAttemptsException while the (email, address) pair is locked out
      */
-    public void reserveAttempt(String email, String clientAddress) {
+    public Reservation reserveAttempt(String email, String clientAddress) {
         long now = clock.millis();
         String key = key(email, clientAddress);
         synchronized (entries) {
@@ -80,8 +81,40 @@ public class LoginAttemptLimiter {
             if (++entry.failures >= maxFailures) {
                 entry.lockedUntil = now + lockoutMillis;
                 entry.failures = 0;
+                return new Reservation(key, entry.windowStart, entry.lockedUntil);
+            }
+            return new Reservation(key, entry.windowStart, 0);
+        }
+    }
+
+    /**
+     * Atomically undoes one reservation whose authentication ended in an infrastructure failure
+     * rather than a credential failure, so an outage cannot lock real users out. If that
+     * reservation triggered the lockout, the key is unlocked and returns to {@code maxFailures - 1}
+     * counted failures. A reservation from a window that has since rolled over is ignored.
+     */
+    public void release(Reservation reservation) {
+        if (reservation == null) return;
+        synchronized (entries) {
+            Entry entry = entries.get(reservation.key());
+            if (entry == null) return;
+            if (reservation.lockedUntil() != 0) {
+                if (entry.lockedUntil != reservation.lockedUntil()) return;
+                entry.lockedUntil = 0;
+                entry.failures = maxFailures - 1;
+            } else if (entry.windowStart == reservation.windowStart() && entry.failures > 0) {
+                entry.failures--;
+            } else {
+                return;
+            }
+            if (entry.failures == 0 && entry.lockedUntil == 0) {
+                entries.remove(reservation.key());
             }
         }
+    }
+
+    /** Handle for one counted attempt, needed to undo it. */
+    public record Reservation(String key, long windowStart, long lockedUntil) {
     }
 
     public void recordSuccess(String email, String clientAddress) {

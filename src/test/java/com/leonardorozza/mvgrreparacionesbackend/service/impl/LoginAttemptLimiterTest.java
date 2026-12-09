@@ -107,6 +107,52 @@ class LoginAttemptLimiterTest {
     }
 
     @Test
+    void releasedReservationsDoNotCountTowardLockout() {
+        for (int i = 0; i < 20; i++) {
+            limiter.release(limiter.reserveAttempt("infra@x.com", IP));
+        }
+        fail("infra@x.com", 4);
+        limiter.reserveAttempt("infra@x.com", IP); // fifth reserved attempt locks, it is still allowed through
+        assertThatThrownBy(() -> limiter.reserveAttempt("infra@x.com", IP)).isInstanceOf(TooManyLoginAttemptsException.class);
+    }
+
+    @Test
+    void releasingTheReservationThatTriggeredTheLockoutUnlocksTheKey() {
+        fail("a@x.com", 4);
+        var fifth = limiter.reserveAttempt("a@x.com", IP);
+        limiter.release(fifth);
+        var again = limiter.reserveAttempt("a@x.com", IP); // not locked: back to four counted failures + this one
+        assertThat(again).isNotNull();
+        assertThatThrownBy(() -> limiter.reserveAttempt("a@x.com", IP)).isInstanceOf(TooManyLoginAttemptsException.class);
+    }
+
+    @Test
+    void concurrentReleasesAndFailuresKeepTheMaximumGuarantee() throws Exception {
+        int threads = 20;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger accepted = new AtomicInteger();
+        List<Future<?>> futures = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            final boolean infra = i % 2 == 0;
+            futures.add(pool.submit(() -> {
+                start.await();
+                try {
+                    var reservation = limiter.reserveAttempt("mix@x.com", IP);
+                    if (infra) limiter.release(reservation); else accepted.incrementAndGet();
+                } catch (TooManyLoginAttemptsException ignored) {
+                    // locked
+                }
+                return null;
+            }));
+        }
+        start.countDown();
+        for (Future<?> f : futures) f.get(10, TimeUnit.SECONDS);
+        pool.shutdown();
+        assertThat(accepted.get()).isLessThanOrEqualTo(5);
+    }
+
+    @Test
     void concurrentWrongAttemptsNeverExceedTheConfiguredMaximum() throws Exception {
         int threads = 20;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
