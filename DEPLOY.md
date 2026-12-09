@@ -23,6 +23,8 @@ aparece configuración secreta o local.
 | `DB_URL` | ✅ | `jdbc:postgresql://host:5432/ordenfix` | Conexión JDBC a Postgres |
 | `DB_USERNAME` | ✅ | `ordenfix` | Usuario de la DB |
 | `DB_PASSWORD` | ✅ | `••••••` | Password de la DB |
+| `DB_MAX_LIFETIME_MS` | ⬜ | `300000` | Vida máxima de una conexión del pool (Hikari); Railway cierra conexiones inactivas, por eso es corta. Debe ser mayor que `DB_KEEPALIVE_TIME_MS` |
+| `DB_KEEPALIVE_TIME_MS` | ⬜ | `60000` | Intervalo de keepalive de conexiones inactivas; debe ser menor que `DB_MAX_LIFETIME_MS` (0 lo desactiva) |
 | `JWT_SECRET` | ✅ | mínimo 32 bytes | Firma HS256. Generar con `openssl rand -base64 48`; la app no inicia con un secreto débil |
 | `JWT_ISSUER` | ✅ | `ordenfix` | Emisor esperado de los access tokens |
 | `JWT_AUDIENCE` | ⬜ | `ordenfix-api` | Audiencia que acepta esta API |
