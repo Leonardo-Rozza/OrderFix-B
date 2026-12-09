@@ -70,9 +70,11 @@ class MercadoPagoSignatureTests {
     }
 
     @Test
-    void sinSecretoConMpDeshabilitadoSeTolera() {
-        // MP apagado: el webhook es un no-op, no hay nada que proteger
-        assertThat(validator(null, false).isValid("abc123", "cualquier-cosa", "req-1")).isTrue();
+    void sinSecretoSiempreSeRechazaAunConMpDeshabilitado() {
+        // Fail-closed: un secreto vacío nunca acepta eventos sin firmar, esté MP activo o no
+        assertThat(validator(null, false).isValid("abc123", "cualquier-cosa", "req-1")).isFalse();
+        assertThat(validator("  ", false).isValid("abc123", null, "req-1")).isFalse();
+        assertThat(validator("", false).isValid("abc123", "ts=1,v1=ab", "req-1")).isFalse();
     }
 
     @Test

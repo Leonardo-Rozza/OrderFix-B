@@ -28,10 +28,7 @@ public class MercadoPagoWebhookSignatureValidator {
     public boolean isValid(String dataId, String xSignature, String xRequestId) {
         String secret = props.getWebhookSecret();
         if (secret == null || secret.isBlank()) {
-            if (!props.isEnabled()) {
-                return true;
-            }
-            log.warn("Webhook MP rechazado: integración habilitada sin clave de firma.");
+            log.warn("Webhook MP rechazado: no hay clave de firma configurada.");
             return false;
         }
         if (xSignature == null || xSignature.isBlank()) {
