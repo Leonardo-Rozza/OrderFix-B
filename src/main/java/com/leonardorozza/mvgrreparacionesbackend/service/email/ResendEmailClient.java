@@ -74,7 +74,7 @@ public final class ResendEmailClient implements AutoCloseable {
         if (closed.get() || apiKey == null || !KEY.matcher(apiKey).matches()) {
             throw new IllegalStateException("Email transport is not configured.");
         }
-        if (message == null) throw invalidMessage(Reason.BODY);
+        if (message == null) throw invalidMessage(Reason.MESSAGE);
         if (!isValidMailbox(message.from())) throw invalidMessage(Reason.SENDER);
         if (!isValidMailbox(message.recipient())) throw invalidMessage(Reason.RECIPIENT);
         if (!header(message.subject())) throw invalidMessage(Reason.SUBJECT);
@@ -132,7 +132,7 @@ public final class ResendEmailClient implements AutoCloseable {
     public enum Result { ACCEPTED, UNCERTAIN }
 
     /** Which part of a message failed local validation; never carries the offending value. */
-    public enum Reason { SENDER, RECIPIENT, SUBJECT, BODY }
+    public enum Reason { MESSAGE, SENDER, RECIPIENT, SUBJECT, BODY }
 
     public static final class InvalidMessageException extends IllegalArgumentException {
         private final transient Reason reason;

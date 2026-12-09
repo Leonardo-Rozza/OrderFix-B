@@ -96,6 +96,7 @@ Cuando el mensaje no pasa la validación local, el log indica sólo la parte inv
 
 | Log `No se pudo enviar el email transaccional (…)` | Causa probable |
 | --- | --- |
+| `mensaje ausente` | El código invocó el envío sin mensaje (defecto del llamador, no de configuración). |
 | `remitente inválido` | `MAIL_FROM` mal formado; el caso típico son comillas literales en la variable (`"OrdenFix <x@y>"`). Corregirla sin comillas. |
 | `destinatario inválido` | El email del destinatario no es una única dirección válida. |
 | `asunto inválido` | Asunto vacío o con caracteres de control. |

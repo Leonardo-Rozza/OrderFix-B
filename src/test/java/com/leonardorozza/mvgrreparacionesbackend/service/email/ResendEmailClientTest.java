@@ -150,7 +150,7 @@ class ResendEmailClientTest {
 
     @ParameterizedTest @CsvSource({"from,SENDER", "quotedFrom,SENDER", "recipient,RECIPIENT", "multiple,RECIPIENT",
             "subject,SUBJECT", "html,BODY", "nullHtml,BODY"})
-    void invalidMessagesReportWhichPartIsInvalidWithoutItsValue(String problem, ClosureReason expected) {
+    void invalidMessagesReportWhichPartIsInvalidWithoutItsValue(String problem, ResendEmailClient.Reason expected) {
         ResendEmailClient client = client(Duration.ofSeconds(3));
         String from = switch (problem) {
             case "from" -> "invalid@@synthetic.invalid";
@@ -163,11 +163,16 @@ class ResendEmailClientTest {
         String html = problem.equals("html") ? " " : problem.equals("nullHtml") ? null : HTML;
         assertThatThrownBy(() -> client.prepare(new ResendEmailClient.Message(from, to, subject, TEXT, html)))
                 .isInstanceOfSatisfying(ResendEmailClient.InvalidMessageException.class,
-                        failure -> assertThat(failure.reason().name()).isEqualTo(expected.name()))
+                        failure -> assertThat(failure.reason()).isEqualTo(expected))
                 .hasMessage("Email message is not valid.");
     }
 
-    private enum ClosureReason { SENDER, RECIPIENT, SUBJECT, BODY }
+    @Test void aMissingMessageIsReportedAsMessageNotBody() {
+        ResendEmailClient client = client(Duration.ofSeconds(3));
+        assertThatThrownBy(() -> client.prepare(null))
+                .isInstanceOfSatisfying(ResendEmailClient.InvalidMessageException.class,
+                        failure -> assertThat(failure.reason()).isEqualTo(ResendEmailClient.Reason.MESSAGE));
+    }
 
     @Test void nullMessagesAndForeignPreparedRequestsCannotReachTheNetwork() {
         ResendEmailClient client = client(Duration.ofSeconds(3));

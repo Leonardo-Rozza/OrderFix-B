@@ -142,8 +142,8 @@ class ResendEmailSenderTest {
         assertSanitizedLogs();
     }
 
-    @ParameterizedTest @CsvSource({"SUBJECT,asunto inválido", "BODY,contenido inválido"})
-    void subjectAndBodyReasonsAreLoggedWithoutContent(ResendEmailClient.Reason reason, String label) {
+    @ParameterizedTest @CsvSource({"MESSAGE,mensaje ausente", "SUBJECT,asunto inválido", "BODY,contenido inválido"})
+    void messageSubjectAndBodyReasonsAreLoggedWithoutContent(ResendEmailClient.Reason reason, String label) {
         wire();
         doThrow(new ResendEmailClient.InvalidMessageException(reason)).when(client).prepare(any());
         send(sender(), true);

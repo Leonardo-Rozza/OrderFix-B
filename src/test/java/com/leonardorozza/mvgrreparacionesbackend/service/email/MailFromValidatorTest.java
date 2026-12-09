@@ -35,4 +35,33 @@ class MailFromValidatorTest {
     void disabledMailNeverValidatesTheSender() {
         assertThatCode(() -> MailFromValidator.requireValid(false, "\"broken")).doesNotThrowAnyException();
     }
+
+    private final org.springframework.boot.test.context.runner.ApplicationContextRunner runner =
+            new org.springframework.boot.test.context.runner.ApplicationContextRunner()
+                    .withUserConfiguration(MailFromValidator.class);
+
+    @Test
+    void validatorIsInstantiatedAtStartupWhenMailIsEnabledWithAValidSender() {
+        runner.withPropertyValues("mail.enabled=true", "mail.from=OrdenFix <sender@synthetic.invalid>")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasSingleBean(MailFromValidator.class);
+                });
+    }
+
+    @Test
+    void contextFailsToStartWhenMailIsEnabledWithAQuotedSender() {
+        runner.withPropertyValues("mail.enabled=true", "mail.from=\"OrdenFix <sender@synthetic.invalid>\"")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure()).rootCause()
+                            .isInstanceOf(IllegalStateException.class).hasMessageContaining("MAIL_FROM");
+                });
+    }
+
+    @Test
+    void contextStartsWhenMailIsDisabledEvenWithABlankSender() {
+        runner.withPropertyValues("mail.enabled=false", "mail.from=")
+                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(MailFromValidator.class));
+    }
 }

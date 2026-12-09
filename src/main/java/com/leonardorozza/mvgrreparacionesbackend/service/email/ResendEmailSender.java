@@ -92,6 +92,7 @@ public class ResendEmailSender implements EmailSender {
     /** Names only the invalid part; never the address, subject or body. */
     private static String describe(ResendEmailClient.Reason reason) {
         return switch (reason) {
+            case MESSAGE -> "mensaje ausente";
             case SENDER -> "remitente inválido";
             case RECIPIENT -> "destinatario inválido";
             case SUBJECT -> "asunto inválido";
