@@ -37,6 +37,9 @@ Forecast ~700 authored lines across both repos, one commit per task. Strategy: w
 - [x] T9 Email diagnostics: reason code (SENDER/RECIPIENT/SUBJECT/BODY) in `ResendEmailClient.prepare` + sender log; fail fast at startup when `mail.enabled=true` and `mail.from` is not a single valid mailbox; docs (`docs/operations/email.md`, DEPLOY.md MAIL_FROM).
 - [x] T10 Hikari `max-lifetime` / `keepalive-time` for Railway Postgres idle closes; DEPLOY.md variables.
 - [x] T11 Review cleanups: `CorsConfig` indentation + comment; doc JAVA_HOME path; progress notes (cron removal, HSTS).
+- [x] T12 Login backoff counts only credential failures: `BadCredentialsException`, `UsernameNotFoundException` and `AccountStatusException` (account-state probing) stay counted; any other exception (infrastructure, e.g. `InternalAuthenticationServiceException`, DB outage) releases the reservation atomically and is rethrown.
+- [x] T13 `TrustedProxyClientAddressResolver.parseLiteral`: strict IPv4/IPv6 literal parsing, no DNS on attacker input.
+- [x] T14 Cleanups: login-backoff property comment (key = email + client IP, `TRUSTED_PROXY_CIDRS` behind a proxy); `ResendEmailClient` null message reason `MESSAGE`; test-local `ClosureReason` removed; `MailFromValidator` startup test.
 
 ## Acceptance
 Each task has a focused test observed RED then GREEN; fast tier (`-Pit-fast`) relevant suites green; frontend build + vitest green.
@@ -61,6 +64,12 @@ Backend T1-T5 and frontend T6 done on `main` in each repo (unpushed).
 - Not part of this hardening: the nightly cron removal (`e5c542a`) was a separate, user-requested CI change.
 - HSTS: likely not emitted behind Railway's TLS-terminating proxy (Spring sees plain HTTP and `forward-headers-strategy` is unset); no change made. The frontend on Vercel serves HSTS.
 - Follow-up combined run: `-Dtest='*RateLimit*Test*,*Auth*Test*,*Login*Test*,*TrustedProxy*Test*,*Email*Test*,*Resend*Test*,*Security*Test*,*Cors*Test*,MailFromValidatorTest,LegalRegistrationControllerTest'` -> 687 tests, 0 failures, BUILD SUCCESS. Full `verify` / `-Pit-fast` not run.
+
+## Final review fixes (T12-T14, same day, backend, unpushed)
+- T12 `2ae43d7` fix(security): `LoginAttemptLimiter.reserveAttempt` now returns a `Reservation`; `release` undoes it atomically under the lock (decrement; if that reservation triggered the lockout it unlocks back to maxFailures-1; ignored if the window rolled over). `AuthService` keeps counted: `BadCredentialsException` (incl. AccountSessionPolicy `rejected()`), `UsernameNotFoundException`, `AccountStatusException` (disabled/locked/expired: credential-probing signals, keeps behavior uniform); any other exception/Error (e.g. `InternalAuthenticationServiceException`, DB failure while issuing the session) releases and rethrows. RED: 2 `AuthServiceTest` failures (infra failure counted -> 429) + 2 `LoginAttemptLimiterTest` errors against a no-op `release`. GREEN: AuthServiceTest 15/15, LoginAttemptLimiterTest 15/15 (incl. mixed release/failure concurrency), AuthTests 8/8.
+- T13 `993c6f3` fix(security): `parseLiteral` is a hand-written strict parser and never calls `InetAddress.getByName` (previously `999.1.1.1` passed the regex and reached `getByName`, which can fall back to DNS). IPv4 = 4 decimal octets 0-255, leading zeros rejected (octal/decimal ambiguity); IPv6 = hex groups 1-4, one `::`, optional dotted IPv4 tail, zone ids rejected; IPv4-mapped returns 4 bytes. RED: 2 of the new parameterized cases failed (leading-zero octets) against the old parser; other invalid inputs were already rejected incidentally. GREEN: resolver 39/39, rate-limit suites pass.
+- T14 `54f2fb6`: login-backoff property comment (key email + IP, TRUSTED_PROXY_CIDRS required behind a proxy); `Reason.MESSAGE` for a null message (log `(mensaje ausente)`, docs table updated); test-local `ClosureReason` removed (uses `ResendEmailClient.Reason`); `MailFromValidatorTest` gained `ApplicationContextRunner` cases (valid starts with bean present, quoted sender fails, disabled+blank starts). RED: `aMissingMessageIsReportedAsMessageNotBody` failed. GREEN: client 59, sender 23, validator 15.
+- Final run `-Dtest='*Auth*Test*,*Login*Test*,*TrustedProxy*Test*,*RateLimit*Test*,*Resend*Test*,*Email*Test*,MailFromValidator*Test*,LegalRegistrationControllerTest'` -> 689 tests, 0 failures, BUILD SUCCESS. Full `verify` / `-Pit-fast` not run.
 
 ## Engram mirror
 Pending: Engram tools unavailable in this session.
