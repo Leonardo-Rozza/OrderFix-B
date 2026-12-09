@@ -35,12 +35,14 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
     private final Map<String, SlidingWindow> windows = new ConcurrentHashMap<>();
     private final AtomicLong requestsSeen = new AtomicLong();
+    private final TrustedProxyClientAddressResolver addressResolver;
 
     @Autowired
     public PublicEndpointRateLimitFilter(RateLimitProperties properties, Clock clock,
                                         LegalPublicDocumentRequestMatcher legalPublicDocumentRequestMatcher,
                      LegalPublicRequirementsRequestMatcher legalPublicRequirementsRequestMatcher) {
         this.properties = properties;
+        this.addressResolver = new TrustedProxyClientAddressResolver(properties.getTrustedProxyCidrs());
         this.clock = clock;
         this.legalPublicDocumentRequestMatcher = legalPublicDocumentRequestMatcher;
         this.legalPublicRequirementsRequestMatcher = legalPublicRequirementsRequestMatcher;
@@ -147,20 +149,7 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
     }
 
     private String clientAddress(HttpServletRequest request) {
-        if (properties.isTrustForwardedHeaders()) {
-            String forwarded = request.getHeader("X-Forwarded-For");
-            if (forwarded != null && !forwarded.isBlank()) {
-                return bounded(forwarded.split(",", 2)[0].trim());
-            }
-        }
-        return bounded(request.getRemoteAddr());
-    }
-
-    private String bounded(String value) {
-        if (value == null || value.isBlank()) {
-            return "unknown";
-        }
-        return value.length() <= 64 ? value : value.substring(0, 64);
+        return addressResolver.resolve(request);
     }
 
     private void cleanupOccasionally(long now) {

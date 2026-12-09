@@ -16,7 +16,7 @@ class LegalPublicDocumentRateLimitPropertiesTest {
         RateLimitProperties properties = new RateLimitProperties();
         assertThat(properties.getPublicLegalDocuments().getRequests()).isEqualTo(60);
         assertThat(properties.getPublicLegalDocuments().getWindow()).isEqualTo(Duration.ofMinutes(1));
-        assertThat(properties.isTrustForwardedHeaders()).isFalse();
+        assertThat(properties.getTrustedProxyCidrs()).isEmpty();
         assertThatCode(properties::validate).doesNotThrowAnyException();
     }
 

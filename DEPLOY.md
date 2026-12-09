@@ -79,7 +79,8 @@ pueden recuperar. No la guardes en Git, en la imagen ni en logs.
 | Variable | Default | Alcance |
 |----------|---------|---------|
 | `RATE_LIMIT_ENABLED` | `true` | Activa el limitador local por instancia |
-| `TRUST_FORWARDED_HEADERS` | `false` | Usa el primer IP de `X-Forwarded-For` solo detrás de un proxy confiable |
+| `TRUSTED_PROXY_CIDRS` | _(vacío)_ | CIDR (IPv4/IPv6, separados por comas) de los proxies que pueden enviar `X-Forwarded-For`; vacío = solo el peer del socket |
+| `TRUST_FORWARDED_HEADERS` | _(obsoleta)_ | Ya no tiene efecto; si está en `true` se registra un WARN. Usá `TRUSTED_PROXY_CIDRS` |
 | `RATE_LIMIT_LOGIN_REQUESTS` / `RATE_LIMIT_LOGIN_WINDOW` | `10` / `1m` | Login |
 | `RATE_LIMIT_REGISTER_REQUESTS` / `RATE_LIMIT_REGISTER_WINDOW` | `5` / `1h` | Registro |
 | `RATE_LIMIT_ACCOUNT_REQUESTS` / `RATE_LIMIT_ACCOUNT_WINDOW` | `5` / `15m` | Reset/verificación de cuenta |
@@ -88,9 +89,14 @@ pueden recuperar. No la guardes en Git, en la imagen ni en logs.
 | `RATE_LIMIT_MP_WEBHOOK_REQUESTS` / `RATE_LIMIT_MP_WEBHOOK_WINDOW` | `300` / `1m` | Webhook de Mercado Pago |
 
 El limitador vive en memoria: con varias réplicas, complementalo con un límite compartido en el
-load balancer/WAF/API gateway. Activá `TRUST_FORWARDED_HEADERS=true` únicamente si ese proxy elimina
-cualquier `X-Forwarded-For` recibido del cliente y escribe uno confiable. De lo contrario dejalo en
-`false`; confiar ciegamente en el header permite evadir el límite.
+load balancer/WAF/API gateway. `X-Forwarded-For` solo se interpreta si el peer del socket está dentro
+de `TRUSTED_PROXY_CIDRS`; en ese caso se recorre de derecha a izquierda omitiendo los proxies
+confiables y el primer salto no confiable es el cliente. Un valor inválido hace fallar el arranque.
+Si queda vacío, todos los clientes detrás del proxy comparten el bucket de la IP del proxy.
+
+Sugerencia para Railway: `TRUSTED_PROXY_CIDRS=10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16,fd00::/8`.
+Verificá primero qué IP de peer usa Railway en tu servicio (por ejemplo, registrando temporalmente
+`getRemoteAddr()`) antes de confiar en un rango.
 
 ### Email, plan y runtime
 
@@ -207,7 +213,7 @@ o un ambiente de staging; Mercado Pago no puede llamar a `localhost`.
 - En los logs, Flyway debe decir `Successfully applied N migrations` y `Started MvgrReparacionesBackendApplication`.
 - Probá `POST /api/auth/register` para crear un taller y luego `POST /api/auth/login`.
 - Confirmá que las respuestas limitadas devuelvan `429` y `Retry-After`, y que el proxy entregue la
-  IP real conforme a la política de `TRUST_FORWARDED_HEADERS`.
+  IP real conforme a `TRUSTED_PROXY_CIDRS`.
 - Con MP activo, verificá en logs que el worker de reintentos y la conciliación arranquen sin errores;
   no registres access tokens, firmas ni cuerpos de webhook.
 

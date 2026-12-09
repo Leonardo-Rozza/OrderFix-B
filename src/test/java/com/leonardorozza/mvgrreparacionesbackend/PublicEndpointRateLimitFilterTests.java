@@ -215,13 +215,13 @@ class PublicEndpointRateLimitFilterTests {
     void requirementsPreservesExplicitProxyTrustAndDefaultsToRemoteAddress() throws Exception {
         for (boolean trusted : new boolean[]{false, true}) {
             RateLimitProperties properties = new RateLimitProperties();
-            properties.setTrustForwardedHeaders(trusted);
+            if (trusted) properties.setTrustedProxyCidrs(java.util.List.of("10.0.3.0/24"));
             properties.setPublicLegalRequirements(new RateLimitProperties.Limit(1, Duration.ofMinutes(1)));
             PublicEndpointRateLimitFilter target = requirementsFilter(properties, new MutableClock());
             String base = LegalPublicRequirementsRequestMatcher.BASE_PATH;
             for (int index = 0; index < 2; index++) {
                 MockHttpServletRequest request = documentRequest("GET", base, "10.0.3.3");
-                request.addHeader("X-Forwarded-For", "198.51.100." + index + ", 192.0.2.1");
+                request.addHeader("X-Forwarded-For", "192.0.2.1, 198.51.100." + index + ", 10.0.3.9");
                 assertThat(run(target, request).getStatus()).isEqualTo(index == 0 || trusted ? 200 : 429);
             }
         }

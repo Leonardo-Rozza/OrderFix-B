@@ -1,12 +1,17 @@
 package com.leonardorozza.mvgrreparacionesbackend.config.security;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.filter.TrustedProxyClientAddressResolver;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.Setter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 @Setter
@@ -14,11 +19,19 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "security.rate-limit")
 public class RateLimitProperties {
 
+    private static final Logger LOG = LoggerFactory.getLogger(RateLimitProperties.class);
     private static final int MAX_REQUESTS_PER_WINDOW = 10_000;
     private static final Duration MAX_WINDOW = Duration.ofDays(1);
 
     private boolean enabled = true;
+    /**
+     * @deprecated No longer trusts any forwarded hop; use {@link #trustedProxyCidrs}.
+     * Kept only so a leftover TRUST_FORWARDED_HEADERS=true is detected and warned about.
+     */
+    @Deprecated
     private boolean trustForwardedHeaders = false;
+    /** CIDRs of reverse proxies allowed to supply X-Forwarded-For. Empty = socket peer only. */
+    private List<String> trustedProxyCidrs = new ArrayList<>();
     private Limit login = new Limit(10, Duration.ofMinutes(1));
     private Limit register = new Limit(5, Duration.ofHours(1));
     private Limit accountRecovery = new Limit(5, Duration.ofMinutes(15));
@@ -30,6 +43,12 @@ public class RateLimitProperties {
 
     @PostConstruct
     void validate() {
+        if (trustForwardedHeaders) {
+            LOG.warn("TRUST_FORWARDED_HEADERS ya no tiene efecto (confiar en el primer salto de "
+                    + "X-Forwarded-For es falsificable). Configurá TRUSTED_PROXY_CIDRS con los CIDR del proxy.");
+        }
+        // Fails startup on any invalid CIDR.
+        new TrustedProxyClientAddressResolver(trustedProxyCidrs);
         validate("login", login);
         validate("register", register);
         validate("account-recovery", accountRecovery);

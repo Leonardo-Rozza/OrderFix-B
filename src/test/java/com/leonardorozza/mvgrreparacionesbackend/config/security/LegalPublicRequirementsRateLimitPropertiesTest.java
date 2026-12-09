@@ -19,7 +19,7 @@ class LegalPublicRequirementsRateLimitPropertiesTest {
     void defaultsToSixtyPerMinuteWithAnIndependentLimitObjectAndUnchangedProxyTrust() {
         RateLimitProperties properties = new RateLimitProperties();
         assertThat(properties.isEnabled()).isTrue();
-        assertThat(properties.isTrustForwardedHeaders()).isFalse();
+        assertThat(properties.getTrustedProxyCidrs()).isEmpty();
         assertThat(properties.getPublicLegalRequirements().getRequests()).isEqualTo(60);
         assertThat(properties.getPublicLegalRequirements().getWindow()).isEqualTo(Duration.ofMinutes(1));
         assertThat(properties.getPublicLegalRequirements()).isNotSameAs(properties.getPublicLegalDocuments())
@@ -50,7 +50,7 @@ class LegalPublicRequirementsRateLimitPropertiesTest {
         assertThat(properties.getPublicLegalDocuments().getWindow()).isEqualTo(Duration.ofMinutes(2));
         assertThat(properties.getLogin().getRequests()).isEqualTo(10);
         assertThat(properties.getLogin().getWindow()).isEqualTo(Duration.ofMinutes(1));
-        assertThat(properties.isTrustForwardedHeaders()).isFalse();
+        assertThat(properties.getTrustedProxyCidrs()).isEmpty();
         assertThatCode(properties::validate).doesNotThrowAnyException();
     }
 
