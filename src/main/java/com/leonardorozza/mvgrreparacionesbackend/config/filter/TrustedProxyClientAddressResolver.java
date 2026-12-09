@@ -12,7 +12,7 @@ import java.util.List;
  * Resolves the client address for rate limiting. {@code X-Forwarded-For} is only consulted when
  * the socket peer belongs to a configured trusted proxy CIDR; the chain is then walked from the
  * right (closest hop) skipping trusted proxies, and the first untrusted entry is the client.
- * Anything missing, malformed or unbounded falls back to the socket peer. No DNS lookups happen:
+ * The walk stops at the first malformed token; a missing or unbounded header falls back to the socket peer. Every returned address is canonicalized. No DNS lookups happen:
  * only numeric IP literals are accepted.
  */
 public final class TrustedProxyClientAddressResolver {
@@ -38,25 +38,34 @@ public final class TrustedProxyClientAddressResolver {
     }
 
     public String resolve(HttpServletRequest request) {
-        String peer = bounded(request.getRemoteAddr());
-        if (trustedProxies.isEmpty()) {
-            return peer;
-        }
         byte[] peerBytes = parseLiteral(request.getRemoteAddr());
-        if (peerBytes == null || !isTrusted(peerBytes)) {
+        String peer = peerBytes != null ? canonical(peerBytes) : bounded(request.getRemoteAddr());
+        if (trustedProxies.isEmpty() || peerBytes == null || !isTrusted(peerBytes)) {
             return peer;
         }
-        List<InetAddress> chain = parseForwardedChain(request);
-        if (chain == null) {
+        String[] hops = forwardedHops(request);
+        if (hops == null) {
             return peer;
         }
-        for (int i = chain.size() - 1; i >= 0; i--) {
-            InetAddress hop = chain.get(i);
-            if (!isTrusted(hop.getAddress())) {
-                return hop.getHostAddress();
+        for (int i = hops.length - 1; i >= 0; i--) {
+            byte[] hop = parseLiteral(hops[i].trim());
+            if (hop == null) {
+                break; // a malformed token cannot be attributed: never look past it
+            }
+            if (!isTrusted(hop)) {
+                return canonical(hop);
             }
         }
         return peer;
+    }
+
+    /** One textual form per address so the same client always maps to the same bucket. */
+    private static String canonical(byte[] address) {
+        try {
+            return InetAddress.getByAddress(address).getHostAddress();
+        } catch (UnknownHostException e) {
+            throw new IllegalStateException(e); // unreachable: length is 4 or 16
+        }
     }
 
     private boolean isTrusted(byte[] address) {
@@ -66,7 +75,7 @@ public final class TrustedProxyClientAddressResolver {
         return false;
     }
 
-    private static List<InetAddress> parseForwardedChain(HttpServletRequest request) {
+    private static String[] forwardedHops(HttpServletRequest request) {
         Enumeration<String> headers = request.getHeaders(FORWARDED_FOR);
         if (headers == null || !headers.hasMoreElements()) return null;
         StringBuilder joined = new StringBuilder();
@@ -78,18 +87,7 @@ public final class TrustedProxyClientAddressResolver {
             if (joined.length() > MAX_FORWARDED_LENGTH) return null;
         }
         String[] tokens = joined.toString().split(",", -1);
-        if (tokens.length > MAX_FORWARDED_HOPS) return null;
-        List<InetAddress> chain = new ArrayList<>(tokens.length);
-        for (String token : tokens) {
-            byte[] bytes = parseLiteral(token.trim());
-            if (bytes == null) return null;
-            try {
-                chain.add(InetAddress.getByAddress(bytes));
-            } catch (UnknownHostException e) {
-                return null;
-            }
-        }
-        return chain;
+        return tokens.length > MAX_FORWARDED_HOPS ? null : tokens;
     }
 
     /** Parses a numeric IPv4/IPv6 literal without ever touching DNS; returns null when invalid. */
