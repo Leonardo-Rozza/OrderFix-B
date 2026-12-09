@@ -8,6 +8,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -146,6 +147,27 @@ class ResendEmailClientTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Email message is not valid.").hasNoCause();
         assertThat(observed).isEmpty();
     }
+
+    @ParameterizedTest @CsvSource({"from,SENDER", "quotedFrom,SENDER", "recipient,RECIPIENT", "multiple,RECIPIENT",
+            "subject,SUBJECT", "html,BODY", "nullHtml,BODY"})
+    void invalidMessagesReportWhichPartIsInvalidWithoutItsValue(String problem, ClosureReason expected) {
+        ResendEmailClient client = client(Duration.ofSeconds(3));
+        String from = switch (problem) {
+            case "from" -> "invalid@@synthetic.invalid";
+            case "quotedFrom" -> "\"OrdenFix <sender@synthetic.invalid>\"";
+            default -> FROM;
+        };
+        String to = problem.equals("recipient") ? "invalid@@synthetic.invalid"
+                : problem.equals("multiple") ? TO + ", second@synthetic.invalid" : TO;
+        String subject = problem.equals("subject") ? "private-token\nInjected: value" : SUBJECT;
+        String html = problem.equals("html") ? " " : problem.equals("nullHtml") ? null : HTML;
+        assertThatThrownBy(() -> client.prepare(new ResendEmailClient.Message(from, to, subject, TEXT, html)))
+                .isInstanceOfSatisfying(ResendEmailClient.InvalidMessageException.class,
+                        failure -> assertThat(failure.reason().name()).isEqualTo(expected.name()))
+                .hasMessage("Email message is not valid.");
+    }
+
+    private enum ClosureReason { SENDER, RECIPIENT, SUBJECT, BODY }
 
     @Test void nullMessagesAndForeignPreparedRequestsCannotReachTheNetwork() {
         ResendEmailClient client = client(Duration.ofSeconds(3));

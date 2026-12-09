@@ -127,8 +127,29 @@ class ResendEmailSenderTest {
         verify(client, never()).send(any());
         assertThat(events.list).singleElement().satisfies(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.ERROR);
-            assertThat(event.getFormattedMessage()).doesNotContain("invalid@@synthetic.invalid");
+            assertThat(event.getFormattedMessage()).doesNotContain("invalid@@synthetic.invalid")
+                    .isEqualTo("No se pudo enviar el email transaccional (remitente inválido).");
         });
+        assertSanitizedLogs();
+    }
+
+    @Test void quotedFromFromTheDeploymentEnvironmentIsReportedAsInvalidSender() {
+        wire();
+        send(new ResendEmailSender(provider, true, "\"OrdenFix <no-reply@synthetic.invalid>\"", admitting()), true);
+        assertThat(events.list).singleElement().satisfies(event ->
+                assertThat(event.getFormattedMessage())
+                        .isEqualTo("No se pudo enviar el email transaccional (remitente inválido)."));
+        assertSanitizedLogs();
+    }
+
+    @ParameterizedTest @CsvSource({"SUBJECT,asunto inválido", "BODY,contenido inválido"})
+    void subjectAndBodyReasonsAreLoggedWithoutContent(ResendEmailClient.Reason reason, String label) {
+        wire();
+        doThrow(new ResendEmailClient.InvalidMessageException(reason)).when(client).prepare(any());
+        send(sender(), true);
+        assertThat(events.list).singleElement().satisfies(event ->
+                assertThat(event.getFormattedMessage())
+                        .isEqualTo("No se pudo enviar el email transaccional (" + label + ")."));
         assertSanitizedLogs();
     }
 
@@ -156,7 +177,8 @@ class ResendEmailSenderTest {
         verify(client, never()).send(any());
         assertThat(events.list).singleElement().satisfies(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.ERROR);
-            assertThat(event.getFormattedMessage()).doesNotContain("invalid@@synthetic.invalid");
+            assertThat(event.getFormattedMessage()).doesNotContain("invalid@@synthetic.invalid")
+                    .isEqualTo("No se pudo enviar el email transaccional (destinatario inválido).");
         });
         assertSanitizedLogs();
     }

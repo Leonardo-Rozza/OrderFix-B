@@ -74,10 +74,11 @@ public final class ResendEmailClient implements AutoCloseable {
         if (closed.get() || apiKey == null || !KEY.matcher(apiKey).matches()) {
             throw new IllegalStateException("Email transport is not configured.");
         }
-        if (message == null || !mailbox(message.from()) || !mailbox(message.recipient())
-                || !header(message.subject()) || message.html() == null || message.html().isBlank()) {
-            throw invalidMessage();
-        }
+        if (message == null) throw invalidMessage(Reason.BODY);
+        if (!isValidMailbox(message.from())) throw invalidMessage(Reason.SENDER);
+        if (!isValidMailbox(message.recipient())) throw invalidMessage(Reason.RECIPIENT);
+        if (!header(message.subject())) throw invalidMessage(Reason.SUBJECT);
+        if (message.html() == null || message.html().isBlank()) throw invalidMessage(Reason.BODY);
         try {
             var payload = JSON.createObjectNode();
             payload.put("from", message.from());
@@ -93,7 +94,7 @@ public final class ResendEmailClient implements AutoCloseable {
                     .POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(payload))).build();
             return new Prepared(this, request);
         } catch (IOException | RuntimeException failure) {
-            throw invalidMessage();
+            throw invalidMessage(Reason.BODY);
         }
     }
 
@@ -130,6 +131,18 @@ public final class ResendEmailClient implements AutoCloseable {
 
     public enum Result { ACCEPTED, UNCERTAIN }
 
+    /** Which part of a message failed local validation; never carries the offending value. */
+    public enum Reason { SENDER, RECIPIENT, SUBJECT, BODY }
+
+    public static final class InvalidMessageException extends IllegalArgumentException {
+        private final transient Reason reason;
+        public InvalidMessageException(Reason reason) {
+            super("Email message is not valid.");
+            this.reason = reason;
+        }
+        public Reason reason() { return reason; }
+    }
+
     public record Message(String from, String recipient, String subject, String text, String html) {
         @Override public String toString() { return "ResendEmailMessage[redacted]"; }
     }
@@ -144,7 +157,8 @@ public final class ResendEmailClient implements AutoCloseable {
         @Override public String toString() { return "PreparedResendEmail[redacted]"; }
     }
 
-    private static boolean mailbox(String value) {
+    /** True for exactly one plain mailbox (optionally with display name); no groups, lists or control chars. */
+    static boolean isValidMailbox(String value) {
         if (!header(value)) return false;
         try {
             InternetAddress[] addresses = InternetAddress.parse(value, true);
@@ -160,8 +174,8 @@ public final class ResendEmailClient implements AutoCloseable {
         return value != null && !value.isBlank() && value.chars().noneMatch(Character::isISOControl);
     }
 
-    private static IllegalArgumentException invalidMessage() {
-        return new IllegalArgumentException("Email message is not valid.");
+    private static InvalidMessageException invalidMessage(Reason reason) {
+        return new InvalidMessageException(reason);
     }
 
     private static URI fixtureEndpoint(URI origin, Duration timeout) {

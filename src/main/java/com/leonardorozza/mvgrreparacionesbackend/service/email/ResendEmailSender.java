@@ -64,6 +64,9 @@ public class ResendEmailSender implements EmailSender {
                 return finish(EmailDeliveryOutcome.PRE_SEND_FAILURE);
             }
             prepared = client.prepare(new ResendEmailClient.Message(from, para, asunto, cuerpoTexto, cuerpoHtml));
+        } catch (ResendEmailClient.InvalidMessageException invalid) {
+            log.error("No se pudo enviar el email transaccional ({}).", describe(invalid.reason()));
+            return finish(EmailDeliveryOutcome.PRE_SEND_FAILURE);
         } catch (Exception beforeSend) {
             log.error("No se pudo enviar el email transaccional ({}).", beforeSend.getClass().getSimpleName());
             return finish(EmailDeliveryOutcome.PRE_SEND_FAILURE);
@@ -84,6 +87,16 @@ public class ResendEmailSender implements EmailSender {
             log.error("No se pudo enviar el email transaccional ({}).", possiblyAccepted.getClass().getSimpleName());
             return finish(EmailDeliveryOutcome.UNCERTAIN);
         }
+    }
+
+    /** Names only the invalid part; never the address, subject or body. */
+    private static String describe(ResendEmailClient.Reason reason) {
+        return switch (reason) {
+            case SENDER -> "remitente inválido";
+            case RECIPIENT -> "destinatario inválido";
+            case SUBJECT -> "asunto inválido";
+            case BODY -> "contenido inválido";
+        };
     }
 
     private EmailDeliveryOutcome disabled() {

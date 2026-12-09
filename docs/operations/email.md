@@ -72,7 +72,7 @@ arranque habitual; este corte no ejecuta la aplicación con credenciales reales.
 | --- | --- |
 | `MAIL_ENABLED` | `false` por defecto; `true` permite el transporte, sujeto a las demás barreras. |
 | `API_KEY_RESEND` | Credencial de envío HTTPS directa, requerida para preparar un mensaje real. |
-| `MAIL_FROM` | Identidad autorizada por Resend; producción necesita un dominio verificado. |
+| `MAIL_FROM` | Identidad autorizada por Resend; producción necesita un dominio verificado. Se carga **sin comillas**, con el formato `Nombre <email@dominio>`; con `MAIL_ENABLED=true` un valor inválido (comillas, vacío, varias direcciones) impide el arranque. |
 | `APP_PUBLIC_URL` | Origen HTTPS del frontend desplegado, sin credenciales, ruta, query ni fragmento. Local: `http://localhost:5173`. |
 | `EMAIL_DAILY_ATTEMPT_LIMIT` / `EMAIL_RECIPIENT_COOLDOWN_SECONDS` | `80` / `60`; límites compartidos que no activan envíos. |
 
@@ -88,6 +88,20 @@ preparación ocurre antes de consumir el permiso final. Los envíos se ejecutan
 fuera de las transacciones SQL; la admisión, las plantillas y las respuestas
 públicas genéricas conservan su contrato. Un resultado ambiguo no autoriza un
 reenvío automático. Aceptación del proveedor no significa entrega a la casilla.
+
+### Diagnóstico de fallos de preparación
+
+Cuando el mensaje no pasa la validación local, el log indica sólo la parte inválida
+(nunca la dirección, el asunto ni el cuerpo):
+
+| Log `No se pudo enviar el email transaccional (…)` | Causa probable |
+| --- | --- |
+| `remitente inválido` | `MAIL_FROM` mal formado; el caso típico son comillas literales en la variable (`"OrdenFix <x@y>"`). Corregirla sin comillas. |
+| `destinatario inválido` | El email del destinatario no es una única dirección válida. |
+| `asunto inválido` | Asunto vacío o con caracteres de control. |
+| `contenido inválido` | Cuerpo HTML vacío o no serializable. |
+
+Otros valores entre paréntesis son el nombre de una excepción inesperada.
 
 ### Preparar Railway sin activar envíos
 

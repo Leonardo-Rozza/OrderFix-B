@@ -109,7 +109,7 @@ automático: conexión hasta 5 s y plazo completo de envío/respuesta hasta 10 s
 |----------|:--:|---------|----------|
 | `MAIL_ENABLED` | ⬜ | `false` | Habilita emails reales; desactivado no registra destinatario ni contenido |
 | `API_KEY_RESEND` | ✅ si mail está activo | — | Clave de envío HTTPS; `MAIL_PASSWORD` no la reemplaza |
-| `MAIL_FROM` | ⬜ | `OrdenFix <onboarding@resend.dev>` | Remitente; usar dominio verificado en producción |
+| `MAIL_FROM` | ⬜ | `OrdenFix <onboarding@resend.dev>` | Remitente; usar dominio verificado en producción. Valor **sin comillas** (formato `Nombre <email@dominio>`): con comillas la app no inicia si `MAIL_ENABLED=true` |
 | `APP_PUBLIC_URL` | ✅ para enlaces públicos | `http://localhost:5173` | Origen HTTPS del frontend desplegado, sin ruta, query ni fragmento |
 | `FREE_MAX_REPARACIONES` | ⬜ | `25` | Tope mensual del plan FREE |
 
