@@ -266,8 +266,12 @@ public class ExportService {
     private static final class Estilos {
         private final CellStyle encabezado;
         private final Map<Formato, CellStyle[]> cuerpo = new EnumMap<>(Formato.class);
+        /** Variantes con quotePrefix, creadas bajo demanda: a lo sumo una por formato y banda. */
+        private final Map<Formato, CellStyle[]> cuerpoProtegido = new EnumMap<>(Formato.class);
+        private final XSSFWorkbook libro;
 
         private Estilos(XSSFWorkbook wb) {
+            libro = wb;
             XSSFFont fuente = wb.createFont();
             fuente.setFontName("Arial");
             fuente.setFontHeightInPoints((short) 11);
@@ -310,6 +314,19 @@ public class ExportService {
         private CellStyle celda(Formato formato, int fila) {
             return cuerpo.get(formato)[(fila - 1) % 2];
         }
+
+        /** Igual que {@link #celda} pero con quotePrefix, para texto que Excel podría leer como fórmula. */
+        private CellStyle celdaProtegida(Formato formato, int fila) {
+            int banda = (fila - 1) % 2;
+            CellStyle[] variantes = cuerpoProtegido.computeIfAbsent(formato, ignored -> new CellStyle[2]);
+            if (variantes[banda] == null) {
+                XSSFCellStyle estilo = libro.createCellStyle();
+                estilo.cloneStyleFrom(cuerpo.get(formato)[banda]);
+                estilo.setQuotePrefixed(true);
+                variantes[banda] = estilo;
+            }
+            return variantes[banda];
+        }
     }
 
     private static XSSFColor color(String rgb) {
@@ -326,7 +343,11 @@ public class ExportService {
             int lineas = 1;
             for (int i = 0; i < columnas.length; i++) {
                 Cell cell = row.getCell(i, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
-                cell.setCellStyle(estilos.celda(columnas[i].formato(), fila));
+                if (cell.getCellType() == CellType.STRING && empiezaComoFormula(cell.getStringCellValue())) {
+                    cell.setCellStyle(estilos.celdaProtegida(columnas[i].formato(), fila));
+                } else {
+                    cell.setCellStyle(estilos.celda(columnas[i].formato(), fila));
+                }
                 if (cell.getCellType() == CellType.STRING) {
                     lineas = Math.max(lineas, lineasTexto(cell.getStringCellValue(), columnas[i].ancho()));
                 }
@@ -335,6 +356,14 @@ public class ExportService {
             // el máximo de Excel; el valor completo sigue disponible en la celda.
             row.setHeightInPoints(Math.min(409, Math.max(30, lineas * 15 + 10)));
         }
+    }
+
+    /** Prefijos que las planillas interpretan como fórmula (inyección CSV/fórmulas) si el usuario edita la celda. */
+    private static boolean empiezaComoFormula(String valor) {
+        if (valor == null || valor.isEmpty()) return false;
+        char inicial = valor.charAt(0);
+        return inicial == '=' || inicial == '+' || inicial == '-' || inicial == '@'
+                || inicial == '\t' || inicial == '\r';
     }
 
     private int lineasTexto(String texto, int ancho) {

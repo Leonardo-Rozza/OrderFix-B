@@ -61,6 +61,39 @@ class ExportServiceTest {
     }
 
     @Test
+    void textCellsStartingWithFormulaTriggersAreQuotePrefixedWithoutChangingTheValue() throws Exception {
+        configurarDatosSinteticos();
+        var primera = clientes.findAllByTallerId(TALLER_ID).get(1);
+        primera.setApellido("\tTabulado");
+        primera.setEmail("\rRetorno");
+        primera.setDireccion("-Menos 12");
+        try (XSSFWorkbook workbook = abrir(servicio.exportarExcel())) {
+            int checked = 0;
+            int dangerous = 0;
+            for (var hoja : workbook) {
+                for (int r = 1; r <= hoja.getLastRowNum(); r++) {
+                    for (Cell cell : hoja.getRow(r)) {
+                        if (cell.getCellType() != CellType.STRING) continue;
+                        String value = cell.getStringCellValue();
+                        boolean trigger = !value.isEmpty() && "=+-@\t\r".indexOf(value.charAt(0)) >= 0;
+                        assertThat(cell.getCellStyle().getQuotePrefixed()).as(value).isEqualTo(trigger);
+                        checked++;
+                        if (trigger) dangerous++;
+                    }
+                }
+            }
+            assertThat(checked).isGreaterThan(dangerous);
+            assertThat(dangerous).isGreaterThanOrEqualTo(7);
+            var cliente = workbook.getSheet("Clientes").getRow(1).getCell(1);
+            comprobarTexto(cliente, "=Cliente de prueba");
+            assertThat(cliente.getCellStyle().getQuotePrefixed()).isTrue();
+            assertThat(workbook.getSheet("Clientes").getRow(2).getCell(1).getCellStyle().getQuotePrefixed()).isFalse();
+            // A fixed number of styles per workbook, never one per cell.
+            assertThat(workbook.getNumCellStyles()).isLessThan(40);
+        }
+    }
+
+    @Test
     void tallerVacioConservaCuatroHojasEncabezadosYFiltrosSinFilasArtificiales() throws Exception {
         when(tenant.currentTallerId()).thenReturn(TALLER_ID);
         when(clientes.findAllByTallerId(TALLER_ID)).thenReturn(List.of());
