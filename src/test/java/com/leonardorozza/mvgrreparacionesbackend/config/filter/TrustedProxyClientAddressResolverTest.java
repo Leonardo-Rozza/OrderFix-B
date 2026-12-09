@@ -110,4 +110,26 @@ class TrustedProxyClientAddressResolverTest {
         assertThat(resolver.resolve(request("::ffff:198.51.100.7"))).isEqualTo("198.51.100.7");
         assertThat(resolver.resolve(request("10.1.2.3", "::ffff:203.0.113.9"))).isEqualTo("203.0.113.9");
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"999.1.1.1", "256.0.0.1", "1.2.3", "1.2.3.4.5", "01.2.3.4", "1.2.3.04",
+            "1.2.3.", ".1.2.3", "1..2.3", "+1.2.3.4", "1.2.3.-4", "0x7f.0.0.1", "2001:db8::g", "1:2:3:4:5:6:7:8:9",
+            "1:2:3:4:5:6:7", "2001:db8::1::2", ":1:2:3:4:5:6:7", "12345::1", "fe80::1%eth0", "::1%1", "::ffff:1.2.3",
+            "1.2.3.4::1", "::1.2.3.4:5", "example.com", "localhost", "٣.1.1.1", "::١"})
+    void invalidLiteralsAreRejectedWithoutConsultingAnyResolver(String token) {
+        assertThat(TrustedProxyClientAddressResolver.parseLiteral(token)).isNull();
+    }
+
+    @org.junit.jupiter.api.Test
+    void validLiteralsParseToTheirBytes() {
+        assertThat(TrustedProxyClientAddressResolver.parseLiteral("1.2.3.4")).containsExactly(1, 2, 3, 4);
+        assertThat(TrustedProxyClientAddressResolver.parseLiteral("255.0.0.0")).containsExactly(-1, 0, 0, 0);
+        assertThat(TrustedProxyClientAddressResolver.parseLiteral("::1")).hasSize(16).endsWith((byte) 1);
+        assertThat(TrustedProxyClientAddressResolver.parseLiteral("2001:db8::1"))
+                .containsExactly(0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
+        assertThat(TrustedProxyClientAddressResolver.parseLiteral("1:2:3:4:5:6:7:8")).hasSize(16);
+        assertThat(TrustedProxyClientAddressResolver.parseLiteral("::")).containsExactly(new byte[16]);
+        assertThat(TrustedProxyClientAddressResolver.parseLiteral("::ffff:1.2.3.4")).containsExactly(1, 2, 3, 4);
+        assertThat(TrustedProxyClientAddressResolver.parseLiteral("64:ff9b::1.2.3.4")).hasSize(16).endsWith((byte) 4);
+    }
 }

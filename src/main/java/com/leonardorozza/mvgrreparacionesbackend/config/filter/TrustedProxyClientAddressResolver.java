@@ -12,8 +12,9 @@ import java.util.List;
  * Resolves the client address for rate limiting. {@code X-Forwarded-For} is only consulted when
  * the socket peer belongs to a configured trusted proxy CIDR; the chain is then walked from the
  * right (closest hop) skipping trusted proxies, and the first untrusted entry is the client.
- * The walk stops at the first malformed token; a missing or unbounded header falls back to the socket peer. Every returned address is canonicalized. No DNS lookups happen:
- * only numeric IP literals are accepted.
+ * The walk stops at the first malformed token; a missing or unbounded header falls back to the socket peer.
+ * Every returned address is canonicalized. No DNS lookups happen: literals are parsed strictly
+ * by hand, never through {@code InetAddress.getByName}.
  */
 public final class TrustedProxyClientAddressResolver {
 
@@ -90,23 +91,87 @@ public final class TrustedProxyClientAddressResolver {
         return tokens.length > MAX_FORWARDED_HOPS ? null : tokens;
     }
 
-    /** Parses a numeric IPv4/IPv6 literal without ever touching DNS; returns null when invalid. */
-    private static byte[] parseLiteral(String text) {
+    /**
+     * Strict numeric IPv4/IPv6 literal parser; returns null when invalid. It never calls
+     * {@code InetAddress.getByName}, so attacker-controlled text can never reach a DNS lookup.
+     * IPv4: exactly four decimal octets 0-255; leading zeros are rejected because stacks disagree
+     * on whether {@code 010} is octal or decimal. IPv6: hex groups of 1-4 digits, at most one
+     * {@code ::}, optional trailing dotted IPv4; zone ids ({@code %eth0}) are rejected. IPv4-mapped
+     * IPv6 literals are returned as 4-byte IPv4 addresses.
+     */
+    static byte[] parseLiteral(String text) {
         if (text == null || text.isEmpty() || text.length() > MAX_ADDRESS_LENGTH) return null;
-        boolean v6 = text.indexOf(':') >= 0;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            boolean ok = (c >= '0' && c <= '9') || c == '.' || (v6 && (c == ':'
-                    || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')));
-            if (!ok) return null;
+        return text.indexOf(':') >= 0 ? parseIpv6(text) : parseIpv4(text);
+    }
+
+    private static byte[] parseIpv4(String text) {
+        String[] octets = text.split("\\.", -1);
+        if (octets.length != 4) return null;
+        byte[] out = new byte[4];
+        for (int i = 0; i < 4; i++) {
+            String octet = octets[i];
+            if (octet.isEmpty() || octet.length() > 3 || (octet.length() > 1 && octet.charAt(0) == '0')) return null;
+            int value = 0;
+            for (int j = 0; j < octet.length(); j++) {
+                char c = octet.charAt(j);
+                if (c < '0' || c > '9') return null;
+                value = value * 10 + (c - '0');
+            }
+            if (value > 255) return null;
+            out[i] = (byte) value;
         }
-        if (!v6 && !text.matches("\\d{1,3}(\\.\\d{1,3}){3}")) return null;
-        try {
-            // IPv4-mapped IPv6 literals come back as 4-byte IPv4 addresses.
-            return InetAddress.getByName(text).getAddress();
-        } catch (UnknownHostException | RuntimeException e) {
-            return null;
+        return out;
+    }
+
+    private static byte[] parseIpv6(String text) {
+        int compression = text.indexOf("::");
+        if (compression >= 0 && text.indexOf("::", compression + 1) >= 0) return null;
+        String head = compression >= 0 ? text.substring(0, compression) : text;
+        String tail = compression >= 0 ? text.substring(compression + 2) : "";
+        List<byte[]> headGroups = ipv6Groups(head, compression < 0);
+        List<byte[]> tailGroups = compression >= 0 ? ipv6Groups(tail, true) : List.of();
+        if (headGroups == null || tailGroups == null) return null;
+        int groups = headGroups.size() + tailGroups.size();
+        if (compression < 0 ? groups != 8 : groups > 7) return null;
+        byte[] out = new byte[16];
+        int pos = 0;
+        for (byte[] group : headGroups) { out[pos++] = group[0]; out[pos++] = group[1]; }
+        pos = 16 - 2 * tailGroups.size();
+        for (byte[] group : tailGroups) { out[pos++] = group[0]; out[pos++] = group[1]; }
+        boolean mapped = true;
+        for (int i = 0; i < 10; i++) mapped &= out[i] == 0;
+        if (mapped && out[10] == (byte) 0xff && out[11] == (byte) 0xff) {
+            return new byte[] {out[12], out[13], out[14], out[15]};
         }
+        return out;
+    }
+
+    /** Splits one side of an IPv6 literal into 16-bit groups; a dotted IPv4 tail is allowed only last and when {@code tailAllowed}. */
+    private static List<byte[]> ipv6Groups(String part, boolean tailAllowed) {
+        List<byte[]> groups = new ArrayList<>(8);
+        if (part.isEmpty()) return groups;
+        String[] tokens = part.split(":", -1);
+        for (int i = 0; i < tokens.length; i++) {
+            String token = tokens[i];
+            if (token.indexOf('.') >= 0) {
+                byte[] v4 = i == tokens.length - 1 && tailAllowed ? parseIpv4(token) : null;
+                if (v4 == null) return null;
+                groups.add(new byte[] {v4[0], v4[1]});
+                groups.add(new byte[] {v4[2], v4[3]});
+                continue;
+            }
+            if (token.isEmpty() || token.length() > 4) return null;
+            int value = 0;
+            for (int j = 0; j < token.length(); j++) {
+                char c = token.charAt(j);
+                int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                        : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+                if (digit < 0) return null;
+                value = value * 16 + digit;
+            }
+            groups.add(new byte[] {(byte) (value >> 8), (byte) value});
+        }
+        return groups;
     }
 
     private static Cidr parseCidr(String raw) {
