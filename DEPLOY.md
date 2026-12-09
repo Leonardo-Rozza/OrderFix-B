@@ -142,7 +142,8 @@ Health saludable o aceptación del proveedor no demuestran recepción en una cas
 
 ## 2. Base de datos (Postgres)
 
-Cualquier Postgres 14+. Opciones gratis recomendadas:
+**PostgreSQL 18.7 exacto (Debian/glibc)**; ver la sección 2.1. Otra versión arranca y migra, pero la
+recuperación de cuentas y las operaciones legales fallan cerradas. Opciones gratis (solo si ofrecen 18.7):
 - **Neon** (https://neon.tech) — serverless, ~0,5 GB free, se apaga sola.
 - **Supabase** (https://supabase.com) — 500 MB free.
 
@@ -152,12 +153,38 @@ Usuario y password van en `DB_USERNAME` / `DB_PASSWORD`.
 
 > No hace falta crear tablas: **Flyway** aplica las migraciones V1…V20 en orden en el primer arranque.
 
+### 2.1 Política de versión de PostgreSQL
+
+- **Versión acreditada: PostgreSQL 18.7 sobre Debian/glibc** (en producción,
+  `PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)`, glibc 2.41). Es la única versión aceptada por los
+  verificadores fail-closed: `RecoveryReadSchemaPreflight` (recuperación de cuentas) y los verificadores de
+  esquema legal V27–V43 (`legal/manifest/persistence`). PostgreSQL 16 ya no está acreditado.
+- **Por qué es exacta.** Esos verificadores comparan huellas SHA-256 del catálogo real: definiciones
+  deparseadas por el servidor, restricciones (en 18 los `NOT NULL` son filas `contype='n'`), ACLs, locale y
+  `datcollversion` (versión de collation de glibc). Un cambio de versión mayor, menor o de libc puede
+  cambiar esas huellas; el resultado es un rechazo seguro, pero bloquea recuperación y edición legal.
+- **Producción usa un tag exacto.** Fijá la imagen del servicio Postgres de Railway en `18.7`, nunca en
+  un tag flotante (`18`, `latest`) ni en una variante Alpine/musl. Después de cada deploy de la base,
+  confirmá con `SELECT version();` que informa `18.7` sobre Debian.
+- **Los tests usan la misma imagen.** `src/test/java/.../TestPostgres.java` (`IMAGE = "postgres:18.7"`)
+  es la única referencia de imagen de Testcontainers; CI (`ci.yml` y `ci-heavy.yml`) corre sobre ella.
+- **Actualizar PostgreSQL es un cambio de código, nunca solo de infraestructura**, en este orden:
+  1. cambiar `TestPostgres.IMAGE` al nuevo tag exacto y correr `./mvnw -o -B clean verify`;
+  2. recapturar las huellas con las herramientas de snapshot (`Legal*SchemaSnapshot`,
+     `RecoveryProfileDeletionIT`, `LegalV43CompatibilityIT` con `-Dordenfix.v43.measurement-dir`) sobre el
+     catálogo real, sin comodines ni normalizaciones genéricas, y registrar la evidencia en `odd/tasks/`;
+  3. actualizar esta sección y desplegar la app;
+  4. recién entonces mover el tag de Railway. Nunca actualices la base de producción antes que el código.
+- **Datos.** Hoy los datos de Railway son de prueba y pueden recrearse; con datos reales, un cambio de
+  versión mayor requiere además un plan de `pg_dump`/`pg_restore` verificado antes del paso 4.
+
 ---
 
 ## 3. Opción A — Railway (todo en un lugar, ~US$5/mes)
 
 1. New Project → **Deploy from GitHub repo** (detecta el `Dockerfile`).
-2. Add → **Database → PostgreSQL** (te da las credenciales).
+2. Add → **Database → PostgreSQL** (te da las credenciales). Fijá su imagen en el tag exacto `18.7`
+   (sección 2.1).
 3. En el servicio del backend → **Variables**: cargá las de la sección 1
    (apuntando `DB_URL/USERNAME/PASSWORD` a la Postgres de Railway).
 4. Railway expone el puerto automáticamente (la app escucha en 8080).
@@ -224,7 +251,7 @@ o un ambiente de staging; Mercado Pago no puede llamar a `localhost`.
 ## 9. Build y verificación local/CI
 
 Requiere **JDK 21** y Docker activo. `clean verify` ejecuta la suite normal, el integration test real
-de migraciones sobre `postgres:16-alpine` mediante Testcontainers, `Flyway + JPA validate`, genera el
+de migraciones sobre `postgres:18.7` (la misma versión que producción, sección 2.1) mediante Testcontainers, `Flyway + JPA validate`, genera el
 JAR y comprueba que no incluya archivos de secretos.
 
 ```bash
@@ -234,7 +261,7 @@ docker info                 # Testcontainers necesita un daemon accesible
 ./mvnw clean verify
 ```
 
-La primera corrida puede descargar la imagen `postgres:16-alpine`. `PostgresMigrationIT` exige Docker,
+La primera corrida puede descargar la imagen `postgres:18.7`. `PostgresMigrationIT` exige Docker,
 no puede quedar omitido y comprueba explícitamente V17–V20; si el daemon no está disponible,
 `clean verify` debe fallar.
 
