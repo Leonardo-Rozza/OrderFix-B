@@ -20,14 +20,14 @@ public class CorsConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
-        // 🔥 IMPORTANTE: usar patterns cuando hay credenciales/token
-        config.setAllowedOriginPatterns(allowedOrigins);
+                config.setAllowedOriginPatterns(allowedOrigins);
 
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH"));
         config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("Authorization", "Retry-After",
                 "X-RateLimit-Limit", "X-RateLimit-Remaining"));
-        config.setAllowCredentials(true);
+        // El token viaja en el header Authorization; el backend no usa cookies.
+        config.setAllowCredentials(false);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
