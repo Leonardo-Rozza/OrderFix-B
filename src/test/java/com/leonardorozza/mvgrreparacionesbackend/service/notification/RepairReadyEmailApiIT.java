@@ -61,7 +61,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Real JWT/security, HTTP and PostgreSQL/Flyway; the transport is mocked and scheduling is absent. */
 @SpringBootTest(properties = {"spring.config.import=", "spring.config.additional-location=",
-        "mail.enabled=true", "ordenfix.reparaciones.email.enabled=true",
+        "mail.enabled=true", "mail.from=OrdenFix <notificaciones@synthetic.invalid>",
+        "ordenfix.reparaciones.email.enabled=true",
         "ordenfix.reparaciones.email.delivery-enabled=true", "ordenfix.recovery.quarantine=false",
         "mercadopago.enabled=false", "mercadopago.checkout-enabled=false", "photos.private.enabled=false",
         "exports.jobs.enabled=false", "ordenfix.cuenta.cierre.notifications-enabled=false"})
