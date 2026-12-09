@@ -1,40 +1,49 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.TooManyLoginAttemptsException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * In-memory per-account login backoff, keyed by normalized email. After {@code maxFailures}
- * failures within {@code window} the email is rejected for {@code lockout}; a success clears the
- * counter. Unknown emails are counted exactly like known ones so the behavior never reveals
- * whether an account exists. The store is a bounded LRU map: under flooding the least recently
- * used entries are evicted. State is per instance and lost on restart.
+ * In-memory login backoff keyed by normalized email plus client address, so a third party
+ * cannot lock a victim out from other addresses. Every attempt is reserved (counted) under the
+ * lock before authenticating, so concurrent wrong guesses can never exceed {@code maxFailures}
+ * per window; a success clears the entry. After {@code maxFailures} reserved attempts within
+ * {@code window} the key is rejected for {@code lockout}. Unknown emails are counted exactly
+ * like known ones so the behavior never reveals whether an account exists. The store is bounded:
+ * when full, the oldest non-locked entry is evicted and a locked one only if all are locked.
+ * State is per instance and lost on restart.
  */
 @Component
 public class LoginAttemptLimiter {
 
+    static final int DEFAULT_MAX_FAILURES = 5;
+    static final String DEFAULT_WINDOW = "15m";
+    static final String DEFAULT_LOCKOUT = "15m";
+    static final int DEFAULT_MAX_ENTRIES = 10_000;
+
     private static final int MAX_KEY_LENGTH = 320;
+    private static final int MAX_ADDRESS_LENGTH = 64;
 
     private final Clock clock;
     private final int maxFailures;
     private final long windowMillis;
     private final long lockoutMillis;
-    private final Map<String, Entry> entries;
+    private final int maxEntries;
+    private final Map<String, Entry> entries = new LinkedHashMap<>(16, 0.75f, true);
 
-    @Autowired
     public LoginAttemptLimiter(Clock clock,
-                               @Value("${security.login-backoff.max-failures:5}") int maxFailures,
-                               @Value("${security.login-backoff.window:15m}") Duration window,
-                               @Value("${security.login-backoff.lockout:15m}") Duration lockout,
-                               @Value("${security.login-backoff.max-entries:10000}") int maxEntries) {
+                               @Value("${security.login-backoff.max-failures:" + DEFAULT_MAX_FAILURES + "}") int maxFailures,
+                               @Value("${security.login-backoff.window:" + DEFAULT_WINDOW + "}") Duration window,
+                               @Value("${security.login-backoff.lockout:" + DEFAULT_LOCKOUT + "}") Duration lockout,
+                               @Value("${security.login-backoff.max-entries:" + DEFAULT_MAX_ENTRIES + "}") int maxEntries) {
         if (maxFailures < 1 || maxEntries < 1 || window.toMillis() < 1 || lockout.toMillis() < 1) {
             throw new IllegalStateException("security.login-backoff.* inválido");
         }
@@ -42,35 +51,27 @@ public class LoginAttemptLimiter {
         this.maxFailures = maxFailures;
         this.windowMillis = window.toMillis();
         this.lockoutMillis = lockout.toMillis();
-        this.entries = new LinkedHashMap<>(16, 0.75f, true) {
-            @Override
-            protected boolean removeEldestEntry(Map.Entry<String, Entry> eldest) {
-                return size() > maxEntries;
-            }
-        };
+        this.maxEntries = maxEntries;
     }
 
-    public LoginAttemptLimiter() {
-        this(Clock.systemUTC(), 5, Duration.ofMinutes(15), Duration.ofMinutes(15), 10_000);
-    }
-
-    /** Throws {@link TooManyLoginAttemptsException} while the email is locked out. */
-    public void checkAllowed(String email) {
+    /**
+     * Atomically rejects while the key is locked, otherwise counts this attempt as a failure.
+     * Call {@link #recordSuccess} afterwards if authentication succeeds.
+     *
+     * @throws TooManyLoginAttemptsException while the (email, address) pair is locked out
+     */
+    public void reserveAttempt(String email, String clientAddress) {
         long now = clock.millis();
+        String key = key(email, clientAddress);
         synchronized (entries) {
-            Entry entry = entries.get(key(email));
+            Entry entry = entries.get(key);
             if (entry != null && entry.lockedUntil > now) {
                 throw new TooManyLoginAttemptsException((entry.lockedUntil - now + 999) / 1_000);
             }
-        }
-    }
-
-    public void recordFailure(String email) {
-        long now = clock.millis();
-        synchronized (entries) {
-            Entry entry = entries.computeIfAbsent(key(email), ignored -> new Entry());
-            if (entry.lockedUntil > now) {
-                return; // already locked: do not extend the lockout
+            if (entry == null) {
+                evictIfFull(now);
+                entry = new Entry();
+                entries.put(key, entry);
             }
             if (entry.failures == 0 || now - entry.windowStart >= windowMillis) {
                 entry.failures = 0;
@@ -83,9 +84,9 @@ public class LoginAttemptLimiter {
         }
     }
 
-    public void recordSuccess(String email) {
+    public void recordSuccess(String email, String clientAddress) {
         synchronized (entries) {
-            entries.remove(key(email));
+            entries.remove(key(email, clientAddress));
         }
     }
 
@@ -95,9 +96,27 @@ public class LoginAttemptLimiter {
         }
     }
 
-    private static String key(String email) {
+    /** Caller holds the lock. Makes room for one more entry: oldest non-locked, else oldest locked. */
+    private void evictIfFull(long now) {
+        if (entries.size() < maxEntries) return;
+        Iterator<Entry> oldestFirst = entries.values().iterator();
+        while (oldestFirst.hasNext()) {
+            if (oldestFirst.next().lockedUntil <= now) {
+                oldestFirst.remove();
+                return;
+            }
+        }
+        Iterator<Entry> allLocked = entries.values().iterator();
+        allLocked.next();
+        allLocked.remove();
+    }
+
+    private static String key(String email, String clientAddress) {
         String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
-        return normalized.length() <= MAX_KEY_LENGTH ? normalized : normalized.substring(0, MAX_KEY_LENGTH);
+        if (normalized.length() > MAX_KEY_LENGTH) normalized = normalized.substring(0, MAX_KEY_LENGTH);
+        String address = clientAddress == null ? "unknown" : clientAddress.trim();
+        if (address.length() > MAX_ADDRESS_LENGTH) address = address.substring(0, MAX_ADDRESS_LENGTH);
+        return normalized + '|' + address;
     }
 
     private static final class Entry {

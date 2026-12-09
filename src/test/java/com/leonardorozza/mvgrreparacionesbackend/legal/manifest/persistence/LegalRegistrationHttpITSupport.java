@@ -186,7 +186,8 @@ final class LegalRegistrationHttpITSupport {
                         () -> context.getBean(LegalRegistrationSessionIssuer.class), context.getBean(AccountVerificationNotifier.class));
                 // Only unrelated AuthController collaborators are doubles; no invoked registration,
                 // session, password, signature, token persistence or legal reader is mocked.
-                mvc = MockMvcBuilders.standaloneSetup(new AuthController(mock(AuthService.class), bridge, mock(CuentaService.class)))
+                mvc = MockMvcBuilders.standaloneSetup(new AuthController(mock(AuthService.class), bridge, mock(CuentaService.class),
+                        new com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties()))
                         .setControllerAdvice(new LegalRegistrationExceptionHandler(), new GlobalExceptionHandler()).build();
             } catch (RuntimeException | Error failure) {
                 try { close(); } catch (Throwable cleanup) { if (cleanup != failure) failure.addSuppressed(cleanup); }

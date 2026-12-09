@@ -27,7 +27,8 @@ class LegalRegistrationControllerTest {
     MockMvc mvc;
 
     @BeforeEach void setup() {
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(auth, registration, account))
+        mvc = MockMvcBuilders.standaloneSetup(new AuthController(auth, registration, account,
+                new com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties()))
                 .setControllerAdvice(new LegalRegistrationExceptionHandler(), new GlobalExceptionHandler()).build();
     }
 
@@ -102,14 +103,14 @@ class LegalRegistrationControllerTest {
     }
 
     @Test void loginAndAccountEndpointsRetainTheirOriginalServicesAndErrorHandling() throws Exception {
-        when(auth.login(anyString(), anyString())).thenThrow(new BadCredentialsException("private"));
+        when(auth.login(anyString(), anyString(), anyString())).thenThrow(new BadCredentialsException("private"));
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"user@example.com\",\"password\":\"password\"}"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.message").value("Usuario o contraseña incorrectos"));
         mvc.perform(post("/api/auth/password/olvide").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"user@example.com\"}"))
                 .andExpect(status().isOk());
-        verify(auth).login("user@example.com", "password"); verify(account).olvidePassword("user@example.com");
+        verify(auth).login("user@example.com", "password", "127.0.0.1"); verify(account).olvidePassword("user@example.com");
         verifyNoInteractions(registration);
     }
 }

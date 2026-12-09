@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class AuthServiceTest {
+    private static final String CLIENT = "203.0.113.5";
     private static final String EMAIL = "original@example.invalid";
     private static final String PASSWORD = " original-password-ñ ";
     private AuthenticationManager manager;
@@ -38,7 +39,7 @@ class AuthServiceTest {
     @BeforeEach void prepare() {
         manager = mock(AuthenticationManager.class);
         policy = mock(AccountSessionPolicy.class);
-        service = new AuthService(manager, policy);
+        service = new AuthService(manager, policy, limiter());
     }
 
     @Test void theManagerReceivesTheExactCredentialsAndThePolicyReceivesOnlyDurableIdsAndOriginalPassword() {
@@ -47,7 +48,7 @@ class AuthServiceTest {
         var response = new AuthResponseDto("synthetic-current-token", "Bearer", "current@example.invalid", true);
         when(policy.issueSession(17L, 29L, PASSWORD)).thenReturn(response);
 
-        assertThat(service.login(EMAIL, PASSWORD)).isSameAs(response);
+        assertThat(service.login(EMAIL, PASSWORD, CLIENT)).isSameAs(response);
         var attempt = ArgumentCaptor.forClass(Authentication.class);
         var order = inOrder(manager, policy);
         order.verify(manager).authenticate(attempt.capture());
@@ -68,14 +69,14 @@ class AuthServiceTest {
         var response = new AuthResponseDto("synthetic-token", "Bearer", EMAIL, false);
         when(policy.issueSession(17L, 29L, PASSWORD)).thenReturn(response);
 
-        assertThat(service.login(EMAIL, PASSWORD)).isSameAs(response);
+        assertThat(service.login(EMAIL, PASSWORD, CLIENT)).isSameAs(response);
         verify(policy).issueSession(17L, 29L, PASSWORD);
     }
 
     @Test void managerRejectionPropagatesWithoutInvokingTheSessionPolicy() {
         var rejected = new BadCredentialsException("synthetic provider rejection");
         when(manager.authenticate(any())).thenThrow(rejected);
-        assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD))).isSameAs(rejected);
+        assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD, CLIENT))).isSameAs(rejected);
         verifyNoInteractions(policy);
     }
 
@@ -96,7 +97,7 @@ class AuthServiceTest {
             when(result.getPrincipal()).thenReturn(principal);
         }
         when(manager.authenticate(any())).thenReturn(result);
-        Throwable failure = catchThrowable(() -> service.login(EMAIL, PASSWORD));
+        Throwable failure = catchThrowable(() -> service.login(EMAIL, PASSWORD, CLIENT));
         assertThat(failure).isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Usuario o contraseña incorrectos").hasNoCause();
         assertThat(failure.toString()).doesNotContain(EMAIL, PASSWORD);
@@ -110,7 +111,7 @@ class AuthServiceTest {
         RuntimeException failure = kind.equals("authentication") ? new BadCredentialsException("changed credentials")
                 : new IllegalStateException("synthetic unavailable store");
         when(policy.issueSession(17L, 29L, PASSWORD)).thenThrow(failure);
-        assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD))).isSameAs(failure);
+        assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD, CLIENT))).isSameAs(failure);
         verify(policy).issueSession(17L, 29L, PASSWORD);
     }
 
@@ -124,7 +125,7 @@ class AuthServiceTest {
         var encoder = mock(PasswordEncoder.class);
         var jwt = mock(JwtUtils.class);
         var sharedPolicy = new AccountSessionPolicy(repository, encoder, jwt);
-        service = new AuthService(manager, sharedPolicy);
+        service = new AuthService(manager, sharedPolicy, limiter());
         when(manager.authenticate(any())).thenAnswer(invocation -> {
             persisted.set(current);
             var authenticated = authenticated(authenticatedPrincipal); authenticated.eraseCredentials(); return authenticated;
@@ -133,7 +134,7 @@ class AuthServiceTest {
         when(encoder.matches(PASSWORD, "current-hash")).thenReturn(true);
         when(jwt.generateToken(any(AuthenticatedUserPrincipal.class), eq(29L))).thenReturn("synthetic-new-token");
 
-        var response = service.login(EMAIL, PASSWORD);
+        var response = service.login(EMAIL, PASSWORD, CLIENT);
         var issued = ArgumentCaptor.forClass(AuthenticatedUserPrincipal.class);
         var order = inOrder(manager, repository, encoder, jwt);
         order.verify(manager).authenticate(any()); order.verify(repository).findSessionSnapshotByIdAndTallerId(17L, 29L);
@@ -153,17 +154,22 @@ class AuthServiceTest {
         User current = user(); current.cambiarPassword("changed-password-hash");
         var persisted = new AtomicReference<>(old);
         var repository = mock(UserRepository.class); var encoder = mock(PasswordEncoder.class); var jwt = mock(JwtUtils.class);
-        service = new AuthService(manager, new AccountSessionPolicy(repository, encoder, jwt));
+        service = new AuthService(manager, new AccountSessionPolicy(repository, encoder, jwt), limiter());
         when(manager.authenticate(any())).thenAnswer(invocation -> {
             persisted.set(current); return authenticated(authenticatedPrincipal);
         });
         when(repository.findSessionSnapshotByIdAndTallerId(17L, 29L)).thenAnswer(invocation -> Optional.of(AccountSessionSnapshot.fromUser(persisted.get())));
         when(encoder.matches(PASSWORD, "changed-password-hash")).thenReturn(false);
 
-        assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD))).isInstanceOf(BadCredentialsException.class)
+        assertThat(catchThrowable(() -> service.login(EMAIL, PASSWORD, CLIENT))).isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Usuario o contraseña incorrectos").hasNoCause();
         verify(encoder).matches(PASSWORD, "changed-password-hash");
         verifyNoInteractions(jwt); verify(repository, never()).findByEmail(any());
+    }
+
+    private static LoginAttemptLimiter limiter() {
+        return new LoginAttemptLimiter(java.time.Clock.systemUTC(), 5, java.time.Duration.ofMinutes(15),
+                java.time.Duration.ofMinutes(15), 100);
     }
 
     private static UsernamePasswordAuthenticationToken authenticated(AuthenticatedUserPrincipal principal) {

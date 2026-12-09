@@ -10,6 +10,14 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -34,21 +42,27 @@ class LoginAttemptLimiterTest {
         limiter = new LoginAttemptLimiter(clock, 5, Duration.ofMinutes(15), Duration.ofMinutes(15), 100);
     }
 
+    private static final String IP = "203.0.113.5";
+
+    /** Simulates a wrong password: the attempt is reserved up front and never cleared. */
     private void fail(String email, int times) {
+        fail(email, IP, times);
+    }
+
+    private void fail(String email, String ip, int times) {
         for (int i = 0; i < times; i++) {
-            limiter.checkAllowed(email);
-            limiter.recordFailure(email);
+            limiter.reserveAttempt(email, ip);
         }
     }
 
     @Test
     void sixthAttemptAfterFiveFailuresIsRejectedWithRetryAfter() {
         fail("a@x.com", 5);
-        assertThatThrownBy(() -> limiter.checkAllowed("a@x.com"))
+        assertThatThrownBy(() -> limiter.reserveAttempt("a@x.com", IP))
                 .isInstanceOfSatisfying(TooManyLoginAttemptsException.class,
                         e -> assertThat(e.getRetryAfterSeconds()).isEqualTo(900));
         clock.advance(Duration.ofMinutes(5));
-        assertThatThrownBy(() -> limiter.checkAllowed("a@x.com"))
+        assertThatThrownBy(() -> limiter.reserveAttempt("a@x.com", IP))
                 .isInstanceOfSatisfying(TooManyLoginAttemptsException.class,
                         e -> assertThat(e.getRetryAfterSeconds()).isEqualTo(600));
     }
@@ -57,9 +71,8 @@ class LoginAttemptLimiterTest {
     void lockoutExpiresAndCounterStartsFresh() {
         fail("a@x.com", 5);
         clock.advance(Duration.ofMinutes(15));
-        limiter.checkAllowed("a@x.com");
         fail("a@x.com", 4);
-        limiter.checkAllowed("a@x.com");
+        limiter.reserveAttempt("a@x.com", IP);
     }
 
     @Test
@@ -67,30 +80,91 @@ class LoginAttemptLimiterTest {
         fail("a@x.com", 4);
         clock.advance(Duration.ofMinutes(16));
         fail("a@x.com", 4);
-        limiter.checkAllowed("a@x.com");
+        limiter.reserveAttempt("a@x.com", IP);
     }
 
     @Test
     void successClearsTheCounter() {
         fail("a@x.com", 4);
-        limiter.recordSuccess("a@x.com");
+        limiter.recordSuccess("a@x.com", IP);
         fail("a@x.com", 4);
-        limiter.checkAllowed("a@x.com");
+        limiter.reserveAttempt("a@x.com", IP);
     }
 
     @Test
     void emailsAreNormalizedAndIndependent() {
         fail("  A@X.com ", 5);
-        assertThatThrownBy(() -> limiter.checkAllowed("a@x.COM")).isInstanceOf(TooManyLoginAttemptsException.class);
-        limiter.checkAllowed("b@x.com");
+        assertThatThrownBy(() -> limiter.reserveAttempt("a@x.COM", IP)).isInstanceOf(TooManyLoginAttemptsException.class);
+        limiter.reserveAttempt("b@x.com", IP);
+    }
+
+    @Test
+    void lockoutIsScopedToTheClientAddressSoAThirdPartyCannotLockTheVictimOut() {
+        fail("victim@x.com", "198.51.100.66", 5);
+        assertThatThrownBy(() -> limiter.reserveAttempt("victim@x.com", "198.51.100.66"))
+                .isInstanceOf(TooManyLoginAttemptsException.class);
+        limiter.reserveAttempt("victim@x.com", "203.0.113.77");
+    }
+
+    @Test
+    void concurrentWrongAttemptsNeverExceedTheConfiguredMaximum() throws Exception {
+        int threads = 20;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch go = new CountDownLatch(1);
+        AtomicInteger admitted = new AtomicInteger();
+        List<Future<?>> futures = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            futures.add(pool.submit(() -> {
+                ready.countDown();
+                go.await();
+                try {
+                    limiter.reserveAttempt("race@x.com", IP);
+                    admitted.incrementAndGet(); // would call authenticate(); every attempt is wrong
+                } catch (TooManyLoginAttemptsException blocked) {
+                    // rejected before authenticating
+                }
+                return null;
+            }));
+        }
+        ready.await();
+        go.countDown();
+        for (Future<?> f : futures) f.get(10, TimeUnit.SECONDS);
+        pool.shutdownNow();
+        assertThat(admitted.get()).isEqualTo(5);
     }
 
     @Test
     void storeIsBoundedByEvictingOldEntries() {
         LoginAttemptLimiter small = new LoginAttemptLimiter(clock, 5, Duration.ofMinutes(15),
                 Duration.ofMinutes(15), 3);
-        for (int i = 0; i < 50; i++) small.recordFailure("user" + i + "@x.com");
+        for (int i = 0; i < 50; i++) small.reserveAttempt("user" + i + "@x.com", IP);
         assertThat(small.size()).isLessThanOrEqualTo(3);
+    }
+
+    @Test
+    void lockedEntrySurvivesFloodingWithJunkKeys() {
+        int maxEntries = 10;
+        LoginAttemptLimiter small = new LoginAttemptLimiter(clock, 5, Duration.ofMinutes(15),
+                Duration.ofMinutes(15), maxEntries);
+        for (int i = 0; i < 5; i++) small.reserveAttempt("victim@x.com", IP);
+        for (int i = 0; i < 2 * maxEntries; i++) small.reserveAttempt("junk" + i + "@x.com", IP);
+        assertThat(small.size()).isLessThanOrEqualTo(maxEntries);
+        assertThatThrownBy(() -> small.reserveAttempt("victim@x.com", IP))
+                .isInstanceOf(TooManyLoginAttemptsException.class);
+    }
+
+    @Test
+    void whenEveryEntryIsLockedTheOldestLockedOneIsEvicted() {
+        LoginAttemptLimiter small = new LoginAttemptLimiter(clock, 1, Duration.ofMinutes(15),
+                Duration.ofMinutes(15), 2);
+        small.reserveAttempt("a@x.com", IP);
+        small.reserveAttempt("b@x.com", IP);
+        small.reserveAttempt("c@x.com", IP);
+        assertThat(small.size()).isEqualTo(2);
+        small.reserveAttempt("a@x.com", IP); // evicted: starts fresh instead of being rejected
+        assertThatThrownBy(() -> small.reserveAttempt("c@x.com", IP))
+                .isInstanceOf(TooManyLoginAttemptsException.class);
     }
 
     @Test
@@ -99,9 +173,9 @@ class LoginAttemptLimiterTest {
         when(manager.authenticate(any())).thenThrow(new BadCredentialsException("nope"));
         AuthService service = new AuthService(manager, mock(AccountSessionPolicy.class), limiter);
         for (int i = 0; i < 5; i++) {
-            assertThatThrownBy(() -> service.login("ghost@x.com", "pw")).isInstanceOf(BadCredentialsException.class);
+            assertThatThrownBy(() -> service.login("ghost@x.com", "pw", IP)).isInstanceOf(BadCredentialsException.class);
         }
-        assertThatThrownBy(() -> service.login("ghost@x.com", "pw")).isInstanceOf(TooManyLoginAttemptsException.class);
+        assertThatThrownBy(() -> service.login("ghost@x.com", "pw", IP)).isInstanceOf(TooManyLoginAttemptsException.class);
         verify(manager, times(5)).authenticate(any());
     }
 

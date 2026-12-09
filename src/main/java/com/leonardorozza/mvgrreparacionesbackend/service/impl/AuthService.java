@@ -2,8 +2,6 @@ package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -17,7 +15,6 @@ public class AuthService {
     private final AccountSessionPolicy accountSessionPolicy;
     private final LoginAttemptLimiter loginAttemptLimiter;
 
-    @Autowired
     public AuthService(AuthenticationManager authenticationManager, AccountSessionPolicy accountSessionPolicy,
                        LoginAttemptLimiter loginAttemptLimiter) {
         this.authenticationManager = authenticationManager;
@@ -25,21 +22,13 @@ public class AuthService {
         this.loginAttemptLimiter = loginAttemptLimiter;
     }
 
-    public AuthService(AuthenticationManager authenticationManager, AccountSessionPolicy accountSessionPolicy) {
-        this(authenticationManager, accountSessionPolicy, new LoginAttemptLimiter());
-    }
-
-    public AuthResponseDto login(String email, String password) {
-        // Backoff por cuenta antes de gastar BCrypt; también cuenta emails inexistentes (sin enumeración).
-        loginAttemptLimiter.checkAllowed(email);
-        try {
-            AuthResponseDto response = authenticate(email, password);
-            loginAttemptLimiter.recordSuccess(email);
-            return response;
-        } catch (AuthenticationException failure) {
-            loginAttemptLimiter.recordFailure(email);
-            throw failure;
-        }
+    public AuthResponseDto login(String email, String password, String clientAddress) {
+        // Backoff por cuenta+IP antes de gastar BCrypt: el intento se reserva de forma atómica,
+        // también para emails inexistentes (sin enumeración). El éxito limpia el contador.
+        loginAttemptLimiter.reserveAttempt(email, clientAddress);
+        AuthResponseDto response = authenticate(email, password);
+        loginAttemptLimiter.recordSuccess(email, clientAddress);
+        return response;
     }
 
     private AuthResponseDto authenticate(String email, String password) {

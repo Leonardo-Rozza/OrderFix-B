@@ -1,6 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.controller;
 
 
+import com.leonardorozza.mvgrreparacionesbackend.config.filter.TrustedProxyClientAddressResolver;
+import com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.LoginRequestDto;
 import com.leonardorozza.mvgrreparacionesbackend.legal.http.LegalRegistrationHttpBridge;
@@ -16,7 +18,6 @@ import com.leonardorozza.mvgrreparacionesbackend.service.impl.CuentaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,17 +25,28 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
-@RequiredArgsConstructor
 @Tag(name = "Login", description = "Inicio de sesion")
 public class AuthController {
 
     private final AuthService authService;
     private final LegalRegistrationHttpBridge registration;
     private final CuentaService cuentaService;
+    private final TrustedProxyClientAddressResolver clientAddressResolver;
+
+    public AuthController(AuthService authService, LegalRegistrationHttpBridge registration,
+                          CuentaService cuentaService, RateLimitProperties rateLimitProperties) {
+        this.authService = authService;
+        this.registration = registration;
+        this.cuentaService = cuentaService;
+        // Same resolution as the rate-limit filter, so both see the same client address.
+        this.clientAddressResolver = new TrustedProxyClientAddressResolver(rateLimitProperties.getTrustedProxyCidrs());
+    }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponseDto> login(@Valid @RequestBody LoginRequestDto request) {
-        return ResponseEntity.ok(authService.login(request.email(), request.password()));
+    public ResponseEntity<AuthResponseDto> login(@Valid @RequestBody LoginRequestDto request,
+                                                 HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(authService.login(request.email(), request.password(),
+                clientAddressResolver.resolve(httpRequest)));
     }
 
     @PostMapping("/register")
