@@ -211,6 +211,24 @@ public class GlobalExceptionHandler {
     }
 
     // ================================
+    // 429 - Backoff por cuenta en login (respuesta genérica, no revela si la cuenta existe)
+    // ================================
+    @ExceptionHandler(TooManyLoginAttemptsException.class)
+    public ResponseEntity<ApiError> handleTooManyLoginAttempts(TooManyLoginAttemptsException ex,
+                                                               HttpServletRequest request) {
+        ApiError error = new ApiError(
+                LocalDateTime.now(),
+                HttpStatus.TOO_MANY_REQUESTS.value(),
+                "Demasiadas solicitudes",
+                "Se alcanzó el límite temporal de solicitudes. Reintentá más tarde.",
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()))
+                .body(error);
+    }
+
+    // ================================
     // 403 - Sin permisos para el recurso
     // ================================
     @ExceptionHandler(AccessDeniedException.class)
