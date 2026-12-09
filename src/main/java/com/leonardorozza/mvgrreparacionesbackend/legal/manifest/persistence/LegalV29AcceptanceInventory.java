@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** PostgreSQL 16 inventory for V29; it never changes the frozen V27/V28 inventories. */
+/** PostgreSQL 18.7 inventory for V29; it never changes the frozen V27/V28 inventories. */
 final class LegalV29AcceptanceInventory {
 
     static final String DEFAULT_SCHEMA = LegalV28AggregateInventory.DEFAULT_SCHEMA;
@@ -22,7 +22,7 @@ final class LegalV29AcceptanceInventory {
     static final String FLYWAY_VERSION_V29 = "29";
     static final String FLYWAY_SCRIPT_V29 = "V29__resultados_aceptacion_idempotente.sql";
 
-    /** Frozen from the V29 resource migrated on clean PostgreSQL 16. */
+    /** Frozen from the V29 resource migrated on clean PostgreSQL 18.7. */
     static final int FLYWAY_CHECKSUM_V29 = 2141641921;
 
     static final List<String> V29_TABLES = List.of(
@@ -52,7 +52,7 @@ final class LegalV29AcceptanceInventory {
             "trg_legal_users_identidad_inmutable_v29",
             "trg_legal_talleres_identidad_inmutable_v29");
 
-    /** Exact normalized source hashes captured by verifier.snapshot() on PostgreSQL 16. */
+    /** Exact normalized source hashes captured by verifier.snapshot() on PostgreSQL 18.7. */
     static final Map<String, FunctionSpec> V29_FUNCTIONS = Map.ofEntries(
             function("legal_exigir_lock_idempotente_v29(character varying, character varying, character varying, character varying)", "fd017f41a57c7d0c5250a7f1288892caeb34b1f616142cc455f98c171a1157cd"),
             function("legal_idempotencia_tupla_guard_v29()", "07b08947c3c7e0c780a9fd503c83d4eb6abd8f07342f3b9fd67f4d4dde4ca10e"),
@@ -71,13 +71,13 @@ final class LegalV29AcceptanceInventory {
     static final Set<String> SQL_FUNCTIONS = LegalV28AggregateInventory.SQL_FUNCTIONS;
 
     /**
-     * Canonical PostgreSQL 16 catalog, including legacy evidence, account identity guards and
+     * Canonical PostgreSQL 18.7 catalog, including legacy evidence, account identity guards and
      * constraint-owned FK triggers. No OIDs or generated internal trigger names enter the hash.
      */
     static final CatalogFingerprint EXPECTED_CATALOG = new CatalogFingerprint(
             12, "28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
             119, "8e24fd597e342462c0032a6b1752f5db2cc16efc3c1b106680bfa3801bf52330",
-            96, "91dfe201f7813c3c82ca006802f7a9f85b7616f9ab834937bad3ab11c6ac3e74",
+            200, "acb18a90fa70443b3a653c332a160950b825a9558cc091e8ec2e3de8a775c52c",
             43, "f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
             38, "aba4594cb91187d860af3024b0ad5aa33cc65045a8e0430e825914dc1a31cd68",
             5, "7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf");

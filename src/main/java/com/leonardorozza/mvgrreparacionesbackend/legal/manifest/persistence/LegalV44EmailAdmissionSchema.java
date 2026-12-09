@@ -48,10 +48,10 @@ final class LegalV44EmailAdmissionSchema {
                 """.formatted(TABLES));
         require(jdbc, """
                 SELECT count(*)=4 AND bool_and(NOT a.attisdropped AND a.attidentity=''
-                    AND a.attgenerated='' AND a.attacl IS NULL AND a.attoptions IS NULL
+                    AND a.attgenerated='' AND a.attacl IS NULL AND (SELECT array_agg(opt ORDER BY ord) FROM unnest(a.attoptions) WITH ORDINALITY attopt(opt,ord) /* PG18 pgdg per-column creation stamp, not schema */ WHERE opt !~ '^pg_attver=[0-9]+$') IS NULL
                     AND a.attndims=0 AND a.attislocal AND a.attinhcount=0 AND NOT a.atthasmissing
                     AND a.attmissingval IS NULL AND a.attstorage=t.typstorage AND a.attcompression=''
-                    AND a.attstattarget=-1
+                    AND a.attstattarget IS NULL /* PG17+ stores the default statistics target as NULL (was -1) */
                     AND a.attcollation=t.typcollation
                     AND NOT EXISTS(SELECT 1 FROM pg_attrdef d WHERE d.adrelid=a.attrelid AND d.adnum=a.attnum))
                   FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
@@ -59,9 +59,10 @@ final class LegalV44EmailAdmissionSchema {
                  WHERE n.nspname='public' AND c.relname IN (%s) AND a.attnum>0
                 """.formatted(TABLES));
         require(jdbc, """
-                SELECT count(*)=14 AND bool_and(a.grantee=c.relowner AND a.grantor=c.relowner
-                    AND NOT a.is_grantable AND a.privilege_type IN
-                        ('INSERT','SELECT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'))
+                SELECT count(*)=16 AND count(DISTINCT (c.oid,a.privilege_type))=16
+                    AND bool_and(a.grantee=c.relowner AND a.grantor=c.relowner
+                    AND NOT a.is_grantable AND a.privilege_type IN /* PG17+ owner default ACL adds MAINTAIN (arwdDxtm) */
+                        ('INSERT','SELECT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'))
                   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                   CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl,acldefault('r',c.relowner))) a
                  WHERE n.nspname='public' AND c.relname IN (%s)
@@ -78,12 +79,21 @@ final class LegalV44EmailAdmissionSchema {
                  ORDER BY c.relname,k.conname
                 """.formatted(TABLES, TABLES), (rs, row) -> new Constraint(rs.getString(1), rs.getString(2),
                 rs.getString(3), rs.getBoolean(4)));
+        // PostgreSQL 18.7 stores NOT NULL as named contype 'n' rows; they are real catalog evidence, listed in full.
         if (!constraints.equals(List.of(
                 new Constraint("email_send_daily_budget", "ck_email_send_daily_budget_attempt_count",
                         "CHECK (attempt_count >= 0)", true),
+                new Constraint("email_send_daily_budget", "email_send_daily_budget_attempt_count_not_null",
+                        "NOT NULL attempt_count", true),
+                new Constraint("email_send_daily_budget", "email_send_daily_budget_utc_day_not_null",
+                        "NOT NULL utc_day", true),
                 new Constraint("email_send_daily_budget", "pk_email_send_daily_budget", "PRIMARY KEY (utc_day)", true),
                 new Constraint("email_send_recipient_cooldown", "ck_email_send_recipient_digest",
                         "CHECK (recipient_digest::text ~ '^[0-9a-f]{64}$'::text)", true),
+                new Constraint("email_send_recipient_cooldown", "email_send_recipient_cooldown_last_attempt_at_not_null",
+                        "NOT NULL last_attempt_at", true),
+                new Constraint("email_send_recipient_cooldown", "email_send_recipient_cooldown_recipient_digest_not_null",
+                        "NOT NULL recipient_digest", true),
                 new Constraint("email_send_recipient_cooldown", "pk_email_send_recipient_cooldown",
                         "PRIMARY KEY (recipient_digest)", true)))) {
             incompatible();

@@ -64,7 +64,7 @@ class LegalPublicDocumentPrivilegeVerifierIT {
 
         assertThat(restricted.queryForObject(
                 "SELECT pg_catalog.current_setting('server_version_num')::integer / 10000",
-                Integer.class)).isEqualTo(16);
+                Integer.class)).isEqualTo(18);
         assertThat(verifier.expectedRole()).isEqualTo(ROLE);
         assertThat(verifier.usesJdbc(restricted)).isTrue();
         assertThat(verifier.usesJdbc(owner)).isFalse();

@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Explicit diagnostic only: clean disposable PostgreSQL 16, catalog hashes and migration metadata. */
+/** Explicit diagnostic only: clean disposable PostgreSQL 18.7, catalog hashes and migration metadata. */
 class LegalV37SchemaSnapshot {
     @Test
     void captureOperationalDeletionCatalogs() {

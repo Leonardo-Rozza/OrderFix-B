@@ -64,7 +64,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Shared HTTP observations, real editorial writers and convergent V28 materialization in PostgreSQL 16. */
+/** Shared HTTP observations, real editorial writers and convergent V28 materialization in PostgreSQL 18.7. */
 class LegalPublicRequirementsHttpConcurrencyIT {
 
     private static final String BASE = "/api/public/requisitos-legales";

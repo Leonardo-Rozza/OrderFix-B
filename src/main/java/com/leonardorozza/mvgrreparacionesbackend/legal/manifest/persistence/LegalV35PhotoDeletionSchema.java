@@ -13,11 +13,11 @@ import java.util.Map;
 /** Exact V35 deletion evidence delta; all earlier migration resources and fingerprints remain frozen. */
 final class LegalV35PhotoDeletionSchema {
     static final String FLYWAY_SCRIPT = "V35__recibos_eliminacion_fotos_privadas.sql";
-    // Filled once from the final migration on disposable PostgreSQL 16 by LegalV35SchemaSnapshot.
+    // Filled once from the final migration on disposable PostgreSQL 18.7 by LegalV35SchemaSnapshot.
     static final int FLYWAY_CHECKSUM = 1631742413;
-    static final String EXPECTED = "ddc53e7fffa427ea1d16e54a6aa3a95ea0ff2095d6bddb7265adfb88e1daae1d";
-    static final String V33_DELTA = "748c59bf556242a6b63132cd4dc21af199181fcf8f005688c99eb6edb30e54a3";
-    static final String PHOTO_CATALOG = "2a35e1c4c176b1a1e58f47d5c2ea5b9dc936db2df37797513d2250153d303a29";
+    static final String EXPECTED = "a8e17f00c7ad234c051aca89a42982843c00be082ad110a1e45aedea339f5549";
+    static final String V33_DELTA = "4b805f74063c6ca19c991d9ddce50045dfd26cf90fcbbc0c7d228c1035061c93";
+    static final String PHOTO_CATALOG = "8a11839320863423cf2be07e6dcd67c8aef81e464ea7b140152a07016b8ff702";
     static final List<String> TABLES = List.of("reparacion_foto_eliminaciones");
     static final List<String> FUNCTIONS = List.of("foto_eliminacion_guard_v35", "foto_eliminada_recibo_guard_v35", "foto_eliminacion_completa_v35");
     static final Map<String,String> TRIGGERS = Map.of(
@@ -39,7 +39,7 @@ final class LegalV35PhotoDeletionSchema {
                 WHERE n.nspname='public' AND c.relname IN ('reparacion_foto_eliminaciones')),
               'columns', (SELECT jsonb_agg(jsonb_build_array(c.relname,a.attnum,a.attname,
                   format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,a.attisdropped,
-                  a.attstorage,a.attcompression,a.attoptions,cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
+                  a.attstorage,a.attcompression,(SELECT array_agg(opt ORDER BY ord) FROM unnest(a.attoptions) WITH ORDINALITY attopt(opt,ord) /* PG18 pgdg per-column creation stamp, not schema */ WHERE opt !~ '^pg_attver=[0-9]+$'),cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
                   (SELECT jsonb_agg(jsonb_build_array(acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                       ORDER BY acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                     FROM aclexplode(a.attacl) acl WHERE acl.grantee=0))

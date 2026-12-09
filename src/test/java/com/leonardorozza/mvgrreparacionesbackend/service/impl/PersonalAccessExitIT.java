@@ -59,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Real HTTP security, JPA, PostgreSQL 16, BCrypt and JWT; no SMTP or subscription dependency. */
+/** Real HTTP security, JPA, PostgreSQL 18.7, BCrypt and JWT; no SMTP or subscription dependency. */
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class PersonalAccessExitIT extends IntegrationTestBase {

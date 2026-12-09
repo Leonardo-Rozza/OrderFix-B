@@ -16,7 +16,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * Fail-closed PostgreSQL 16 accreditation for the complete V29 acceptance boundary.
+ * Fail-closed PostgreSQL 18.7 accreditation for the complete V29 acceptance boundary.
  *
  * <p>The catalog includes the eight V28 relations, both supplementary ledger tables and the
  * users/talleres dependencies. Frozen V27 base surfaces are checked without recursive dispatch.
@@ -28,7 +28,7 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
     static final String ISSUE_LOCATION = "database/schema";
     // V36 changes an independent business column. Legal/photo catalogs stay at their frozen V35 values.
     static final String V36_FLYWAY_SCRIPT = "V36__tipo_equipos_multidispositivo.sql";
-    static final int V36_FLYWAY_CHECKSUM = -1571524851; // Captured by LegalV36SchemaSnapshot on clean PostgreSQL 16.
+    static final int V36_FLYWAY_CHECKSUM = -1571524851; // Captured by LegalV36SchemaSnapshot on clean PostgreSQL 18.7.
 
     private static final Pattern SAFE_SCHEMA = Pattern.compile("[a-z_][a-z0-9_]{0,62}");
     private static final String TABLE_NAMES = sqlStrings(
@@ -129,7 +129,7 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
         return expectedSchema;
     }
 
-    /** Package-private diagnostic used only to freeze clean PostgreSQL 16 constants. */
+    /** Package-private diagnostic used only to freeze clean PostgreSQL 18.7 constants. */
     CatalogSnapshot snapshot() {
         return new CatalogSnapshot(catalogFingerprint(), functionStates(), flywayStates());
     }

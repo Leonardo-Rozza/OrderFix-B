@@ -7,7 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 final class LegalV39EquipmentCatalogSchema {
     static final String FLYWAY_SCRIPT = "V39__ampliar_tipos_equipo.sql";
     static final int FLYWAY_CHECKSUM = 636108922;
-    // Measured on isolated PostgreSQL 16, never inferred from production metadata.
+    // Measured on isolated PostgreSQL 18.7, never inferred from production metadata.
     private static final String MIGRATED_CHECK = "CHECK (tipo::text = ANY (ARRAY['CELULAR'::character varying, 'NOTEBOOK'::character varying, 'CONSOLA'::character varying, 'PC_ESCRITORIO'::character varying, 'MONITOR'::character varying, 'TV'::character varying, 'OTRO'::character varying, 'TABLET'::character varying, 'JOYSTICK'::character varying]::text[]))";
 
     private static final String RESTORED_CHECK = "CHECK (tipo::text = ANY (ARRAY['CELULAR'::character varying::text, 'NOTEBOOK'::character varying::text, 'CONSOLA'::character varying::text, 'PC_ESCRITORIO'::character varying::text, 'MONITOR'::character varying::text, 'TV'::character varying::text, 'OTRO'::character varying::text, 'TABLET'::character varying::text, 'JOYSTICK'::character varying::text]))";

@@ -16,7 +16,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * Fail-closed PostgreSQL 16 accreditation for aggregate consumers on exact V28 or exact V29.
+ * Fail-closed PostgreSQL 18.7 accreditation for aggregate consumers on exact V28 or exact V29.
  *
  * <p>V28 keeps its frozen catalog. V29 dispatches to its complete, separately frozen inventory;
  * no later or partially applied version is accepted. The V27 delegates expose only their frozen
@@ -48,7 +48,7 @@ final class LegalV28AggregateSchemaVerifier implements LegalDatabasePreflight {
 
     @Override
     public void verify() {
-        // Both delegates independently accredit PostgreSQL 16, the exact session and V27.
+        // Both delegates independently accredit PostgreSQL 18.7, the exact session and V27.
         verifyImportSurface();
         editorialVerifier.verifyBase();
         if (LegalV29AcceptanceSchemaVerifier.verifyAfterAggregateBases(jdbc, expectedSchema)) {
@@ -73,7 +73,7 @@ final class LegalV28AggregateSchemaVerifier implements LegalDatabasePreflight {
         return expectedSchema;
     }
 
-    /** Package-private diagnostic used only to freeze clean PostgreSQL 16 constants. */
+    /** Package-private diagnostic used only to freeze clean PostgreSQL 18.7 constants. */
     CatalogSnapshot snapshot() {
         return new CatalogSnapshot(catalogFingerprint(), functionStates(), flywayStates());
     }

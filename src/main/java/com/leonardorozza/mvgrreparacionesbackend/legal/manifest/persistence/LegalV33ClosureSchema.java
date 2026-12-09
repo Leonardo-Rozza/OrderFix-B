@@ -9,21 +9,21 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 
-/** Exact V33 closure delta on clean PostgreSQL 16; older inventories remain frozen. */
+/** Exact V33 closure delta on clean PostgreSQL 18.7; older inventories remain frozen. */
 final class LegalV33ClosureSchema {
     static final String FLYWAY_SCRIPT = "V33__cierre_coordinado_taller.sql";
-    // Frozen from the final V33 resource migrated on a fresh PostgreSQL 16 instance.
+    // Frozen from the final V33 resource migrated on a fresh PostgreSQL 18.7 instance.
     static final int FLYWAY_CHECKSUM = 1626375596;
-    static final String EXPECTED = "461115b871cb59f089b865e992835a1385a7412a3d152af651f79b49e94edd6e";
+    static final String EXPECTED = "4a22ee7c0e4f545c922474f2db3fa10bea35a54e1869d5a4ed2c32662d40ac92";
     static final LegalV29AcceptanceInventory.CatalogFingerprint LEGAL_CATALOG =
             new LegalV29AcceptanceInventory.CatalogFingerprint(
                     12,"28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
                     125,"1b2af7407adbff4f9236d83dc1f0a93627cfe295647a6dfe6e745da5614a4c1b",
-                    100,"7f2a9fd6df89df1edc9efd21945db18cbf15b842180c844737703ff202fea646",
+                    206,"46c58ea5df81f067d9dff6f265b2575af1680a52a341b2b76f988076e4acf644",
                     43,"f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
                     49,"76d982d5b3c6260d065d67c6ae52c4810fc69a017f9671b892b488699cef9e61",
                     5,"7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf");
-    static final String PHOTO_CATALOG = "3b88eb2fb5488c30934eba177c522c0baf6d70953c2a9f72c35eccaf390bd4da";
+    static final String PHOTO_CATALOG = "d31d6dafe4ccc15a417882b9fe61f2b67f903f5d5cb0a6d4c5eb896ecb1eb20a";
     static final List<String> GUARDED_TABLES = List.of(
             "talleres", "users", "clientes", "equipos", "reparaciones", "repuestos", "articulos",
             "presupuestos", "cobros", "taller_qr_cobro", "reparacion_fotos", "presupuesto_items",
@@ -49,7 +49,7 @@ final class LegalV33ClosureSchema {
                 WHERE n.nspname='public' AND c.relname IN ('cuenta_cierres','reparacion_fotos','presupuesto_items','auth_tokens')),
               'columns', (SELECT jsonb_agg(jsonb_build_array(c.relname,a.attnum,a.attname,
                   format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,a.attisdropped,
-                  a.attstorage,a.attcompression,a.attoptions,cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid))
+                  a.attstorage,a.attcompression,(SELECT array_agg(opt ORDER BY ord) FROM unnest(a.attoptions) WITH ORDINALITY attopt(opt,ord) /* PG18 pgdg per-column creation stamp, not schema */ WHERE opt !~ '^pg_attver=[0-9]+$'),cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid))
                   ORDER BY c.relname,a.attnum)
                 FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
                 LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum

@@ -316,7 +316,7 @@ class WorkshopClosurePreparationIT {
     }
 
     private void photo(Actor actor, String state, boolean leased) {
-        // This disposable PG16 fixture tests persisted counts, not the legal upload protocol.
+        // This disposable PG18 fixture tests persisted counts, not the legal upload protocol.
         // Only the initial-intention/attestation triggers are bypassed; CHECKs and all FKs remain enabled.
         new TransactionTemplate(manager).executeWithoutResult(transaction -> {
             jdbc.execute("ALTER TABLE reparacion_fotos_privadas DISABLE TRIGGER trg_foto_privada_insert");

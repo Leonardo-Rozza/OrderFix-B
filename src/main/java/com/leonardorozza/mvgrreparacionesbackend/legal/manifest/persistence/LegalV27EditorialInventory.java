@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Immutable PostgreSQL 16 inventory for the complete V27 editorial surface. */
+/** Immutable PostgreSQL 18.7 inventory for the complete V27 editorial surface. */
 final class LegalV27EditorialInventory {
 
     static final String DEFAULT_SCHEMA = "public";
@@ -225,16 +225,16 @@ final class LegalV27EditorialInventory {
             "legal_reemplazo_lote_after_update()",
             "legal_reemplazo_constraint_guard()");
 
-    /* Filled from a clean PostgreSQL 16 catalog; values are schema-independent. */
+    /* Filled from a clean PostgreSQL 18.7 catalog; values are schema-independent. */
     static final CatalogFingerprint EXPECTED_CATALOG = new CatalogFingerprint(
             19,
             "75d5f6e901a16eee4c17b0f3cde6f1306870ff60d01f2d07960e9dbb74b53c91",
             130,
             "96f80a77a192335c8a3dc5b8c37ad493426502a98d401c83b13059de853ce705",
-            130,
-            "6a8fc7a5420cff41c3e4dabb337f9e09fa5b56de0f734d04bd1947d474f0a135",
+            246,
+            "d06f5058c6b996fcc5f4aa6cc44604156d2a990a7729bddafb3eab825f7af782",
             58,
-            "5024229e141e5286f873a1ebff14ded20c289e2d487863ed7bd6c8b0e906ed96",
+            "45acb1d403c0d12a78734e220ef57b8b813618ef165cda2107fd1c8f7a24abea",
             10,
             "51080ba2c1cf9351dc94dc61ba6f303ae8e2234748b5d4738bc8d6c33f10b860");
 

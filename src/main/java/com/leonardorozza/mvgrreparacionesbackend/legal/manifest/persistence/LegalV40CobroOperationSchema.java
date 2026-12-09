@@ -6,7 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /** Exact additive operation identity; historical legal capabilities remain unchanged. */
 final class LegalV40CobroOperationSchema {
     static final String FLYWAY_SCRIPT = "V40__cobro_operacion_id.sql";
-    // Measured on isolated PostgreSQL 16 by CobroOperationMigrationIT.
+    // Measured on isolated PostgreSQL 18.7 by CobroOperationMigrationIT.
     static final int FLYWAY_CHECKSUM = 779788376;
 
     private LegalV40CobroOperationSchema() { }

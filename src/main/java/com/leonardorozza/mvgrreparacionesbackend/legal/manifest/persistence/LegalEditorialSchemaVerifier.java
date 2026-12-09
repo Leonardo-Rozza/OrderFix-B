@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/** Fail-closed PostgreSQL 16 catalog accreditation for the complete V27 editorial graph. */
+/** Fail-closed PostgreSQL 18 catalog accreditation for the complete V27 editorial graph. */
 final class LegalEditorialSchemaVerifier implements LegalDatabasePreflight {
 
     static final String ISSUE_LOCATION = "database/schema";
@@ -83,7 +83,7 @@ final class LegalEditorialSchemaVerifier implements LegalDatabasePreflight {
                 resultSet.getLong("temp_schema")));
         if (session == null
                 || session.tempSchema() != 0L
-                || session.serverVersionNum() / 10_000 != 16
+                || session.serverVersionNum() / 10_000 != 18
                 || !allowedSearchPath(session)) {
             incompatible();
         }

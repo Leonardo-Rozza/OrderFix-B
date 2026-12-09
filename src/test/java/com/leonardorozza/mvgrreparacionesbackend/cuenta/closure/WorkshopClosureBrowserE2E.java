@@ -29,7 +29,7 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.*;
 
-/** Opt-in local E gate: real browser, HTTP, JWT/BCrypt and PG16. Only export scheduling is driven by this fixture. */
+/** Opt-in local E gate: real browser, HTTP, JWT/BCrypt and PG18. Only export scheduling is driven by this fixture. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties = {
         "ordenfix.cuenta.cierre.http-enabled=true", "server.address=127.0.0.1", "server.shutdown=immediate", "security.rate-limit.enabled=true", "app.cors.allowed-origins=http://127.0.0.1:5178", "exports.jobs.enabled=true", "exports.jobs.active-key-version=1", "exports.jobs.key-versions=1",
         "exports.jobs.keys.v1=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "spring.config.import=", "spring.config.additional-location=",

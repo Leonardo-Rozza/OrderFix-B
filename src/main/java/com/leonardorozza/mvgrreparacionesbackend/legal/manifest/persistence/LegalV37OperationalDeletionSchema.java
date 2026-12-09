@@ -13,12 +13,12 @@ import java.util.Objects;
 /** Exact V37 operational deletion capability. Historical fingerprints remain independent and frozen. */
 public final class LegalV37OperationalDeletionSchema {
     static final String FLYWAY_SCRIPT = "V37__borrado_operativo_taller.sql";
-    // Filled exclusively from the final migration on disposable PostgreSQL 16 by LegalV37SchemaSnapshot.
+    // Filled exclusively from the final migration on disposable PostgreSQL 18.7 by LegalV37SchemaSnapshot.
     static final int FLYWAY_CHECKSUM = 6712563;
-    static final String EXPECTED = "8286a4003e05b279f250fed4323e618ed9de3d6bf0b1d42c459095551fe8fff1";
-    static final String V33_DELTA = "cb49d289f80cf377ea9d04271238c46f1fd7f474c0c60dcd1fdb4a4602278661";
-    static final String V35_DELTA = "1f87ce70ba546cdf7174c0d4363b57f09c5f7eee5ed2d4dcdc3c50dcfee3d4cd";
-    static final String PHOTO_CATALOG = "a2c4a2bab28fc63dc3a3465967edfa7f3f9c36ecf8adc0cdcef305af415350cf";
+    static final String EXPECTED = "6c17e904bd3f8df07e7f614ac7562aee433eafd8e03392ea6318f243f46a5333";
+    static final String V33_DELTA = "26eea056e4602a55a4f48f39acab3fa2932a713a4f57154cec98b565f3192ed0";
+    static final String V35_DELTA = "ffbefd70727d2a53d6b06a80f6083751784de22354aa76e10d6a9a86755290db";
+    static final String PHOTO_CATALOG = "5037d2fc2c246bd05e6fd7e6866e2074764428625ce0b824a97da2dd955ebe55";
     static final List<String> TABLES = List.of("cuenta_borrado_lotes", "cuenta_borrado_contextos");
     static final String ENTRY_SIGNATURE = "public.cuenta_cierre_borrar_lote_v37(uuid,bigint,uuid,text)";
     private static final String TABLE_NAMES = "'cuenta_borrado_lotes','cuenta_borrado_contextos'";
@@ -37,7 +37,7 @@ public final class LegalV37OperationalDeletionSchema {
                 WHERE n.nspname='public' AND c.relname IN ('cuenta_borrado_lotes','cuenta_borrado_contextos')),
               'columns', (SELECT jsonb_agg(jsonb_build_array(c.relname,a.attnum,a.attname,
                   format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,a.attisdropped,
-                  a.attstorage,a.attcompression,a.attoptions,cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
+                  a.attstorage,a.attcompression,(SELECT array_agg(opt ORDER BY ord) FROM unnest(a.attoptions) WITH ORDINALITY attopt(opt,ord) /* PG18 pgdg per-column creation stamp, not schema */ WHERE opt !~ '^pg_attver=[0-9]+$'),cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
                   (SELECT jsonb_agg(jsonb_build_array(acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                       ORDER BY acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                     FROM aclexplode(a.attacl) acl))

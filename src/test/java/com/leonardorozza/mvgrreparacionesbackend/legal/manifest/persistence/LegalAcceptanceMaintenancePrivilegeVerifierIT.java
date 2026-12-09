@@ -19,7 +19,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.*;
 
-/** Real PostgreSQL 16 ACL accreditation and denial, confined to a dedicated disposable cluster. */
+/** Real PostgreSQL 18.7 ACL accreditation and denial, confined to a dedicated disposable cluster. */
 @Execution(ExecutionMode.SAME_THREAD)
 class LegalAcceptanceMaintenancePrivilegeVerifierIT {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)

@@ -52,7 +52,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.spy;
 
 /**
- * Production public context and PostgreSQL 16, with separate deterministic owner/local clocks.
+ * Production public context and PostgreSQL 18.7, with separate deterministic owner/local clocks.
  * Faults follow real SQL, COMMIT or close. This accredits rejection and persistence, not a timing SLA.
  */
 class LegalPublicRequirementsSharedBudgetIT {

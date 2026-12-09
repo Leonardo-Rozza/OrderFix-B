@@ -14,8 +14,8 @@ final class LegalV43PaidSubscriptionSchema {
     // Calculated with Flyway on the final immutable migration, never inferred from a production database.
     static final int FLYWAY_CHECKSUM = -315764055;
 
-    static final String MIGRATED_METADATA = "66d1857704c887fe356bf05975da307c2d07f2b52ba3183544949a5d959be266";
-    static final String RESTORED_METADATA = "0f3de2edff96c66faac8726f0e704d696da33e764b08ebe20ff830aea8a7e163";
+    static final String MIGRATED_METADATA = "a108427d59fa8db37f700fe29e8ae17a749b4b268f76c2a2c8aac533e5600656";
+    static final String RESTORED_METADATA = "d2e03328b1caf8c47fb759bf0793c544a04154486b8009f26f3c9744dd4f2aab";
 
     private static final String SQL = """
             SELECT pg_catalog.jsonb_build_object(
@@ -38,7 +38,7 @@ final class LegalV43PaidSubscriptionSchema {
                 FROM pg_class c WHERE c.oid='public.talleres'::regclass),
               'columns', (SELECT jsonb_agg(jsonb_build_array(c.relname,a.attnum,a.attname,
                   format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,a.attisdropped,
-                  a.attstorage,a.attcompression,a.attoptions,a.attndims,a.attislocal,a.attinhcount,a.atthasmissing,a.attmissingval,cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
+                  a.attstorage,a.attcompression,(SELECT array_agg(opt ORDER BY ord) FROM unnest(a.attoptions) WITH ORDINALITY attopt(opt,ord) /* PG18 pgdg per-column creation stamp, not schema */ WHERE opt !~ '^pg_attver=[0-9]+$'),a.attndims,a.attislocal,a.attinhcount,a.atthasmissing,a.attmissingval,cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
                   (SELECT jsonb_agg(jsonb_build_array(acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                       ORDER BY acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                     FROM aclexplode(a.attacl) acl

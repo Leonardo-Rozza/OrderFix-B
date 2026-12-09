@@ -5,17 +5,17 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 
-/** Exact clean PG16 V30 catalog; prior migration resources and their inventories remain frozen. */
+/** Exact clean PG18.7 V30 catalog; prior migration resources and their inventories remain frozen. */
 final class LegalPrivatePhotoSchema {
     private LegalPrivatePhotoSchema() { }
     static final LegalV29AcceptanceInventory.CatalogFingerprint LEGAL_CATALOG=new LegalV29AcceptanceInventory.CatalogFingerprint(
             12,"28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
             119,"8e24fd597e342462c0032a6b1752f5db2cc16efc3c1b106680bfa3801bf52330",
-            96,"810621455042b0381690e4322d0da3a68fd22e345a10ba2896b5d2bfbaf9f523",
+            200,"71d8ed0d203e35a9db885f9027e456a968e6f4b41799a34a866ee8564df36710",
             43,"f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
             38,"aba4594cb91187d860af3024b0ad5aa33cc65045a8e0430e825914dc1a31cd68",
             5,"7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf");
-    private static final String EXPECTED="2ed4b28d602f9b8e936342db7492ff483dd90b050e5552c2b4f17f7733fba3a6";
+    private static final String EXPECTED="2f3d9f8f2c2213d4d7fc1219631fb98bf71c2b6a2326ee58b4b91e7a1f093ff7";
     private static final String SQL="""
             SELECT jsonb_build_object(
              'tables',(SELECT jsonb_agg(jsonb_build_array(c.relname,c.relkind,c.relpersistence,c.relrowsecurity,c.relforcerowsecurity,c.relispartition,

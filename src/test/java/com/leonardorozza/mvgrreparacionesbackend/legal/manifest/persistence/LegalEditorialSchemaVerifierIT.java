@@ -117,10 +117,10 @@ class LegalEditorialSchemaVerifierIT {
                         "d3b0a50cb6cbdf0a0a8eab97bd10ae0e1f8e605ce009c6083ae77e1827257ad9",
                         93,
                         "71ce2628bcac127f8798bbd5098563c8bd3a43c8fc505bd7794dfaa726ae96a7",
-                        97,
-                        "359366a916255d91e4de547eb4476d236b307c984495490071f1b54920936475",
+                        180,
+                        "c62e1dd7b8e5ba63ca2c8e1fe79712a73e28c0fbb75f3dc34522d56febaa400f",
                         29,
-                        "e85176c8a84aa7cbf52b5051b8a73981529e29955cf5a49127e20f7cbe3205e3",
+                        "ee9a36b55f028f0b0cd4dd0a0b7901c6cd4332b9ced20c4a0027b63b1ce6d9a9",
                         6,
                         "308609421640e4120de7cf8621a605b541287c0808e9b44ca0f64f782df2874e"));
     }

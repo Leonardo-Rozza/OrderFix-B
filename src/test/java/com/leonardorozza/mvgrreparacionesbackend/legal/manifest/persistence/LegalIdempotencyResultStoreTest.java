@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-/** Pure receipt/precision contracts; SQL, rollback and durable replay are exercised in the PG16 IT. */
+/** Pure receipt/precision contracts; SQL, rollback and durable replay are exercised in the PG18 IT. */
 class LegalIdempotencyResultStoreTest {
     private static final UUID RESULT = new UUID(1, 2);
     private static final UUID LOT = new UUID(3, 4);

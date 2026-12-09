@@ -11,10 +11,10 @@ import java.util.HexFormat;
 /** Exact V41 repair-event delta; legal catalogs and older profiles remain independently frozen. */
 final class LegalV41RepairReadySchema {
     static final String FLYWAY_SCRIPT = "V41__repair_ready_email.sql";
-    // Measured on canonical PostgreSQL 16 C/en_US.utf8, migrated and logical-restored fixtures.
+    // Measured on canonical PostgreSQL 18.7 C/en_US.utf8, migrated and logical-restored fixtures.
     static final int FLYWAY_CHECKSUM = -1164692805;
-    static final String MIGRATED = "d29b4aa46b2f96a294207b14488bb12fd557259d2ce20dce0074e469303a72f6";
-    static final String RESTORED = "40273f3e8e8a94a1c2609d3892df214e6f755e505b4c1408ec6d8f08f8bba709";
+    static final String MIGRATED = "33d507f5e4847f5f9ffa0d331088363386b5d3ccb1641dcd54a25d3943e28561";
+    static final String RESTORED = "5cdc0819477235e30989ba0e238207d2f9376f5dd3efd2ec9c705fa60dbc009b";
     private static final String SQL = """
             SELECT pg_catalog.jsonb_build_object(
               'tables', (SELECT jsonb_agg(jsonb_build_array(c.relname,c.relkind,c.relpersistence,c.relrowsecurity,
@@ -36,7 +36,7 @@ final class LegalV41RepairReadySchema {
                 FROM pg_class c WHERE c.oid='public.reparaciones'::regclass),
               'columns', (SELECT jsonb_agg(jsonb_build_array(c.relname,a.attnum,a.attname,
                   format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,a.attisdropped,
-                  a.attstorage,a.attcompression,a.attoptions,a.attndims,a.attislocal,a.attinhcount,a.atthasmissing,a.attmissingval,cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
+                  a.attstorage,a.attcompression,(SELECT array_agg(opt ORDER BY ord) FROM unnest(a.attoptions) WITH ORDINALITY attopt(opt,ord) /* PG18 pgdg per-column creation stamp, not schema */ WHERE opt !~ '^pg_attver=[0-9]+$'),a.attndims,a.attislocal,a.attinhcount,a.atthasmissing,a.attmissingval,cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
                   (SELECT jsonb_agg(jsonb_build_array(acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                       ORDER BY acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                     FROM aclexplode(a.attacl) acl))

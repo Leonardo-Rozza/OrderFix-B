@@ -352,8 +352,8 @@ class WorkshopClosureBackupRecoveryIT {
 
     @Test void portableReadProfilesSurviveLogicalRestore() throws Exception {
         Actor actor = actor(); operationalRows(actor);
-        String migratedFingerprint = "a9424a71510dc7b894b78a93fdebf81937c33998f996d894e076a1a609f9e964";
-        String restoredFingerprint = "48f45d690c48d3422f415c00c2ffd6facd4fd5457626d618473518b98ce1e428";
+        String migratedFingerprint = "537fbd8635a4e2c04e038cfc1fab5e1ae6d6b4c5093c88bbf6b902c5085095c7";
+        String restoredFingerprint = "967bcb9e940d5d21a61e8adc0ec3211ce9289c8a383f53ecc8840d8afc69164b";
         assertThat(recoveryReadFingerprint(source)).isEqualTo(migratedFingerprint);
         String migratedCatalog = recoveryReadCatalog(source);
         Backup backup = dump(); recover(backup);

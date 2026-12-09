@@ -86,14 +86,16 @@ class LegalEditorialCapacityIT {
      * and five returned rows per schema preflight: closed migration history and absence of the V29,
      * V41, V43 and V44 deltas. Each successful readiness/plan/apply operation enters one gate. Graph, DML, sentinel,
      * per-SQL repetition and time budgets are unchanged; explicit assertions below prohibit N+1.
+     * PostgreSQL 18.7 stores NOT NULL as contype 'n' constraint rows: the exact V27 editorial constraint
+     * inventory grows from 130 to 246 rows, so each schema preflight reads exactly 116 more catalog rows.
      */
     private static final MetricCaps READINESS_METRICS = new MetricCaps(
-            57, 1, 0, 0, 3, 53, 0, 11_641, 2);
+            57, 1, 0, 0, 3, 53, 0, 11_757, 2);
     private static final MetricCaps PLAN_METRICS = new MetricCaps(
-            101, 1, 0, 0, 3, 97, 0, 36_047, 4);
+            101, 1, 0, 0, 3, 97, 0, 36_163, 4);
     private static final MetricCaps APPLY_METRICS = new MetricCaps(
-            189, 1, 17, 5, 4, 162, 0, 68_653, 6);
-    private static final long MAXIMUM_SENTINEL_ROWS_READ = 11_689;
+            189, 1, 17, 5, 4, 162, 0, 68_769, 6);
+    private static final long MAXIMUM_SENTINEL_ROWS_READ = 11_805;
     private static final String COMPATIBILITY_HISTORY_SQL =
             "SELECT history.version, history.type, history.script, history.checksum, history.success";
     private static final String COMPATIBILITY_ABSENCE_SQL =
@@ -108,7 +110,7 @@ class LegalEditorialCapacityIT {
 
     /*
      * Legal graph reads use exact valid/sentinel cardinalities. PostgreSQL catalog reads are a
-     * separate snapshot of the controlled PG16/V27 environment: they are inventoried and capped,
+     * separate snapshot of the controlled PG18/V27 environment: they are inventoried and capped,
      * but are not presented as semantic expected+1 relations.
      */
     private static final List<SqlReadCap> SQL_READ_CAPS = List.of(
@@ -294,7 +296,7 @@ class LegalEditorialCapacityIT {
                     "pg_catalog.jsonb_build_array( c.relname, a.attnum"),
             readCap("schema-relations", 19,
                     "pg_catalog.jsonb_build_array( c.relname, c.relkind"),
-            readCap("schema-constraints", 130,
+            readCap("schema-constraints", 246,
                     "pg_catalog.jsonb_build_array( r.relname, c.conname"),
             readCap("schema-triggers", 58,
                     "pg_catalog.jsonb_build_array( r.relname, t.tgname"),
@@ -447,7 +449,7 @@ class LegalEditorialCapacityIT {
 
         assertThat(observer.queryForObject(
                 "SELECT current_setting('server_version_num')::integer / 10000",
-                Integer.class)).isEqualTo(16);
+                Integer.class)).isEqualTo(18);
         assertThat(LegalDatabaseBudgets.production().transactionTimeoutSeconds())
                 .isEqualTo(75);
         assertThat(LegalDatabaseBudgets.production().statementTimeoutSeconds())

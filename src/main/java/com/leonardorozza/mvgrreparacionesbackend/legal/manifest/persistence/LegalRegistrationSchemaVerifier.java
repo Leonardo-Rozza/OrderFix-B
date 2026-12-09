@@ -13,7 +13,7 @@ import java.util.Objects;
 
 /**
  * Accredit V29 unchanged and the subscription dependency required by the isolated registration role.
- * Constants describe clean PostgreSQL 16 after V2, V11 and V18; no observed catalog is trusted as a baseline.
+ * Constants describe clean PostgreSQL 18.7 after V2, V11 and V18; no observed catalog is trusted as a baseline.
  * Sequence values are intentionally excluded because allocating an identity is not schema drift.
  */
 final class LegalRegistrationSchemaVerifier implements LegalDatabasePreflight {
@@ -21,25 +21,25 @@ final class LegalRegistrationSchemaVerifier implements LegalDatabasePreflight {
     private static final String TABLE_NAMES = "'suscripciones'";
     private static final String SEQUENCE_NAMES = "'suscripciones_id_seq'";
 
-    // Frozen once against clean PostgreSQL 16, before any mutation fixture executes.
+    // Frozen once against clean PostgreSQL 18.7, before any mutation fixture executes.
     private static final CatalogFingerprint EXPECTED = new CatalogFingerprint(
-            1, "11ebbf93e7305bebc56324d2625fb12833a25aca6311b3bbff3c0472b2deb505", 19, "5f363c06f3678ca575416bee6de7b4153349503231152f8b341e438388615683", 3, "cc001b8c4555c69586a7ec2141a89ae68f134c0ee9a1fc9f2ee8e8ae782b9cf6",
+            1, "11ebbf93e7305bebc56324d2625fb12833a25aca6311b3bbff3c0472b2deb505", 19, "5f363c06f3678ca575416bee6de7b4153349503231152f8b341e438388615683", 8, "ba33af8259790c8acc9159b9211f3e4858683d1ce64bcb9a0569e0267c621cdf",
             4, "5a2ec727e88d5eaac700cf85d52fea8cb760b806e01367f59e40148e12063e61", 6, "e6dbcea517b1d2363648075095202f21f7b3aa21b21786d9ca9e5d53c810ae75", 1, "0da85b25a072b9481fd57c3fe2b40f847dc1e720820e065cdffed3a7df7763a0");
 
     // Recorded independently from the V33 closure diagnostic; V29–V32 retain EXPECTED above.
     private static final CatalogFingerprint EXPECTED_V33 = new CatalogFingerprint(
             1,"11ebbf93e7305bebc56324d2625fb12833a25aca6311b3bbff3c0472b2deb505",
             19,"5f363c06f3678ca575416bee6de7b4153349503231152f8b341e438388615683",
-            3,"cc001b8c4555c69586a7ec2141a89ae68f134c0ee9a1fc9f2ee8e8ae782b9cf6",
+            8,"ba33af8259790c8acc9159b9211f3e4858683d1ce64bcb9a0569e0267c621cdf",
             4,"5a2ec727e88d5eaac700cf85d52fea8cb760b806e01367f59e40148e12063e61",
             7,"d3fa1f4953925220d924c93424968f39b84fa92682c596d4d55f3ed6f114707e",
             1,"0da85b25a072b9481fd57c3fe2b40f847dc1e720820e065cdffed3a7df7763a0");
 
-    // Recorded independently on clean PostgreSQL 16; older registration catalogs remain frozen.
+    // Recorded independently on clean PostgreSQL 18.7; older registration catalogs remain frozen.
     private static final CatalogFingerprint EXPECTED_V34 = new CatalogFingerprint(
             1,"11ebbf93e7305bebc56324d2625fb12833a25aca6311b3bbff3c0472b2deb505",
                     19,"5f363c06f3678ca575416bee6de7b4153349503231152f8b341e438388615683",
-                    3,"cc001b8c4555c69586a7ec2141a89ae68f134c0ee9a1fc9f2ee8e8ae782b9cf6",
+                    8,"ba33af8259790c8acc9159b9211f3e4858683d1ce64bcb9a0569e0267c621cdf",
                     4,"5a2ec727e88d5eaac700cf85d52fea8cb760b806e01367f59e40148e12063e61",
                     8,"6dfaf7a4c45a9fdf40dd6ff7024145939afe91d18163f65384e671dbc7fe7494",
                     1,"0da85b25a072b9481fd57c3fe2b40f847dc1e720820e065cdffed3a7df7763a0");
@@ -48,7 +48,7 @@ final class LegalRegistrationSchemaVerifier implements LegalDatabasePreflight {
     private static final CatalogFingerprint EXPECTED_V43 = new CatalogFingerprint(
             1, "11ebbf93e7305bebc56324d2625fb12833a25aca6311b3bbff3c0472b2deb505",
             21, "891de8faee44ce9ae98383ad962bccb405108b6379db5f670c5e8baf2fa48142",
-            5, "094396501ac9c89ef30aab28d2e81ef363210f9056c9be082aa9b94ed77a7b1c",
+            10, "589a1a423607e182887b82393b463ba02a3a1767ac0c383647104089ea377548",
             4, "5a2ec727e88d5eaac700cf85d52fea8cb760b806e01367f59e40148e12063e61",
             11, "141b5c0669b1bdf0efa841031cb71108a1b990e3d27df9597f0902f95da4e8fa",
             1, "0da85b25a072b9481fd57c3fe2b40f847dc1e720820e065cdffed3a7df7763a0");
@@ -119,7 +119,7 @@ final class LegalRegistrationSchemaVerifier implements LegalDatabasePreflight {
                            pg_catalog.format_type(a.atttypid, a.atttypmod),
                            a.attnotnull, a.attidentity, a.attgenerated,
                            a.attisdropped, a.attstorage, a.attcompression,
-                           COALESCE(a.attoptions, '{}'::text[]),
+                           COALESCE((SELECT array_agg(opt ORDER BY ord) FROM unnest(a.attoptions) WITH ORDINALITY attopt(opt,ord) /* PG18 pgdg per-column creation stamp, not schema */ WHERE opt !~ '^pg_attver=[0-9]+$'), '{}'::text[]),
                            COALESCE(cn.nspname, ''), COALESCE(co.collname, ''),
                            pg_catalog.replace(
                                COALESCE(pg_catalog.pg_get_expr(

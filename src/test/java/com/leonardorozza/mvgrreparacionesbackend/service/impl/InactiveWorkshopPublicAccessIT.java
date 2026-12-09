@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Exercises committed workshop deactivation through the existing public HTTP stack on PostgreSQL 16. */
+/** Exercises committed workshop deactivation through the existing public HTTP stack on PostgreSQL 18.7. */
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class InactiveWorkshopPublicAccessIT extends IntegrationTestBase {

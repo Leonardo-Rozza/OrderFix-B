@@ -84,6 +84,8 @@ class RecoveryProfileDeletionIT {
                 .target("38").load().migrate();
         Database restored = restore(migrated);
         for (Database database : List.of(migrated, restored)) {
+            System.out.println("RECOVERY_V38_" + collate + "_" + ctype + "_"
+                    + (database == migrated ? "MIGRATED=" : "RESTORED=") + fingerprint(database));
             assertThat(database.jdbc().queryForObject(
                     "SELECT datcollate FROM pg_database WHERE datname=current_database()", String.class))
                     .isEqualTo(collate);
@@ -682,7 +684,7 @@ class RecoveryProfileDeletionIT {
         String sql = (String) sqlField.get(null);
         String catalog = readSchema(database, jdbc -> jdbc.queryForObject(sql, String.class));
         String measured = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                .digest(("ordenfix-recovery-read-schema/1\n" + catalog).getBytes(StandardCharsets.UTF_8)));
+                .digest(("ordenfix-recovery-read-schema/2\n" + catalog).getBytes(StandardCharsets.UTF_8)));
         assertThat(fingerprint(database)).isEqualTo(measured);
         System.out.println("RECOVERY_V41_" + profile + "=" + measured);
         String output = System.getProperty("ordenfix.recovery.measurement-dir");
@@ -708,7 +710,7 @@ class RecoveryProfileDeletionIT {
         String sql = (String) sqlField.get(null);
         String catalog = readSchema(database, jdbc -> jdbc.queryForObject(sql, String.class));
         String measured = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                .digest(("ordenfix-recovery-read-schema/1\n" + catalog).getBytes(StandardCharsets.UTF_8)));
+                .digest(("ordenfix-recovery-read-schema/2\n" + catalog).getBytes(StandardCharsets.UTF_8)));
         assertThat(fingerprint(database)).isEqualTo(measured);
         System.out.println("RECOVERY_V42_" + profile + "=" + measured);
         String output = System.getProperty("ordenfix.recovery.measurement-dir");

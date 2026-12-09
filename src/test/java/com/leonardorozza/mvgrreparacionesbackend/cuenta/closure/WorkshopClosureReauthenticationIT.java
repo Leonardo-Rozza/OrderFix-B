@@ -49,7 +49,7 @@ import java.util.concurrent.TimeUnit;
 import static com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosurePurpose.*;
 import static org.assertj.core.api.Assertions.*;
 
-/** Disposable PostgreSQL 16, Flyway latest, real Spring transactions, JWT and BCrypt; no external providers. */
+/** Disposable PostgreSQL 18.7, Flyway latest, real Spring transactions, JWT and BCrypt; no external providers. */
 @SpringBootTest(properties={"spring.config.import=","spring.config.additional-location=",
         "spring.config.location=optional:classpath:/application.properties","exports.jobs.enabled=false",
         "mail.enabled=false","mercadopago.enabled=false","mercadopago.checkout-enabled=false","photos.private.enabled=false",

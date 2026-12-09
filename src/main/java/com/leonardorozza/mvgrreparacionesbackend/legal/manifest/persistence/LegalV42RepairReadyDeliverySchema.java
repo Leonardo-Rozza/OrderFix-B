@@ -7,8 +7,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 final class LegalV42RepairReadyDeliverySchema {
     static final String FLYWAY_SCRIPT = "V42__repair_ready_email_delivery.sql";
     static final int FLYWAY_CHECKSUM = -69752992;
-    static final String MIGRATED = "94398a6d4d65941384fa4abbdabc2f109b628170018473d46f147e1785e393df";
-    static final String RESTORED = "6ed962c8d156b1f8d9c0adc21442f031b2f9e66b1c46de390938a4b2bc1fd008";
+    static final String MIGRATED = "a3470a2f4ded367c815fcea55c11c0186097a35c74489f266be30c8fb1c2dde2";
+    static final String RESTORED = "e6be71a88b7236ae02533295c7e7e0eb76763ad1e11c9c90bb3dda1d3c514c41";
 
     private LegalV42RepairReadyDeliverySchema() { }
 

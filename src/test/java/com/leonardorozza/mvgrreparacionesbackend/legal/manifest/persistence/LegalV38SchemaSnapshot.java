@@ -14,7 +14,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Explicit diagnostic: only synthetic PG16 and metadata digests; no runtime baseline learning. */
+/** Explicit diagnostic: only synthetic PG18 and metadata digests; no runtime baseline learning. */
 @Timeout(180)
 class LegalV38SchemaSnapshot {
     @Test void captureMigratedAndRestoredProfiles() throws Exception {

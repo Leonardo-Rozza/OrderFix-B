@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Immutable PostgreSQL 16 inventory for the V28 aggregate persistence boundary. */
+/** Immutable PostgreSQL 18.7 inventory for the V28 aggregate persistence boundary. */
 final class LegalV28AggregateInventory {
 
     static final String DEFAULT_SCHEMA = LegalV27EditorialInventory.DEFAULT_SCHEMA;
@@ -20,7 +20,7 @@ final class LegalV28AggregateInventory {
     static final String FLYWAY_SCRIPT_V28 =
             "V28__persistencia_revision_legal_agregada.sql";
 
-    /** Frozen from the final V28 resource through a clean PostgreSQL 16 Flyway migration. */
+    /** Frozen from the final V28 resource through a clean PostgreSQL 18.7 Flyway migration. */
     static final int FLYWAY_CHECKSUM_V28 = 1_900_377_028;
 
     /**
@@ -149,14 +149,14 @@ final class LegalV28AggregateInventory {
             "legal_validar_requisito_agregado(uuid)",
             "legal_requisito_agregado_constraint_guard()");
 
-    /** Frozen from a clean PostgreSQL 16 catalog; values are schema-independent. */
+    /** Frozen from a clean PostgreSQL 18.7 catalog; values are schema-independent. */
     static final CatalogFingerprint EXPECTED_CATALOG = new CatalogFingerprint(
             8,
             "a22262b2fda50aa3ed2a8e8bba5886d60b73c6e7ca10d25c24d1607641a401d5",
             73,
             "bef14c0ff3fcda14c50e559ad446ac88b3ae94831e09d6188b471ed09d564f0b",
-            75,
-            "dc7eb059a84c601924380310166df488a5e5ed562f5ff21dcdfd3bc6a682f522",
+            141,
+            "bf808781017862a20d8d50b4b42c00564fefc3e9bcb0b78936a20019dd6598fb",
             30,
             "0420bf78aebffe7f2777dbf433b5b717f921d045511e647f8eb0d37fe8fdfde4",
             27,

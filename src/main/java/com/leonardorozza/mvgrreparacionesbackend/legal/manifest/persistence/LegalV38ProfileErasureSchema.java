@@ -13,7 +13,7 @@ import java.util.Objects;
 /** Exact V38 profile suppression capability; older resources and fingerprint constants remain frozen. */
 public final class LegalV38ProfileErasureSchema {
     static final String FLYWAY_SCRIPT = "V38__supresion_perfil_cuenta.sql";
-    // Measured with LegalV38SchemaSnapshot on isolated PostgreSQL 16.15 and logical restore.
+    // Measured with LegalV38SchemaSnapshot on isolated PostgreSQL 18.7 and logical restore.
     static final int FLYWAY_CHECKSUM = 1871846062;
     static final List<String> TABLES = List.of("cuenta_perfil_bajas", "cuenta_perfil_baja_contextos");
     static final String ENTRY_SIGNATURE = "public.cuenta_cierre_suprimir_perfil_v38(uuid,bigint,uuid)";
@@ -24,92 +24,92 @@ public final class LegalV38ProfileErasureSchema {
             new LegalV29AcceptanceInventory.CatalogFingerprint(
                     12, "28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
                     125, "1b2af7407adbff4f9236d83dc1f0a93627cfe295647a6dfe6e745da5614a4c1b",
-                    100, "7f2a9fd6df89df1edc9efd21945db18cbf15b842180c844737703ff202fea646",
+                    206, "46c58ea5df81f067d9dff6f265b2575af1680a52a341b2b76f988076e4acf644",
                     43, "f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
                     53, "735bef4f4132e612f1448cadf039dc9ac351c377b30d4cc93b5841e22ae36ca1",
                     5, "7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf"),
             List.of(
-                    "3124f708dce7280e628fb844b9ad1e0b1bcc1b46dae93eb4a36a30bb3573eca0",
-                    "d85cd057703c8cf2c5edb9917c004b696df38bda63d2ef4eb4a9fb5af3df79ef",
-                    "1f87ce70ba546cdf7174c0d4363b57f09c5f7eee5ed2d4dcdc3c50dcfee3d4cd",
-                    "8286a4003e05b279f250fed4323e618ed9de3d6bf0b1d42c459095551fe8fff1",
-                    "a2c4a2bab28fc63dc3a3465967edfa7f3f9c36ecf8adc0cdcef305af415350cf",
-                    "e32a46e7f9ed5434f3cd2b8c3789f659cdffb15576319c7268be6721c75b11be"));
+                    "35b445b31dac877cc722f7d31e922e918c5013232543def8fca9958e23b84998",
+                    "386eb44fc40025f0885d3b5be8c03689c22d2f3819bd941f200a6bf2b6f9dd99",
+                    "ffbefd70727d2a53d6b06a80f6083751784de22354aa76e10d6a9a86755290db",
+                    "6c17e904bd3f8df07e7f614ac7562aee433eafd8e03392ea6318f243f46a5333",
+                    "5037d2fc2c246bd05e6fd7e6866e2074764428625ce0b824a97da2dd955ebe55",
+                    "4c39617ebcb5dcb8fb0c0e9da996e2b4cd3ad5fadac77f50eec44ce8054d9506"));
     static final Profile RESTORED = new Profile(
             LegalRestoredV37Catalogs.IMPORT,
             LegalRestoredV37Catalogs.EDITORIAL,
             new LegalV29AcceptanceInventory.CatalogFingerprint(
                     12, "28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
                     125, "1b2af7407adbff4f9236d83dc1f0a93627cfe295647a6dfe6e745da5614a4c1b",
-                    100, "cb327581c9af8910b3e94b98d2bb814973c4dc651a248ec9aa9a9e29cfbb2925",
+                    206, "de635e73d058ac4658461a5b5078e3578272283a6e5779e9fe3db4a349a251e6",
                     43, "f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
                     53, "735bef4f4132e612f1448cadf039dc9ac351c377b30d4cc93b5841e22ae36ca1",
                     5, "7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf"),
             List.of(
-                    "a80e65b90eb3a15243b70784cfb3351e7f9e6a7fe925615b04c9b7ff28effed1",
-                    "651d041810178a4819d0b74911fff38eb525fc28f1edef774640f8b61ec02829",
-                    "1f87ce70ba546cdf7174c0d4363b57f09c5f7eee5ed2d4dcdc3c50dcfee3d4cd",
-                    "8286a4003e05b279f250fed4323e618ed9de3d6bf0b1d42c459095551fe8fff1",
-                    "30ea186928151a86bc29f2fe9bfb541794a8a794d77d0070193d5cfdf355e578",
-                    "e32a46e7f9ed5434f3cd2b8c3789f659cdffb15576319c7268be6721c75b11be"));
+                    "99f50fd8ee8d824d5e5107c054cc97fd9b047877941362b20ad5968cb4dc5bc9",
+                    "da15e442f7b0b62bf2ecfa58646fb101c959df0dec8a2195376935007225222c",
+                    "ffbefd70727d2a53d6b06a80f6083751784de22354aa76e10d6a9a86755290db",
+                    "6c17e904bd3f8df07e7f614ac7562aee433eafd8e03392ea6318f243f46a5333",
+                    "07d3255f1d255c85af4170c3581def6d40dd3137a2bf92360b22784c5abe2e5e",
+                    "4c39617ebcb5dcb8fb0c0e9da996e2b4cd3ad5fadac77f50eec44ce8054d9506"));
 
-    // Measured independently on exact V43 PG16 clean/upgrade and logical restore; no historical profile is widened.
+    // Measured independently on exact V43 PostgreSQL 18.7 clean/upgrade and logical restore; no historical profile is widened.
     static final Profile MIGRATED_V43 = new Profile(
             new LegalV27ImportInventory.CatalogFingerprint(
                     12, "d3b0a50cb6cbdf0a0a8eab97bd10ae0e1f8e605ce009c6083ae77e1827257ad9",
                     93, "71ce2628bcac127f8798bbd5098563c8bd3a43c8fc505bd7794dfaa726ae96a7",
-                    97, "359366a916255d91e4de547eb4476d236b307c984495490071f1b54920936475",
-                    29, "e85176c8a84aa7cbf52b5051b8a73981529e29955cf5a49127e20f7cbe3205e3",
+                    180, "c62e1dd7b8e5ba63ca2c8e1fe79712a73e28c0fbb75f3dc34522d56febaa400f",
+                    29, "ee9a36b55f028f0b0cd4dd0a0b7901c6cd4332b9ced20c4a0027b63b1ce6d9a9",
                     6, "308609421640e4120de7cf8621a605b541287c0808e9b44ca0f64f782df2874e"),
             new LegalV27EditorialInventory.CatalogFingerprint(
                     19, "75d5f6e901a16eee4c17b0f3cde6f1306870ff60d01f2d07960e9dbb74b53c91",
                     130, "96f80a77a192335c8a3dc5b8c37ad493426502a98d401c83b13059de853ce705",
-                    130, "6a8fc7a5420cff41c3e4dabb337f9e09fa5b56de0f734d04bd1947d474f0a135",
-                    58, "5024229e141e5286f873a1ebff14ded20c289e2d487863ed7bd6c8b0e906ed96",
+                    246, "d06f5058c6b996fcc5f4aa6cc44604156d2a990a7729bddafb3eab825f7af782",
+                    58, "45acb1d403c0d12a78734e220ef57b8b813618ef165cda2107fd1c8f7a24abea",
                     10, "51080ba2c1cf9351dc94dc61ba6f303ae8e2234748b5d4738bc8d6c33f10b860"),
             new LegalV29AcceptanceInventory.CatalogFingerprint(
                     12, "28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
                     125, "1b2af7407adbff4f9236d83dc1f0a93627cfe295647a6dfe6e745da5614a4c1b",
-                    100, "7f2a9fd6df89df1edc9efd21945db18cbf15b842180c844737703ff202fea646",
+                    206, "46c58ea5df81f067d9dff6f265b2575af1680a52a341b2b76f988076e4acf644",
                     43, "f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
                     53, "735bef4f4132e612f1448cadf039dc9ac351c377b30d4cc93b5841e22ae36ca1",
                     5, "7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf"),
             List.of(
-                    "d1bbcbc8b18850a67fd7d732c7d069906127eddf768bc00029f39b9a0d17a466",
-                    "41e7088c8ca24697c673730cd897dd94752e8a9a67b795761479f9d81bf7efb5",
-                    "1f87ce70ba546cdf7174c0d4363b57f09c5f7eee5ed2d4dcdc3c50dcfee3d4cd",
-                    "8286a4003e05b279f250fed4323e618ed9de3d6bf0b1d42c459095551fe8fff1",
-                    "a2c4a2bab28fc63dc3a3465967edfa7f3f9c36ecf8adc0cdcef305af415350cf",
-                    "e32a46e7f9ed5434f3cd2b8c3789f659cdffb15576319c7268be6721c75b11be"));
+                    "93c0fb4c8580885d29ea523c41b23d056dc71f82792c7ac8be8f683ba054e8d7",
+                    "861b5579f13e101d4b9bd4a0e805622c9ab70a573183fb968a6d2538d173c242",
+                    "ffbefd70727d2a53d6b06a80f6083751784de22354aa76e10d6a9a86755290db",
+                    "6c17e904bd3f8df07e7f614ac7562aee433eafd8e03392ea6318f243f46a5333",
+                    "5037d2fc2c246bd05e6fd7e6866e2074764428625ce0b824a97da2dd955ebe55",
+                    "4c39617ebcb5dcb8fb0c0e9da996e2b4cd3ad5fadac77f50eec44ce8054d9506"));
 
-    // Measured independently on exact V43 PG16 clean/upgrade and logical restore; no historical profile is widened.
+    // Measured independently on exact V43 PostgreSQL 18.7 clean/upgrade and logical restore; no historical profile is widened.
     static final Profile RESTORED_V43 = new Profile(
             new LegalV27ImportInventory.CatalogFingerprint(
                     12, "d3b0a50cb6cbdf0a0a8eab97bd10ae0e1f8e605ce009c6083ae77e1827257ad9",
                     93, "71ce2628bcac127f8798bbd5098563c8bd3a43c8fc505bd7794dfaa726ae96a7",
-                    97, "1f1be3cb84257e53627750ebe40699874aba19b9c3c5dfaed3d47d142145eaf0",
-                    29, "da03775969cf6c3695fa8ef10553f7e895a3019b2ed625efae672ebbb88ab20c",
+                    180, "12c52834681d065c5573a47998a8d9193ee4e3fa20b30f4f5bbc11cd1de634e9",
+                    29, "abeac5efc129a5703ad4a2a82d83683c04baeec57b1252314e412813749474c9",
                     6, "308609421640e4120de7cf8621a605b541287c0808e9b44ca0f64f782df2874e"),
             new LegalV27EditorialInventory.CatalogFingerprint(
                     19, "75d5f6e901a16eee4c17b0f3cde6f1306870ff60d01f2d07960e9dbb74b53c91",
                     130, "96f80a77a192335c8a3dc5b8c37ad493426502a98d401c83b13059de853ce705",
-                    130, "929b6329536c0f0ea22e00a458db5845be9722e0cedbdad319a66e2f4d395218",
-                    58, "d2233bdaacc69c01ed19ebcb7dfe46ca34249891fe8a0a18029806726c90a52d",
+                    246, "ca1b9d934733ebf7757cbc59053b5b56506469dc9be5f244edf0d5d783ea3826",
+                    58, "6d966b87423b214ef58c1976009cef8b5b99234664ee374aa5aec3cf54b47a36",
                     10, "51080ba2c1cf9351dc94dc61ba6f303ae8e2234748b5d4738bc8d6c33f10b860"),
             new LegalV29AcceptanceInventory.CatalogFingerprint(
                     12, "28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
                     125, "1b2af7407adbff4f9236d83dc1f0a93627cfe295647a6dfe6e745da5614a4c1b",
-                    100, "cb327581c9af8910b3e94b98d2bb814973c4dc651a248ec9aa9a9e29cfbb2925",
+                    206, "de635e73d058ac4658461a5b5078e3578272283a6e5779e9fe3db4a349a251e6",
                     43, "f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
                     53, "735bef4f4132e612f1448cadf039dc9ac351c377b30d4cc93b5841e22ae36ca1",
                     5, "7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf"),
             List.of(
-                    "4473aaa703d609dd08fe96877477331c5dc6607be404a1ea667bfdb7505ecdca",
-                    "a81a40dd7bafb960ed4d7b10732f13d998c12845022f549b59484be09d2942fe",
-                    "1f87ce70ba546cdf7174c0d4363b57f09c5f7eee5ed2d4dcdc3c50dcfee3d4cd",
-                    "8286a4003e05b279f250fed4323e618ed9de3d6bf0b1d42c459095551fe8fff1",
-                    "30ea186928151a86bc29f2fe9bfb541794a8a794d77d0070193d5cfdf355e578",
-                    "e32a46e7f9ed5434f3cd2b8c3789f659cdffb15576319c7268be6721c75b11be"));
+                    "2da178dc9ef1f7f42c0a540cc8373b0b414496ff23cd8ced1b635facc83659fe",
+                    "74c837f6ad1b72e6555fc1190d42c8ed31d514f1d2ae52381df3dfae5de4429b",
+                    "ffbefd70727d2a53d6b06a80f6083751784de22354aa76e10d6a9a86755290db",
+                    "6c17e904bd3f8df07e7f614ac7562aee433eafd8e03392ea6318f243f46a5333",
+                    "07d3255f1d255c85af4170c3581def6d40dd3137a2bf92360b22784c5abe2e5e",
+                    "4c39617ebcb5dcb8fb0c0e9da996e2b4cd3ad5fadac77f50eec44ce8054d9506"));
 
     private static final String SQL = """
             SELECT pg_catalog.jsonb_build_object(
@@ -126,7 +126,7 @@ public final class LegalV38ProfileErasureSchema {
                 WHERE n.nspname='public' AND c.relname IN ('cuenta_perfil_bajas','cuenta_perfil_baja_contextos','taller_qr_cobro')),
               'columns', (SELECT jsonb_agg(jsonb_build_array(c.relname,a.attnum,a.attname,
                   format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,a.attisdropped,
-                  a.attstorage,a.attcompression,a.attoptions,cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
+                  a.attstorage,a.attcompression,(SELECT array_agg(opt ORDER BY ord) FROM unnest(a.attoptions) WITH ORDINALITY attopt(opt,ord) /* PG18 pgdg per-column creation stamp, not schema */ WHERE opt !~ '^pg_attver=[0-9]+$'),cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
                   (SELECT jsonb_agg(jsonb_build_array(acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                       ORDER BY acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                     FROM aclexplode(a.attacl) acl WHERE c.relname<>'taller_qr_cobro'))

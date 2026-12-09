@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 
-/** Explicit diagnostic, excluded by normal test naming: only a fresh disposable PostgreSQL 16. */
+/** Explicit diagnostic, excluded by normal test naming: only a fresh disposable PostgreSQL 18.7. */
 class LegalV35SchemaSnapshot {
     @Test
     void captureCleanPhotoDeletionCatalogs() throws Exception {

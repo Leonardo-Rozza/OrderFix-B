@@ -46,7 +46,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
-/** PostgreSQL 16, real JWT/BCrypt/grant transactions and the unchanged POI/JPA workbook implementation. */
+/** PostgreSQL 18.7, real JWT/BCrypt/grant transactions and the unchanged POI/JPA workbook implementation. */
 @SpringBootTest(properties = {
         "exports.jobs.enabled=false", "spring.config.import=", "spring.config.additional-location=",
         "spring.config.location=optional:classpath:/application.properties",

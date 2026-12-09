@@ -31,7 +31,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
 
-/** Real 38→39 upgrade and new writes on disposable PG16. No provider, guard bypass or inferred category. */
+/** Real 38→39 upgrade and new writes on disposable PG18. No provider, guard bypass or inferred category. */
 @Testcontainers
 class EquipmentCatalogExpansionIT {
     @Container static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)

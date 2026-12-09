@@ -48,7 +48,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.spy;
 
-/** Full content accreditation with production composition, PostgreSQL 16 and the dedicated role. */
+/** Full content accreditation with production composition, PostgreSQL 18.7 and the dedicated role. */
 class LegalPublicRequirementsReadServiceIT {
 
     private static final String ROLE = "ordenfix_legal_public_requirements_service_it";

@@ -64,7 +64,7 @@ import static com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ExportReau
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** PostgreSQL 16 + Flyway V31 + real JWT/BCrypt. No HTTP or external provider. */
+/** PostgreSQL 18.7 + Flyway V31 + real JWT/BCrypt. No HTTP or external provider. */
 @SpringBootTest(properties = {
         "spring.config.import=", "spring.config.additional-location=",
         "spring.config.location=optional:classpath:/application.properties",

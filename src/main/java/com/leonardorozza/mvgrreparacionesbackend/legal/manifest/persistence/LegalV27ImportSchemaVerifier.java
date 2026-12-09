@@ -16,7 +16,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Fail-closed PostgreSQL 16 catalog accreditation for the exact V27 import graph. */
+/** Fail-closed PostgreSQL 18 catalog accreditation for the exact V27 import graph. */
 final class LegalV27ImportSchemaVerifier implements LegalDatabasePreflight {
 
     static final String ISSUE_LOCATION = "database/schema";
@@ -99,7 +99,7 @@ final class LegalV27ImportSchemaVerifier implements LegalDatabasePreflight {
                 resultSet.getLong("temp_schema")));
         if (session == null
                 || session.tempSchema() != 0L
-                || session.serverVersionNum() / 10_000 != 16
+                || session.serverVersionNum() / 10_000 != 18
                 || !allowedSearchPath(session)) {
             incompatible();
         }

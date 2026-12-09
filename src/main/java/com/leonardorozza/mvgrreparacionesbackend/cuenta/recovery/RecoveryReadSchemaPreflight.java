@@ -9,49 +9,49 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 /**
- * Portable PostgreSQL 16/V37–V38 maintenance read profile. Never confers write privileges and never
+ * Portable PostgreSQL 18.7/V37–V38 maintenance read profile. Never confers write privileges and never
  * replaces the historical write verifiers. Definitions are deparsed: physical OIDs, parse locations,
  * RI trigger names, storage statistics and mutable sequence values are deliberately not evidence.
  */
 public final class RecoveryReadSchemaPreflight {
-    // Independently reviewed PG16 catalogs. pg_restore distributes varchar[] -> text[] casts
+    // Independently reviewed PG18.7 catalogs. pg_restore distributes varchar[] -> text[] casts
     // across the literal array elements in 46 CHECKs and two index predicates. Everything else
     // is identical. Accept only these two complete catalogs, never rewrite arbitrary SQL at runtime.
-    static final String MIGRATED_V37 = "a9424a71510dc7b894b78a93fdebf81937c33998f996d894e076a1a609f9e964";
-    static final String RESTORED_V37 = "48f45d690c48d3422f415c00c2ffd6facd4fd5457626d618473518b98ce1e428";
-    // Exact PG16 profiles: native C and Docker en_US.utf8, each migrated and logically restored.
+    static final String MIGRATED_V37 = "537fbd8635a4e2c04e038cfc1fab5e1ae6d6b4c5093c88bbf6b902c5085095c7";
+    static final String RESTORED_V37 = "967bcb9e940d5d21a61e8adc0ec3211ce9289c8a383f53ecc8840d8afc69164b";
+    // Exact PG18.7 profiles: native C and Docker en_US.utf8, each migrated and logically restored.
     // Locale remains part of the fingerprint; no other locale is implicitly accredited.
-    // Independently measured complete V42 PG16 catalogs: C/en_US, migrated and logically restored.
-    static final String MIGRATED_V42 = "16db1013c3d3d042fe75c075cde5558757e3131ef290af18f8ae5227c2521338";
-    static final String RESTORED_V42 = "26f037ee01508f596655b30c319c95195e3627ed13cb33d42f17c376057c504e";
-    static final String MIGRATED_V42_C = "9f6fe0b3510335d949e2b68d1cf041900f6d1945c065316a84d002b97186acf1";
-    static final String RESTORED_V42_C = "b758b56c74fe2a5dd81153e983e65942b1703d9101320ead517937d71446044a";
-    // Independently captured complete V41 PG16 catalogs, not legal-delta fingerprints.
-    static final String MIGRATED_V41 = "8db5933a7aee0567cada4c0a742a6cd059efbd3b53b960ab4a352372c2185bcc";
-    static final String RESTORED_V41 = "baa6ff8993c4e1c87fd3211aa9a631f99676ca672764118e2ddbc96877c39547";
-    static final String MIGRATED_V41_C = "83043b739069962e45be35db5ee257c12787af1ffc19be079b43f2838d81b16c";
-    static final String RESTORED_V41_C = "9b125b89a9cbb21597487488cafb046d542d47d222a399927d3db91d57fd0356";
-    static final String MIGRATED_V40 = "1fb2a26960fb0bc4a0531b519a1e65dbcf3d941d0753dde7ded0706aea96a134";
-    static final String RESTORED_V40 = "4776258940d20aa3b518fcc9a6ce4256ca6447febc7c91befc4929e05c530eec";
-    static final String MIGRATED_V40_C = "cfabe45cee087e6052a39913d853d5518b67054c630cfd7dd7d98d8b8f603e52";
-    static final String RESTORED_V40_C = "1252e6339b5ba1c9cd2270fb74a072ff827ede85a866b7b83136d06ef473549d";
-    static final String MIGRATED_V39 = "c4e7c968424a6a90f9bc34cc7b3f9f9f59112da6165587602905e1b4265bf033";
-    static final String RESTORED_V39 = "8e6639b2cb4df50b5c979339f8219a8cc6374a9a08774880e3e4d14a9291bb81";
-    static final String MIGRATED_V39_C = "6484a49e7d32b0aedbd9eb56f2f7b786733659b2a6a040ca47c686011f6708bd";
-    static final String RESTORED_V39_C = "43a5f1d8e17d8efe847414ba3417f07082b48d7fbced9c22f4b164709f34aa40";
-    static final String MIGRATED_V38 = "ef37da2f3bd9d16c2eda20d7993690902cbceee15207b58f2084a665576f6a72";
-    static final String RESTORED_V38 = "0db9029d43baeb2bf4cf001b82b9fca753483165b015434aaf4109d14f2ea2a9";
-    static final String MIGRATED_V38_C = "1cb01f032c2149f698f129a0f4e202ef9a7bc7ec6eda852d72f07929cd874790";
-    static final String RESTORED_V38_C = "c9e66ddf17ecbbb447c00dbe28a817ed4e283292622fbd6713295068b18d86db";
-    // Independently measured exact V43 PG16 whole catalogs, including locale and genuine history.
-    static final String MIGRATED_V43 = "0824cf903e0fed6ea7a4c7a90dcbe68d12096beace20abf277b46bd23231df16";
-    static final String RESTORED_V43 = "734f03820c708458cc414f2df9daf6f098db4d9f968c5a172c1fae598af0ef7a";
-    static final String MIGRATED_V43_C = "13b6f9ad6af8a2739f2c936a6144d220da06be497854f229e4638ba2e388567e";
-    static final String RESTORED_V43_C = "e24413496e8b81d686ba5ba2e17a7e1c8295eee2de30c7eca0a8b77fbbd20ca0";
+    // Independently measured complete V42 PG18.7 catalogs: C/en_US, migrated and logically restored.
+    static final String MIGRATED_V42 = "516e0cd632103ade25d9a8d0e5ed244c7b5e8b02de41d05482cda440d75cde9e";
+    static final String RESTORED_V42 = "e24ceaaf85c50cc97538ee2a5add6a32960721f7b6a6cf1cc64e5c347751e6fb";
+    static final String MIGRATED_V42_C = "329c10f8699c623297f6f50c164193abb733e453032c3e90b2686775c6a707b6";
+    static final String RESTORED_V42_C = "97b96e211cf09e72e95d5ad69fce6614de7217e4dd2c63b39126d85b8c2908b2";
+    // Independently captured complete V41 PG18.7 catalogs, not legal-delta fingerprints.
+    static final String MIGRATED_V41 = "d7c595c30ff9a9f327bf9503b86bac3338355c7e32edad1a8e36a2c46f69dc72";
+    static final String RESTORED_V41 = "70802906c62c07b5af786728c9ba92ac5e462cede711d7e4d60f2d365661adfb";
+    static final String MIGRATED_V41_C = "083317547300e3b3118c283021aeefcfc2c3bdce2b526c56f64ede7ecf841d43";
+    static final String RESTORED_V41_C = "fd44155aba75d4f37dec0d33a04f1c9291b2d9cf6d6f5af2c8f754638444048c";
+    static final String MIGRATED_V40 = "8ef08a398dfa744c0ae08521b8078eedf43be8b7777c314ce648b3e046f46018";
+    static final String RESTORED_V40 = "4e12a95019a2241a2461f9d6cf337346378601590647828a48d75c5ba6cfb6d4";
+    static final String MIGRATED_V40_C = "a12dc3da703b2672065d480a6b0803482fe351c7e5e9f7ad24ad769df839329c";
+    static final String RESTORED_V40_C = "872e1f44da65d3850126feee64f61c5ce55eb24aac4b0a4101aa19ee23bf4426";
+    static final String MIGRATED_V39 = "645fb254ff60edc48b04cab67f479ea7075a168994add0c78c4c1fa9d8690f71";
+    static final String RESTORED_V39 = "59e3d57fe442acef948ab73effb9975e5853a19a5d6838725ed4d106b8fbcfa0";
+    static final String MIGRATED_V39_C = "2101c281b8e09d1734a8d680632d06be7aded061fabe2463a77683bf757f7d74";
+    static final String RESTORED_V39_C = "048e3e48c3b23acc701a4a6386e3f313dfe12cc20cc930c55dd61fa29f42b448";
+    static final String MIGRATED_V38 = "ef470f0b9fed10c24256794ed5b1abe91b19bf56b44473ab08a6e8d817f3b49e";
+    static final String RESTORED_V38 = "20ccb8a10af344fb1b26456006b0ec773d4f8d87f6af7caccd85e8078336eecb";
+    static final String MIGRATED_V38_C = "0b005f1ba21e2fdd0479ca319c6d2a501764052ffb31379d0d7ac785cef0dcc5";
+    static final String RESTORED_V38_C = "d0bd30f9a65874791b6d48fef0800b0a80212d74b44edd1e345cbe9b8c77b4bf";
+    // Independently measured exact V43 PG18.7 whole catalogs, including locale and genuine history.
+    static final String MIGRATED_V43 = "eb356195204c1bfc005798e2e68704f1bf5cdc7f1836615454330cb0aeed60e4";
+    static final String RESTORED_V43 = "35f22e23630407df7a925a8f08d0e88590623729558d0b2b8f68f43beefe1d88";
+    static final String MIGRATED_V43_C = "411ed4a0b4f097c302c64411a5827910e2d8b5afa9f1609990015ea3a99d905a";
+    static final String RESTORED_V43_C = "4691a1cf3a2e9f504bbf77e581f67cf566c1080b4d1693ac018b310ce807c500";
     // Exact en_US.utf8 profiles with datcollversion=NULL; the original "2.41" profiles stay accredited.
-    static final String MIGRATED_V43_EN_US_NULL_COLLATION_VERSION = "5f47d1eb47c613aa403ff264fa47942b7087729b975d37271b71b7a4923e84dd";
-    static final String RESTORED_V43_EN_US_NULL_COLLATION_VERSION = "9ff73a846e696247f6903f27068a3b71e084a30cbe34820a7648f1618ddc0ec9";
-    private static final String PROTOCOL = "ordenfix-recovery-read-schema/1\n";
+    static final String MIGRATED_V43_EN_US_NULL_COLLATION_VERSION = "c98adfb198235f69f610dfda65623489c6ede4b28ae5c39e58c084357dc4cc04";
+    static final String RESTORED_V43_EN_US_NULL_COLLATION_VERSION = "9145a751b248f9d0f6174c16c55fb64b03988ccee77c1a6d16570a68b9dee4a9";
+    private static final String PROTOCOL = "ordenfix-recovery-read-schema/2\n";
     private static final int MAX_CATALOG_CHARS = 4 * 1024 * 1024;
 
     /*
@@ -103,7 +103,7 @@ public final class RecoveryReadSchemaPreflight {
                 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'
             ), entries AS (
               SELECT 'database' AS kind,''::text AS identity,jsonb_build_array(d.encoding,d.datlocprovider,
-                d.datcollate,d.datctype,d.daticulocale,d.daticurules,d.datcollversion) AS value
+                d.datcollate,d.datctype,d.datlocale,d.daticurules,d.datcollversion) AS value
                 FROM pg_database d WHERE d.datname=current_database()
               UNION ALL
               SELECT 'schema',n.nspname,jsonb_build_array(
@@ -133,7 +133,7 @@ public final class RecoveryReadSchemaPreflight {
                 (SELECT count(*) FROM pg_attribute earlier WHERE earlier.attrelid=a.attrelid
                   AND earlier.attnum>0 AND earlier.attnum<=a.attnum AND NOT earlier.attisdropped),
                 format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,
-                a.attislocal,a.attinhcount,a.attstorage,a.attcompression,a.attoptions,a.attfdwoptions,
+                a.attislocal,a.attinhcount,a.attstorage,a.attcompression,(SELECT array_agg(opt ORDER BY ord) FROM unnest(a.attoptions) WITH ORDINALITY attopt(opt,ord) /* PG18 pgdg per-column creation stamp, not schema */ WHERE opt !~ '^pg_attver=[0-9]+$'),a.attfdwoptions,
                 n.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid,false))
                 FROM relations c JOIN pg_attribute a ON a.attrelid=c.oid
                 LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
@@ -212,7 +212,7 @@ public final class RecoveryReadSchemaPreflight {
                 WHERE n.nspname='public'
               UNION ALL
               SELECT 'collation',n.nspname||'.'||co.collname,jsonb_build_array(co.collprovider,co.collisdeterministic,
-                co.collencoding,co.collcollate,co.collctype,co.colliculocale,co.collicurules,co.collversion)
+                co.collencoding,co.collcollate,co.collctype,co.colllocale,co.collicurules,co.collversion)
                 FROM pg_collation co JOIN pg_namespace n ON n.oid=co.collnamespace
                 WHERE n.nspname='public' OR EXISTS(SELECT 1 FROM relations c JOIN pg_attribute a ON a.attrelid=c.oid
                   WHERE a.attcollation=co.oid AND a.attnum>0 AND NOT a.attisdropped)
@@ -359,7 +359,7 @@ public final class RecoveryReadSchemaPreflight {
         try {
             Objects.requireNonNull(jdbc);
             Boolean session = jdbc.queryForObject("""
-                    SELECT current_setting('server_version_num')::integer BETWEEN 160000 AND 169999
+                    SELECT current_setting('server_version_num')::integer BETWEEN 180000 AND 189999
                       AND current_setting('transaction_isolation')='repeatable read'
                       AND current_setting('transaction_read_only')='on'
                       AND replace(current_setting('search_path'),' ','')='pg_catalog,public,pg_temp'

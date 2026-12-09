@@ -19,7 +19,7 @@ import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.*;
 
-/** Fresh PostgreSQL 16; exact delta, restricted capabilities and drift rejection without provider effects. */
+/** Fresh PostgreSQL 18.7; exact delta, restricted capabilities and drift rejection without provider effects. */
 class LegalV35PhotoDeletionSchemaVerifierIT {
     private static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)
             .withDatabaseName("ordenfix_legal_acceptance_photo_receipts").withUsername("owner").withPassword("receipt-fixture");

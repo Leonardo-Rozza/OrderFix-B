@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-/** Real PG16 restore, historical write preflights and a restricted aggregate boundary; no provider or HTTP. */
+/** Real PG18 restore, historical write preflights and a restricted aggregate boundary; no provider or HTTP. */
 @Testcontainers
 @Timeout(120)
 class LegalV37RestoreCompatibilityIT {

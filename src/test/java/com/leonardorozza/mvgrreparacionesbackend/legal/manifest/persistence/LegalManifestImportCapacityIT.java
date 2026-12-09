@@ -128,7 +128,7 @@ class LegalManifestImportCapacityIT {
         maximumRelease = createMaximumRelease();
         assertThat(observer.queryForObject(
                 "SELECT current_setting('server_version_num')::integer / 10000",
-                Integer.class)).isEqualTo(16);
+                Integer.class)).isEqualTo(18);
     }
 
     @BeforeEach

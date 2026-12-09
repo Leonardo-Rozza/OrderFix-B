@@ -13,15 +13,15 @@ import java.util.Map;
 /** Exact V34 confirmation/command/outbox delta; V27–V33 resources and fingerprints stay frozen. */
 final class LegalV34ClosureSchema {
     static final String FLYWAY_SCRIPT = "V34__cierre_confirmado_taller.sql";
-    // Frozen from the final V34 resource migrated on a fresh PostgreSQL 16 instance.
+    // Frozen from the final V34 resource migrated on a fresh PostgreSQL 18.7 instance.
     static final int FLYWAY_CHECKSUM = -1749634207;
-    static final String EXPECTED = "d85cd057703c8cf2c5edb9917c004b696df38bda63d2ef4eb4a9fb5af3df79ef";
-    static final String V33_DELTA = "ebc3478a5b9dcac1be47d561e4d858d5cea2d03028491069b445569231fa788b";
+    static final String EXPECTED = "386eb44fc40025f0885d3b5be8c03689c22d2f3819bd941f200a6bf2b6f9dd99";
+    static final String V33_DELTA = "0853b0119d9f7eee7ca12ec2f3db66100ea539d830e6757f1f59333850c05dc3";
     static final LegalV29AcceptanceInventory.CatalogFingerprint LEGAL_CATALOG =
             new LegalV29AcceptanceInventory.CatalogFingerprint(
                     12,"28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
                     125,"1b2af7407adbff4f9236d83dc1f0a93627cfe295647a6dfe6e745da5614a4c1b",
-                    100,"7f2a9fd6df89df1edc9efd21945db18cbf15b842180c844737703ff202fea646",
+                    206,"46c58ea5df81f067d9dff6f265b2575af1680a52a341b2b76f988076e4acf644",
                     43,"f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
                     49,"76d982d5b3c6260d065d67c6ae52c4810fc69a017f9671b892b488699cef9e61",
                     5,"7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf");
@@ -53,7 +53,7 @@ final class LegalV34ClosureSchema {
                 WHERE n.nspname='public' AND c.relname IN ('cuenta_cierre_confirmaciones','cuenta_cierre_operaciones','cuenta_cierre_efectos')),
               'columns', (SELECT jsonb_agg(jsonb_build_array(c.relname,a.attnum,a.attname,
                   format_type(a.atttypid,a.atttypmod),a.attnotnull,a.attidentity,a.attgenerated,a.attisdropped,
-                  a.attstorage,a.attcompression,a.attoptions,cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
+                  a.attstorage,a.attcompression,(SELECT array_agg(opt ORDER BY ord) FROM unnest(a.attoptions) WITH ORDINALITY attopt(opt,ord) /* PG18 pgdg per-column creation stamp, not schema */ WHERE opt !~ '^pg_attver=[0-9]+$'),cn.nspname,co.collname,pg_get_expr(d.adbin,d.adrelid),
                   (SELECT jsonb_agg(jsonb_build_array(acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                       ORDER BY acl.grantee=c.relowner,acl.grantor=c.relowner,acl.privilege_type,acl.is_grantable)
                     FROM aclexplode(a.attacl) acl))

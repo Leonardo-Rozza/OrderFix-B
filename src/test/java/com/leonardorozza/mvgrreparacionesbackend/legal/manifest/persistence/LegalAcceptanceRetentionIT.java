@@ -33,7 +33,7 @@ import static com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persisten
 import static com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalV29AcceptanceITSupport.*;
 import static org.assertj.core.api.Assertions.*;
 
-/** PostgreSQL 16, the actual V34 history, frozen canonical writers and a separate maintenance credential. */
+/** PostgreSQL 18.7, the actual V34 history, frozen canonical writers and a separate maintenance credential. */
 @Testcontainers
 class LegalAcceptanceRetentionIT {
     @Container static final PostgreSQLContainer PG = new PostgreSQLContainer(TestPostgres.IMAGE)

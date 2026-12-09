@@ -27,7 +27,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
 
-/** Real V39-to-V40 and clean-install accreditation on disposable PostgreSQL 16. */
+/** Real V39-to-V40 and clean-install accreditation on disposable PostgreSQL 18.7. */
 @Testcontainers
 class CobroOperationMigrationIT {
     @Container
