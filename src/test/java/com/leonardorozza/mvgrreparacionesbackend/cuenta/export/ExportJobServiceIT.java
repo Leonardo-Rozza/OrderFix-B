@@ -410,11 +410,11 @@ class ExportJobServiceIT {
         UUID id=UUID.randomUUID();
         replica(()->jdbc.update("""
                 INSERT INTO reparacion_fotos_privadas(id,reparacion_id,reparacion_original_id,taller_id,user_id,rol_wire,nombre,mime_type,bytes,sha256,momento,estado,
-                    confirmado_en,expira_en,retener_hasta,asociada_en,object_key,asset_id,asset_version,scope_hmac,key_hmac,fingerprint_hmac,hmac_key_version)
+                    confirmado_en,expira_en,retener_hasta,asociada_en,object_key,asset_id,asset_version,atestacion_confirmada_en)
                 VALUES(?,?,?,?,?,'ADMIN','Export image','image/png',?,?,'INGRESO','ASOCIADA',
                     statement_timestamp()-INTERVAL '1 minute',statement_timestamp()+INTERVAL '14 minutes',statement_timestamp()+INTERVAL '1 hour',statement_timestamp()-INTERVAL '30 seconds',
-                    ?,?,'1',?,?,?,1)
-                """,id,repair,repair,own.workshop(),own.user(),bytes.length,ExportFile.digest(bytes),"ordenfix-private/"+id,"asset-"+id,id.toString().replace("-", "").repeat(2),"b".repeat(64),"c".repeat(64)));
+                    ?,?,'1',statement_timestamp())
+                """,id,repair,repair,own.workshop(),own.user(),bytes.length,ExportFile.digest(bytes),"ordenfix-private/"+id,"asset-"+id));
         return new Photo(id,repair,bytes);
     }
     private record Actor(long user,long workshop) { }

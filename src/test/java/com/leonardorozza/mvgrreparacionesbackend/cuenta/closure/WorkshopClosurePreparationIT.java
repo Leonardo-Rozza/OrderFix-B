@@ -317,22 +317,20 @@ class WorkshopClosurePreparationIT {
 
     private void photo(Actor actor, String state, boolean leased) {
         // This disposable PG18 fixture tests persisted counts, not the legal upload protocol.
-        // Only the initial-intention/attestation triggers are bypassed; CHECKs and all FKs remain enabled.
+        // Only the initial-intention trigger is bypassed; CHECKs and all FKs remain enabled.
         new TransactionTemplate(manager).executeWithoutResult(transaction -> {
             jdbc.execute("ALTER TABLE reparacion_fotos_privadas DISABLE TRIGGER trg_foto_privada_insert");
-            jdbc.execute("ALTER TABLE reparacion_fotos_privadas DISABLE TRIGGER ct_foto_privada_completa");
             UUID id = UUID.randomUUID();
             jdbc.update("""
                     INSERT INTO reparacion_fotos_privadas(id,reparacion_id,reparacion_original_id,taller_id,user_id,rol_wire,nombre,
                       mime_type,bytes,sha256,momento,estado,confirmado_en,expira_en,retener_hasta,object_key,
-                      scope_hmac,key_hmac,fingerprint_hmac,hmac_key_version,lease_id,lease_hasta)
+                      atestacion_confirmada_en,lease_id,lease_hasta)
                     VALUES(?,?,?,?,?,'ADMIN','Synthetic photo','image/png',12,repeat('a',64),'INGRESO',?,
                       CURRENT_TIMESTAMP,CURRENT_TIMESTAMP+INTERVAL '5 minutes',CURRENT_TIMESTAMP+INTERVAL '1 day',?,
-                      repeat('b',64),?,repeat('c',64),1,?,CASE WHEN ? THEN CURRENT_TIMESTAMP+INTERVAL '1 minute' ELSE NULL END)
+                      CURRENT_TIMESTAMP,?,CASE WHEN ? THEN CURRENT_TIMESTAMP+INTERVAL '1 minute' ELSE NULL END)
                     """, id, actor.repair(), actor.repair(), actor.workshop(), actor.user(), state, "ordenfix-private/" + id,
-                    id.toString().replace("-", "") + id.toString().replace("-", ""), leased ? UUID.randomUUID() : null, leased);
+                    leased ? UUID.randomUUID() : null, leased);
             jdbc.execute("ALTER TABLE reparacion_fotos_privadas ENABLE TRIGGER trg_foto_privada_insert");
-            jdbc.execute("ALTER TABLE reparacion_fotos_privadas ENABLE TRIGGER ct_foto_privada_completa");
         });
     }
 

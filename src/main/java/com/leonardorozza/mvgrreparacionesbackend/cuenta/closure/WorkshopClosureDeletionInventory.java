@@ -169,7 +169,6 @@ public final class WorkshopClosureDeletionInventory {
         PRIVATE_PHOTO_ABSENCE_ONLY(Category.PRIVATE_PHOTOS, "reparacion_foto_eliminaciones WHERE taller_id=? AND resultado='AUSENCIA_OBSERVADA_SIN_IDENTIDAD'"),
         PRIVATE_PHOTO_DELETIONS_PENDING(Category.PRIVATE_PHOTOS, "reparacion_foto_eliminaciones WHERE taller_id=? AND resultado='PENDIENTE'"),
         PRIVATE_PHOTOS_DELETED_WITHOUT_RECEIPT(Category.PRIVATE_PHOTOS, "reparacion_fotos_privadas p WHERE p.taller_id=? AND p.estado='ELIMINADA' AND NOT EXISTS (SELECT 1 FROM public.reparacion_foto_eliminaciones e WHERE e.foto_id=p.id)"),
-        PHOTO_ATTESTATIONS(Category.PRIVATE_PHOTOS, "reparacion_foto_atestaciones WHERE taller_id=?"),
         LEGACY_PHOTO_ROWS(Category.LEGACY_PHOTOS, "reparacion_fotos WHERE taller_id=?"),
         EXPORT_JOBS(Category.TEMPORARY_ACCESS_AND_EXPORTS, "cuenta_exportaciones WHERE taller_id=?"),
         NONTERMINAL_EXPORT_JOBS(Category.TEMPORARY_ACCESS_AND_EXPORTS, "cuenta_exportaciones WHERE taller_id=? AND estado IN ('QUEUED','RUNNING','READY')"),
