@@ -60,6 +60,9 @@ Phase 4 notes from mapping: keep or replace `legal_exigir_read_committed()` (use
 - Phase 2 note: full `./mvnw -o -B test` is 8894 tests with 14 failures, all in LegalAcceptanceHistoryControllerTest / LegalPrivateRequirementsControllerTest asserting the pre-L1 500 for unmapped routes (now 404/405); not caused by Phase 2, pending a decision (update or delete with legal/).
 
 - Phase 1 native review: medium risk, granted, approved and acknowledged (lineage review-0f706a848104990a). Advisories (non-blocking): 405 test does not assert the full contract; NoHandlerFoundException branch not exercised.
+- 23a5bc2: legal controller tests updated to expect 404/405 after L1 (14 stale 500 assertions); both classes green (64 + 42).
+- Phase 2 (L3, L3b, L6, L5) native review: high risk, granted, 4 lenses, approved and acknowledged (lineage review-f3544dd49dbef4d9). Non-blocking follow-ups: recovery preflight accepts catalog drift by design (R3-catalog-drift-accepted) and may accept extra unknown history versions (R3-history-extra-versions, RecoveryReadSchemaPreflight:62-73); register error-shape test coverage (R3-register-error-shape); minor test readability notes.
+- Known red until Phase 4: heavy-tier `legal/**/WorkshopExportLegalSnapshotIT` (7/13 fail, tests the removed export behavior); deleted with `legal/` in L10.
 
 ## Engram mirror
 Pending: Engram tools unavailable in this session.
