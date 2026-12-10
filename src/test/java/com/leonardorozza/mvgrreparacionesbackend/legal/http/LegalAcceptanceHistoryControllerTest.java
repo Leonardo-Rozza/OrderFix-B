@@ -209,13 +209,13 @@ class LegalAcceptanceHistoryControllerTest {
 
     @ParameterizedTest @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
     void unsupportedMethodsPreserveTheExistingUnmappedPolicyAndDoNotRead(String method) throws Exception {
-        mvc.perform(request(HttpMethod.valueOf(method), BASE)).andExpect(status().isInternalServerError());
+        mvc.perform(request(HttpMethod.valueOf(method), BASE)).andExpect(status().isMethodNotAllowed());
         verifyNoInteractions(service);
     }
 
     @ParameterizedTest @ValueSource(strings = {"/", "/child", "-otro"})
     void neighborsPreserveTheExistingUnmappedPolicyAndDoNotRead(String suffix) throws Exception {
-        mvc.perform(get(BASE + suffix)).andExpect(status().isInternalServerError()); verifyNoInteractions(service);
+        mvc.perform(get(BASE + suffix)).andExpect(status().isNotFound()); verifyNoInteractions(service);
     }
 
     @ParameterizedTest @ValueSource(strings = {"/api/aceptaciones%2dlegales", "/api/aceptaciones%2Dlegales"})

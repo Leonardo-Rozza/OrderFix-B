@@ -257,7 +257,7 @@ class LegalPrivateRequirementsControllerTest {
     @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
     void unsupportedMethodsCannotReachTheReader(String method) throws Exception {
         // Preserve the existing global MVC handler for requests with no matching endpoint.
-        mvc.perform(request(HttpMethod.valueOf(method), BASE)).andExpect(status().isInternalServerError());
+        mvc.perform(request(HttpMethod.valueOf(method), BASE)).andExpect(status().isMethodNotAllowed());
         verifyNoInteractions(service);
     }
 
@@ -265,7 +265,7 @@ class LegalPrivateRequirementsControllerTest {
     @ValueSource(strings = {"/", "/child", "-otro"})
     void onlyTheExactPrivateRouteIsMapped(String suffix) throws Exception {
         // Missing mappings are currently converted to 500 by GlobalExceptionHandler.
-        mvc.perform(get(BASE + suffix)).andExpect(status().isInternalServerError());
+        mvc.perform(get(BASE + suffix)).andExpect(status().isNotFound());
         verifyNoInteractions(service);
     }
 
