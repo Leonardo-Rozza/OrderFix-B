@@ -19,16 +19,15 @@ final class ExportArtifactArchiveWriter {
     private static final String README = """
             Exportación de datos de OrdenFix
 
-            Este paquete contiene los datos del taller observados en la fecha del manifiesto,
-            las constancias legales propias del solicitante y las fotos privadas que pudieron
-            autorizarse y verificarse al generar el archivo. El manifiesto enumera cada archivo,
-            su tamaño, SHA-256 y las exclusiones del alcance. No hay archivos pendientes.
+            Este paquete contiene los datos del taller observados en la fecha del manifiesto
+            y las fotos privadas que pudieron autorizarse y verificarse al generar el archivo.
+            El manifiesto enumera cada archivo, su tamaño, SHA-256 y las exclusiones del alcance. No hay archivos pendientes.
 
             Los datos están en JSON UTF-8. Los identificadores BIGINT y los importes decimales
             se representan como cadenas para conservar su precisión. Las fechas y horas sin
             zona mantienen el valor registrado, sin inventar una zona horaria. Se conservan
-            nulls, duplicados y registros inactivos o anulados. Los documentos legales están
-            en Markdown con sus bytes exactos; el QR está en PNG y las fotos en PNG o JPEG.
+            nulls, duplicados y registros inactivos o anulados. El QR está en PNG y las fotos
+            en PNG o JPEG.
 
             No se incluyen contraseñas, PIN o patrón, tokens, códigos de seguimiento,
             identidades técnicas o secretos de proveedores, ni aceptaciones personales de
@@ -135,7 +134,7 @@ final class ExportArtifactArchiveWriter {
         try (var json = JSON.createGenerator(output)) {
             json.writeStartObject(); json.writeStringField("formato", "ordenfix-export/1");
             json.writeStringField("fase", "PAQUETE_COMPLETO"); json.writeBooleanField("exportacion_integral_completa", true);
-            json.writeStringField("alcance", "Datos del taller, constancias legales propias y fotos privadas disponibles y autorizadas; las exclusiones se detallan abajo.");
+            json.writeStringField("alcance", "Datos del taller y fotos privadas disponibles y autorizadas; las exclusiones se detallan abajo.");
             json.writeStringField("observado_en", snapshot.observedAt().toString());
             json.writeStringField("taller_id", Long.toString(snapshot.tallerId())); json.writeStringField("solicitante_id", Long.toString(snapshot.actorId()));
             json.writeArrayFieldStart("archivos");

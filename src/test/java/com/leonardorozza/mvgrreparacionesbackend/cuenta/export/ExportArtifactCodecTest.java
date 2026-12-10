@@ -19,7 +19,6 @@ class ExportArtifactCodecTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final UUID JOB = UUID.fromString("6f7c3a59-357d-47ea-9bb8-606771cb23f0");
     private static final UUID PHOTO = UUID.fromString("94b802ed-6e74-4eac-ad14-e9d8cdd513df");
-    private static final UUID DOCUMENT = UUID.fromString("f8444895-4556-4c55-86b3-01dc6f27cfc7");
     private static final UUID UNAVAILABLE_PHOTO = UUID.fromString("3bb3e6df-9946-4e15-a450-fb6d0311634e");
     private static final long TALLER = 9_007_199_254_740_993L;
     private static final byte[] PNG = {(byte) 137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0, 1, 2, 3, 4};
@@ -64,7 +63,10 @@ class ExportArtifactCodecTest {
         }
         paths.add("manifest.json"); assertThat(entries.keySet()).isEqualTo(paths);
         assertThat(entries.get("archivos/fotos/" + PHOTO + ".png")).containsExactly(PNG);
-        assertThat(entries.get("documentos/" + DOCUMENT + ".md")).containsExactly("# Privacidad\n\nTexto exacto: áé 🔧\n".getBytes(StandardCharsets.UTF_8));
+        assertThat(entries.keySet()).noneMatch(path -> path.startsWith("documentos/"));
+        assertThat(new String(entries.get("datos/aceptaciones_propias.json"), StandardCharsets.UTF_8)).isEqualTo("[]");
+        assertThat(manifest.path("alcance").asText()).doesNotContain("legal");
+        assertThat(new String(entries.get("LEEME.txt"), StandardCharsets.UTF_8)).doesNotContain("legal").doesNotContain("Markdown");
         assertThat(entries.get("archivos/qr-cobro.png")).containsExactly(PNG);
         assertThat(new String(entries.get("LEEME.txt"), StandardCharsets.UTF_8)).contains("No hay archivos pendientes").doesNotContain("PENDIENTE_C");
         var photoRows = JSON.readTree(entries.get("datos/fotos_privadas.json"));
@@ -239,7 +241,6 @@ class ExportArtifactCodecTest {
                 + "{\"id\":\"" + UNAVAILABLE_PHOTO + "\",\"archivo_estado\":\"NO_DISPONIBLE_EN_SNAPSHOT\",\"estado\":\"ELIMINADA\"}]" : "[]";
         files.add(new ExportFile("datos/fotos_privadas.json", "application/json", photos ? 2 : 0, photoRows.getBytes(StandardCharsets.UTF_8)));
         files.add(new ExportFile("LEEME.txt", "text/plain; charset=utf-8", -1, "Preparación B incompleta".getBytes(StandardCharsets.UTF_8)));
-        files.add(new ExportFile("documentos/" + DOCUMENT + ".md", "text/markdown; charset=utf-8", -1, "# Privacidad\n\nTexto exacto: áé 🔧\n".getBytes(StandardCharsets.UTF_8)));
         files.add(new ExportFile("archivos/qr-cobro.png", "image/png", -1, PNG));
         return new ExportSnapshot(14, TALLER, Instant.parse("2026-09-12T15:00:00.123456789Z"), files,
                 photos ? List.of(new ExportSnapshot.PendingPhoto(PHOTO, "archivos/fotos/" + PHOTO + ".png", ExportFile.digest(PNG), PNG.length)) : List.of());

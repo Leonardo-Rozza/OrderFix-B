@@ -2,11 +2,6 @@ package com.leonardorozza.mvgrreparacionesbackend.cuenta.export;
 
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.CanonicalTextValidator;
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalActorSnapshot;
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalAcceptanceHistoryReadException;
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalExportSnapshotReader;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceUtils;
@@ -35,11 +30,9 @@ public class WorkshopExportSnapshotService {
     private static final JsonFactory JSON = new JsonFactory();
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
-    private final LegalExportSnapshotReader legal;
 
     public WorkshopExportSnapshotService(JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
         this.jdbc = Objects.requireNonNull(jdbc);
-        this.legal = new LegalExportSnapshotReader(jdbc);
         transaction = new TransactionTemplate(transactionManager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
@@ -61,18 +54,16 @@ public class WorkshopExportSnapshotService {
                     if (!row.next()) throw failure(UNAVAILABLE);
                     observedAt = row.getObject(1, OffsetDateTime.class).toInstant();
                 }
-                var actor = capture.actor(actorId, tallerId, expectedTokenVersion);
+                capture.requireActor(actorId, tallerId, expectedTokenVersion);
                 for (ExportQuery query : ExportBusinessCatalog.queries()) capture.rows(query, new Object[]{tallerId}, null);
                 capture.photos(tallerId, observedAt);
                 capture.qr(tallerId);
-                capture.legal(actor, observedAt);
+                capture.acceptancesPlaceholder();
                 capture.add(new ExportFile("LEEME.txt", "text/plain; charset=utf-8", -1, README.getBytes(StandardCharsets.UTF_8)));
                 capture.check();
                 return new ExportSnapshot(actorId, tallerId, observedAt, capture.files, capture.pending);
             })));
         } catch (ExportPackageException failure) { throw failure; }
-        catch (LegalExportSnapshotReader.CapacityExceededException failure) { throw failure(CAPACITY_EXCEEDED); }
-        catch (LegalAcceptanceHistoryReadException failure) { throw failure(INVALID_EVIDENCE); }
         catch (RuntimeException failure) { throw failure(UNAVAILABLE); }
     }
 
@@ -107,7 +98,8 @@ public class WorkshopExportSnapshotService {
         }
         ExportBuffer buffer() { check(); return new ExportBuffer(MAX_BYTES - bytes); }
         void record() { if (++totalRows > MAX_TOTAL_ROWS) throw failure(CAPACITY_EXCEEDED); check(); }
-        LegalActorSnapshot actor(long id, long workshop, long version) throws SQLException {
+        /** Only the active, verified ADMIN of an active workshop with the expected token version may export. */
+        void requireActor(long id, long workshop, long version) throws SQLException {
             try (var statement = connection.prepareStatement("""
                     SELECT u.role, u.active, u.email_verificado, u.token_version, t.activo
                     FROM public.users u JOIN public.talleres t ON t.id=u.taller_id
@@ -118,9 +110,7 @@ public class WorkshopExportSnapshotService {
                     if (!row.next() || !"ADMIN".equals(row.getString("role")) || !row.getBoolean("active")
                             || !row.getBoolean("activo") || !row.getBoolean("email_verificado")
                             || row.getLong("token_version") != version || row.wasNull()) throw failure(ACCESS_DENIED);
-                    var actor = new LegalActorSnapshot(id, workshop, UserRole.ADMIN, version, true, true);
                     if (row.next()) throw failure(ACCESS_DENIED);
-                    return actor;
                 }
             }
         }
@@ -204,51 +194,9 @@ public class WorkshopExportSnapshotService {
                     FROM public.taller_qr_cobro WHERE taller_id=? ORDER BY taller_id
                     """),new Object[]{workshop},null);
         }
-        void legal(LegalActorSnapshot actor, Instant observed) throws SQLException {
-            var history=legal.read(actor,observed);
-            var documents=new LinkedHashMap<UUID,com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalAcceptanceHistoryPage.Document>();
-            var buffer=buffer();
-            try (var json=JSON.createGenerator(buffer)) {
-                json.writeStartArray();
-                for (var acceptance:history) {
-                    record(); json.writeStartObject();
-                    json.writeStringField("id",acceptance.id().toString());
-                    json.writeStringField("requisito_version_id",acceptance.requirementVersionId().toString());
-                    json.writeStringField("contexto",acceptance.context().name());
-                    json.writeStringField("tipo_acto",acceptance.actType().name());
-                    json.writeStringField("afirmacion",acceptance.statement());
-                    json.writeStringField("afirmacion_sha256",acceptance.statementSha256());
-                    json.writeStringField("aceptado_en",acceptance.acceptedAt().toString());
-                    json.writeArrayFieldStart("documentos");
-                    for (var document:acceptance.documents()) {
-                        var previous=documents.putIfAbsent(document.documentVersionId(),document);
-                        if (previous!=null && !previous.equals(document)) throw failure(INVALID_EVIDENCE);
-                        json.writeStartObject(); json.writeStringField("id",document.documentVersionId().toString());
-                        json.writeStringField("tipo",document.type().name()); json.writeStringField("version",document.version());
-                        json.writeStringField("titulo",document.title()); json.writeStringField("sha256",document.sha256());
-                        json.writeStringField("archivo","documentos/"+document.documentVersionId()+".md"); json.writeEndObject();
-                    }
-                    json.writeEndArray(); json.writeEndObject();
-                }
-                json.writeEndArray();
-            } catch (IOException failure) { throw failure(UNAVAILABLE); }
-            add(new ExportFile("datos/aceptaciones_propias.json","application/json",history.size(),buffer.toByteArray()));
-            for (var document:documents.values()) {
-                check();
-                try (var statement=connection.prepareStatement("""
-                        SELECT sha256, CASE WHEN octet_length(convert_to(contenido_markdown,'UTF8')) BETWEEN 1 AND 1048576
-                          THEN convert_to(contenido_markdown,'UTF8') ELSE NULL END AS content
-                        FROM public.legal_documento_versiones WHERE id=?
-                        """)) {
-                    statement.setObject(1,document.documentVersionId());
-                    try (var row=statement.executeQuery()) {
-                        if (!row.next() || !document.sha256().equals(row.getString("sha256"))) throw failure(INVALID_EVIDENCE);
-                        byte[] content=row.getBytes("content");
-                        if (!new CanonicalTextValidator().validate(content,document.sha256(),"export/document").passed() || row.next()) throw failure(INVALID_EVIDENCE);
-                        add(new ExportFile("documentos/"+document.documentVersionId()+".md","text/markdown; charset=utf-8",-1,content));
-                    }
-                }
-            }
+        /** Account acceptances are refilled by the replacement legal module; the file stays required by the codec. */
+        void acceptancesPlaceholder() {
+            add(new ExportFile("datos/aceptaciones_propias.json", "application/json", 0, "[]".getBytes(StandardCharsets.UTF_8)));
         }
         void value(JsonGenerator json, ResultSet row, int column, int type) throws SQLException, IOException {
             switch(type) {
@@ -292,7 +240,6 @@ public class WorkshopExportSnapshotService {
             Cobros: registros manuales del taller sobre pagos recibidos fuera de OrdenFix.
             Suscripción: relación comercial del taller con OrdenFix, separada de sus clientes.
             No se emiten comprobantes fiscales ni se acreditan pagos a clientes.
-            El historial legal corresponde sólo al titular solicitante; los Markdown son textos exactos.
             Exclusiones: contraseñas, PIN/patrón, tokens, código de seguimiento, URLs legacy,
             datos técnicos de proveedores, IP/UA y aceptaciones personales de otros usuarios.
             Las fotos remotas requieren incorporación, validación y autorización en el corte C.
