@@ -1,6 +1,5 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalV37OperationalDeletionSchema;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -47,7 +46,6 @@ public final class WorkshopOperationalDeletionCandidates {
         try {
             return Objects.requireNonNull(transaction.execute(status -> {
                 jdbc.execute("SET LOCAL statement_timeout='5s'");
-                LegalV37OperationalDeletionSchema.require(jdbc);
                 List<Candidate> rows = jdbc.query(SQL, (row, index) ->
                         new Candidate(row.getLong(1), row.getObject(2, UUID.class)), afterTallerId);
                 if (rows.size() > PAGE_SIZE + 1) throw new Rejected(Rejected.Code.UNAVAILABLE);

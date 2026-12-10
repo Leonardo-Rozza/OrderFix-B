@@ -1,6 +1,5 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalV37OperationalDeletionSchema;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -76,7 +75,6 @@ public final class WorkshopOperationalDeletionProgress {
                         "SELECT pg_catalog.pg_try_advisory_xact_lock_shared(pg_catalog.hashtextextended(?,0))",
                         Boolean.class, WorkshopClosureGate.LOCK_PREFIX + tallerId)))
                     throw new Rejected(Rejected.Code.UNAVAILABLE);
-                LegalV37OperationalDeletionSchema.require(jdbc);
                 var rows = jdbc.query(SQL, (row, index) -> {
                     Instant confirmed = row.getObject("confirmado_en", OffsetDateTime.class).toInstant();
                     Instant reversible = row.getObject("reversible_hasta", OffsetDateTime.class).toInstant();

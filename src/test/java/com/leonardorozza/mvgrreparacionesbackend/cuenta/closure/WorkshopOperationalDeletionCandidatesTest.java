@@ -1,6 +1,5 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalV37OperationalDeletionSchema;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -20,11 +19,10 @@ import static org.mockito.Mockito.*;
 class WorkshopOperationalDeletionCandidatesTest {
     @Test void boundedPageKeepsTheSentinelForTheNextPassAndUsesFreshReadOnlyTransaction() {
         var fixture = new Fixture(11, 12, 13);
-        try (var schema = mockStatic(LegalV37OperationalDeletionSchema.class)) {
+        {
             Page page = fixture.service.next(10);
             assertThat(page.candidates()).extracting(Candidate::tallerId).containsExactly(11L, 12L);
             assertThat(page.hasMore()).isTrue();
-            schema.verify(() -> LegalV37OperationalDeletionSchema.require(fixture.jdbc));
             var definition = org.mockito.ArgumentCaptor.forClass(TransactionDefinition.class);
             verify(fixture.manager).getTransaction(definition.capture());
             assertThat(definition.getValue().getPropagationBehavior()).isEqualTo(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -44,7 +42,7 @@ class WorkshopOperationalDeletionCandidatesTest {
     }
 
     @Test void fullPageWithoutSentinelAndEmptyPageBothSignalEndOfRotation() {
-        try (var schema = mockStatic(LegalV37OperationalDeletionSchema.class)) {
+        {
             var full = new Fixture(1, 2);
             assertThat(full.service.next(0).hasMore()).isFalse();
             var empty = new Fixture();
@@ -60,36 +58,30 @@ class WorkshopOperationalDeletionCandidatesTest {
         verifyNoInteractions(fixture.jdbc, fixture.manager);
     }
 
-    @Test void schemaFailurePreventsDiscoveryAndIsSanitized() {
+    @Test void databaseFailureBeforeDiscoveryRollsBackAndIsSanitized() {
         var fixture = new Fixture(1);
-        try (var schema = mockStatic(LegalV37OperationalDeletionSchema.class)) {
-            schema.when(() -> LegalV37OperationalDeletionSchema.require(fixture.jdbc))
-                    .thenThrow(new IllegalStateException("private-schema-password"));
-            assertThatThrownBy(() -> fixture.service.next(0)).isInstanceOf(Rejected.class)
-                    .hasNoCause().hasMessageNotContaining("private-schema-password");
-            assertThat(fixture.sql).isNull();
-            verify(fixture.manager).rollback(fixture.transaction);
-            verify(fixture.manager, never()).commit(any());
-        }
+        doThrow(new IllegalStateException("private-schema-password")).when(fixture.jdbc)
+                .execute("SET LOCAL statement_timeout='5s'");
+        assertThatThrownBy(() -> fixture.service.next(0)).isInstanceOf(Rejected.class)
+                .hasNoCause().hasMessageNotContaining("private-schema-password");
+        assertThat(fixture.sql).isNull();
+        verify(fixture.manager).rollback(fixture.transaction);
+        verify(fixture.manager, never()).commit(any());
     }
 
     @Test void failedCommitCannotReturnASuccessfulDiscovery() {
         var fixture = new Fixture(1);
         doThrow(new IllegalStateException("private-connection-data")).when(fixture.manager).commit(fixture.transaction);
-        try (var schema = mockStatic(LegalV37OperationalDeletionSchema.class)) {
-            assertThatThrownBy(() -> fixture.service.next(0)).isInstanceOf(Rejected.class)
-                    .hasNoCause().hasMessageNotContaining("private-connection-data");
-        }
+        assertThatThrownBy(() -> fixture.service.next(0)).isInstanceOf(Rejected.class)
+                .hasNoCause().hasMessageNotContaining("private-connection-data");
     }
 
     @Test void invalidOrderingRepeatsAndRowsOutsideTheBoundFailClosed() {
         for (long[] rows : new long[][]{{1, 1}, {2, 1}, {1, 2, 3, 4}, {5}}) {
             var fixture = new Fixture(rows);
             long cursor = rows.length == 1 ? 5 : 0;
-            try (var schema = mockStatic(LegalV37OperationalDeletionSchema.class)) {
-                assertThatThrownBy(() -> fixture.service.next(cursor)).isInstanceOf(Rejected.class).hasNoCause();
-                verify(fixture.manager).rollback(fixture.transaction);
-            }
+            assertThatThrownBy(() -> fixture.service.next(cursor)).isInstanceOf(Rejected.class).hasNoCause();
+            verify(fixture.manager).rollback(fixture.transaction);
         }
     }
 

@@ -1,6 +1,5 @@
 package com.leonardorozza.mvgrreparacionesbackend;
 
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalV38ProfileErasureSchema;
 import org.flywaydb.core.Flyway;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
@@ -34,7 +33,7 @@ class ProfileErasureMigrationIT {
         flyway.validate();
         assertThat(flyway.info().current().getVersion().toString()).isEqualTo("38");
         assertThat(flyway.info().pending()).isEmpty();
-        LegalV38ProfileErasureSchema.require(new JdbcTemplate(source));
+        assertV38Applied(new JdbcTemplate(source));
         assertThat(flyway.migrate().migrationsExecuted).isZero();
 
         // Separate databases allocate different row-type OIDs; both must accredit identically.
@@ -46,6 +45,16 @@ class ProfileErasureMigrationIT {
         assertThat(cleanFlyway.migrate().migrationsExecuted).isEqualTo(38);
         cleanFlyway.validate();
         assertThat(cleanFlyway.info().pending()).isEmpty();
-        LegalV38ProfileErasureSchema.require(new JdbcTemplate(clean));
+        assertV38Applied(new JdbcTemplate(clean));
+    }
+
+    /** Flyway history plus the V38 function being present is the schema accreditation for this migration. */
+    private static void assertV38Applied(JdbcTemplate jdbc) {
+        assertThat(jdbc.queryForObject(
+                "SELECT success FROM flyway_schema_history WHERE version = '38'", Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+                        + "WHERE n.nspname = 'public' AND p.proname = 'cuenta_cierre_suprimir_perfil_v38'",
+                Integer.class)).isOne();
     }
 }

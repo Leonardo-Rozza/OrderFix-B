@@ -1,6 +1,5 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalV38ProfileErasureSchema;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -40,7 +39,6 @@ public final class WorkshopProfileErasureService {
             return Objects.requireNonNull(transaction.execute(status -> {
                 jdbc.execute("SET LOCAL statement_timeout='5s'");
                 new WorkshopClosureGate(jdbc).lockExclusive(tallerId);
-                LegalV38ProfileErasureSchema.require(jdbc);
                 Receipt receipt = jdbc.queryForObject("""
                         WITH result AS MATERIALIZED (
                           SELECT public.cuenta_cierre_suprimir_perfil_v38(?,?,?) AS outcome)

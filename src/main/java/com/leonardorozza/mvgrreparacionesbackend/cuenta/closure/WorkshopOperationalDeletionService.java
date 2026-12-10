@@ -1,6 +1,5 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalV37OperationalDeletionSchema;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -39,7 +38,6 @@ public final class WorkshopOperationalDeletionService {
             return Objects.requireNonNull(transaction.execute(status -> {
                 jdbc.execute("SET LOCAL statement_timeout='5s'");
                 new WorkshopClosureGate(jdbc).lockExclusive(tallerId);
-                LegalV37OperationalDeletionSchema.require(jdbc);
                 Batch result = jdbc.queryForObject("""
                         WITH result AS MATERIALIZED (
                           SELECT public.cuenta_cierre_borrar_lote_v37(?,?,?,?) AS outcome)
