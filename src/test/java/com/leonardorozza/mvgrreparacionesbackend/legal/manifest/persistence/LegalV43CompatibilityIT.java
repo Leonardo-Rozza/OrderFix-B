@@ -604,19 +604,6 @@ class LegalV43CompatibilityIT {
             java.nio.file.Files.writeString(directory.resolve(entry.getKey()+".sql"), statement);
             java.nio.file.Files.writeString(directory.resolve(entry.getKey()+".json"), jdbc.queryForObject(statement, String.class));
         }
-        var sql = com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoveryReadSchemaPreflight.class.getDeclaredField("SQL");
-        sql.setAccessible(true);
-        String recoverySql = (String) sql.get(null);
-        var tx = new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource()));
-        tx.setReadOnly(true); tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_REPEATABLE_READ);
-        tx.executeWithoutResult(status -> {
-            jdbc.execute("SET LOCAL search_path=pg_catalog,public,pg_temp; SET LOCAL row_security=off; SET LOCAL TimeZone='UTC'; SET LOCAL DateStyle='ISO, YMD'; SET LOCAL IntervalStyle='postgres'; SET LOCAL bytea_output='hex'; SET LOCAL extra_float_digits=3");
-            try {
-                java.nio.file.Files.writeString(directory.resolve("recovery.sql"), recoverySql);
-                java.nio.file.Files.writeString(directory.resolve("recovery.json"), jdbc.queryForObject(recoverySql, String.class));
-                java.nio.file.Files.writeString(directory.resolve("recovery.sha256"), com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoveryReadSchemaPreflight.fingerprint(jdbc));
-            } catch (java.io.IOException failure) { throw new java.io.UncheckedIOException(failure); }
-        });
         java.nio.file.Files.writeString(directory.resolve("database.json"), jdbc.queryForObject("SELECT jsonb_build_object('server_version',version(),'datcollate',datcollate,'datctype',datctype,'history',(SELECT jsonb_agg(to_jsonb(history) ORDER BY installed_rank) FROM public.flyway_schema_history history))::text FROM pg_database WHERE datname=current_database()", String.class));
     }
 

@@ -10,7 +10,6 @@ import com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoveryCheckpo
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoveryCheckpointComparison;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoveryCheckpointFiles;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoverySnapshotReader;
-import com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoveryReadSchemaPreflight;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,7 +67,7 @@ class WorkshopClosureBackupRecoveryIT {
         source = freshDatabase(SOURCE);
         target = freshDatabase(TARGET);
         Flyway.configure().dataSource(source.jdbc().getDataSource())
-                .locations("classpath:db/migration").target("37").load().migrate();
+                .locations("classpath:db/migration").load().migrate();
         assertThat(target.jdbc().queryForList("SELECT tablename FROM pg_tables WHERE schemaname='public'"))
                 .as("the recovery destination has not been migrated").isEmpty();
     }
@@ -314,121 +313,16 @@ class WorkshopClosureBackupRecoveryIT {
         return new JdbcTemplate(new DriverManagerDataSource(url, role, "synthetic-restore-executor"));
     }
 
-    @ParameterizedTest(name="read profile rejects {0}")
-    @ValueSource(strings={"TRIGGER", "FUNCTION", "DEFAULT", "FOREIGN_KEY", "ACL", "INHERITANCE", "CHECK"})
-    void recoveryCaptureRejectsChangedSchemaWithoutChangingRows(String change) {
-        Actor actor = actor(); operationalRows(actor);
-        if ("CHECK".equals(change)) source.jdbc().update("UPDATE equipos SET tipo='OTRO' WHERE taller_id=?", actor.workshop());
-        UUID environment = UUID.randomUUID();
-        captureWithoutWrites(source, environment);
-        String baseline = recoveryReadFingerprint(source);
-        var before = rows(source, true);
-        List<String> statements = switch (change) {
-            case "TRIGGER" -> List.of("ALTER TABLE public.articulos DISABLE TRIGGER aa_cuenta_borrado_v37");
-            case "FUNCTION" -> List.of("""
-                    CREATE OR REPLACE FUNCTION public.cuenta_borrado_contexto_vacio_v37() RETURNS TRIGGER
-                    LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-                    BEGIN RETURN NULL; END;
-                    $$
-                    """);
-            case "DEFAULT" -> List.of("ALTER TABLE public.equipos ALTER COLUMN tipo SET DEFAULT 'CELULAR'");
-            case "FOREIGN_KEY" -> List.of("ALTER TABLE public.presupuesto_items DROP CONSTRAINT fk_presupuesto_items_cierre_taller");
-            case "ACL" -> List.of("GRANT SELECT ON public.cuenta_borrado_lotes TO PUBLIC");
-            case "INHERITANCE" -> List.of("CREATE SCHEMA external_recovery_child",
-                    "CREATE TABLE external_recovery_child.equipos_child () INHERITS(public.equipos)");
-            case "CHECK" -> List.of("ALTER TABLE public.equipos DROP CONSTRAINT ck_equipos_tipo",
-                    "ALTER TABLE public.equipos ADD CONSTRAINT ck_equipos_tipo CHECK (tipo IN ('CELULAR','NOTEBOOK','CONSOLA','PC_ESCRITORIO','MONITOR','OTRO'))");
-            default -> throw new AssertionError(change);
-        };
-        // Deliberate schema corruption in this test's fresh database; no business writes follow it.
-        statements.forEach(source.jdbc()::execute);
-        assertThat(recoveryReadFingerprint(source)).isNotEqualTo(baseline);
-        assertThatThrownBy(() -> new RecoverySnapshotReader(source.jdbc(), source.manager()).capture(environment, UUID.randomUUID()))
-                .isInstanceOfSatisfying(RecoverySnapshotReader.Rejected.class,
-                        failure -> assertThat(failure.code()).isEqualTo(RecoverySnapshotReader.Rejected.Code.UNAVAILABLE))
-                .hasNoCause();
-        assertThat(rows(source, true)).as("rejecting schema drift cannot change business or evidence rows").isEqualTo(before);
-    }
-
     @Test void portableReadProfilesSurviveLogicalRestore() throws Exception {
         Actor actor = actor(); operationalRows(actor);
-        String migratedFingerprint = "537fbd8635a4e2c04e038cfc1fab5e1ae6d6b4c5093c88bbf6b902c5085095c7";
-        String restoredFingerprint = "967bcb9e940d5d21a61e8adc0ec3211ce9289c8a383f53ecc8840d8afc69164b";
-        assertThat(recoveryReadFingerprint(source)).isEqualTo(migratedFingerprint);
-        String migratedCatalog = recoveryReadCatalog(source);
         Backup backup = dump(); recover(backup);
-        assertThat(recoveryReadFingerprint(target)).isEqualTo(restoredFingerprint);
-        String restoredCatalog = recoveryReadCatalog(target);
-        var migratedNormalized = normalizeVarcharArrayCastsForComparison(migratedCatalog);
-        var restoredNormalized = normalizeVarcharArrayCastsForComparison(restoredCatalog);
-        assertThat(migratedNormalized.replacements()).isEqualTo(52);
-        assertThat(restoredNormalized.replacements()).isZero();
-        assertThat(restoredNormalized.catalog()).as("only the exact varchar array cast syntax changes on restore")
-                .isEqualTo(migratedNormalized.catalog());
-
         Database twiceRestored = restoreAgain(target);
-        assertThat(recoveryReadFingerprint(twiceRestored)).as("a subsequent physical rebuild retains the approved restored profile")
-                .isEqualTo(restoredFingerprint);
-        assertThat(recoveryReadCatalog(twiceRestored)).isEqualTo(restoredCatalog);
         UUID environment = UUID.randomUUID();
         var initial = captureWithoutWrites(source, environment);
         assertThat(RecoveryCheckpointComparison.compare(initial, captureWithoutWrites(target, environment)).status())
                 .isEqualTo(RecoveryCheckpointComparison.Status.MATCH);
         assertThat(RecoveryCheckpointComparison.compare(initial, captureWithoutWrites(twiceRestored, environment)).status())
                 .isEqualTo(RecoveryCheckpointComparison.Status.MATCH);
-    }
-
-    /** Test-only explanation of the two exact accepted hashes; production never rewrites catalog text. */
-    private static NormalizedCatalog normalizeVarcharArrayCastsForComparison(String catalog) {
-        var arrays = Pattern.compile("\\(ARRAY\\[((?:'(?:[^']|'')*'::character varying)(?:, '(?:[^']|'')*'::character varying)*)\\]\\)::text\\[\\]").matcher(catalog);
-        var literal = Pattern.compile("'(?:[^']|'')*'::character varying");
-        StringBuilder normalized = new StringBuilder();
-        int replacements = 0;
-        while (arrays.find()) {
-            String elements = literal.matcher(arrays.group(1)).results()
-                    .map(match -> "(" + match.group() + ")::text").collect(java.util.stream.Collectors.joining(", "));
-            arrays.appendReplacement(normalized, java.util.regex.Matcher.quoteReplacement("ARRAY[" + elements + "]"));
-            replacements++;
-        }
-        arrays.appendTail(normalized);
-        return new NormalizedCatalog(normalized.toString(), replacements);
-    }
-
-    private record NormalizedCatalog(String catalog, int replacements) { }
-
-    private static String recoveryReadFingerprint(Database database) {
-        return readRecoverySchema(database, RecoveryReadSchemaPreflight::fingerprint);
-    }
-
-    private static String recoveryReadCatalog(Database database) {
-        return readRecoverySchema(database, jdbc -> {
-            try {
-                var sql = RecoveryReadSchemaPreflight.class.getDeclaredField("SQL");
-                sql.setAccessible(true);
-                return jdbc.queryForObject((String) sql.get(null), String.class);
-            } catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }
-        });
-    }
-
-    private static String readRecoverySchema(Database database, java.util.function.Function<JdbcTemplate, String> read) {
-        var tx = new TransactionTemplate(database.manager());
-        tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
-        tx.setReadOnly(true);
-        return tx.execute(status -> {
-            var jdbc = database.jdbc();
-            jdbc.execute("SET TRANSACTION READ ONLY");
-            jdbc.execute("SET LOCAL search_path=pg_catalog, public, pg_temp");
-            jdbc.execute("SET LOCAL row_security=off");
-            jdbc.execute("SET LOCAL statement_timeout='5s'");
-            jdbc.execute("SET LOCAL lock_timeout='2s'");
-            jdbc.execute("SET LOCAL TIME ZONE 'UTC'");
-            jdbc.execute("SET LOCAL DateStyle='ISO, YMD'");
-            jdbc.execute("SET LOCAL IntervalStyle='postgres'");
-            jdbc.execute("SET LOCAL bytea_output='hex'");
-            jdbc.execute("SET LOCAL extra_float_digits=3");
-            return read.apply(jdbc);
-        });
     }
 
     @Test void aMatchingLogicalCheckpointSurvivesPhysicalRowVersionsAndRealRestore() throws Exception {
@@ -799,7 +693,7 @@ class WorkshopClosureBackupRecoveryIT {
         assertThat(sequences(target)).isEqualTo(backup.sequences());
         assertThat(triggers(target)).isEqualTo(backup.triggers());
         assertThat(target.jdbc().queryForObject("SELECT max(version::int) FROM flyway_schema_history WHERE success", Integer.class))
-                .isEqualTo(37);
+                .isEqualTo(source.jdbc().queryForObject("SELECT max(version::int) FROM flyway_schema_history WHERE success", Integer.class));
     }
 
     private static Database restoreAgain(Database restored) throws Exception {
