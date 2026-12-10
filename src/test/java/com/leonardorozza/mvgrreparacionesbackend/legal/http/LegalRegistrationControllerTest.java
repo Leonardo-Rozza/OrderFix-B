@@ -5,6 +5,7 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.GlobalExceptionHandl
 import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalRegistrationFailure;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.AuthService;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.CuentaService;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.RegistroService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -25,9 +26,12 @@ class LegalRegistrationControllerTest {
     final CuentaService account = mock(CuentaService.class);
     final LegalRegistrationHttpBridge registration = mock(LegalRegistrationHttpBridge.class);
     MockMvc mvc;
+    MockMvc authMvc;
 
     @BeforeEach void setup() {
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(auth, registration, account,
+        mvc = MockMvcBuilders.standaloneSetup(new LegalBridgeRegistrationController(registration))
+                .setControllerAdvice(new LegalRegistrationExceptionHandler(), new GlobalExceptionHandler()).build();
+        authMvc = MockMvcBuilders.standaloneSetup(new AuthController(auth, mock(RegistroService.class), account,
                 new com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties()))
                 .setControllerAdvice(new LegalRegistrationExceptionHandler(), new GlobalExceptionHandler()).build();
     }
@@ -104,10 +108,10 @@ class LegalRegistrationControllerTest {
 
     @Test void loginAndAccountEndpointsRetainTheirOriginalServicesAndErrorHandling() throws Exception {
         when(auth.login(anyString(), anyString(), anyString())).thenThrow(new BadCredentialsException("private"));
-        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+        authMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"user@example.com\",\"password\":\"password\"}"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.message").value("Usuario o contraseña incorrectos"));
-        mvc.perform(post("/api/auth/password/olvide").contentType(MediaType.APPLICATION_JSON)
+        authMvc.perform(post("/api/auth/password/olvide").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"user@example.com\"}"))
                 .andExpect(status().isOk());
         verify(auth).login("user@example.com", "password", "127.0.0.1"); verify(account).olvidePassword("user@example.com");

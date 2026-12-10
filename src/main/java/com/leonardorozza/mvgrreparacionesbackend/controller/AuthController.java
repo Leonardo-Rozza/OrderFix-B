@@ -5,7 +5,7 @@ import com.leonardorozza.mvgrreparacionesbackend.config.filter.TrustedProxyClien
 import com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.LoginRequestDto;
-import com.leonardorozza.mvgrreparacionesbackend.legal.http.LegalRegistrationHttpBridge;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.RegisterRequestDto;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
@@ -15,6 +15,7 @@ import com.leonardorozza.mvgrreparacionesbackend.service.dto.cuenta.ResetPasswor
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.cuenta.VerificarEmailRequestDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.AuthService;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.CuentaService;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.RegistroService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -29,14 +30,14 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
-    private final LegalRegistrationHttpBridge registration;
+    private final RegistroService registroService;
     private final CuentaService cuentaService;
     private final TrustedProxyClientAddressResolver clientAddressResolver;
 
-    public AuthController(AuthService authService, LegalRegistrationHttpBridge registration,
+    public AuthController(AuthService authService, RegistroService registroService,
                           CuentaService cuentaService, RateLimitProperties rateLimitProperties) {
         this.authService = authService;
-        this.registration = registration;
+        this.registroService = registroService;
         this.cuentaService = cuentaService;
         // Same resolution as the rate-limit filter, so both see the same client address.
         this.clientAddressResolver = new TrustedProxyClientAddressResolver(rateLimitProperties.getTrustedProxyCidrs());
@@ -50,11 +51,12 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponseDto> register(HttpServletRequest request, HttpServletResponse response) {
+    public ResponseEntity<AuthResponseDto> register(@Valid @RequestBody RegisterRequestDto request,
+                                                    HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setHeader(HttpHeaders.ETAG, null);
         return ResponseEntity.status(201).contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(registration.register(request));
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(registroService.registrar(request));
     }
 
     // ---------- Olvido / reset de contraseña ----------

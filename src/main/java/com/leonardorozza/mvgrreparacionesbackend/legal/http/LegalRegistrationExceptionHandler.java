@@ -1,6 +1,5 @@
 package com.leonardorozza.mvgrreparacionesbackend.legal.http;
 
-import com.leonardorozza.mvgrreparacionesbackend.controller.AuthController;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ApiError;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -14,8 +13,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.LocalDateTime;
 
-/** Registration's typed decisions only; the other authentication handlers retain their advice. */
-@RestControllerAdvice(assignableTypes = AuthController.class)
+/** Maps the legal registration bridge's typed decisions; no other exception type is handled here. */
+@RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public final class LegalRegistrationExceptionHandler {
     @ExceptionHandler(LegalRegistrationHttpException.class)

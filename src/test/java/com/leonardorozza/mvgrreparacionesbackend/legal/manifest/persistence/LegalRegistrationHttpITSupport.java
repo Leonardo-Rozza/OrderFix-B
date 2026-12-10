@@ -3,7 +3,6 @@ package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.leonardorozza.mvgrreparacionesbackend.controller.AuthController;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.GlobalExceptionHandler;
 import com.leonardorozza.mvgrreparacionesbackend.legal.http.*;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.*;
@@ -184,10 +183,9 @@ final class LegalRegistrationHttpITSupport {
                         : new LegalRegistrationHttpBridge(context.getBean(RegistroService.class), context.getBean(Validator.class),
                         consent, enforcement, writer::service, this::publicReader, () -> new LegalRequestMetadataResolver(List.of()),
                         () -> context.getBean(LegalRegistrationSessionIssuer.class), context.getBean(AccountVerificationNotifier.class));
-                // Only unrelated AuthController collaborators are doubles; no invoked registration,
+                // The registration route is the test-local bridge controller; no invoked registration,
                 // session, password, signature, token persistence or legal reader is mocked.
-                mvc = MockMvcBuilders.standaloneSetup(new AuthController(mock(AuthService.class), bridge, mock(CuentaService.class),
-                        new com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties()))
+                mvc = MockMvcBuilders.standaloneSetup(new com.leonardorozza.mvgrreparacionesbackend.legal.http.LegalBridgeRegistrationController(bridge))
                         .setControllerAdvice(new LegalRegistrationExceptionHandler(), new GlobalExceptionHandler()).build();
             } catch (RuntimeException | Error failure) {
                 try { close(); } catch (Throwable cleanup) { if (cleanup != failure) failure.addSuppressed(cleanup); }
