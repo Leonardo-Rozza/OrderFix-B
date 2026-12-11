@@ -69,7 +69,7 @@ class LegalV29AcceptanceSchemaVerifierIT {
             assertThat(photosFlyway.info().current().getVersion().toString()).isEqualTo(version);
             var photosJdbc = new JdbcTemplate(photosSource);
             var photosVerifier = new LegalV29AcceptanceSchemaVerifier(photosJdbc, "public");
-            assertThat(photosVerifier.snapshot().catalog()).isEqualTo(LegalPrivatePhotoSchema.LEGAL_CATALOG);
+            assertThat(photosVerifier.snapshot().catalog()).isEqualTo(LegalV29AcceptanceSchemaVerifier.V30_LEGAL_CATALOG);
             photosVerifier.verify();
             new LegalV28AggregateSchemaVerifier(photosJdbc, "public").verify();
             new LegalEditorialSchemaVerifier(photosJdbc, "public").verify();

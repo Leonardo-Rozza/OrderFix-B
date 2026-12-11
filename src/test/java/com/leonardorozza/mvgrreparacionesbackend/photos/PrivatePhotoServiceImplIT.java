@@ -1,24 +1,21 @@
-package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
+package com.leonardorozza.mvgrreparacionesbackend.photos;
 
 import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
-
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.*;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExportArtifactCodec;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExportPackageException;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExportPhotoReader;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.WorkshopExportSnapshotService;
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.*;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.*;
-import com.leonardorozza.mvgrreparacionesbackend.photos.*;
 import com.leonardorozza.mvgrreparacionesbackend.photos.storage.*;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.mock.env.MockEnvironment;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -28,7 +25,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipInputStream;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.*;
 import java.time.*;
@@ -41,107 +37,72 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoDtos.*;
 import static org.assertj.core.api.Assertions.*;
 
-/** Real V30/V33 role and transactions; storage effects are a test port, never a Cloudinary ACL claim. */
+/** Private photo state machine, deletion receipts and closure/export integration on the plain implementation; storage is a test port. */
 @Testcontainers
-class LegalPrivatePhotoOperationsIT {
-    static final String ROLE="ordenfix_private_photos";
-    static final String PASSWORD="private-photo-synthetic-role";
-    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE)
-            .withDatabaseName("ordenfix_legal_acceptance_photos").withUsername("owner").withPassword("fixture-owner-password");
-    @TempDir static Path directory;
+class PrivatePhotoServiceImplIT {
+    @Container static final PostgreSQLContainer PG=new PostgreSQLContainer(TestPostgres.IMAGE);
     static JdbcTemplate owner;
-    static LegalRestrictedAcceptanceRoleFixture.Credentials credentials;
-    LegalPrivatePhotoOperations service;
+    PrivatePhotoServiceImpl service;
     MemoryStorage storage;
-    LegalActorSnapshot actor,employee,other;
+    Actor actor,employee,other;
     long repair;
     byte[] image;
 
-    /** Reused by the opt-in full Boot/browser laboratory, with its own actor/equipment seeds. */
-    static LegalRestrictedAcceptanceRoleFixture.Credentials prepare(PostgreSQLContainer postgres,Path directory) throws Exception {
-        JdbcTemplate owner=new JdbcTemplate(new DriverManagerDataSource(postgres.getJdbcUrl(),postgres.getUsername(),postgres.getPassword()));
-        Flyway.configure().dataSource(owner.getDataSource()).locations("classpath:db/migration").target("29").load().migrate();
-        var credentials=LegalRestrictedAcceptanceRoleFixture.provision(owner,ROLE,PASSWORD);
-        // The existing golden publication already contains the exact FOTOS declaration and documents.
-        var release=LegalV28AggregateITSupport.releaseWithContinuedUse(directory,LegalPrivatePhotoOperationsIT.class,"private-photo-source");
-        var publication=LegalV28AggregateITSupport.importRelease(owner.getDataSource(),release);
-        LegalManifestPersistenceITSupport.promoteToReady(owner,publication);
-        Flyway.configure().dataSource(owner.getDataSource()).locations("classpath:db/migration").target("30").load().migrate();
-        owner.execute("GRANT SELECT,INSERT ON public.reparacion_fotos_privadas,public.reparacion_foto_atestaciones TO "+ROLE);
-        owner.execute("GRANT UPDATE(estado,asset_id,asset_version,lease_id,lease_hasta,asociada_en) ON public.reparacion_fotos_privadas TO "+ROLE);
-        owner.execute("GRANT SELECT(id,taller_id),UPDATE(id) ON public.reparaciones TO "+ROLE);
-        owner.execute("GRANT EXECUTE ON FUNCTION public.foto_privada_insert_guard_v30(),public.foto_atestacion_insert_guard_v30(),public.foto_privada_completa_v30(),public.foto_privada_update_guard_v30() TO "+ROLE);
-        Flyway.configure().dataSource(owner.getDataSource()).locations("classpath:db/migration").target("37").load().migrate();
-        owner.execute("GRANT SELECT(cierre_estado) ON public.talleres TO "+ROLE);
-        grantDeletionEvidence(owner,ROLE);
-        JdbcTemplate restricted=new JdbcTemplate(new DriverManagerDataSource(credentials.jdbcUrl(),credentials.username(),credentials.password()));
-        new LegalV29AcceptanceSchemaVerifier(restricted,"public").verify();
-        new LegalAcceptancePrivilegeVerifier(restricted,credentials.username(),"public",true).verify();
-        // Testcontainers appends loggerLevel=OFF to its administrative URL. The production
-        // private-pool guard deliberately admits only SSL options: use this same container's
-        // explicit endpoint, without carrying the fixture-only logging option into it.
-        String host=postgres.getHost();
-        if(host.contains(":") && !host.startsWith("["))host="["+host+"]";
-        String privateUrl="jdbc:postgresql://"+host+":"+postgres.getMappedPort(5432)+"/"+postgres.getDatabaseName();
-        return new LegalRestrictedAcceptanceRoleFixture.Credentials(privateUrl,credentials.username(),credentials.password(),credentials.driverClassName());
-    }
-    static void grantDeletionEvidence(JdbcTemplate owner,String role) {
-        owner.execute("GRANT SELECT,INSERT ON public.reparacion_foto_eliminaciones TO "+role);
-        owner.execute("GRANT UPDATE(asset_id,asset_version,identificada_en,resultado,observada_en,confirmada_en) ON public.reparacion_foto_eliminaciones TO "+role);
-    }
-    static Map<String,String> properties(LegalRestrictedAcceptanceRoleFixture.Credentials credentials) {
-        return Map.of("photos.private.enabled","true","photos.private.jdbc-url",credentials.jdbcUrl(),
-                "photos.private.username",credentials.username(),"photos.private.password",credentials.password(),"photos.private.retention","P30D",
-                "ordenfix.legal.idempotency.keyring.1",LegalAcceptanceServiceITSupport.HMAC_SECRET,
-                "ordenfix.legal.idempotency.active-write-version","1","ordenfix.legal.account-metadata.keyring.7",LegalAcceptanceServiceITSupport.AES_SECRET,
-                "ordenfix.legal.account-metadata.active-write-version","7","ordenfix.legal.account-metadata.retention","P30D");
-    }
-    @BeforeAll static void prepare() throws Exception {
-        credentials=prepare(PG,directory);owner=new JdbcTemplate(new DriverManagerDataSource(PG.getJdbcUrl(),PG.getUsername(),PG.getPassword()));
+    record Actor(long userId,long tallerId,UserRole role,long tokenVersion) { }
+
+    @BeforeAll static void migrate() {
+        var source=new DriverManagerDataSource(PG.getJdbcUrl(),PG.getUsername(),PG.getPassword());
+        Flyway.configure().dataSource(source).locations("classpath:db/migration").load().migrate();
+        owner=new JdbcTemplate(source);
     }
     @BeforeEach void setup() throws Exception {
         owner.execute("TRUNCATE public.talleres CASCADE");
         actor=actor("ADMIN");other=actor("ADMIN");
         owner.update("UPDATE users SET email_verificado=true WHERE id=?",actor.userId());
         long employeeId=owner.queryForObject("INSERT INTO users(username,password,email,role,taller_id,active,token_version) VALUES('Photo employee','fixture','employee-photo@fixture.test','USER',?,true,0) RETURNING id",Long.class,actor.tallerId());
-        employee=new LegalActorSnapshot(employeeId,actor.tallerId(),UserRole.USER,0,true,true);
-        repair=repair(actor);storage=new MemoryStorage();MockEnvironment environment=new MockEnvironment();
-        properties(credentials).forEach(environment::setProperty);service=LegalPrivatePhotoOperations.open(environment,storage);
+        employee=new Actor(employeeId,actor.tallerId(),UserRole.USER,0);
+        repair=repair(actor);storage=new MemoryStorage();
+        service=newService(storage);
         image=png();
+    }
+    static PrivatePhotoServiceImpl newService(PrivatePhotoStorage storage) {
+        return new PrivatePhotoServiceImpl(owner,new DataSourceTransactionManager(owner.getDataSource()),storage,30L*24*3600);
     }
     @AfterEach void close(){if(service!=null)service.close();}
     static byte[] png() throws Exception {
         var bytes=new ByteArrayOutputStream();ImageIO.write(new BufferedImage(2,2,BufferedImage.TYPE_INT_RGB),"png",bytes);return bytes.toByteArray();
     }
     static String sha(byte[] bytes) throws Exception {return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));}
-    static LegalActorSnapshot actor(String role) {
-        var seeded=LegalRestrictedAcceptanceRoleFixture.seedActor(owner,role);
-        return new LegalActorSnapshot(seeded.userId(),seeded.workshopId(),UserRole.valueOf(role),0,true,true);
+    static Actor actor(String role) {
+        String identity=UUID.randomUUID().toString();
+        long workshop=owner.queryForObject("INSERT INTO talleres (nombre) VALUES (?) RETURNING id",Long.class,"Photo fixture "+identity);
+        long user=owner.queryForObject("INSERT INTO users (username, password, email, role, taller_id) VALUES (?, 'fixture-hash', ?, ?, ?) RETURNING id",Long.class,"fixture-"+identity,identity+"@ordenfix.test",role,workshop);
+        return new Actor(user,workshop,UserRole.valueOf(role),0);
     }
-    static long repair(LegalActorSnapshot actor) {
+    static long repair(Actor actor) {
         long client=owner.queryForObject("INSERT INTO clientes(nombre,apellido,telefono,taller_id) VALUES('Photo client','Fixture',?,?) RETURNING id",Long.class,UUID.randomUUID().toString().substring(0,12),actor.tallerId());
         long equipment=owner.queryForObject("INSERT INTO equipos(marca,modelo,cliente_id,taller_id) VALUES('Marca','Modelo',?,?) RETURNING id",Long.class,client,actor.tallerId());
         return owner.queryForObject("INSERT INTO reparaciones(equipo_id,taller_id,descripcion_problema,estado,fecha_ingreso,precio_estimado) VALUES(?,?,'Fixture','INGRESADO',current_date,50000) RETURNING id",Long.class,equipment,actor.tallerId());
     }
-    static AuthenticatedUserPrincipal principal(LegalActorSnapshot actor){return LegalAcceptanceServiceITSupport.principal(actor);}
-    Create body(LegalActorSnapshot actor,long repair) throws Exception {
-        var requirements=service.requirements(principal(actor),repair);
-        var acceptances=requirements.requisitos().stream().map(r->new LegalAcceptanceCommand.Acceptance(UUID.fromString(r.id()),TipoActoLegal.valueOf(r.tipoActo()),r.afirmacionSha256(),r.documentos().stream().map(d->new LegalAcceptanceCommand.Document(UUID.fromString(d.id()),d.sha256())).toList(),true)).toList();
-        return new Create("fixture.png","image/png",image.length,sha(image),MomentoFoto.INGRESO,requirements.requiredSetRevision(),acceptances,
-                new Attestation("AUTORIZACION_DATOS_CLIENTE",List.of("FOTOS"),true));
+    static AuthenticatedUserPrincipal principal(Actor actor) {
+        var user=User.builder().id(actor.userId()).email("fixture@ordenfix.test").password("fixture-password-hash").active(true).role(actor.role())
+                .tokenVersion(actor.tokenVersion()).taller(Taller.builder().id(actor.tallerId()).activo(true).build()).build();
+        return new AuthenticatedUserPrincipal(user);
     }
-    Result<Intention> create(LegalActorSnapshot actor,long repair,String key,Create body){return service.create(principal(actor),repair,key,body,LegalRequestMetadata.of(LegalRequestMetadata.parseIpLiteral("127.0.0.1"),"Private photo PG fixture"));}
+    Create body(Actor actor,long repair) throws Exception {
+        return new Create("fixture.png","image/png",image.length,sha(image),MomentoFoto.INGRESO,new Attestation(true));
+    }
+    Result<Intention> create(Actor actor,long repair,String key,Create body){return service.create(principal(actor),repair,key,body);}
     Intention create() throws Exception {return create(actor,repair,UUID.randomUUID().toString(),body(actor,repair)).value();}
     Photo associate() throws Exception {var id=create().id();service.upload(principal(actor),repair,id,"image/png",image);return service.finish(principal(actor),repair,id).value();}
     long count(String table){return owner.queryForObject("SELECT count(*) FROM public."+table,Long.class);}
     String state(UUID id){return owner.queryForObject("SELECT estado FROM public.reparacion_fotos_privadas WHERE id=?",String.class,id);}
     static void code(Throwable failure,String code){assertThat(failure).isInstanceOf(PrivatePhotoException.class);assertThat(((PrivatePhotoException)failure).code()).isEqualTo(code);}
-
     @Test void restrictedWorkshopCannotCreateReadOrFinalizePrivatePhotos() throws Exception {
         var photo=associate();
         var pending=create();
         var command=body(actor,repair);
-        long intentions=count("reparacion_fotos_privadas"),acceptances=count("legal_aceptaciones");
+        long intentions=count("reparacion_fotos_privadas");
         restrictWorkshop();
         storage.reads.set(0);
 
@@ -153,7 +114,6 @@ class LegalPrivatePhotoOperationsIT {
         assertThat(storage.reads.get()).isZero();
         assertThat(storage.uploads.get()).isEqualTo(1);
         assertThat(count("reparacion_fotos_privadas")).isEqualTo(intentions);
-        assertThat(count("legal_aceptaciones")).isEqualTo(acceptances);
         assertThat(state(photo.id())).isEqualTo("ASOCIADA");
         assertThat(state(pending.id())).isEqualTo("AUTORIZADA");
         assertThat(service.cleanup()).as("closure alone does not delete retained associated evidence").isZero();
@@ -181,7 +141,6 @@ class LegalPrivatePhotoOperationsIT {
         assertThat(storage.assets).isEmpty();
         assertThat(storage.deleteAttempts).containsExactly(key);
         assertThat(owner.queryForObject("SELECT object_key FROM reparacion_fotos_privadas WHERE id=?",String.class,id)).isEqualTo(key);
-        assertThat(count("reparacion_foto_atestaciones")).isEqualTo(1);
     }
 
     /** Consumer fixture: real V34 confirmation, store, operation and effects; no disabled closure guard. */
@@ -269,8 +228,7 @@ class LegalPrivatePhotoOperationsIT {
     @Test void declarationAndIntentionCommitTogetherAndOnlyFinalizeAssociates() throws Exception {
         var intention=create();assertThat(intention.estado()).isEqualTo("AUTORIZADA");
         assertThat(service.photos(principal(actor),repair)).isEmpty();assertThat(storage.uploads.get()).isZero();
-        assertThat(count("legal_aceptaciones")).isEqualTo(2);assertThat(count("reparacion_foto_atestaciones")).isEqualTo(1);
-        assertThat(owner.queryForObject("SELECT count(*) FROM public.legal_idempotencia_resultados WHERE operacion='ATESTACION_FOTOS'",Long.class)).isEqualTo(1);
+        assertThat(owner.queryForObject("SELECT atestacion_confirmada_en IS NOT NULL AND user_id=? FROM public.reparacion_fotos_privadas WHERE id=?",Boolean.class,actor.userId(),intention.id())).isTrue();
         service.upload(principal(actor),repair,intention.id(),"image/png",image);
         assertThat(service.photos(principal(actor),repair)).isEmpty();
         var result=service.finish(principal(actor),repair,intention.id());assertThat(result.reused()).isFalse();assertThat(result.value().createdAt()).isNotNull();
@@ -280,27 +238,14 @@ class LegalPrivatePhotoOperationsIT {
     @Test void sameKeyReusesIntentAndAnotherManifestFails() throws Exception {
         String key=UUID.randomUUID().toString();var body=body(actor,repair);var first=create(actor,repair,key,body);
         assertThat(create(actor,repair,key,body)).isEqualTo(new Result<>(first.value(),true));
-        var changed=new Create("renamed.png",body.mimeType(),body.bytes(),body.sha256(),body.momento(),body.requiredSetRevision(),body.aceptacionesLegales(),body.atestacion());
+        var changed=new Create("renamed.png",body.mimeType(),body.bytes(),body.sha256(),body.momento(),body.atestacion());
         code(catchThrowable(()->create(actor,repair,key,changed)),"IDEMPOTENCY_KEY_REUTILIZADA");
         assertThat(count("reparacion_fotos_privadas")).isEqualTo(1);
     }
-    @Test void anotherRepairRequiresNewConfirmationButReusesCanonicalDeclaration() throws Exception {
-        create();long second=repair(actor);var body=body(actor,second);
-        assertThat(body.aceptacionesLegales()).hasSize(1);
-        create(actor,second,UUID.randomUUID().toString(),body);
-        assertThat(count("legal_aceptaciones")).isEqualTo(2);
-        assertThat(count("reparacion_foto_atestaciones")).isEqualTo(2);
-        assertThat(count("legal_idempotencia_sin_actos")).isEqualTo(1);
-    }
     @Test void missingConfirmationRollsBackBeforeStorage() throws Exception {
-        var input=body(actor,repair);var invalid=new Create(input.nombre(),input.mimeType(),input.bytes(),input.sha256(),input.momento(),input.requiredSetRevision(),input.aceptacionesLegales(),null);
+        var input=body(actor,repair);var invalid=new Create(input.nombre(),input.mimeType(),input.bytes(),input.sha256(),input.momento(),null);
         code(catchThrowable(()->create(actor,repair,UUID.randomUUID().toString(),invalid)),"ATESTACION_REQUERIDA");
-        assertThat(count("legal_aceptaciones")).isZero();assertThat(count("reparacion_fotos_privadas")).isZero();assertThat(storage.uploads.get()).isZero();
-    }
-    @Test void staleRevisionRollsBackBeforeAnyEvidence() throws Exception {
-        var input=body(actor,repair);var invalid=new Create(input.nombre(),input.mimeType(),input.bytes(),input.sha256(),input.momento(),"sha256:"+"0".repeat(64),input.aceptacionesLegales(),input.atestacion());
-        code(catchThrowable(()->create(actor,repair,UUID.randomUUID().toString(),invalid)),"REQUISITOS_LEGALES_DESACTUALIZADOS");
-        assertThat(count("legal_aceptaciones")).isZero();assertThat(count("reparacion_fotos_privadas")).isZero();
+        assertThat(count("reparacion_fotos_privadas")).isZero();assertThat(storage.uploads.get()).isZero();
     }
     @Test void creatorOnlyUploadAndFinalizeButSameWorkshopCanReadDelete() throws Exception {
         var id=create().id();code(catchThrowable(()->service.upload(principal(employee),repair,id,"image/png",image)),"FOTO_ACTOR_NO_PERMITIDO");
@@ -347,7 +292,7 @@ class LegalPrivatePhotoOperationsIT {
         assertThat(sql.getServerErrorMessage().getConstraint()).isEqualTo("foto_privada_borrado_pendiente");
         assertThat(storage.assets).hasSize(1);service.delete(principal(actor),repair,photo.id());
         owner.update("DELETE FROM reparaciones WHERE id=?",repair);
-        assertThat(count("reparacion_foto_atestaciones")).isEqualTo(1);
+        assertThat(owner.queryForObject("SELECT atestacion_confirmada_en IS NOT NULL FROM reparacion_fotos_privadas WHERE id=?",Boolean.class,photo.id())).isTrue();
         assertThat(owner.queryForObject("SELECT reparacion_id IS NULL FROM reparacion_fotos_privadas WHERE id=?",Boolean.class,photo.id())).isTrue();
     }
     @Test void terminalUnassociatedIntentCleansItsRealStoredBytes() throws Exception {
@@ -365,21 +310,6 @@ class LegalPrivatePhotoOperationsIT {
         service.delete(principal(actor),repair,photo.id());
         assertThat(storage.assets).isEmpty();assertThat(state(photo.id())).isEqualTo("ELIMINADA");
     }
-    @Test void legacyRepairDeleteNeedsNoPermissionToReadPrivatePhotos() {
-        String legacyRole="photo_legacy_delete_"+UUID.randomUUID().toString().replace("-","");
-        owner.execute("CREATE ROLE "+legacyRole+" NOLOGIN");
-        owner.execute("GRANT USAGE ON SCHEMA public TO "+legacyRole);
-        owner.execute("GRANT SELECT(id),DELETE ON public.reparaciones TO "+legacyRole);
-        assertThat(owner.queryForObject("SELECT has_table_privilege(?, 'public.reparacion_fotos_privadas','SELECT')",Boolean.class,legacyRole)).isFalse();
-        Integer deleted=owner.execute((org.springframework.jdbc.core.ConnectionCallback<Integer>) connection->{
-            try(var change=connection.createStatement()) {change.execute("SET ROLE "+legacyRole);}
-            try(var statement=connection.prepareStatement("DELETE FROM public.reparaciones WHERE id=?")) {
-                statement.setLong(1,repair);return statement.executeUpdate();
-            } finally {try(var reset=connection.createStatement()){reset.execute("RESET ROLE");}}
-        });
-        assertThat(deleted).isEqualTo(1);
-    }
-
     @Test void cleanupAdvancesPastMoreThanTenPermanentFailuresAndWrapsToRetryTheOldest() throws Exception {
         List<UUID> ids=new ArrayList<>();
         for(int index=0;index<12;index++) {
@@ -407,7 +337,6 @@ class LegalPrivatePhotoOperationsIT {
         // Exhausted suffix wraps to the beginning in this next pass, without an idle pass or unbounded loop.
         assertThat(service.cleanup()).isZero();
         assertThat(storage.deleteAttempts).containsExactlyElementsOf(keys.subList(0,10));
-        assertThat(count("reparacion_foto_atestaciones")).isEqualTo(12);
         assertThat(owner.queryForObject("SELECT count(*) FROM reparacion_fotos_privadas WHERE estado='LIMPIEZA_PENDIENTE'",Long.class)).isEqualTo(11);
     }
 
@@ -444,24 +373,6 @@ class LegalPrivatePhotoOperationsIT {
         assertThat(deletion(photo.id())).containsEntry("resultado","PENDIENTE").containsEntry("confirmada_en",null);
         assertThat(service.cleanup()).isEqualTo(1);confirmed(photo.id());
         assertThat(storage.deleteIdentities).containsExactly("asset-"+photo.id(),"asset-"+photo.id());
-    }
-    @Test void failedEvidenceCompletionAfterRemoteEffectKeepsIdentityForLaterReconciliation() throws Exception {
-        var photo=associate();storage.afterDelete=()->owner.execute("REVOKE UPDATE(confirmada_en) ON reparacion_foto_eliminaciones FROM "+ROLE);
-        try {
-            code(catchThrowable(()->service.delete(principal(actor),repair,photo.id())),"FOTOS_PRIVADAS_NO_DISPONIBLES");
-            assertThat(storage.assets).isEmpty();assertThat(state(photo.id())).isEqualTo("LIMPIEZA_PENDIENTE");
-            assertThat(deletion(photo.id())).containsEntry("resultado","PENDIENTE").containsEntry("confirmada_en",null);
-        } finally {storage.afterDelete=()->{};grantDeletionEvidence(owner,ROLE);}
-        assertThat(service.cleanup()).isEqualTo(1);confirmed(photo.id());
-        assertThat(storage.deleteIdentities).containsExactly("asset-"+photo.id(),"asset-"+photo.id());
-    }
-    @Test void missingReceiptWritePrivilegeCannotProduceAProviderEffect() throws Exception {
-        var photo=associate();owner.execute("REVOKE INSERT ON reparacion_foto_eliminaciones FROM "+ROLE);
-        try {
-            code(catchThrowable(()->service.delete(principal(actor),repair,photo.id())),"FOTOS_PRIVADAS_NO_DISPONIBLES");
-            assertThat(storage.deleteAttempts).isEmpty();assertThat(count("reparacion_foto_eliminaciones")).isZero();
-            assertThat(storage.assets).hasSize(1);
-        } finally {grantDeletionEvidence(owner,ROLE);}
     }
     @Test void noRemoteIdentityIsAnAbsenceObservationAndNeverAnIdentityDeletionReceipt() throws Exception {
         UUID id=create().id();service.delete(principal(actor),repair,id);
@@ -564,7 +475,6 @@ class LegalPrivatePhotoOperationsIT {
     @Test void operationalErasureDetachesOnlyAConfirmedPhotoAndPreservesItsEvidence() throws Exception {
         var photo=associate();service.delete(principal(actor),repair,photo.id());confirmed(photo.id());
         var receipt=deletion(photo.id());
-        var attestation=owner.queryForMap("SELECT to_jsonb(a)::text AS content,xmin::text AS version FROM reparacion_foto_atestaciones a WHERE foto_id=?",photo.id());
         UUID closure=expiredOperationalClosure();
         var progress=new WorkshopOperationalDeletionProgress(owner,new DataSourceTransactionManager(owner.getDataSource()));
         assertThat(progress.read(actor.tallerId(),closure).photosPending()).isFalse();
@@ -582,7 +492,6 @@ class LegalPrivatePhotoOperationsIT {
         assertThat(photoAfter).containsEntry("reparacion_id",null).containsEntry("reparacion_original_id",repair);
         photoBefore.remove("reparacion_id");photoAfter.remove("reparacion_id");assertThat(photoAfter).isEqualTo(photoBefore);
         assertThat(deletion(photo.id())).isEqualTo(receipt);
-        assertThat(owner.queryForMap("SELECT to_jsonb(a)::text AS content,xmin::text AS version FROM reparacion_foto_atestaciones a WHERE foto_id=?",photo.id())).isEqualTo(attestation);
         assertThat(storage.deleteAttempts).hasSize(calls);
         assertThat(owner.queryForObject("SELECT cierre_estado FROM talleres WHERE id=?",String.class,actor.tallerId())).isEqualTo("RESTRINGIDO");
     }
@@ -640,6 +549,45 @@ class LegalPrivatePhotoOperationsIT {
         var sql=(org.postgresql.util.PSQLException)((org.springframework.dao.DataAccessException)failure).getMostSpecificCause();
         assertThat(sql.getSQLState()).isEqualTo("23514");
         assertThat(sql.getServerErrorMessage().getMessage()).contains(message);
+    }
+
+    @Test void requirementsExposeTheFixedAttestationTextAndTheLimits() {
+        var requirements=service.requirements(principal(actor),repair);
+        assertThat(requirements.atestacionTexto()).isEqualTo("Confirmo que el cliente autorizó registrar fotos de su equipo.");
+        assertThat(requirements.limites().maxFotos()).isEqualTo(100);
+        assertThat(requirements.limites().mimeTypes()).containsExactlyInAnyOrder("image/jpeg","image/png");
+        code(catchThrowable(()->service.requirements(principal(other),repair)),"FOTO_NO_ENCONTRADA");
+    }
+    @Test void anUnconfirmedAttestationIsRejectedWith422AndStoresNothing() throws Exception {
+        var input=body(actor,repair);
+        var failure=catchThrowable(()->create(actor,repair,UUID.randomUUID().toString(),new Create(input.nombre(),input.mimeType(),input.bytes(),input.sha256(),input.momento(),new Attestation(false))));
+        code(failure,"ATESTACION_REQUERIDA");assertThat(((PrivatePhotoException)failure).status().value()).isEqualTo(422);
+        assertThat(count("reparacion_fotos_privadas")).isZero();
+    }
+    @Test void malformedKeysAndManifestsAreRejectedBeforeAnyRow() throws Exception {
+        var ok=body(actor,repair);
+        code(catchThrowable(()->create(actor,repair,null,ok)),"FOTO_INVALIDA");
+        code(catchThrowable(()->create(actor,repair,"not-a-uuid",ok)),"FOTO_INVALIDA");
+        code(catchThrowable(()->create(actor,repair,UUID.randomUUID().toString(),null)),"FOTO_INVALIDA");
+        for(var bad:List.of(new Create(" ","image/png",ok.bytes(),ok.sha256(),ok.momento(),ok.atestacion()),
+                new Create("a.gif","image/gif",ok.bytes(),ok.sha256(),ok.momento(),ok.atestacion()),
+                new Create("a.png","image/png",5,ok.sha256(),ok.momento(),ok.atestacion()),
+                new Create("a.png","image/png",ok.bytes(),"ABC",ok.momento(),ok.atestacion()),
+                new Create("a.png","image/png",ok.bytes(),ok.sha256(),null,ok.atestacion())))
+            code(catchThrowable(()->create(actor,repair,UUID.randomUUID().toString(),bad)),"FOTO_INVALIDA");
+        assertThat(count("reparacion_fotos_privadas")).isZero();
+    }
+    @Test void aKeyIsScopedToTheWorkshopAndNeverSharedAcrossActors() throws Exception {
+        String key=UUID.randomUUID().toString();create(actor,repair,key,body(actor,repair));
+        code(catchThrowable(()->create(employee,repair,key,body(employee,repair))),"IDEMPOTENCY_KEY_REUTILIZADA");
+        long otherRepair=repair(other);
+        assertThat(create(other,otherRepair,key,body(other,otherRepair)).reused()).isFalse();
+        assertThat(count("reparacion_fotos_privadas")).isEqualTo(2);
+    }
+    @Test void aRepairAcceptsAtMostOneHundredLivePhotos() throws Exception {
+        for(int index=0;index<100;index++)create();
+        code(catchThrowable(this::create),"FOTO_LIMITE_ALCANZADO");
+        assertThat(count("reparacion_fotos_privadas")).isEqualTo(100);
     }
 
     static final class MemoryStorage implements PrivatePhotoStorage {

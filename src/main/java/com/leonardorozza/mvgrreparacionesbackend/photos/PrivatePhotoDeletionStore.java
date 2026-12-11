@@ -1,6 +1,5 @@
-package com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence;
+package com.leonardorozza.mvgrreparacionesbackend.photos;
 
-import com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoException;
 import com.leonardorozza.mvgrreparacionesbackend.photos.storage.PrivatePhotoStorage.StoredAsset;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -9,12 +8,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Photo-specific durable objectives. Every method participates in the caller's verified RC boundary.
+/** Photo-specific durable objectives. Every method participates in the caller's read-committed transaction.
  * The caller locks the photo before this row; no storage I/O belongs inside these transactions. */
-final class LegalPrivatePhotoDeletionStore {
+final class PrivatePhotoDeletionStore {
     private final JdbcTemplate jdbc;
 
-    LegalPrivatePhotoDeletionStore(JdbcTemplate jdbc) { this.jdbc=Objects.requireNonNull(jdbc); }
+    PrivatePhotoDeletionStore(JdbcTemplate jdbc) { this.jdbc=Objects.requireNonNull(jdbc); }
 
     /** First mutation lock, before actor/photo/receipt row locks; never waits behind a closure transition. */
     void admit(long workshop) {

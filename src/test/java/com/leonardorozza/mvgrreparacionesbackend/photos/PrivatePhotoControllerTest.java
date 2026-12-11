@@ -1,7 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalRequestMetadata;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MomentoFoto;
@@ -44,12 +43,10 @@ class PrivatePhotoControllerTest {
     private static final String BASE="/api/reparaciones/31";
     private static final UUID ID=UUID.fromString("e45b7ec1-b8e7-419f-ae8c-4b6ed4878c77");
     private static final String KEY="b2b66d51-9452-4cd2-94d8-c0a1d2b91fea";
-    private static final String REVISION="sha256:"+"a".repeat(64);
     private static final String BODY="""
             {"nombre":"foto-sintetica.png","mimeType":"image/png","bytes":99,"sha256":"%s","momento":"INGRESO",
-             "requiredSetRevision":"%s","aceptacionesLegales":[],
-             "atestacion":{"tipo":"AUTORIZACION_DATOS_CLIENTE","alcances":["FOTOS"],"confirmada":true}}
-            """.formatted("b".repeat(64),REVISION);
+             "atestacion":{"confirmada":true}}
+            """.formatted("b".repeat(64));
     private static final Instant TIME=Instant.parse("2026-09-09T12:00:00Z");
     private PrivatePhotoService service;
     private ObjectProvider<PrivatePhotoService> provider;
@@ -79,31 +76,29 @@ class PrivatePhotoControllerTest {
         verifyNoInteractions(service);
     }
     @Test void requirementsExposeOnlyConfiguredPhotoLimitsAndNoStorageCapability() throws Exception {
-        when(service.requirements(principal,31)).thenReturn(new Requirements("es-AR",REVISION,List.of(),new Limits(8_000_000,List.of("image/jpeg","image/png"),100)));
+        when(service.requirements(principal,31)).thenReturn(new Requirements(ATTESTATION_TEXT,new Limits(8_000_000,List.of("image/jpeg","image/png"),100)));
         mvc.perform(get(BASE+"/requisitos-fotos"))
                 .andExpect(status().isOk()).andExpect(header().string(HttpHeaders.CACHE_CONTROL,"no-store"))
-                .andExpect(jsonPath("$.locale").value("es-AR")).andExpect(jsonPath("$.requiredSetRevision").value(REVISION))
+                .andExpect(jsonPath("$.atestacionTexto").value("Confirmo que el cliente autorizó registrar fotos de su equipo."))
                 .andExpect(jsonPath("$.limites.maxBytes").value(8_000_000)).andExpect(jsonPath("$.limites.maxFotos").value(100))
                 .andExpect(jsonPath("$.limites.mimeTypes[0]").value("image/jpeg")).andExpect(jsonPath("$.limites.mimeTypes[1]").value("image/png"))
                 .andExpect(jsonPath("$.upload").doesNotExist()).andExpect(jsonPath("$.signature").doesNotExist());
         verify(service).requirements(principal,31);
     }
     @ParameterizedTest @ValueSource(booleans={false,true})
-    void creationCarriesOnlyServerPrincipalAndPeerMetadataAndMapsReplayStatus(boolean reused) throws Exception {
-        when(service.create(eq(principal),eq(31L),eq(KEY),any(),any())).thenReturn(new Result<>(intention("AUTORIZADA"),reused));
+    void creationCarriesOnlyTheServerPrincipalAndMapsReplayStatus(boolean reused) throws Exception {
+        when(service.create(eq(principal),eq(31L),eq(KEY),any())).thenReturn(new Result<>(intention("AUTORIZADA"),reused));
         mvc.perform(post(BASE+"/cargas-foto").contentType(MediaType.APPLICATION_JSON).header("Idempotency-Key",KEY)
-                        .header("User-Agent","Synthetic photo browser").header("X-Forwarded-For","untrusted-data")
-                        .content(BODY).with(request->{request.setRemoteAddr("192.0.2.5");return request;}))
+                        .content(BODY))
                 .andExpect(status().is(reused?200:201)).andExpect(header().string(HttpHeaders.CACHE_CONTROL,"no-store"))
                 .andExpect(jsonPath("$.id").value(ID.toString())).andExpect(jsonPath("$.estado").value("AUTORIZADA"))
                 .andExpect(jsonPath("$.upload.method").value("PUT"))
                 .andExpect(jsonPath("$.upload.url").value(BASE+"/cargas-foto/"+ID+"/contenido"))
                 .andExpect(jsonPath("$.assetId").doesNotExist()).andExpect(jsonPath("$.objectKey").doesNotExist());
-        var body=ArgumentCaptor.forClass(Create.class);var metadata=ArgumentCaptor.forClass(LegalRequestMetadata.class);
-        verify(service).create(eq(principal),eq(31L),eq(KEY),body.capture(),metadata.capture());
+        var body=ArgumentCaptor.forClass(Create.class);
+        verify(service).create(eq(principal),eq(31L),eq(KEY),body.capture());
         assertThat(body.getValue().nombre()).isEqualTo("foto-sintetica.png");assertThat(body.getValue().bytes()).isEqualTo(99);
-        assertThat(body.getValue().requiredSetRevision()).isEqualTo(REVISION);assertThat(body.getValue().atestacion().confirmada()).isTrue();
-        assertThat(metadata.getValue().ipAddress()).isEqualTo("192.0.2.5");assertThat(metadata.getValue().userAgent()).isEqualTo("Synthetic photo browser");
+        assertThat(body.getValue().atestacion().confirmada()).isTrue();
     }
     @Test void malformedBodyAndUuidBecomeSafeNonCacheableErrorsBeforeService() throws Exception {
         mvc.perform(post(BASE+"/cargas-foto").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"synthetic-secret"))
@@ -115,12 +110,11 @@ class PrivatePhotoControllerTest {
                 .andExpect(jsonPath("$.code").value("FOTO_INVALIDA"));
         verifyNoInteractions(service);
     }
-    @Test void invalidPeerMetadataFailsBeforeBusinessCall() throws Exception {
-        mvc.perform(post(BASE+"/cargas-foto").contentType(MediaType.APPLICATION_JSON).header("Idempotency-Key",KEY).content(BODY)
-                        .with(request->{request.setRemoteAddr("not-an-ip");return request;}))
-                .andExpect(status().isServiceUnavailable()).andExpect(header().string(HttpHeaders.CACHE_CONTROL,"no-store"))
-                .andExpect(jsonPath("$.code").value("FOTOS_PRIVADAS_NO_DISPONIBLES"));
-        verifyNoInteractions(service);
+    @Test void aMissingAttestationIsReportedAs422WithoutDetails() throws Exception {
+        when(service.create(eq(principal),eq(31L),eq(KEY),any())).thenThrow(PrivatePhotoException.required());
+        mvc.perform(post(BASE+"/cargas-foto").contentType(MediaType.APPLICATION_JSON).header("Idempotency-Key",KEY).content(BODY))
+                .andExpect(status().isUnprocessableEntity()).andExpect(header().string(HttpHeaders.CACHE_CONTROL,"no-store"))
+                .andExpect(jsonPath("$.code").value("ATESTACION_REQUERIDA")).andExpect(jsonPath("$.details").isMap());
     }
     @Test void uploadAuthorizesExistingIntentBeforeOpeningBytes() throws Exception {
         var request=new ObservedRequest(new byte[]{1,2,3},3);

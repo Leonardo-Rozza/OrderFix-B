@@ -111,4 +111,28 @@ class PrivatePhotoConfigurationTest {
         assertThat(schedule.fixedDelay()).isEqualTo(60_000);
         assertThat(schedule.initialDelay()).isEqualTo(60_000);
     }
+
+    private org.springframework.boot.test.context.runner.ApplicationContextRunner runner() {
+        return new org.springframework.boot.test.context.runner.ApplicationContextRunner()
+                .withUserConfiguration(PrivatePhotoConfiguration.class)
+                .withBean(javax.sql.DataSource.class, () -> mock(javax.sql.DataSource.class))
+                .withBean(com.leonardorozza.mvgrreparacionesbackend.photos.storage.PrivatePhotoStorage.class,
+                        () -> mock(com.leonardorozza.mvgrreparacionesbackend.photos.storage.PrivatePhotoStorage.class));
+    }
+
+    @Test void enabledFlagBuildsThePlainServiceFromTheMainDataSourceWithoutLegalProperties() {
+        runner().withPropertyValues("photos.private.enabled=true").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(PrivatePhotoService.class)).isInstanceOf(PrivatePhotoServiceImpl.class);
+        });
+    }
+
+    @Test void disabledByDefaultBuildsNothing() {
+        runner().run(context -> assertThat(context).doesNotHaveBean(PrivatePhotoService.class));
+    }
+
+    @Test void anInvalidRetentionPreventsStartupInsteadOfDeletingPhotosEarly() {
+        runner().withPropertyValues("photos.private.enabled=true", "photos.private.retention=PT5M")
+                .run(context -> assertThat(context).hasFailed());
+    }
 }

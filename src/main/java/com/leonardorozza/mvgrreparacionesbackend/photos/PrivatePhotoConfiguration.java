@@ -4,12 +4,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalPrivatePhotoOperations;
 import com.leonardorozza.mvgrreparacionesbackend.photos.storage.PrivatePhotoStorage;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import javax.sql.DataSource;
+import java.time.Duration;
 import org.springframework.scheduling.annotation.Scheduled;
 
 @Configuration(proxyBeanMethods=false)
@@ -17,8 +20,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 public class PrivatePhotoConfiguration {
     private static final Logger LOG = LoggerFactory.getLogger(PrivatePhotoConfiguration.class);
     @Bean(destroyMethod="close")
-    PrivatePhotoService privatePhotoService(Environment environment, PrivatePhotoStorage storage) {
-        return LegalPrivatePhotoOperations.open(environment,storage);
+    PrivatePhotoService privatePhotoService(DataSource dataSource, PrivatePhotoStorage storage,
+            @Value("${photos.private.retention:P1825D}") String retention) {
+        var manager = new DataSourceTransactionManager(dataSource);
+        manager.setRollbackOnCommitFailure(false);
+        return new PrivatePhotoServiceImpl(new JdbcTemplate(dataSource), manager, storage, Duration.parse(retention).getSeconds());
     }
     @Bean Cleanup privatePhotoCleanup(PrivatePhotoService service) { return new Cleanup(service); }
     static final class Cleanup {

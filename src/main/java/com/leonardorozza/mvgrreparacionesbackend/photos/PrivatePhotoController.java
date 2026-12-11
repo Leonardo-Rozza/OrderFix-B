@@ -1,7 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.core.LegalRequestMetadata;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.*;
@@ -28,11 +27,8 @@ public class PrivatePhotoController {
     }
     @PostMapping("/cargas-foto")
     public ResponseEntity<Intention> create(@AuthenticationPrincipal AuthenticatedUserPrincipal actor,@PathVariable long repair,
-            @RequestHeader(name="Idempotency-Key",required=false) String key,@RequestBody Create input,HttpServletRequest request) {
-        LegalRequestMetadata metadata;
-        try { metadata=LegalRequestMetadata.of(LegalRequestMetadata.parseIpLiteral(request.getRemoteAddr()),request.getHeader("User-Agent")); }
-        catch(RuntimeException failure) { throw PrivatePhotoException.unavailable(); }
-        Result<Intention> result=service().create(actor,repair,key,input,metadata);
+            @RequestHeader(name="Idempotency-Key",required=false) String key,@RequestBody Create input) {
+        Result<Intention> result=service().create(actor,repair,key,input);
         return response(result.reused()?HttpStatus.OK:HttpStatus.CREATED,result.value());
     }
     @GetMapping("/cargas-foto/{id}")

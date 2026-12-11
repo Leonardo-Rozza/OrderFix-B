@@ -24,6 +24,15 @@ import java.util.regex.Pattern;
  * while requiring complete V29 accreditation whenever its migration is selected.</p>
  */
 final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
+    /** Legal catalog of the V30 schema (historical fingerprint; private photos no longer depend on it). */
+    static final LegalV29AcceptanceInventory.CatalogFingerprint V30_LEGAL_CATALOG = new LegalV29AcceptanceInventory.CatalogFingerprint(
+            12, "28c4c52db8902f5097d957b7f7ad1263e7398eec719c482816e5ed41e194adb5",
+            119, "8e24fd597e342462c0032a6b1752f5db2cc16efc3c1b106680bfa3801bf52330",
+            200, "71d8ed0d203e35a9db885f9027e456a968e6f4b41799a34a866ee8564df36710",
+            43, "f67d6a99f2c90d9b2e31b3b82f0b0a05201dbec2da1d089ccb08f4e5be347235",
+            38, "aba4594cb91187d860af3024b0ad5aa33cc65045a8e0430e825914dc1a31cd68",
+            5, "7df57cfa66f5f92adc282732fc09a25a1a76407665b20793f7e729fd8712cdbf");
+
 
     static final String ISSUE_LOCATION = "database/schema";
     // V36 changes an independent business column. Legal/photo catalogs stay at their frozen V35 values.
@@ -95,7 +104,7 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
         boolean closure = version.ordinal() >= RuntimeVersion.V33.ordinal();
         if (closure && !"public".equals(expectedSchema)) incompatible();
         var expected = version.ordinal() >= RuntimeVersion.V34.ordinal() ? LegalV34ClosureSchema.LEGAL_CATALOG
-                : closure ? LegalV33ClosureSchema.LEGAL_CATALOG : photos ? LegalPrivatePhotoSchema.LEGAL_CATALOG : LegalV29AcceptanceInventory.EXPECTED_CATALOG;
+                : closure ? LegalV33ClosureSchema.LEGAL_CATALOG : photos ? V30_LEGAL_CATALOG : LegalV29AcceptanceInventory.EXPECTED_CATALOG;
         var catalog = catalogFingerprint();
         if ((version == RuntimeVersion.V43 || version == RuntimeVersion.V44) ? !LegalV38ProfileErasureSchema.acceptsLegalV43(catalog)
                 : (version == RuntimeVersion.V38 || version == RuntimeVersion.V39 || version == RuntimeVersion.V40 || version == RuntimeVersion.V41 || version == RuntimeVersion.V42) ? !LegalV38ProfileErasureSchema.acceptsLegal(catalog)
@@ -113,7 +122,6 @@ final class LegalV29AcceptanceSchemaVerifier implements LegalDatabasePreflight {
         else if (version == RuntimeVersion.V38 || version == RuntimeVersion.V39 || version == RuntimeVersion.V40 || version == RuntimeVersion.V41 || version == RuntimeVersion.V42) LegalV38ProfileErasureSchema.verify(jdbc);
         else if (version == RuntimeVersion.V37) LegalV37OperationalDeletionSchema.verify(jdbc);
         else if (version.ordinal() >= RuntimeVersion.V35.ordinal()) LegalV35PhotoDeletionSchema.verify(jdbc);
-        if (photos) LegalPrivatePhotoSchema.verify(jdbc, closure);
         if (version == RuntimeVersion.V34) LegalV34ClosureSchema.verify(jdbc);
         else if (version == RuntimeVersion.V33) LegalV33ClosureSchema.verify(jdbc);
     }

@@ -19,23 +19,22 @@ La compatibilidad local V40 y sus límites de verificación se registran en el [
 
 `photos.private.enabled=false` es el estado predeterminado. No construye el servicio, el pool ni el adapter Cloudinary; los endpoints privados devuelven 503 `FOTOS_PRIVADAS_NO_DISPONIBLES`. Apagarlo también detiene su tarea de limpieza y hace inaccesibles por esta API los archivos privados existentes, sin borrarlos. El almacenamiento y las credenciales se configuran sólo en el backend; el navegador envía bytes autenticados al backend.
 
-Las siguientes claves deben estar presentes antes de activar. Los marcadores no son valores utilizables:
+Desde V45 el servicio usa el `DataSource` principal de la aplicación: no hay pool ni rol propios, ni
+claves de cifrado, ni dependencia del módulo legal. Claves necesarias para activar:
 
 ```properties
 photos.private.enabled=true
-photos.private.jdbc-url=jdbc:postgresql://<host>:5432/<database>?sslmode=verify-full&sslrootcert=<ruta-certificado>
-photos.private.username=<rol-privado-de-fotos>
-photos.private.password=<secreto-del-rol>
-photos.private.retention=<duracion-ISO-8601-aprobada>
 photos.private.cloudinary.cloud-name=<cloud-name>
 photos.private.cloudinary.api-key=<api-key-servidor>
 photos.private.cloudinary.api-secret=<api-secret-servidor>
-ordenfix.legal.idempotency.keyring.<version>=<base64-canonico-de-32-bytes>
-ordenfix.legal.idempotency.active-write-version=<version>
-ordenfix.legal.account-metadata.keyring.<version>=<otro-base64-canonico-de-32-bytes>
-ordenfix.legal.account-metadata.active-write-version=<version>
-ordenfix.legal.account-metadata.retention=<duracion-ISO-8601-aprobada>
+# Opcional (default P1825D, mayor a 15 minutos)
+photos.private.retention=<duracion-ISO-8601>
 ```
+
+La atestación ("Confirmo que el cliente autorizó registrar fotos de su equipo.") se envía como
+`atestacion.confirmada=true` junto con un `Idempotency-Key` UUID y se guarda en la fila de la foto
+(`atestacion_confirmada_en`, actor en `user_id`). La reutilización de una clave con otro contenido
+responde 409 `IDEMPOTENCY_KEY_REUTILIZADA`; sin confirmación responde 422 `ATESTACION_REQUERIDA`.
 
 ### Credenciales del entorno y comprobación de septiembre
 

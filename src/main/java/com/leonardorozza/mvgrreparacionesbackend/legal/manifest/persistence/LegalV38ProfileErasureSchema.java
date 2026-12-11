@@ -278,7 +278,7 @@ public final class LegalV38ProfileErasureSchema {
                 new LegalV29AcceptanceSchemaVerifier(jdbc,"public").snapshot().catalog(),
                 List.of(LegalV33ClosureSchema.snapshot(jdbc),LegalV34ClosureSchema.snapshot(jdbc),
                         LegalV35PhotoDeletionSchema.snapshot(jdbc),LegalV37OperationalDeletionSchema.snapshot(jdbc),
-                        LegalPrivatePhotoSchema.snapshot(jdbc),snapshot(jdbc)));
+                        snapshot(jdbc)));
     }
 
     static String snapshot(JdbcTemplate jdbc) {

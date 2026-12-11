@@ -136,6 +136,23 @@ binding relajado de variables de entorno (`ordenfix.reparaciones.email.delivery-
 contraseña sólo necesitan `MAIL_ENABLED`, `API_KEY_RESEND` y `MAIL_FROM`.
 Health saludable o aceptación del proveedor no demuestran recepción en una casilla.
 
+### Fotos privadas de reparaciones
+
+Apagadas por defecto: con `PHOTOS_PRIVATE_ENABLED` sin definir, los endpoints de fotos responden
+503 `FOTOS_PRIVADAS_NO_DISPONIBLES`. Usan la misma base y el mismo usuario de base que el resto de la
+app (sin pool, rol ni claves de cifrado propios; no dependen del módulo legal). La atestación del
+cliente es una casilla que se guarda en la propia foto.
+
+| Variable | Obligatoria | Default | Para qué |
+|----------|:--:|---------|----------|
+| `PHOTOS_PRIVATE_ENABLED` | ✅ para activar | `false` | Habilita el servicio y su tarea de limpieza (`photos.private.enabled`) |
+| `CLOUD_NAME` | ✅ si está activo | — | Cloudinary: nombre de la nube |
+| `API_KEY` | ✅ si está activo | — | Cloudinary: API key de servidor |
+| `API_SECRET` | ✅ si está activo | — | Cloudinary: API secret de servidor |
+| `PHOTOS_PRIVATE_RETENTION` | ⬜ | `P1825D` | Retención ISO-8601 de cada foto (mayor a 15 min); vencida, la limpieza la elimina |
+
+Apagar el flag no borra los archivos existentes: sólo los vuelve inaccesibles por la API.
+
 > **Importante:** Java necesita ~512 MB de RAM. Evitá instancias de 256 MB.
 
 ---

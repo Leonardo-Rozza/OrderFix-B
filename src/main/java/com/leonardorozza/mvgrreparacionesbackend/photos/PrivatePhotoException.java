@@ -19,11 +19,6 @@ public final class PrivatePhotoException extends RuntimeException {
     public static PrivatePhotoException missing() { return of(HttpStatus.NOT_FOUND,"FOTO_NO_ENCONTRADA"); }
     public static PrivatePhotoException forbidden() { return of(HttpStatus.FORBIDDEN,"FOTO_ACTOR_NO_PERMITIDO"); }
     public static PrivatePhotoException expired() { return of(HttpStatus.CONFLICT,"INTENCION_FOTO_EXPIRADA"); }
-    public static PrivatePhotoException required(PrivatePhotoDtos.Requirements current) {
-        return new PrivatePhotoException(HttpStatus.PRECONDITION_REQUIRED,"ATESTACION_REQUERIDA",Map.of("requisitosActuales",current));
-    }
-    public static PrivatePhotoException stale(PrivatePhotoDtos.Requirements current) {
-        return new PrivatePhotoException(HttpStatus.CONFLICT,"REQUISITOS_LEGALES_DESACTUALIZADOS",Map.of("requisitosActuales",current));
-    }
+    public static PrivatePhotoException required() { return of(HttpStatus.UNPROCESSABLE_ENTITY,"ATESTACION_REQUERIDA"); }
     public static PrivatePhotoException of(HttpStatus status, String code) { return new PrivatePhotoException(status,code,Map.of()); }
 }
