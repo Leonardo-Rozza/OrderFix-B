@@ -16,7 +16,7 @@ Option C (full replacement), chosen by the user on 2026-12-09, before launch whi
 - Tables: `legal_document` (type TERMS|PRIVACY, version, content, sha256, published_at) and `legal_acceptance` (user, taller, document, accepted_at, ip, user_agent, context), append-only.
 - Endpoints: public documents list/detail, account acceptance history, acceptance POST, registration with acceptances; re-acceptance when a newer version exists.
 - Publishing via Flyway seed (no editorial CLI). One plain datasource, Flyway as schema truth, no catalog fingerprints, no per-boundary roles.
-- Legal texts: none exist yet (only test fixtures). Content decision pending before Phase 3.
+- Legal texts: drafts v1 in `docs/legal/v1/` (2026-12-11); older unpublished drafts live in the frontend `docs/legal/drafts/`.
 
 ## Scope / constraints
 - Backend `mvrg-backend` and frontend `mvgr-reparaciones-frontend`, work-unit commits on `main` per repo (user pushes). No PRs.
@@ -41,9 +41,12 @@ ON — retained explicit session approval (`odd/tasks/employee-email-status.md:1
 - [x] L4c Frontend photo upload with a simple attestation checkbox. Route: delegated writer.
 Phase 4 notes from mapping: keep or replace `legal_exigir_read_committed()` (used by V30/V35/V37 functions); dropping legal tables drops their V33 guard triggers; remove LEGAL_EVIDENCE/attestation rows from `WorkshopClosureDeletionInventory` and `WorkshopOperationalDeletionIT:833`; replace legal request matchers/entry point used by `SecurityConfig`, `PublicEndpointRateLimitFilter`, `JwtFilter`, `RateLimitProperties` in Phase 3; strip `ordenfix.legal.*` test properties.
 ### Phase 3 — new minimal module
-- [ ] L7 Migration + entities for `legal_document` / `legal_acceptance`, seed first versions.
-- [ ] L8 Endpoints + registration consent + re-acceptance.
-- [ ] L9 Frontend: registration checkbox with links, legal pages, account history.
+Design (2026-12-11, user approved drafting the texts): new package `consent/` (not `legal/`, so it survives Phase 4 and stays out of the heavy CI paths). Two documents only, TERMINOS (includes data processing, PRO and closure clauses) and PRIVACIDAD; drafts in `docs/legal/v1/`, condensed from the seven frontend drafts and checked against real behavior. **Nothing published = current behavior**: no checkbox, no pending acceptances, registration unchanged. Publishing = a later Flyway seed, only after the owner supplies identity data (name/CUIT/address/email/jurisdiction) and a professional review. A DB CHECK rejects content with `[PLACEHOLDER]` markers.
+- [x] L7a Draft texts `docs/legal/v1/terminos.md` and `docs/legal/v1/privacidad.md`.
+- [ ] L7 Flyway V46 `legal_document` / `legal_acceptance` (append-only), no seed; closure inventory entry. Route: delegated writer.
+- [ ] L8 Endpoints `/api/legales/**`, registration acceptance in the account transaction, pending/re-acceptance, history, export refill. Route: delegated writer.
+- [ ] L9 Frontend: registration checkbox with links, `/terminos` and `/privacidad`, re-acceptance gate, account history on the new API; remove the old consent code. Route: delegated writer.
+- [ ] L9b Publish v1 (Flyway seed) — blocked on owner identity data and professional review. Deploy order: backend, frontend, then the seed.
 ### Phase 4 — removal
 - [ ] L10 Delete `legal/` package, CLI jar/scripts, heavy CI tier and legal profiles in `pom.xml`.
 - [ ] L11 Flyway migration dropping V27–V30 legal objects (incl. V29 identity triggers), after the production count check.
