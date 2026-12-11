@@ -77,6 +77,7 @@ class WorkshopOperationalDeletionIT {
         for (int i = 0; i < 26; i++) article(own);
         article(foreign);
         subscriptionEvidence(own);
+        consentEvidence(own);
         close(own, closure, dbNow().minusDays(8));
         String retained = retained(own), foreignBefore = fingerprint(foreign);
         UUID batch = UUID.randomUUID();
@@ -99,6 +100,7 @@ class WorkshopOperationalDeletionIT {
         assertThat(count("cuenta_borrado_lotes", own)).isEqualTo(2);
         assertThat(fingerprint(foreign)).isEqualTo(foreignBefore);
         assertThat(retained(own)).isEqualTo(retained);
+        assertThat(count("legal_acceptance", own)).isEqualTo(1);
         assertNoContext();
     }
 
@@ -814,6 +816,14 @@ class WorkshopOperationalDeletionIT {
         jdbc.update("INSERT INTO repuestos(taller_id,reparacion_id,articulo_id,nombre,precio) VALUES(?,?,?,'Synthetic spare',10)", actor.taller(), repair, article);
         return new Graph(client, equipment, repair, article, budget);
     }
+    private void consentEvidence(Actor actor) {
+        long document = jdbc.queryForObject("""
+                INSERT INTO legal_document(tipo,version,titulo,contenido,sha256,publicado_en)
+                VALUES('TERMINOS',?,'Synthetic','synthetic',encode(sha256(convert_to('synthetic','UTF8')),'hex'),now()) RETURNING id
+                """, Long.class, UUID.randomUUID().toString().substring(0, 20));
+        jdbc.update("INSERT INTO legal_acceptance(user_id,taller_id,document_id,aceptado_en,contexto) VALUES(?,?,?,now(),'REGISTRO')",
+                actor.user(), actor.taller(), document);
+    }
     private void subscriptionEvidence(Actor actor) {
         long subscription = jdbc.queryForObject("INSERT INTO suscripciones(taller_id,plan,estado) VALUES(?,'FREE','TRIAL') RETURNING id", Long.class, actor.taller());
         jdbc.update("""
@@ -830,7 +840,7 @@ class WorkshopOperationalDeletionIT {
     private String retained(Actor actor) {
         StringBuilder result = new StringBuilder();
         for (String table : List.of("users", "cuenta_cierres", "cuenta_cierre_operaciones", "cuenta_cierre_efectos",
-                "suscripciones", "legal_aceptacion_lotes", "legal_aceptaciones"))
+                "suscripciones", "legal_aceptacion_lotes", "legal_aceptaciones", "legal_acceptance"))
             result.append(rows(table, "taller_id=?", actor.taller()));
         result.append(rows("talleres", "id=?", actor.taller()));
         for (String table : List.of("subscription_provider_links", "subscription_payments"))

@@ -153,6 +153,7 @@ public final class WorkshopClosureDeletionInventory {
         ACTIVE_USERS(Category.IDENTITY, "users WHERE taller_id=? AND active"),
         ACCEPTANCE_BATCHES(Category.LEGAL_EVIDENCE, "legal_aceptacion_lotes WHERE taller_id=?"),
         ACCEPTANCES(Category.LEGAL_EVIDENCE, "legal_aceptaciones WHERE taller_id=?"),
+        CONSENT_ACCEPTANCES(Category.LEGAL_EVIDENCE, "legal_acceptance WHERE taller_id=?"),
         ACCEPTANCE_DOCUMENTS(Category.LEGAL_EVIDENCE, "legal_aceptacion_documentos d JOIN public.legal_aceptaciones a ON a.id=d.aceptacion_id WHERE a.taller_id=?"),
         ACCEPTANCE_METADATA(Category.LEGAL_EVIDENCE, "legal_aceptacion_metadatos m JOIN public.legal_aceptacion_lotes l ON l.id=m.lote_id WHERE l.taller_id=?"),
         ENCRYPTED_METADATA_ROWS(Category.LEGAL_EVIDENCE, "legal_aceptacion_metadatos_cifrados m JOIN public.legal_aceptacion_lotes l ON l.id=m.lote_id WHERE l.taller_id=?"),

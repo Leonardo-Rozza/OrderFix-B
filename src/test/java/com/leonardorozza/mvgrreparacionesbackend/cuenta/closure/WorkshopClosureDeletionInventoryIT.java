@@ -44,7 +44,7 @@ class WorkshopClosureDeletionInventoryIT {
 
     @BeforeAll static void database() {
         var source = new DriverManagerDataSource(PG.getJdbcUrl(), PG.getUsername(), PG.getPassword());
-        Flyway.configure().dataSource(source).locations("classpath:db/migration").target("35").load().migrate();
+        Flyway.configure().dataSource(source).locations("classpath:db/migration").load().migrate();
         jdbc = new JdbcTemplate(source);
         manager = new DataSourceTransactionManager(source);
         gate = new WorkshopClosureGate(jdbc);
@@ -56,7 +56,7 @@ class WorkshopClosureDeletionInventoryIT {
         inventory = new WorkshopClosureDeletionInventory(jdbc, manager, clock);
         own = actor();
         assertThat(jdbc.queryForObject("SHOW session_replication_role", String.class)).isEqualTo("origin");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_trigger WHERE tgname='aa_cuenta_guard_v33' AND tgenabled='O'", Long.class)).isEqualTo(28);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_trigger WHERE tgname='aa_cuenta_guard_v33' AND tgenabled='O'", Long.class)).isEqualTo(27);
     }
 
     @Test void countsBelongToTheRequestedWorkshopAcrossOrdinaryParentAndChildRelations() {
@@ -94,6 +94,22 @@ class WorkshopClosureDeletionInventoryIT {
                 ReviewReason.RETENTION_POLICY_REQUIRED, ReviewReason.RESTORATION_WINDOW_ACTIVE);
         assertThat(jdbc.queryForObject("SELECT cierre_estado FROM talleres WHERE id=?", String.class, own.workshop()))
                 .isEqualTo("RESTRINGIDO");
+    }
+
+    @Test void consentAcceptancesAreCountedAsLegalEvidenceOfTheRequestedWorkshopOnly() {
+        long document = jdbc.queryForObject("""
+                INSERT INTO legal_document(tipo,version,titulo,contenido,sha256,publicado_en)
+                VALUES('TERMINOS',?, 'Synthetic', 'synthetic text', encode(sha256(convert_to('synthetic text','UTF8')),'hex'), now()) RETURNING id
+                """, Long.class, UUID.randomUUID().toString().substring(0, 20));
+        Actor other = actor();
+        for (long[] row : new long[][]{{own.owner(), own.workshop()}, {own.employee(), own.workshop()}, {other.owner(), other.workshop()}})
+            jdbc.update("INSERT INTO legal_acceptance(user_id,taller_id,document_id,aceptado_en,contexto) VALUES(?,?,?,now(),'REGISTRO')",
+                    row[0], row[1], document);
+        var report = inventory.inspect(own.workshop(), close(own));
+        assertThat(report.count(Metric.CONSENT_ACCEPTANCES)).isEqualTo(2);
+        assertThat(report.categories().get(Category.LEGAL_EVIDENCE).observation()).isEqualTo(Observation.LOCAL_ROWS_PRESENT);
+        assertThat(report.categories().get(Category.LEGAL_EVIDENCE).reviewReasons())
+                .contains(ReviewReason.IMMUTABLE_CONTRACT_REVIEW_REQUIRED);
     }
 
     @Test void observationsAndTheirStringRepresentationsNeverReturnSeededPersonalOrCredentialMaterial() throws Exception {

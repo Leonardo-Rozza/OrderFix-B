@@ -66,7 +66,8 @@ class PostgresMigrationIT {
 
     private static final Set<String> TABLAS_LEGALES_LATEST = Set.copyOf(
             Stream.concat(TABLAS_LEGALES_V28.stream(), Stream.of(
-                    "legal_idempotencia_sin_actos", "legal_idempotencia_sin_actos_referencias"))
+                    "legal_idempotencia_sin_actos", "legal_idempotencia_sin_actos_referencias",
+                    "legal_document", "legal_acceptance"))
                     .toList());
 
     @Container
@@ -103,9 +104,9 @@ class PostgresMigrationIT {
                 .map(MigrationInfo::getVersion)
                 .filter(version -> version != null)
                 .map(Object::toString))
-                .contains("17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45");
+                .contains("17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46");
 
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("45");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("46");
 
         Integer migracionV28Exitosa = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)

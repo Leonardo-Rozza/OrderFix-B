@@ -51,6 +51,7 @@ class WorkshopProfileErasureIT {
     }
     @Test void removesOnlyProfilesAndQrWithAnImmutableReplayableReceipt() {
         long employee=account(taller,"USER",true),inactive=account(taller,"USER",false);
+        acceptance(user);acceptance(employee);
         qr();long foreign=workshop();account(foreign,"ADMIN",true);
         close(8);String foreignBefore=profiles(foreign),evidence=retained();
         Map<Long,Long> epochs=epochs();String oldEmail=jdbc.queryForObject("SELECT email FROM users WHERE id=?",String.class,user);
@@ -64,6 +65,7 @@ class WorkshopProfileErasureIT {
         assertThat(jdbc.queryForObject("SELECT count(DISTINCT email) FROM users WHERE taller_id=?",Long.class,taller)).isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT nombre='Taller dado de baja' AND email_contacto IS NULL AND telefono IS NULL AND alias_cobro IS NULL AND titular_cobro IS NULL AND entidad_cobro IS NULL AND NOT mostrar_en_resumen AND activo AND cierre_estado='RESTRINGIDO' FROM talleres WHERE id=?",Boolean.class,taller)).isTrue();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM taller_qr_cobro WHERE taller_id=?",Long.class,taller)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM legal_acceptance WHERE taller_id=?",Long.class,taller)).isEqualTo(2);
         assertThat(retained()).isEqualTo(evidence);assertThat(profiles(foreign)).isEqualTo(foreignBefore);
         String once=profiles(taller)+receiptRows();Receipt repeated=service.suppress(taller,closure,operation);
         assertThat(repeated).isEqualTo(new Receipt(Status.REUSED,operation,result.users(),result.qrRemoved(),result.suppressedAt()));
@@ -186,7 +188,12 @@ class WorkshopProfileErasureIT {
     private String profiles(long id) {return jdbc.queryForObject("SELECT (SELECT to_jsonb(t)::text||xmin::text FROM talleres t WHERE id=?)||coalesce((SELECT string_agg(to_jsonb(u)::text||xmin::text,',' ORDER BY id) FROM users u WHERE taller_id=?),'')||coalesce((SELECT to_jsonb(q)::text||xmin::text FROM taller_qr_cobro q WHERE taller_id=?),'')",String.class,id,id,id);}
     private String rows(String table){return jdbc.queryForObject("SELECT coalesce(string_agg(to_jsonb(r)::text||xmin::text,',' ORDER BY to_jsonb(r)::text),'') FROM public."+table+" r WHERE taller_id=?",String.class,taller);}
     private String receiptRows(){return rows("cuenta_perfil_bajas");}
-    private String retained(){return rows("cuenta_cierres")+rows("cuenta_cierre_operaciones")+rows("cuenta_cierre_efectos")+rows("cuenta_cierre_confirmaciones")+rows("suscripciones");}
+    private String retained(){return rows("cuenta_cierres")+rows("cuenta_cierre_operaciones")+rows("cuenta_cierre_efectos")+rows("cuenta_cierre_confirmaciones")+rows("suscripciones")+rows("legal_acceptance");}
+    private void acceptance(long account){
+        Long document=jdbc.query("SELECT id FROM legal_document WHERE tipo='TERMINOS' AND version='erasure'",rs->rs.next()?rs.getLong(1):null);
+        if(document==null)document=jdbc.queryForObject("INSERT INTO legal_document(tipo,version,titulo,contenido,sha256,publicado_en) VALUES('TERMINOS','erasure','Synthetic','synthetic',encode(sha256(convert_to('synthetic','UTF8')),'hex'),now()) RETURNING id",Long.class);
+        jdbc.update("INSERT INTO legal_acceptance(user_id,taller_id,document_id,aceptado_en,contexto) VALUES(?,?,?,now(),'REGISTRO')",account,taller,document);
+    }
     private static String hex(){return UUID.randomUUID().toString().replace("-","").repeat(2);}
     private static void reject(Runnable call){assertThatThrownBy(call::run).isInstanceOfSatisfying(Rejected.class,failure->{assertThat(failure.code()).isEqualTo(Rejected.Code.UNAVAILABLE);assertThat(failure).hasNoCause();});}
 }
