@@ -374,6 +374,33 @@ class PrivatePhotoServiceImplIT {
         assertThat(service.cleanup()).isEqualTo(1);confirmed(photo.id());
         assertThat(storage.deleteIdentities).containsExactly("asset-"+photo.id(),"asset-"+photo.id());
     }
+    @Test void failedEvidenceCompletionAfterRemoteEffectKeepsIdentityForLaterReconciliation() throws Exception {
+        var photo=associate();storage.afterDelete=()->rejectReceiptWrites("UPDATE");
+        try {
+            code(catchThrowable(()->service.delete(principal(actor),repair,photo.id())),"FOTOS_PRIVADAS_NO_DISPONIBLES");
+            assertThat(storage.assets).isEmpty();assertThat(state(photo.id())).isEqualTo("LIMPIEZA_PENDIENTE");
+            assertThat(deletion(photo.id())).containsEntry("resultado","PENDIENTE").containsEntry("confirmada_en",null);
+        } finally {storage.afterDelete=()->{};allowReceiptWrites();}
+        assertThat(service.cleanup()).isEqualTo(1);confirmed(photo.id());
+        assertThat(storage.deleteIdentities).containsExactly("asset-"+photo.id(),"asset-"+photo.id());
+    }
+    @Test void unwritableReceiptCannotProduceAProviderEffect() throws Exception {
+        var photo=associate();rejectReceiptWrites("INSERT");
+        try {
+            code(catchThrowable(()->service.delete(principal(actor),repair,photo.id())),"FOTOS_PRIVADAS_NO_DISPONIBLES");
+            assertThat(storage.deleteAttempts).isEmpty();assertThat(count("reparacion_foto_eliminaciones")).isZero();
+            assertThat(storage.assets).hasSize(1);assertThat(state(photo.id())).isEqualTo("ASOCIADA");
+        } finally {allowReceiptWrites();}
+    }
+    /** Simulates a receipt table that refuses writes; the service must fail closed around the provider call. */
+    private static void rejectReceiptWrites(String operation) {
+        owner.execute("CREATE OR REPLACE FUNCTION test_reject_receipt() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'receipt write rejected by test'; END $$");
+        owner.execute("CREATE TRIGGER test_reject_receipt BEFORE "+operation+" ON reparacion_foto_eliminaciones FOR EACH ROW EXECUTE FUNCTION test_reject_receipt()");
+    }
+    private static void allowReceiptWrites() {
+        owner.execute("DROP TRIGGER IF EXISTS test_reject_receipt ON reparacion_foto_eliminaciones");
+        owner.execute("DROP FUNCTION IF EXISTS test_reject_receipt()");
+    }
     @Test void noRemoteIdentityIsAnAbsenceObservationAndNeverAnIdentityDeletionReceipt() throws Exception {
         UUID id=create().id();service.delete(principal(actor),repair,id);
         assertThat(state(id)).isEqualTo("ELIMINADA");
