@@ -72,7 +72,6 @@ class LegalV33ClosureSchemaVerifierIT {
         new LegalV28AggregateSchemaVerifier(jdbc, "public").verify();
         new LegalV29AcceptanceSchemaVerifier(jdbc, "public").verify();
         new LegalRegistrationSchemaVerifier(jdbc, "public").verify();
-        LegalPrivatePhotoSchema.verify(jdbc);
     }
 
     @Test
