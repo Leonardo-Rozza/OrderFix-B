@@ -40,6 +40,16 @@ aparece configuración secreta o local.
 | `PORT` | ⬜ | `8080` | Puerto HTTP del proceso |
 | `LOG_LEVEL` | ⬜ | `INFO` | Nivel de log de la aplicación |
 
+**Sesión deslizante: despliegue coordinado.** Los access tokens ahora exigen los claims `sid` y
+`auth_time`. Al desplegar este cambio por primera vez:
+
+- Todas las sesiones abiertas dejan de valer y cada usuario vuelve a iniciar sesión una vez.
+- Las reautenticaciones de exportación o de cierre que estaban en curso se invalidan, porque se
+  ligaban al hash del token y ahora se ligan al hash de `sid`. Hay que repetirlas.
+- Backend y frontend se publican juntos. Un frontend que no llama a `POST /api/auth/refresh`
+  pierde la sesión cada `SESSION_IDLE_TIMEOUT`, aunque el usuario esté trabajando.
+- `JWT_EXPIRATION` ya no se lee. Se puede borrar del hosting.
+
 Generá la clave de credenciales de dispositivos una sola vez y guardala en el secret manager del
 hosting:
 

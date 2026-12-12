@@ -106,15 +106,15 @@ public class AccountSessionPolicy {
         Instant authTime = jwtUtils.authTime(current);
         Instant now = clock.instant();
         if (sessionId == null || sessionId.isBlank() || authTime == null
-                || !now.isBefore(authTime.plus(jwtUtils.getMaxLifetime()))
-                || !now.isBefore(current.getExpiresAtAsInstant())) {
+                // exp is already enforced by verifyToken, with the same clock-skew leeway as the filter.
+                || !now.isBefore(authTime.plus(jwtUtils.getMaxLifetime()))) {
             throw expiredSession();
         }
 
         AccountSessionSnapshot account = userRepository.findSessionSnapshotByIdAndTallerId(userId, tallerId)
                 .orElseThrow(AccountSessionPolicy::expiredSession);
         if (!usable(account, userId, tallerId) || !account.email().equals(current.getSubject())
-                || !Objects.equals(current.getClaim("tokenVersion").asLong(), account.tokenVersion())) {
+                || !Objects.equals(jwtUtils.tokenVersion(current), account.tokenVersion())) {
             throw expiredSession();
         }
         AuthenticatedUserPrincipal principal = AuthenticatedUserPrincipal.fromSnapshot(account, now);

@@ -89,6 +89,21 @@ class AccountSessionRefreshTest {
     }
 
     @Test
+    void renewsATokenThatJustExpiredInsideTheClockSkewLeeway() throws Exception {
+        JwtUtils shortIdle = new JwtUtils("refresh-fixture-secret-at-least-32-bytes",
+                Duration.ofSeconds(1), MAX, "refresh-test", "api", 30);
+        AccountSessionPolicy shortIdlePolicy = new AccountSessionPolicy(users, mock(PasswordEncoder.class), shortIdle);
+        Instant authTime = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        String current = shortIdle.generateToken(new AuthenticatedUserPrincipal(user), TALLER_ID, "sid-skew", authTime);
+        Thread.sleep(2100);
+        assertThat(shortIdle.verifyToken(current).getExpiresAtAsInstant()).isBefore(Instant.now());
+
+        AuthResponseDto response = shortIdlePolicy.refreshSession(USER_ID, TALLER_ID, current);
+
+        assertThat(shortIdle.sessionId(shortIdle.verifyToken(response.token()))).isEqualTo("sid-skew");
+    }
+
+    @Test
     void refusesATokenSignedByAnotherKeyOrMalformed() {
         assertThatThrownBy(() -> policy.refreshSession(USER_ID, TALLER_ID, "not-a-jwt"))
                 .isInstanceOfSatisfying(UnauthorizedException.class,

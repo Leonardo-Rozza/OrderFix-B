@@ -125,6 +125,11 @@ public class JwtUtils {
         return decoded.getClaim(SESSION_ID_CLAIM).asString();
     }
 
+    /** Versión de credenciales del token ya verificado. */
+    public Long tokenVersion(DecodedJWT decoded) {
+        return decoded.getClaim(TOKEN_VERSION_CLAIM).asLong();
+    }
+
     /** Instante de inicio de sesión del token ya verificado, o {@code null} si no es numérico. */
     public Instant authTime(DecodedJWT decoded) {
         Long seconds = decoded.getClaim(AUTH_TIME_CLAIM).asLong();
