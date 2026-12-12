@@ -138,15 +138,17 @@ class JourneysBrowserE2E {
         assertThat(frontend.resolve("playwright.real.config.ts")).isRegularFile();
         assertThat(port).isPositive();
 
+        // Legacy accounts are created while nothing is published (registration would otherwise demand the documents).
+        Map<String, Identity> repairAccounts = prepareFreeRepairAccounts();
+        BaselineAccount otherWorkshop = baselineAccount();
         // Two synthetic published documents: from here registration requires the checkbox.
         Documents documents = new Documents(
                 publish("TERMINOS", "1.0", "Términos y Condiciones", termsText("1.0")),
                 publish("PRIVACIDAD", "1.0", "Política de Privacidad", "# Política de Privacidad\n\nTexto sintético de laboratorio.\n"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM legal_document", Long.class)).isEqualTo(2);
-
-        BaselineAccount otherWorkshop = baselineAccount();
+        // These pre-existing owners accepted the documents before the run, so their journeys stay free of the gate.
         acceptSeed(otherWorkshop.userId(), otherWorkshop.tallerId(), documents);
-        Map<String, Identity> repairAccounts = prepareFreeRepairAccounts(documents);
+        repairAccounts.values().forEach(identity -> acceptSeed(identity.userId(), identity.tallerId(), documents));
         Map<String, Long> baseline = counts();
         Map<String, List<String>> unchangedRows = unchangedRows();
         Map<Long, String> originalCobros = cobroRows();
@@ -745,7 +747,7 @@ class JourneysBrowserE2E {
             return String.join("\n", Arrays.copyOfRange(lines, Math.max(0, lines.length - 60), lines.length));
         }
     }
-    private Map<String, Identity> prepareFreeRepairAccounts(Documents documents) {
+    private Map<String, Identity> prepareFreeRepairAccounts() {
         Map<String, Identity> result = new LinkedHashMap<>();
         for (String project : PROJECTS) {
             var identity = accountWriter.create(new RegisterRequestDto("Taller sin cobros", null, "Titular reparaciones",
@@ -759,8 +761,6 @@ class JourneysBrowserE2E {
                     UPDATE public.users SET email_verificado=true
                      WHERE id=? AND taller_id=? AND email=? AND role='ADMIN' AND active AND NOT email_verificado
                     """, identity.userId(), identity.tallerId(), repairEmail(project))).isEqualTo(1);
-            // These legacy owners accepted the documents before the run, so the repair journeys stay free of the gate.
-            acceptSeed(identity.userId(), identity.tallerId(), documents);
             result.put(project, new Identity(identity.userId(), identity.tallerId()));
         }
         assertThat(result.values()).extracting(Identity::tallerId).doesNotHaveDuplicates();
