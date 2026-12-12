@@ -15,7 +15,7 @@ Frontend CI green fixed two production bugs: login notices lost after access dea
 
 ## Next, in order
 
-1. **Session and Google login.** The session stays open too long. Agreed direction: short access token, refresh token in an httpOnly cookie, logout on inactivity; then Google login. Facebook is out.
+1. **Session and Google login.** The session stays open too long. Sliding session built on `feat/sliding-session` in both repos and verified locally (`odd/tasks/sliding-session.md`): a 30-minute token renewed while active, closed when idle, capped at 12 hours. It waits for the owner to push, deploy both together and test. The httpOnly cookie was deferred, because the API on `*.up.railway.app` is cross-site with `orden-fix.com.ar` and Safari blocks third-party cookies; it needs `api.orden-fix.com.ar` first. Then Google login, on its own branch; it needs the owner to create the OAuth client. Facebook is out.
 2. **Excel exports.** Workshop header, autofilters, frozen panes, currency format, totals.
 3. **Module by module.** Repairs, customers, payments, inventory, dashboard.
 

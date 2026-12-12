@@ -43,10 +43,10 @@ Known effect of the deploy: tokens issued before it lack the new claims and fail
 
 ## Tasks
 
-- [ ] T1 Backend: `sid` and `auth_time` claims, session properties, `POST /api/auth/refresh`, tests. Route: delegated writer (2+ non-trivial files).
-- [ ] T2 Frontend: renewal on activity, idle logout with notice, cross-tab sync, `sid` identity, tests. Route: delegated writer (2+ non-trivial files).
-- [ ] T3 Verify: backend `clean verify -Pit-fast`, frontend `tsc -b`, lint, unit, build, full Playwright via `scripts/e2e-docker.sh`, plus a manual idle run in the built-in browser with a short idle timeout.
-- [ ] T4 Update `v1-roadmap.md`.
+- [x] T1 Backend: `sid` and `auth_time` claims, session properties, `POST /api/auth/refresh`, tests. Route: delegated writer (2+ non-trivial files).
+- [x] T2 Frontend: renewal on activity, idle logout with notice, cross-tab sync, `sid` identity, tests. Route: delegated writer (2+ non-trivial files).
+- [x] T3 Verify: backend `clean verify -Pit-fast`, frontend `tsc -b`, lint, unit, build, full Playwright via `scripts/e2e-docker.sh`. The manual idle run moved to the owner's post-deploy test (see Verification evidence).
+- [x] T4 Update `v1-roadmap.md`.
 
 ## Checks
 
@@ -56,4 +56,37 @@ Known effect of the deploy: tokens issued before it lack the new claims and fail
 
 ## Progress
 
-Exploration done. Next: T1.
+Built and verified locally on 2026-12-12. Not pushed or deployed yet.
+
+### Commits
+
+- Backend `c36ea13` feat(auth): renew sessions while active and expire them when idle.
+- Backend `d0c112e` fix(auth): renew sessions inside the clock-skew leeway (review follow-up).
+- Frontend `4d9d179` feat(auth): keep the session alive while active and close it when idle.
+- Frontend `399d7c4` fix(auth): judge token expiry by server time across reloads.
+- Frontend `80e42bf` fix(auth): harden session renewal against races (review follow-up).
+
+### What the frontend does
+
+- `SessionKeeper` is mounted in the root route. User input (pointer, keys, touch, wheel, tab visible) renews the token once it is older than 60 s, single-flight.
+- Two minutes before `exp` it shows "Tu sesión está por cerrarse por inactividad." with "Seguir conectado".
+- At `exp` it hands off a notice, logs out and goes to `/login`. The notice says idle, or "venció" when the last renewal could not move `exp` (12 h cap).
+- Expiry uses server time: an offset from `iat` at receipt, persisted in `ordenfix-clock-offset`.
+- Tabs sync through `storage` events. For the same `sid`, only a later `exp` is adopted.
+- A 401/403 for a request sent with an older token of the same `sid` retries once with the current token instead of closing the session.
+- Session identity is the `sid` claim, not the token string.
+
+### Verification evidence
+
+- Backend `clean verify -Pit-fast` at `d0c112e`: unit 1900/0 failures, integration 689/0 failures (10 skipped).
+- Frontend at `80e42bf`: `tsc -b` OK, lint OK, unit 1380/1380, build OK, release 45/45, Playwright 170 passed + 1 flaky (the known WebKit `navigation-mobile.spec.ts:84`, passed on retry). New `e2e/session-idle.spec.ts` passed.
+- Native review: backend `c36ea13` high risk, granted, approved and acknowledged; advisory findings fixed in `d0c112e` (medium, under budget). Frontend `4d9d179`+`399d7c4` high risk, granted, approved and acknowledged; its warnings fixed in `80e42bf`.
+- Not run: the `e2e-real` suite against a real backend (needs local Playwright browsers, which we do not install) and a manual idle run (a local backend would send real verification emails). Covered instead by backend HTTP tests and mocked Playwright with `page.clock`.
+
+### Rollout
+
+Deploy backend and frontend together. Every user logs in once. In-flight export or closure reauthentications must be repeated. `JWT_EXPIRATION` can be removed from Railway. Details in `DEPLOY.md`.
+
+### Next
+
+Owner pushes both branches and tests: leave the app idle 30 minutes, work across the 28-minute mark, open two tabs. Then Google login on its own branch.
