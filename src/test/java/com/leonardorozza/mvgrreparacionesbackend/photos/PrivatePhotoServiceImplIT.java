@@ -258,6 +258,43 @@ class PrivatePhotoServiceImplIT {
             assertThat(service.content(principal(actor),open,photoBefore.id()).bytes()).containsExactly(image);
         }
     }
+    @Test void retriesOfOperationsThatAlreadySucceededStillReplayOnceTheOrderIsClosed() throws Exception {
+        long order=repair(actor);
+        String key=UUID.randomUUID().toString();var command=body(actor,order);
+        var first=create(actor,order,key,command);
+        var removed=associateIn(order);
+        service.delete(principal(actor),order,removed.id());
+        owner.update("UPDATE reparaciones SET estado='ENTREGADO' WHERE id=?",order);
+
+        assertThat(create(actor,order,key,command)).isEqualTo(new Result<>(first.value(),true));
+        service.delete(principal(actor),order,removed.id());
+        assertThat(state(removed.id())).isEqualTo("ELIMINADA");
+        code(catchThrowable(()->create(actor,order,UUID.randomUUID().toString(),command)),"REPARACION_CERRADA");
+    }
+    @Test void aPhotoChangeWaitsForAnInFlightCloseAndThenSeesTheClosedOrder() throws Exception {
+        long order=repair(actor);
+        var photo=associateIn(order);
+        var executor=java.util.concurrent.Executors.newSingleThreadExecutor();
+        var tx=new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(owner.getDataSource()));
+        var closing=new java.util.concurrent.CountDownLatch(1);
+        var commit=new java.util.concurrent.CountDownLatch(1);
+        var close=java.util.concurrent.Executors.newSingleThreadExecutor().submit(()->tx.executeWithoutResult(status->{
+            // A close in flight: state already changed, not yet committed.
+            owner.update("UPDATE reparaciones SET estado='ENTREGADO' WHERE id=?",order);
+            closing.countDown();
+            try { commit.await(20,java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+        }));
+        try {
+            assertThat(closing.await(10,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            var delete=executor.submit(()->catchThrowable(()->service.delete(principal(actor),order,photo.id())));
+            // Without the row lock the guard reads the old committed state and the delete goes through.
+            assertThatThrownBy(()->delete.get(1,java.util.concurrent.TimeUnit.SECONDS)).isInstanceOf(java.util.concurrent.TimeoutException.class);
+            commit.countDown();close.get(10,java.util.concurrent.TimeUnit.SECONDS);
+            code(delete.get(10,java.util.concurrent.TimeUnit.SECONDS),"REPARACION_CERRADA");
+            assertThat(state(photo.id())).isEqualTo("ASOCIADA");
+        } finally { commit.countDown();executor.shutdownNow(); }
+    }
     @Test void openOrdersKeepAcceptingPhotoChangesInEveryOpenState() throws Exception {
         for (String open : List.of("INGRESADO","EN_PROCESO","COMPLETADO","LISTO_SIN_REPARAR")) {
             long id=repair(actor);

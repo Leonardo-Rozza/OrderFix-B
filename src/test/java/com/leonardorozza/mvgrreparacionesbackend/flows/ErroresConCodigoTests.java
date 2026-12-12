@@ -13,6 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** F7: todo error de Reparaciones, Clientes y Equipos lleva un código estable. */
 class ErroresConCodigoTests extends IntegrationTestBase {
 
+    @org.springframework.beans.factory.annotation.Value("${plan.free.max-reparaciones-mes}")
+    private int freeCap;
+
     private JsonNode error(org.springframework.test.web.servlet.ResultActions r, int status, String code) throws Exception {
         JsonNode body = node(r.andExpect(status().is(status)));
         assertThat(body.get("code").asText()).isEqualTo(code);
@@ -115,7 +118,7 @@ class ErroresConCodigoTests extends IntegrationTestBase {
         String t = registrar("Taller Plan", "plan-cod@test.com");
         configurarSuscripcion(t, com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType.FREE,
                 com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoSuscripcion.ACTIVA);
-        for (int i = 0; i < 50; i++) {
+        for (int i = 0; i < freeCap; i++) {
             authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
                     "clienteNombre", "C", "clienteTelefono", "11555" + String.format("%05d", i),
                     "equipoMarca", "M", "equipoModelo", "X", "descripcionProblema", "z"))).andExpect(status().isCreated());

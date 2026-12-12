@@ -274,7 +274,7 @@ public abstract class IntegrationTestBase {
         return "Bearer " + token;
     }
 
-    private long tallerIdFromToken(String jwt) throws Exception {
+    protected long tallerIdFromToken(String jwt) throws Exception {
         String payload = new String(Base64.getUrlDecoder().decode(jwt.split("\\.")[1]));
         return om.readTree(payload).get("tallerId").asLong();
     }

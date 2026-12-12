@@ -19,8 +19,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.TelefonoValido;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -53,6 +55,16 @@ public class ClienteServiceImpl implements ClienteService {
     public ClienteResponseDTO actualizar(Long id, ClienteRequestDTO request) {
         Cliente cliente = clienteRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
                 .orElseThrow(() -> clienteNoEncontrado(id));
+
+        // Un teléfono legado que no cumple la regla actual se puede conservar; solo se exige el
+        // formato cuando el valor cambia.
+        if (!Objects.equals(cliente.getTelefono(), request.getTelefono())
+                && request.getTelefono() != null
+                && !request.getTelefono().matches(TelefonoValido.REGEX)) {
+            throw new BadRequestException("VALIDACION_FALLIDA",
+                    "telefono: " + TelefonoValido.MENSAJE,
+                    Map.of("campos", Map.of("telefono", TelefonoValido.MENSAJE)));
+        }
 
         cliente.setNombre(request.getNombre());
         cliente.setApellido(request.getApellido());

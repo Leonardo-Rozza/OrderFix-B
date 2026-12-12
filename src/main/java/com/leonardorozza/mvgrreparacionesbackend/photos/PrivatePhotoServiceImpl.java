@@ -66,7 +66,6 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             return tx(principal, repair, actor -> {
                 lockActor(actor, true);
                 lockRepair(actor, repair, true);
-                requireOpenRepair(actor, repair);
                 List<Row> replay = jdbc.query(SELECT + " WHERE taller_id=? AND idempotency_key=?", (rs, n) -> row(rs), actor.tallerId(), idempotency.toString());
                 if (!replay.isEmpty()) {
                     Row row = replay.getFirst();
@@ -75,6 +74,8 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
                         throw PrivatePhotoException.of(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUTILIZADA");
                     return new Result<>(view(row), true);
                 }
+                // After the replay: a retry of a creation that already succeeded still answers with it.
+                requireOpenRepair(actor, repair);
                 Long count = jdbc.queryForObject("SELECT count(*) FROM public.reparacion_fotos_privadas WHERE reparacion_id=? AND taller_id=? AND estado<>'ELIMINADA'", Long.class, repair, actor.tallerId());
                 if (count == null) throw PrivatePhotoException.unavailable();
                 if (count >= MAX_PHOTOS_PER_REPAIR) throw PrivatePhotoException.of(HttpStatus.CONFLICT, "FOTO_LIMITE_ALCANZADO");
@@ -186,8 +187,8 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             deletions.admit(actor.tallerId());
             lockActor(actor, false);
             Row found = load(id, actor, repair, true);
-            requireOpenRepair(actor, repair);
             if (found.state().equals("ELIMINADA")) return new DeletionWork(found, null);
+            requireOpenRepair(actor, repair);
             requireNoLease(found);
             if (!found.state().equals("LIMPIEZA_PENDIENTE")) jdbc.update(
                     "UPDATE public.reparacion_fotos_privadas SET estado='LIMPIEZA_PENDIENTE',lease_id=NULL,lease_hasta=NULL WHERE id=?", id);
@@ -414,7 +415,9 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
 
     /** Closed orders (delivered, cancelled, abandoned) accept no photo changes; reading stays allowed. */
     private void requireOpenRepair(Actor actor, long repair) {
-        String state = jdbc.queryForObject("SELECT estado FROM public.reparaciones WHERE id=? AND taller_id=?", String.class, repair, actor.tallerId());
+        // FOR SHARE: a concurrent close (which needs the row's write lock) waits for this transaction, and a
+        // close already in flight is waited for, so the state read here cannot change before commit.
+        String state = jdbc.queryForObject("SELECT estado FROM public.reparaciones WHERE id=? AND taller_id=? FOR SHARE", String.class, repair, actor.tallerId());
         EstadoReparacion current = EstadoReparacion.valueOf(Objects.requireNonNull(state));
         if (current.esCerrado()) throw PrivatePhotoException.closed(current.mensajeOrdenCerrada());
     }

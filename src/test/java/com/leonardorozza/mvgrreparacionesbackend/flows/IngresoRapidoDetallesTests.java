@@ -11,6 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoSuscripcion;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -182,6 +184,57 @@ class IngresoRapidoDetallesTests extends IntegrationTestBase {
                 .andExpect(status().isNotFound()));
         assertThat(error.get("code").asText()).isEqualTo("TECNICO_NO_DISPONIBLE");
         assertThat(contar("reparaciones")).isEqualTo(ordenes);
+    }
+
+    @Test
+    void unTecnicoInvalidoNoConsumeElCupoMensualDelPlanFree() throws Exception {
+        String admin = registrar("Taller Cupo", "cupo@test.com");
+        activarPro(admin);
+        String correo = "worker-" + UUID.randomUUID() + "@test.com";
+        long worker = empleado(admin, correo);
+        String workerToken = login(correo, "secret123");
+        String otro = registrar("Taller Cupo Otro", "cupo-otro@test.com");
+        activarPro(otro);
+        long ajeno = empleado(otro, "ajeno-" + UUID.randomUUID() + "@test.com");
+        configurarSuscripcion(admin, PlanType.FREE, EstadoSuscripcion.ACTIVA);
+        long taller = tallerIdFromToken(admin);
+        int antes = suscripcionRepository.findByTallerId(taller).orElseThrow().getReparacionesMes();
+
+        Map<String, Object> body = minimo("1155500106");
+        body.put("tecnicoId", worker);
+        authPost("/api/reparaciones/ingreso-rapido", workerToken, json(body)).andExpect(status().isForbidden());
+        body.put("tecnicoId", ajeno);
+        authPost("/api/reparaciones/ingreso-rapido", admin, json(body)).andExpect(status().isNotFound());
+
+        assertThat(suscripcionRepository.findByTallerId(taller).orElseThrow().getReparacionesMes()).isEqualTo(antes);
+        body.remove("tecnicoId");
+        authPost("/api/reparaciones/ingreso-rapido", admin, json(body)).andExpect(status().isCreated());
+        assertThat(suscripcionRepository.findByTallerId(taller).orElseThrow().getReparacionesMes()).isEqualTo(antes + 1);
+    }
+
+    @Test
+    void elClienteConTelefonoLegadoSePuedeEditarSinTocarElTelefono() throws Exception {
+        String t = registrar("Taller Legado", "legado@test.com");
+        long id = idOf(authPost("/api/clientes", t, json(Map.of("nombre", "A", "apellido", "B",
+                "telefono", "1155500107"))).andExpect(status().isOk()));
+        jdbc.update("UPDATE clientes SET telefono='7001' WHERE id=?", id); // dato previo a la regla
+
+        // Mismo teléfono legado: se puede corregir el resto de los datos.
+        authPut("/api/clientes/" + id, t, json(Map.of("nombre", "Nuevo", "apellido", "B", "telefono", "7001")))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT nombre FROM clientes WHERE id=?", String.class, id)).isEqualTo("Nuevo");
+
+        // Cambiarlo a otro inválido sí se rechaza, como campo; a uno válido se acepta.
+        JsonNode error = node(authPut("/api/clientes/" + id, t, json(Map.of("nombre", "Nuevo", "apellido", "B",
+                "telefono", "8002"))).andExpect(status().isBadRequest()));
+        assertThat(error.get("code").asText()).isEqualTo("VALIDACION_FALLIDA");
+        assertThat(error.at("/details/campos").has("telefono")).isTrue();
+        authPut("/api/clientes/" + id, t, json(Map.of("nombre", "Nuevo", "apellido", "B", "telefono", "1155500108")))
+                .andExpect(status().isOk());
+
+        // Crear sigue exigiendo el formato.
+        authPost("/api/clientes", t, json(Map.of("nombre", "A", "apellido", "B", "telefono", "7001")))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

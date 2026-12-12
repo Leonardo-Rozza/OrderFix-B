@@ -6,7 +6,10 @@ import com.leonardorozza.mvgrreparacionesbackend.service.dto.cliente.ClienteRequ
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.cliente.ClienteResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.TelefonoValido;
 import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
+import org.springframework.validation.annotation.Validated;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -26,7 +29,8 @@ public class ClienteController {
 
     @Operation(summary = "Crear un cliente")
     @PostMapping
-    public ResponseEntity<ClienteResponseDTO> crear(@Valid @RequestBody ClienteRequestDTO request) {
+    public ResponseEntity<ClienteResponseDTO> crear(
+            @Validated({Default.class, TelefonoValido.Estricto.class}) @RequestBody ClienteRequestDTO request) {
         return ResponseEntity.ok(clienteService.crear(request));
     }
 

@@ -19,7 +19,7 @@ public class ClienteRequestDTO {
 
     @NotBlank
     @Size(max = 20)
-    @TelefonoValido
+    @TelefonoValido(groups = TelefonoValido.Estricto.class)
     private String telefono;
 
     @Email

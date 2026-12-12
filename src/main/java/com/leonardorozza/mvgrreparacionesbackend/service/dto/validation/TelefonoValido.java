@@ -20,8 +20,17 @@ import java.lang.annotation.Target;
 @Target({ElementType.FIELD, ElementType.PARAMETER})
 @Retention(RetentionPolicy.RUNTIME)
 @Pattern(regexp = TelefonoValido.REGEX,
-        message = "debe tener solo números, espacios y los símbolos + - ( ), con al menos 6 dígitos")
+        message = TelefonoValido.MENSAJE)
 public @interface TelefonoValido {
+
+    /**
+     * Grupo de validación que aplican crear cliente e ingreso rápido. La edición de un cliente no lo
+     * activa: un teléfono legado sin tocar no debe impedir corregir otros datos; ahí el servicio valida
+     * el formato solo si el teléfono cambia.
+     */
+    interface Estricto { }
+
+    String MENSAJE = "debe tener solo números, espacios y los símbolos + - ( ), con al menos 6 dígitos";
 
     String REGEX = "^(?=(?:[^0-9]*[0-9]){6})[0-9 +\\-()]+$";
 

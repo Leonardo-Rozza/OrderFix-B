@@ -149,12 +149,12 @@ public class ReparacionServiceImpl implements ReparacionService {
         requireEstadoInicial(request.getEstado());
         Long tallerId = tenantService.currentTallerId();
 
+        // Mismo criterio que al editar: asignar técnico es cosa del titular. Se resuelve antes
+        // de consumir cupo del plan y de crear nada, para fallar sin haber tocado datos.
+        User tecnico = resolverTecnico(request.getTecnicoId(), null, tallerId);
+
         // Gating freemium: respeta el tope del plan / suscripción vigente
         planLimitService.registrarUsoReparacion(tallerId);
-
-        // Mismo criterio que al editar: asignar técnico es cosa del titular. Se resuelve antes
-        // de crear nada para fallar sin haber tocado datos.
-        User tecnico = resolverTecnico(request.getTecnicoId(), null, tallerId);
 
         // 1) Cliente: si ya existe uno con ese teléfono en el taller, lo reutilizamos
         //    (evita duplicados); si no, lo creamos con los datos mínimos.
