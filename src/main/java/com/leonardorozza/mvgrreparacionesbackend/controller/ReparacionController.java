@@ -110,7 +110,7 @@ public class ReparacionController {
             @PathVariable Long id,
             @Valid @RequestBody CambiarEstadoRequestDTO body) {
 
-        return ResponseEntity.ok(reparacionService.cambiarEstado(id, body.getEstado()));
+        return ResponseEntity.ok(reparacionService.cambiarEstado(id, body.getEstado(), body.getPrecioFinal()));
     }
 
     // =====================================================

@@ -329,12 +329,19 @@ public class ReparacionServiceImpl implements ReparacionService {
     }
 
     @Override
-    public ReparacionResponseDTO cambiarEstado(Long id, EstadoReparacion nuevoEstado) {
+    public ReparacionResponseDTO cambiarEstado(Long id, EstadoReparacion nuevoEstado, BigDecimal precioFinal) {
         Reparacion reparacion = reparacionRepository.findByIdAndTallerIdForUpdate(id, tenantService.currentTallerId())
                 .orElseThrow(() -> reparacionNoEncontrada(id));
 
         EstadoReparacion previousState = reparacion.getEstado();
+        // El precio de este paso nunca modifica una orden cerrada (solo cobros y garantía la tocan).
+        if (precioFinal != null && previousState.esCerrado()) {
+            throw ordenCerrada(previousState);
+        }
         TransicionesEstado.validar(reparacion.getEstado(), nuevoEstado);
+        if (precioFinal != null) {
+            reparacion.setPrecioFinal(precioFinal);
+        }
         requirePrecioFinalParaEntregar(previousState, nuevoEstado, reparacion.getPrecioFinal());
         reparacion.setEstado(nuevoEstado);
         procesarEntrega(reparacion);

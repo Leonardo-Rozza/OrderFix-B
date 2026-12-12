@@ -28,7 +28,7 @@ public interface ReparacionService {
 
         ReparacionResponseDTO actualizar(Long id, ReparacionRequestDTO request);
 
-        ReparacionResponseDTO cambiarEstado(Long id, EstadoReparacion nuevoEstado);
+        ReparacionResponseDTO cambiarEstado(Long id, EstadoReparacion nuevoEstado, java.math.BigDecimal precioFinal);
 
         ReparacionDetalleResponseDTO obtenerPorId(Long id);
 

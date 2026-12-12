@@ -120,6 +120,73 @@ class ReparacionReglasTests extends IntegrationTestBase {
     // ---------------------------------------------------------------- P2: precio final para entregar
 
     @Test
+    void elPatchDeEstadoAceptaElPrecioFinalAlEntregar() throws Exception {
+        String t = registrar("Taller Patch Precio", "patch-precio@test.com");
+        long id = orden(t, "1155500051");
+        avanzar(t, id, "EN_PROCESO", "COMPLETADO");
+
+        JsonNode entregada = node(authPatch("/api/reparaciones/" + id + "/estado", t,
+                json(Map.of("estado", "ENTREGADO", "precioFinal", 1500.5))).andExpect(status().isOk()));
+
+        assertThat(entregada.get("estado").asText()).isEqualTo("ENTREGADO");
+        assertThat(entregada.get("precioFinal").decimalValue()).isEqualByComparingTo("1500.5");
+        assertThat(entregada.get("fechaEntrega").asText()).isEqualTo(LocalDate.now(clock).toString());
+    }
+
+    @Test
+    void elPatchDeEstadoAceptaPrecioFinalCeroYSigueExigiendoElPrecioSiNoHay() throws Exception {
+        String t = registrar("Taller Patch Cero", "patch-cero@test.com");
+        long sinPrecio = orden(t, "1155500052");
+        long conCero = orden(t, "1155500053");
+        avanzar(t, sinPrecio, "EN_PROCESO", "COMPLETADO");
+        avanzar(t, conCero, "EN_PROCESO", "COMPLETADO");
+
+        assertError(authPatch("/api/reparaciones/" + sinPrecio + "/estado", t, json(Map.of("estado", "ENTREGADO"))),
+                409, "PRECIO_FINAL_REQUERIDO");
+        authPatch("/api/reparaciones/" + conCero + "/estado", t, json(Map.of("estado", "ENTREGADO", "precioFinal", 0)))
+                .andExpect(status().isOk());
+        assertThat(detalle(t, conCero).get("estado").asText()).isEqualTo("ENTREGADO");
+    }
+
+    @Test
+    void elPrecioDelPatchNoSeGuardaSiLaTransicionFalla() throws Exception {
+        String t = registrar("Taller Patch Falla", "patch-falla@test.com");
+        long id = orden(t, "1155500054");
+
+        assertError(authPatch("/api/reparaciones/" + id + "/estado", t,
+                json(Map.of("estado", "ENTREGADO", "precioFinal", 999))), 409, "TRANSICION_INVALIDA");
+        assertThat(detalle(t, id).get("precioFinal").isNull()).isTrue();
+    }
+
+    @Test
+    void elPatchPuedeFijarElPrecioEnUnaOrdenAbiertaPeroNuncaEnUnaCerrada() throws Exception {
+        String t = registrar("Taller Patch Abierta", "patch-abierta@test.com");
+        long abierta = orden(t, "1155500055");
+        authPatch("/api/reparaciones/" + abierta + "/estado", t, json(Map.of("estado", "EN_PROCESO", "precioFinal", 700)))
+                .andExpect(status().isOk());
+        assertThat(detalle(t, abierta).get("precioFinal").decimalValue()).isEqualByComparingTo("700");
+
+        long cerrada = orden(t, "1155500056");
+        authPatch("/api/reparaciones/" + cerrada + "/estado", t, json(Map.of("estado", "CANCELADO")))
+                .andExpect(status().isOk());
+        assertError(authPatch("/api/reparaciones/" + cerrada + "/estado", t,
+                json(Map.of("estado", "CANCELADO", "precioFinal", 10))), 409, "REPARACION_CERRADA");
+        assertThat(detalle(t, cerrada).get("precioFinal").isNull()).isTrue();
+    }
+
+    @Test
+    void elPrecioFinalDelPatchSeValida() throws Exception {
+        String t = registrar("Taller Patch Valida", "patch-valida@test.com");
+        long id = orden(t, "1155500057");
+        avanzar(t, id, "EN_PROCESO", "COMPLETADO");
+
+        authPatch("/api/reparaciones/" + id + "/estado", t, json(Map.of("estado", "ENTREGADO", "precioFinal", -1)))
+                .andExpect(status().isBadRequest());
+        authPatch("/api/reparaciones/" + id + "/estado", t, json(Map.of("estado", "ENTREGADO", "precioFinal", 123456789)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void entregarExigePrecioFinalPeroCeroEsValido() throws Exception {
         String t = registrar("Taller Precio", "precio@test.com");
         long id = orden(t, "1155500005");
