@@ -23,9 +23,9 @@ Severity: **B** bug, **U** usability, **C** consistency/maintainability, **L** l
 
 | ID | Sev | Finding | Evidence |
 | --- | --- | --- | --- |
-| F1 | U | Form inputs are not associated with their labels: screen readers announce the placeholder ("Ej: Juan") instead of "Nombre". Checkboxes are announced as "on". | New repair dialog, accessibility tree |
+| F1 | — | Withdrawn: labels are associated (`input.labels` checked in the DOM); the browser tool's tree showed placeholders. | DOM check 2026-12-12 |
 | F2 | B | The create form offers every state (Entregado, Cancelado...). Creation runs as ingreso rápido (always INGRESADO) followed by a PUT, which answers 409 for an invalid jump: the order is created but the user sees an error. | `ReparacionFormModal.tsx` two-step submit; PUT INGRESADO→ENTREGADO = 409 |
-| F3 | B | After the plan-limit dialog ("Ahora no"), the whole form is cleared: everything typed is lost. | One POST 402, then empty form |
+| F3 | B | The create form was cleared while typing. Root cause: the form was keyed on the raw token, so every sliding-session renewal reset it. | `ReparacionFormModal` key |
 | F4 | C | Creation with new client and device takes two requests (ingreso rápido + PUT with the details). A failure in the second leaves a half-filled order, handled with retry state in the modal. | `ReparacionFormModal.tsx:440-475` |
 | F5 | B | `fechaIngreso` stays null when the order comes from ingreso rápido, and `fechaEntrega` is never set when the order moves to ENTREGADO. The detail shows "Ingresó el —"; Excel export and the public tracking page read these fields. | DB rows; `ExportService:113,128`, `SeguimientoService:43` |
 | F6 | B | A description longer than the column answers 409 "Ya existe un registro con esos datos (verificá teléfono o email)". `ReparacionRequestDTO.descripcionProblema` has no `@Size` (ingreso rápido has 255), and every integrity violation is reported as a duplicate. | PUT with 2000 chars |
@@ -36,6 +36,7 @@ Severity: **B** bug, **U** usability, **C** consistency/maintainability, **L** l
 | F11 | C | Backend layering and MapStruct mappers, `@Data` DTO classes, interface + impl services, eager `@ManyToOne` (`Reparacion.equipo`, `Equipo.cliente`), unpaged lists (`listarPorEquipo`, `listarPorEstado`). | Architecture audit |
 | F12 | L | Status filters and counts use `estado` with no `(taller_id, estado)` index; search is `LIKE '%q%'` over several joined columns with no trigram index. | `V1:73`, `ReparacionRepository:47-67` |
 | F13 | C | Frontend: giant files (`ReparacionDetallePage` 1043 lines, `ReparacionFormModal` 950, `ReparacionesPage` 779), flat `components/`, ad-hoc retry buttons in `ReparacionesPage`. | Architecture audit |
+| F14 | B | A closed order still accepted parts and quotes (total rose after delivery). | POST /api/repuestos on ENTREGADO = 201 |
 | P1 | P | A delivered, cancelled or abandoned order can still be edited (price, description). | PUT on ENTREGADO succeeded |
 | P2 | P | An order can be delivered with no final price and nothing charged. | PATCH to ENTREGADO with `precioFinal` null |
 | P3 | P | Allowed transitions: EN_PROCESO cannot be cancelled; COMPLETADO cannot go back to EN_PROCESO (rework found before delivery). | `TransicionesEstado:32-44` |
@@ -68,14 +69,22 @@ Clientes and Equipos pages, photos, warranty claim, WhatsApp message.
 
 ## Tasks
 
-- [ ] T1 Product decisions P1–P4 with the owner.
-- [ ] T2 Backend fixes: F5, F6, F7, F8 (phone format), F10, one-step creation endpoint for F4; tests for each.
+- [x] T1 Product decisions P1–P4 with the owner (see Decisions).
+- [x] T2 Backend fixes (route: delegated writer). Commits: `de08667` rules, `1419ce5` one-request creation,
+  `7fcd812` error codes and integrity mapping, `d7a8e5c` bootstrap subscription, `061fe12` review warnings
+  (photo lock, legacy phones, technician before quota), `a55418c` price on PATCH estado, `e9e4544` parts and
+  quotes frozen on closed orders (F14), `ff10fe4` V48 backfill of missing dates.
+  Native review: `de08667`..`d7a8e5c` approved and acknowledged in 4 slices (budget forced the split).
+  `061fe12`..`ff10fe4` pending review (consent asked).
 - [ ] T3 Backend structure: move Reparaciones, Clientes, Equipos to feature packages; record DTOs and manual
   mappers; lazy associations; paged lists; `(taller_id, estado)` index (F11, F12).
-- [ ] T4 Frontend fixes: F1, F2, F3, F9, single-request creation (F4), error handling by `code`.
-- [ ] T5 Frontend structure: move to `src/features/{reparaciones,clientes,equipos}`, split the giant files
-  into container and presentational components (F13).
-- [ ] T6 Rest of the hands-on pass (list above).
+- [x] T4 Frontend fixes (route: delegated writer). Commits: `57a1b70` form reset on token renewal (F3),
+  `79567d7` one-request creation, `b784dce` rules explained, `bc66e4a` e2e + phone, `6c9cb6f` delivery in
+  one PATCH, `d5ac657` named disabled actions, parts and quotes frozen on closed orders.
+  Native review pending (consent asked, 4 slices).
+- [ ] T5 Frontend structure: `src/features/{reparaciones,clientes,equipos}`, split giant files (F13).
+- [ ] T6 Rest of the hands-on pass: board drag and drop, list, search and filters, mobile, Clientes and
+  Equipos pages, photos, warranty claim, WhatsApp message (still shows the raw enum name).
 - [ ] T7 Full verification in both repos, then hand off for push.
 
 ## Checks
@@ -85,4 +94,19 @@ build, `scripts/e2e-docker.sh`).
 
 ## Progress
 
-Hands-on pass 1 done (2026-12-12). Waiting on P1–P4.
+2026-12-12, end of session:
+- Backend `clean verify -Pit-fast` at `ff10fe4`: 1989 unit, 741 integration, 0 failures (10 skipped,
+  pre-existing).
+- Frontend at `d5ac657`: tsc, lint, 1453 unit, build OK. Full Playwright not re-run after `d5ac657`; only
+  mobile, navigation-mobile and reparacion specs (58 passed). Last full run at `6c9cb6f`: 172 passed,
+  1 known WebKit flaky.
+- Hands-on with the local stack confirmed: one-request creation with intake date, only allowed initial
+  states, delivery asks for the price and confirms the pending balance, closed order explains why it is
+  locked, idle session expiry.
+- Known follow-ups: bootstrap workshop trial expires after 14 days (DataLoader runs once); login page fields
+  announced by placeholder in the browser tool (check with a DOM test when reviewing Auth); WhatsApp message
+  uses raw state names.
+
+## Next step
+
+Answer the pending review consents, run full Playwright, then T3 (backend feature packages).
