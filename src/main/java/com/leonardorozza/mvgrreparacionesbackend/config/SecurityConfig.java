@@ -11,6 +11,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -26,10 +28,17 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.Http403ForbiddenEntryPoint;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
@@ -52,7 +61,16 @@ public class SecurityConfig {
             ObjectProvider<WorkshopClosureHttpGuardFilter> closureGuard) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
-                .exceptionHandling(exceptions -> privateLegalEntryPoint.ifAvailable(exceptions::authenticationEntryPoint))
+                .exceptionHandling(exceptions -> {
+                    // Consent endpoints answer 401 when unauthenticated; everything else keeps the
+                    // framework default (403) or the legacy legal entry point when present.
+                    AuthenticationEntryPoint legal = privateLegalEntryPoint.getIfAvailable();
+                    var entryPoint = new DelegatingAuthenticationEntryPoint(new LinkedHashMap<>(Map.of(
+                            PathPatternRequestMatcher.withDefaults().matcher("/api/legales/**"),
+                            new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))));
+                    entryPoint.setDefaultEntryPoint(legal != null ? legal : new Http403ForbiddenEntryPoint());
+                    exceptions.authenticationEntryPoint(entryPoint);
+                })
                 .cors(withDefaults())
                 .headers(headers -> headers
                         // HSTS is only written for requests Spring considers secure (see server.forward-headers-strategy).
@@ -67,6 +85,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(legalPublicDocumentRequestMatcher).permitAll()
                         .requestMatchers(legalPublicRequirementsRequestMatcher).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/legales/documentos", "/api/legales/documentos/{id}").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/pagos/webhook").permitAll()
                         .requestMatchers("/api/seguimiento/**").permitAll()

@@ -37,7 +37,7 @@ class AuthControllerRegisterTest {
 
     @Test void registersWith201NoStoreJsonAndTheExactPassword() throws Exception {
         var expected = new RegisterRequestDto("Taller", null, "Titular", "test@example.com", " exact password ");
-        when(registro.registrar(expected)).thenReturn(
+        when(registro.registrar(eq(expected), any())).thenReturn(
                 new AuthResponseDto("synthetic-token", "Bearer", "current@example.com", true));
 
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(BODY)
@@ -50,7 +50,7 @@ class AuthControllerRegisterTest {
                 .andExpect(jsonPath("$.type").value("Bearer"))
                 .andExpect(jsonPath("$.email").value("current@example.com"))
                 .andExpect(jsonPath("$.emailVerificado").value(true));
-        verify(registro).registrar(expected);
+        verify(registro).registrar(eq(expected), any());
         verifyNoInteractions(auth, account);
     }
 

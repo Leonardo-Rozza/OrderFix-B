@@ -62,6 +62,7 @@ public class JwtFilter extends OncePerRequestFilter {
                 || path.startsWith("/api/auth/")
                 || path.equals("/api/pagos/webhook")
                 || path.startsWith("/api/seguimiento/")
+                || isPublicConsentRead(request, path)
                 || path.startsWith("/actuator/health");
     }
 
@@ -112,7 +113,8 @@ public class JwtFilter extends OncePerRequestFilter {
         String path = uri.substring(context.length());
         String id = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
         return switch (request.getMethod()) {
-            case "GET" -> path.equals("/api/perfil") || path.equals("/api/cuenta/cierre")
+            // Consent reads stay available while restricted; accepting is not (no closure guard covers it).
+            case "GET" -> path.equals("/api/perfil") || path.equals("/api/cuenta/cierre") || isConsentAccountRead(path)
                     || path.equals("/api/exportaciones/actual") || path.matches("/api/exportaciones/" + id);
             case "POST" -> path.equals("/api/cuenta/reauthenticaciones")
                     || path.equals("/api/cuenta/cierre/reauthenticaciones")
@@ -139,8 +141,19 @@ public class JwtFilter extends OncePerRequestFilter {
                 .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
         if (owner && (("GET".equals(request.getMethod()) && path.equals("/api/suscripcion"))
                 || ("POST".equals(request.getMethod()) && path.equals("/api/pagos/suscripcion/cancelar")))) return true;
-        return ("GET".equals(request.getMethod()) && path.equals("/api/perfil"))
-                || ("POST".equals(request.getMethod()) && path.equals("/api/cuenta/baja-acceso"));
+        return ("GET".equals(request.getMethod()) && (path.equals("/api/perfil") || isConsentAccountRead(path)))
+                || ("POST".equals(request.getMethod()) && (path.equals("/api/cuenta/baja-acceso")
+                        || path.equals("/api/legales/aceptaciones")));
+    }
+
+    /** Public legal documents: exact list and detail routes, GET only. */
+    private static boolean isPublicConsentRead(HttpServletRequest request, String path) {
+        return "GET".equals(request.getMethod()) && (path.equals("/api/legales/documentos")
+                || path.matches("/api/legales/documentos/[^/]+"));
+    }
+
+    private static boolean isConsentAccountRead(String path) {
+        return path.equals("/api/legales/pendientes") || path.equals("/api/legales/aceptaciones");
     }
 
     private static String pathWithinApplication(HttpServletRequest request) {

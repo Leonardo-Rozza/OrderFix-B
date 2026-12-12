@@ -112,6 +112,9 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
         if (legalPublicRequirementsRequestMatcher.matches(request)) {
             return new Policy("public-legal-requirements", properties.getPublicLegalRequirements());
         }
+        if ("GET".equals(request.getMethod()) && isPublicConsentDocument(request.getRequestURI())) {
+            return new Policy("public-consent-documents", properties.getPublicTrackingRead());
+        }
         if (isPersonalAccessExit(request)) {
             return new Policy("personal-access-exit", properties.getAccountRecovery());
         }
@@ -137,6 +140,10 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
             return new Policy("mp-webhook", properties.getMercadoPagoWebhook());
         }
         return null;
+    }
+
+    private static boolean isPublicConsentDocument(String path) {
+        return path != null && (path.equals("/api/legales/documentos") || path.startsWith("/api/legales/documentos/"));
     }
 
     private boolean isPersonalAccessExit(HttpServletRequest request) {

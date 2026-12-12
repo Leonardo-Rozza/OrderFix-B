@@ -58,7 +58,7 @@ public class WorkshopExportSnapshotService {
                 for (ExportQuery query : ExportBusinessCatalog.queries()) capture.rows(query, new Object[]{tallerId}, null);
                 capture.photos(tallerId, observedAt);
                 capture.qr(tallerId);
-                capture.acceptancesPlaceholder();
+                capture.acceptances(actorId, tallerId);
                 capture.add(new ExportFile("LEEME.txt", "text/plain; charset=utf-8", -1, README.getBytes(StandardCharsets.UTF_8)));
                 capture.check();
                 return new ExportSnapshot(actorId, tallerId, observedAt, capture.files, capture.pending);
@@ -194,9 +194,14 @@ public class WorkshopExportSnapshotService {
                     FROM public.taller_qr_cobro WHERE taller_id=? ORDER BY taller_id
                     """),new Object[]{workshop},null);
         }
-        /** Account acceptances are refilled by the replacement legal module; the file stays required by the codec. */
-        void acceptancesPlaceholder() {
-            add(new ExportFile("datos/aceptaciones_propias.json", "application/json", 0, "[]".getBytes(StandardCharsets.UTF_8)));
+        /** The requesting user's own acceptances; IP and user agent stay out of the package. */
+        void acceptances(long actor, long workshop) throws SQLException {
+            rows(new ExportQuery("aceptaciones_propias", """
+                    SELECT a.id, a.document_id AS documento_id, d.tipo, d.version, d.titulo, d.sha256,
+                           a.contexto, a.aceptado_en, TRUE AS _relaciones_validas
+                    FROM public.legal_acceptance a JOIN public.legal_document d ON d.id=a.document_id
+                    WHERE a.user_id=? AND a.taller_id=? ORDER BY a.aceptado_en, a.id
+                    """),new Object[]{actor,workshop},null);
         }
         void value(JsonGenerator json, ResultSet row, int column, int type) throws SQLException, IOException {
             switch(type) {
@@ -242,6 +247,7 @@ public class WorkshopExportSnapshotService {
             No se emiten comprobantes fiscales ni se acreditan pagos a clientes.
             Exclusiones: contraseñas, PIN/patrón, tokens, código de seguimiento, URLs legacy,
             datos técnicos de proveedores, IP/UA y aceptaciones personales de otros usuarios.
+            Aceptaciones: solo tus aceptaciones de documentos legales, sin IP ni agente de usuario.
             Las fotos remotas requieren incorporación, validación y autorización en el corte C.
             Cifrado, expiración y entrega autorizada se completan en C/D. No publicar este directorio.
             """;

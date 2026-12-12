@@ -481,7 +481,7 @@ class LegalRegistrationBrowserE2E {
         var writer = application.getBean(LegacyRegistrationAccountWriter.class);
         for (String project : List.of("desktop", "mobile-320")) {
             var identity = writer.create(new RegisterRequestDto("Taller sin cobros", null, "Titular reparaciones",
-                    repairEmail(project), PASSWORD));
+                    repairEmail(project), PASSWORD), com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence.NONE);
             // Only the owned fixture's identified rows change; this is not a simulated trial expiry.
             // Both the real writer and these updates use the application's non-superuser credential.
             assertThat(applicationJdbc.update("""

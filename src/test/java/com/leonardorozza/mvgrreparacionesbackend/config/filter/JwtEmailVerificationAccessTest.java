@@ -38,7 +38,8 @@ class JwtEmailVerificationAccessTest {
 
     @ParameterizedTest @CsvSource({
             "GET,/api/perfil", "GET,/api/requisitos-legales", "GET,/api/aceptaciones-legales",
-            "POST,/api/aceptaciones-legales", "POST,/api/cuenta/baja-acceso"
+            "POST,/api/aceptaciones-legales", "POST,/api/cuenta/baja-acceso",
+            "GET,/api/legales/pendientes", "GET,/api/legales/aceptaciones", "POST,/api/legales/aceptaciones"
     })
     void exactAccountSelfServiceRemainsAvailableToBothRoles(String method, String path) throws Exception {
         for (UserRole role : UserRole.values()) {
@@ -62,6 +63,8 @@ class JwtEmailVerificationAccessTest {
 
     @ParameterizedTest @CsvSource({
             "GET,/api/clientes", "POST,/api/clientes", "PUT,/api/clientes/1", "DELETE,/api/clientes/1",
+            "PUT,/api/legales/aceptaciones", "DELETE,/api/legales/aceptaciones", "POST,/api/legales/pendientes",
+            "GET,/api/legales/aceptaciones/", "GET,/api/legales/otro",
             "GET,/api/dashboard", "GET,/api/equipos", "GET,/api/reparaciones", "GET,/api/reparaciones/1",
             "POST,/api/reparaciones/ingreso-rapido", "PATCH,/api/reparaciones/1/estado",
             "GET,/api/reparaciones/1/resumen-digital", "POST,/api/reparaciones/1/cobros",

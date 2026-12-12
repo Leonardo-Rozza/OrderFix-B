@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence;
+import com.leonardorozza.mvgrreparacionesbackend.consent.ConsentService;
 import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
 
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
@@ -124,7 +126,7 @@ class LegacyRegistrationPostCommitIT {
     @Test void writerReturnsOnlyAfterAllThreeRowsCommitWithHistoricalValuesAndTrialConfiguration() {
         var request = request();
 
-        var identity = writer.create(request);
+        var identity = writer.create(request, ClientEvidence.NONE);
 
         assertThat(identity.userId()).isEqualTo(PROBE.created.userId());
         assertThat(identity.tallerId()).isEqualTo(PROBE.created.tallerId());
@@ -212,10 +214,10 @@ class LegacyRegistrationPostCommitIT {
         long otherWorkshop = owner().queryForObject(
                 "INSERT INTO talleres(nombre,activo) VALUES ('Other identity fixture',true) RETURNING id", Long.class);
         var identityBoundary = mock(LegacyRegistrationAccountWriter.class);
-        when(identityBoundary.create(request)).thenAnswer(invocation -> {
+        when(identityBoundary.create(request, ClientEvidence.NONE)).thenAnswer(invocation -> {
             // Keep the real writer/proxy/commit. Corrupt only the returned identity checkpoint,
             // since V33 deliberately forbids moving an existing user to another workshop.
-            var committed = writer.create(request);
+            var committed = writer.create(request, ClientEvidence.NONE);
             assertThat(PROBE.events).containsExactly("account-commit");
             assertThat(committed.userId()).isEqualTo(PROBE.created.userId());
             assertThat(committed.tallerId()).isEqualTo(PROBE.created.tallerId()).isNotEqualTo(otherWorkshop);
@@ -228,7 +230,7 @@ class LegacyRegistrationPostCommitIT {
         assertThatThrownBy(() -> coordinator.registrar(request)).isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Usuario o contraseña incorrectos");
 
-        verify(identityBoundary).create(request); verifyNoMoreInteractions(identityBoundary);
+        verify(identityBoundary).create(request, ClientEvidence.NONE); verifyNoMoreInteractions(identityBoundary);
         assertAccount(request, PROBE.created); assertMutableWriter();
         assertThat(PROBE.events).containsExactly("account-commit");
         assertThat(PROBE.inserts).containsExactly("talleres", "suscripciones", "users");
@@ -264,7 +266,7 @@ class LegacyRegistrationPostCommitIT {
     }
 
     @Test void anExistingEmailRejectsBeforeAnyWriteNotificationOrSession() {
-        var request = request(); writer.create(request); var before = rows();
+        var request = request(); writer.create(request, ClientEvidence.NONE); var before = rows();
         PROBE.inserts.clear(); PROBE.events.clear();
 
         assertThatThrownBy(() -> registration.registrar(request)).isInstanceOf(BadRequestException.class)

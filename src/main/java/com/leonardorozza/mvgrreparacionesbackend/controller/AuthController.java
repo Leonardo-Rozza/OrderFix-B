@@ -3,6 +3,7 @@ package com.leonardorozza.mvgrreparacionesbackend.controller;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.filter.TrustedProxyClientAddressResolver;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties;
+import com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.LoginRequestDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.RegisterRequestDto;
@@ -52,11 +53,13 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponseDto> register(@Valid @RequestBody RegisterRequestDto request,
+                                                    HttpServletRequest httpRequest,
                                                     HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setHeader(HttpHeaders.ETAG, null);
         return ResponseEntity.status(201).contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(registroService.registrar(request));
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(registroService.registrar(request,
+                        ClientEvidence.of(clientAddressResolver.resolve(httpRequest), httpRequest.getHeader(HttpHeaders.USER_AGENT))));
     }
 
     // ---------- Olvido / reset de contraseña ----------

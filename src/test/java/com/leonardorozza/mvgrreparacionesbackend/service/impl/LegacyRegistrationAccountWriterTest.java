@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence;
+import com.leonardorozza.mvgrreparacionesbackend.consent.ConsentService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
@@ -40,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -67,7 +70,7 @@ class LegacyRegistrationAccountWriterTest {
     void preservesTheExactBusinessValuesAndHistoricalDefaultsAcrossTheThreeWrites(String phone) {
         RegisterRequestDto request = request(phone); prepareSuccessfulWrites();
 
-        var result = writer.create(request);
+        var result = writer.create(request, ClientEvidence.NONE);
 
         var workshop = ArgumentCaptor.forClass(Taller.class);
         var subscription = ArgumentCaptor.forClass(Suscripcion.class);
@@ -118,7 +121,7 @@ class LegacyRegistrationAccountWriterTest {
     void configuredTrialDaysRetainTheHistoricalPlusDaysSemantics(int days) {
         writer = writer(days); prepareSuccessfulWrites();
 
-        writer.create(request(null));
+        writer.create(request(null), ClientEvidence.NONE);
 
         var subscription = ArgumentCaptor.forClass(Suscripcion.class); verify(subscriptions).save(subscription.capture());
         assertThat(subscription.getValue().getFechaInicio()).isEqualTo(LocalDate.of(2026, 9, 8));
@@ -129,9 +132,9 @@ class LegacyRegistrationAccountWriterTest {
         RegisterRequestDto request = request(null);
         when(users.existsByEmail(request.email())).thenReturn(true);
         Clock unusedClock = org.mockito.Mockito.mock(Clock.class);
-        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, unusedClock, 14);
+        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, mock(ConsentService.class), unusedClock, 14);
 
-        assertThatThrownBy(() -> writer.create(request)).isExactlyInstanceOf(BadRequestException.class)
+        assertThatThrownBy(() -> writer.create(request, ClientEvidence.NONE)).isExactlyInstanceOf(BadRequestException.class)
                 .hasMessage("Ya existe una cuenta con ese email.").hasNoCause()
                 .satisfies(failure -> assertThat(((BadRequestException) failure).getCode()).isNull());
 
@@ -157,7 +160,7 @@ class LegacyRegistrationAccountWriterTest {
             }
         }
 
-        assertThatThrownBy(() -> writer.create(request)).isSameAs(failure);
+        assertThatThrownBy(() -> writer.create(request, ClientEvidence.NONE)).isSameAs(failure);
 
         var ordered = inOrder(users, workshops, subscriptions, encoder);
         ordered.verify(users).existsByEmail(request.email());
@@ -181,13 +184,41 @@ class LegacyRegistrationAccountWriterTest {
     }
 
     @Test void theDeclaredWriterBoundaryIsIndependentMutableAndReadCommittedWithTheExistingTrialDefault() throws Exception {
-        var boundary = LegacyRegistrationAccountWriter.class.getMethod("create", RegisterRequestDto.class)
+        var boundary = LegacyRegistrationAccountWriter.class.getMethod("create", RegisterRequestDto.class, ClientEvidence.class)
                 .getAnnotation(Transactional.class);
         assertThat(boundary).isNotNull(); assertThat(boundary.propagation()).isEqualTo(Propagation.REQUIRES_NEW);
         assertThat(boundary.isolation()).isEqualTo(Isolation.READ_COMMITTED); assertThat(boundary.readOnly()).isFalse();
         assertThat(boundary.timeout()).isEqualTo(-1);
-        var parameter = LegacyRegistrationAccountWriter.class.getConstructors()[0].getParameters()[5];
+        var parameter = LegacyRegistrationAccountWriter.class.getConstructors()[0].getParameters()[6];
         assertThat(parameter.getAnnotation(Value.class).value()).isEqualTo("${plan.trial-dias:14}");
+    }
+
+    @Test void publishedDocumentsAreRecordedAfterTheAccountRowsWithTheClientEvidence() {
+        var consent = mock(ConsentService.class);
+        var documents = java.util.Set.of(4L, 9L);
+        var request = new RegisterRequestDto("Taller", null, "Admin", "owner@example.com", PASSWORD, java.util.List.of(9L, 4L));
+        when(consent.requiredAtRegistration(request.documentosAceptados())).thenReturn(documents);
+        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, consent, CLOCK, 14);
+        prepareSuccessfulWrites();
+        var evidence = ClientEvidence.of("203.0.113.1", "agent");
+
+        writer.create(request, evidence);
+
+        var ordered = inOrder(consent, users);
+        ordered.verify(consent).requiredAtRegistration(request.documentosAceptados());
+        ordered.verify(users).save(any(User.class));
+        ordered.verify(consent).recordRegistration(USER_ID, WORKSHOP_ID, documents, evidence);
+    }
+
+    @Test void staleDocumentsRejectBeforeAnyAccountWrite() {
+        var consent = mock(ConsentService.class);
+        var failure = new com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException(ConsentService.OUTDATED, "stale");
+        when(consent.requiredAtRegistration(java.util.List.of())).thenThrow(failure);
+        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, consent, CLOCK, 14);
+
+        assertThatThrownBy(() -> writer.create(request(null), ClientEvidence.NONE)).isSameAs(failure);
+
+        verifyNoInteractions(users, workshops, subscriptions, encoder);
     }
 
     private void prepareSuccessfulWrites() {
@@ -200,7 +231,7 @@ class LegacyRegistrationAccountWriterTest {
         when(encoder.encode(PASSWORD)).thenReturn(ENCODED);
     }
     private LegacyRegistrationAccountWriter writer(int days) {
-        return new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, CLOCK, days);
+        return new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, mock(ConsentService.class), CLOCK, days);
     }
     private static RegisterRequestDto request(String phone) {
         return new RegisterRequestDto(" Taller e\u0301 ", phone, " Admin 😀 ", "CaseSensitive@Example.COM", PASSWORD);

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence;
+import com.leonardorozza.mvgrreparacionesbackend.consent.ConsentService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
@@ -28,25 +30,28 @@ public class LegacyRegistrationAccountWriter {
     private final SuscripcionRepository suscripcionRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ConsentService consent;
     private final Clock clock;
     private final int trialDias;
 
     public LegacyRegistrationAccountWriter(TallerRepository tallerRepository,
             SuscripcionRepository suscripcionRepository, UserRepository userRepository,
-            PasswordEncoder passwordEncoder, Clock clock,
+            PasswordEncoder passwordEncoder, ConsentService consent, Clock clock,
             @Value("${plan.trial-dias:14}") int trialDias) {
         this.tallerRepository = tallerRepository;
         this.suscripcionRepository = suscripcionRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.consent = consent;
         this.clock = clock;
         this.trialDias = trialDias;
     }
 
-    /** No entity escapes the independent account transaction. */
+    /** No entity escapes the independent account transaction; consent evidence commits or rolls back with it. */
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED,
             readOnly = false)
-    public Identity create(RegisterRequestDto request) {
+    public Identity create(RegisterRequestDto request, ClientEvidence evidence) {
+        var documents = consent.requiredAtRegistration(request.documentosAceptados());
         if (userRepository.existsByEmail(request.email())) {
             throw new BadRequestException("Ya existe una cuenta con ese email.");
         }
@@ -77,6 +82,7 @@ public class LegacyRegistrationAccountWriter {
                 .taller(taller)
                 .build());
 
+        consent.recordRegistration(admin.getId(), taller.getId(), documents, evidence);
         return new Identity(admin.getId(), taller.getId());
     }
 

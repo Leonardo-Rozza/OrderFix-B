@@ -99,6 +99,32 @@ class WorkshopExportSnapshotServiceIT {
     }
 
     @Test
+    void ownAcceptancesAreExportedWithoutNetworkEvidenceOrOtherUsersRows() throws Exception {
+        long document = owner.queryForObject("""
+                INSERT INTO legal_document(tipo,version,titulo,contenido,sha256,publicado_en)
+                VALUES('TERMINOS',?,'Terminos de prueba','texto',encode(sha256(convert_to('texto','UTF8')),'hex'),now()) RETURNING id
+                """, Long.class, Long.toString(own.base()));
+        for (long[] row : new long[][]{{own.admin(), own.taller()}, {own.employee(), own.taller()}, {foreign.admin(), foreign.taller()}})
+            owner.update("""
+                    INSERT INTO legal_acceptance(user_id,taller_id,document_id,aceptado_en,ip,user_agent,contexto)
+                    VALUES(?,?,?,now(),'203.0.113.200','private-agent/1.0','REGISTRO')
+                    """, row[0], row[1], document);
+        ExportSnapshot snapshot = capture();
+        JsonNode rows = categories(snapshot).get("aceptaciones_propias");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).path("documento_id").asText()).isEqualTo(Long.toString(document));
+        assertThat(rows.get(0).path("tipo").asText()).isEqualTo("TERMINOS");
+        assertThat(rows.get(0).path("titulo").asText()).isEqualTo("Terminos de prueba");
+        assertThat(rows.get(0).path("sha256").asText()).hasSize(64);
+        assertThat(rows.get(0).path("contexto").asText()).isEqualTo("REGISTRO");
+        assertThat(rows.get(0).path("aceptado_en").asText()).isNotBlank();
+        assertThat(rows.toString()).doesNotContain("203.0.113.200", "private-agent", "\"ip\"", "user_agent");
+        String readme = new String(bytes(snapshot.files().stream().filter(file -> file.path().equals("LEEME.txt")).findFirst().orElseThrow()),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(readme).contains("aceptaciones de documentos legales");
+    }
+
+    @Test
     void exportsAllBusinessCategoriesPreciselyWithoutSecretsOrOtherWorkshopValues() throws Exception {
         Instant before = Instant.now();
         ExportSnapshot snapshot = capture();

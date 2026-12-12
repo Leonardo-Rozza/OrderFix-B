@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.RegisterRequestDto;
 import org.springframework.stereotype.Service;
@@ -19,7 +20,11 @@ public class RegistroService {
     }
 
     public AuthResponseDto registrar(RegisterRequestDto request) {
-        var identity = writer.create(request);
+        return registrar(request, ClientEvidence.NONE);
+    }
+
+    public AuthResponseDto registrar(RegisterRequestDto request, ClientEvidence evidence) {
+        var identity = writer.create(request, evidence);
         notifier.notifyVerification(identity.userId(), identity.tallerId());
         return sessionPolicy.issueSession(identity.userId(), identity.tallerId(), request.password());
     }

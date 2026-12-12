@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence;
+import com.leonardorozza.mvgrreparacionesbackend.consent.ConsentService;
 import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.*;
@@ -100,7 +102,7 @@ class SuscripcionRestrictedWriteIT {
         String email = UUID.randomUUID() + "@subscription.test";
 
         var identity = restricted.getBean(LegacyRegistrationAccountWriter.class).create(
-                new RegisterRequestDto("Taller restringido", "+5491100000000", "Admin", email, "writer-password-123"));
+                new RegisterRequestDto("Taller restringido", "+5491100000000", "Admin", email, "writer-password-123"), com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence.NONE);
 
         Map<String, Object> row = owner.queryForMap("""
                 SELECT plan, estado, fecha_inicio, fecha_fin_trial, reparaciones_mes, consumo_mes,
@@ -123,7 +125,7 @@ class SuscripcionRestrictedWriteIT {
     void paidMetadataUpdateAndNullClearStillWriteTheProtectedColumns() {
         String email = UUID.randomUUID() + "@subscription.test";
         var identity = authorized.getBean(LegacyRegistrationAccountWriter.class).create(
-                new RegisterRequestDto("Taller autorizado", "+5491100000001", "Admin", email, "writer-password-123"));
+                new RegisterRequestDto("Taller autorizado", "+5491100000001", "Admin", email, "writer-password-123"), com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence.NONE);
         long subscription = Objects.requireNonNull(owner.queryForObject(
                 "SELECT id FROM suscripciones WHERE taller_id = ?", Long.class, identity.tallerId()));
         long link = Objects.requireNonNull(owner.queryForObject("""
@@ -210,7 +212,7 @@ class SuscripcionRestrictedWriteIT {
         @Bean Clock clock() { return Clock.fixed(NOW, ZoneOffset.UTC); }
         @Bean LegacyRegistrationAccountWriter writer(TallerRepository workshops, SuscripcionRepository subscriptions,
                 UserRepository users, PasswordEncoder encoder, Clock clock) {
-            return new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, clock, 14);
+            return new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, org.mockito.Mockito.mock(ConsentService.class), clock, 14);
         }
     }
 }

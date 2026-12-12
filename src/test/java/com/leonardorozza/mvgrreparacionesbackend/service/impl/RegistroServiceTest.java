@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence;
+import com.leonardorozza.mvgrreparacionesbackend.consent.ConsentService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.RegisterRequestDto;
@@ -39,13 +41,13 @@ class RegistroServiceTest {
     @ParameterizedTest @ValueSource(booleans = {false, true})
     void notifiesOnceThenReturnsTheCurrentPolicyResponseUsingDurableIdsAndTheExactPassword(boolean verified) {
         var current = new AuthResponseDto("fresh-session-token", "Bearer", "current@example.invalid", verified);
-        when(writer.create(REQUEST)).thenReturn(IDENTITY);
+        when(writer.create(REQUEST, ClientEvidence.NONE)).thenReturn(IDENTITY);
         when(policy.issueSession(91L, 73L, PASSWORD)).thenReturn(current);
 
         var response = service.registrar(REQUEST);
 
         var ordered = inOrder(writer, notifier, policy);
-        ordered.verify(writer).create(REQUEST); ordered.verify(notifier).notifyVerification(91L, 73L);
+        ordered.verify(writer).create(REQUEST, ClientEvidence.NONE); ordered.verify(notifier).notifyVerification(91L, 73L);
         ordered.verify(policy).issueSession(91L, 73L, PASSWORD);
         assertThat(response).isSameAs(current); assertThat(response.email()).isNotEqualTo(REQUEST.email());
         verifyNoMoreInteractions(writer, notifier, policy);
@@ -60,11 +62,11 @@ class RegistroServiceTest {
             case "unknown-commit" -> new TransactionSystemException("Synthetic lost acknowledgement");
             default -> throw new AssertionError(phase);
         };
-        when(writer.create(REQUEST)).thenThrow(failure);
+        when(writer.create(REQUEST, ClientEvidence.NONE)).thenThrow(failure);
 
         assertThatThrownBy(() -> service.registrar(REQUEST)).isSameAs(failure);
 
-        verify(writer).create(REQUEST); verifyNoMoreInteractions(writer); verifyNoInteractions(notifier, policy);
+        verify(writer).create(REQUEST, ClientEvidence.NONE); verifyNoMoreInteractions(writer); verifyNoInteractions(notifier, policy);
     }
 
     @ParameterizedTest @ValueSource(strings = {"credentials", "database", "jwt"})
@@ -75,13 +77,13 @@ class RegistroServiceTest {
             case "jwt" -> new IllegalStateException("Synthetic JWT failure");
             default -> throw new AssertionError(phase);
         };
-        when(writer.create(REQUEST)).thenReturn(IDENTITY);
+        when(writer.create(REQUEST, ClientEvidence.NONE)).thenReturn(IDENTITY);
         when(policy.issueSession(91L, 73L, PASSWORD)).thenThrow(failure);
 
         assertThatThrownBy(() -> service.registrar(REQUEST)).isSameAs(failure);
 
         var ordered = inOrder(writer, notifier, policy);
-        ordered.verify(writer).create(REQUEST); ordered.verify(notifier).notifyVerification(91L, 73L);
+        ordered.verify(writer).create(REQUEST, ClientEvidence.NONE); ordered.verify(notifier).notifyVerification(91L, 73L);
         ordered.verify(policy).issueSession(91L, 73L, PASSWORD);
         verifyNoMoreInteractions(writer, notifier, policy);
     }
