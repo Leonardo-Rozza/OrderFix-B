@@ -282,6 +282,9 @@ integridad de bajas y PostgreSQL/Testcontainers. Los flujos extienden `support/I
 
 ## Estructura
 
+> **Reglas de código:** ver [CONVENTIONS.md](CONVENTIONS.md). El backend migra módulo por módulo a un
+> paquete por funcionalidad; el árbol de abajo muestra el estado de transición.
+
 ```
 src/main/java/com/leonardorozza/mvgrreparacionesbackend/
 ├── config/            # Security, CORS, JWT filter, tenant, MercadoPago, Web (paginación), auditoría
@@ -289,7 +292,7 @@ src/main/java/com/leonardorozza/mvgrreparacionesbackend/
 ├── service/           # Lógica + impl/ + dto/
 ├── persistence/       # entity/ (+ enums) y repository/
 ├── exceptions/        # GlobalExceptionHandler + excepciones de dominio
-└── utils/             # mappers (MapStruct) + jwt
+└── utils/             # mappers MapStruct (se reemplazan al migrar cada módulo) + jwt
 src/main/resources/db/migration/   # Flyway V1..V47
 ```
 
