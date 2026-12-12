@@ -14,38 +14,8 @@ seguimiento público para el cliente y suscripción **freemium (FREE/PRO)** con 
 > - **`docs/runbooks/mercadopago-release.md`** — sandbox, operación y go/no-go de suscripciones.
 > - **`docs/runbooks/cobros-consistencia.md`** — auditoría tenant-aware y saneamiento de cobros
 >   manuales históricos.
-> - **`docs/legal/READINESS-PLAN-AR.md`** — plan legal/fiscal argentino previo a vender.
-> - **`docs/plans/2026-08-23-legal-api-contract-v1-design.md`** — contrato y rollout legal v1
->   congelados; V27, importación/sello, los siete comandos editoriales y el núcleo interno V28
->   están implementados. El bloque 13 agrega los dos GET documentales, `documentSetRevision`, ETag,
->   errores y políticas HTTP con lector restringido y flag apagado. El bloque 14 agrega el GET de
->   requisitos públicos para `REGISTRO/es-AR`, con agregado V28, concurrencia/capacidad acreditadas
->   y flag independiente apagado. El bloque 15 agrega requisitos/historial propios y aceptación;
->   15M3C conecta registro con consentimiento y replay a la ruta existente. Quedan el enforcement
->   general de negocio, contenido definitivo, staging y deploy. `BACKEND-HANDOFF 1` sigue cerrado.
-> - **`docs/plans/2026-09-01-legal-required-set-aggregate-v28-closure.md`** — cierre de V28:
->   materialización interna con rol restringido, preflight, gate compartido, replay y preservación
->   de historia V27. `requiredSetRevision` representa los conjuntos completos aplicables y permanece
->   estable al filtrar pendientes, incluso con `requisitos: []`; el wire conserva un único token
->   opaco, sin mapa de revisiones por contexto. No habilita APIs legales ni lanzamiento público.
-> - **`docs/plans/2026-09-05-legal-public-document-read-closure.md`** — cierre de lectura documental:
->   catálogo y versión exacta, frontera PostgreSQL aislada, seguridad/caché, capacidad y gate integral.
->   El flag `ordenfix.legal.public-documents.enabled` sigue apagado; este cierre no habilita producción.
-> - **`docs/plans/2026-09-05-legal-public-requirements-read-closure.md`** — cierre de requisitos públicos:
->   DTO completo, ETag agregado, revalidación íntegra, concurrencia, capacidad y tiempos límite
->   sobre PostgreSQL restringido, con gate integral fresco en 14E.
->   `ordenfix.legal.public-requirements.enabled` sigue apagado; el handoff global continúa cerrado.
-> - **`docs/plans/2026-08-25-legal-manifest-import-closure.md`** — cierre reproducible de la Fase
->   2.3B y fronteras pendientes.
-> - **`docs/runbooks/legal-manifest-import-postgresql.md`** — operación PostgreSQL restringida del
->   importador legal; no reemplaza la aprobación profesional ni la autorización del entorno.
-> - **`docs/runbooks/legal-manifest-editorial-postgresql.md`** — operación PostgreSQL restringida
->   de readiness, planificación y apply para promoción, reemplazo y retiro. Es una capacidad
->   editorial interna: no publica APIs ni acredita contenido real, readiness público, staging o
->   deploy.
-> - **`docs/plans/2026-08-27-legal-manifest-promotion-closure.md`** — cierre reproducible de la Fase
->   2.3C como plataforma editorial interna sobre V27; su evidencia es específica de esa superficie,
->   sin habilitar APIs, contenido real, staging ni deploy.
+> - **`docs/legal/READINESS-PLAN-AR.md`** — plan legal/fiscal argentino previo a vender (obligaciones de publicación vigentes).
+> - [Consentimiento legal](FRONTEND_INTEGRATION.md#41a-documentos-legales-y-consentimiento--apilegales) — documentos `TERMINOS`/`PRIVACIDAD`, aceptación en el registro y reaceptación.
 
 ---
 
@@ -313,58 +283,22 @@ src/main/java/com/leonardorozza/mvgrreparacionesbackend/
 ├── persistence/       # entity/ (+ enums) y repository/
 ├── exceptions/        # GlobalExceptionHandler + excepciones de dominio
 └── utils/             # mappers (MapStruct) + jwt
-src/main/resources/db/migration/   # Flyway V1..V28
+src/main/resources/db/migration/   # Flyway V1..V47
 ```
 
-## Registro con consentimiento — rollout 15M3C
+## Consentimiento legal
 
-La ruta `/api/auth/register` integra alta atómica, evidencia, replay y sesión actual por IDs.
-`ordenfix.legal.registration-consent.enabled` y `ordenfix.legal.registration-enforcement.enabled`
-permanecen apagados por defecto. Un bloque legal enviado nunca se descarta para crear una cuenta legacy.
-La [guía de integración](FRONTEND_INTEGRATION.md#registro-con-evidencia-atómica--integración-15m3c)
-detalla configuración, errores y el flag frontend `VITE_REGISTRATION_CONSENT`.
+`/api/legales` publica los documentos vigentes (`TERMINOS`, `PRIVACIDAD`) y registra la evidencia de
+aceptación (tablas `legal_document` y `legal_acceptance`, migración V46). `/api/auth/register` acepta
+`documentosAceptados`; con documentos publicados exige exactamente los vigentes y guarda la evidencia en
+la misma transacción que la cuenta. No hay flags ni roles de base de datos adicionales. El contrato está
+en la [guía de integración](FRONTEND_INTEGRATION.md#41a-documentos-legales-y-consentimiento--apilegales).
+V47 eliminó el registro legal anterior (publicaciones, requisitos, lotes e idempotencia).
 
-El contexto escritor usa su rol restringido; JPA emite sesión con la credencial de aplicación. Email
-best effort sólo sigue a un alta nueva confirmada y una sesión emitida. No se activa producción ni
-se publica contenido en este corte. El cierre local y las pruebas están en el
-[plan del bloque 15](docs/plans/2026-09-06-legal-account-consent-implementation.md).
+## Recorridos de navegador en laboratorio local
 
-
-## Registro completo en laboratorio local
-
-La prueba opt-in `LegalRegistrationBrowserE2E` conecta Playwright, la aplicación Spring Boot HTTP
-real y PostgreSQL 16 efímero. Se ejecuta desde el frontend con `npm run test:e2e:registration-real`
-y requiere Java 21, Docker y dependencias npm instaladas. El runner busca este backend como
-`../mvrg-backend`; se puede indicar su ruta mediante `ORDENFIX_BACKEND_DIR`.
-
-El harness reutiliza las migraciones y fixtures técnicas, crea roles separados de aplicación,
-registro y lectura pública, y comprueba las cuentas/evidencias durables después del navegador.
-El frontend usa loopback en 5175 y el backend un puerto aleatorio; las respuestas de negocio no
-se simulan. La pérdida de una respuesta 201 y el corte de lectura se inyectan únicamente en la red
-del navegador. Email y Mercado Pago permanecen deshabilitados.
-
-La misma ejecución conserva seis casos de registro y dos recorridos de empleados (escritorio y
-móvil 320 px). Un titular TRIAL crea un USER desde la UI; éste inicia sesión y crea un cliente.
-Se comprueban restricciones por rol, aislamiento entre talleres y revocación al desactivar.
-
-Cuatro casos adicionales recorren reparación, aprobación/rechazo público del presupuesto y entrega
-sin cobros en ambos dispositivos. El harness prepara dos talleres sintéticos FREE/ACTIVA antes del
-navegador; no prueba el vencimiento automático del trial. La UI opera con Cobros deshabilitado y
-saldo positivo, y PostgreSQL contrasta pertenencia, importes, respuesta, entrega, cupo y ausencia de
-cobros en esas reparaciones.
-
-Dos recorridos adicionales usan registro real y TRIAL: entregan antes de cargar cobros y comprueban
-la carga externa manual por USER, anulación reservada al titular, historial y nueva carga corregida.
-La vista por período incluye sólo activos. PostgreSQL exige los cuatro movimientos esperados y su
-auditoría, conservando sin cambios las demás filas y las tablas de pagos del proveedor. Son catorce
-recorridos en total. El límite de login se fija en 20 sólo en el harness para permitir la matriz;
-el filtro sigue activo y el default productivo de 10 no cambia.
-Esos dos recorridos también leen el resumen digital por titular y USER, comprueban el rechazo al
-acceso ajeno/anónimo, el documento informativo y la exclusión de cobros anulados/datos internos.
-El seguimiento público conserva su proyección mínima. No se agregan escrituras por esas lecturas;
-esta evidencia no acredita el almacenamiento privado ni el borrado remoto de fotos, aún pendientes.
-
-El sufijo `E2E` queda fuera de las suites Maven habituales: requiere selección explícita y no añade
-Node ni navegadores al gate por defecto. No publicar esta fixture ni usarla sobre bases existentes;
-el harness es dueño de su contenedor descartable. La prueba no acredita staging, HTTPS/proxy,
-contenido legal definitivo ni preparación del despliegue.
+`JourneysBrowserE2E` (sufijo `E2E`, fuera de las suites Maven habituales) recorre con Playwright la
+aplicación Spring Boot HTTP real sobre PostgreSQL efímero. Se ejecuta con selección explícita, requiere
+Java 21, Docker y dependencias npm, y es dueña de su contenedor descartable: no usarla sobre bases
+existentes. No acredita staging, HTTPS/proxy ni preparación del despliegue. La antigua prueba
+`LegalRegistrationBrowserE2E` se eliminó junto con el registro legal anterior.

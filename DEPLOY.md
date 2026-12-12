@@ -140,7 +140,7 @@ Health saludable o aceptación del proveedor no demuestran recepción en una cas
 
 Apagadas por defecto: con `PHOTOS_PRIVATE_ENABLED` sin definir, los endpoints de fotos responden
 503 `FOTOS_PRIVADAS_NO_DISPONIBLES`. Usan la misma base y el mismo usuario de base que el resto de la
-app (sin pool, rol ni claves de cifrado propios; no dependen del módulo legal). La atestación del
+app (sin pool, rol ni claves de cifrado propios; no dependen del módulo de consentimiento). La atestación del
 cliente es una casilla que se guarda en la propia foto.
 
 | Variable | Obligatoria | Default | Para qué |
@@ -160,7 +160,7 @@ Apagar el flag no borra los archivos existentes: sólo los vuelve inaccesibles p
 ## 2. Base de datos (Postgres)
 
 **PostgreSQL 18.7 exacto (Debian/glibc)**; ver la sección 2.1. Otra versión arranca y migra, pero la
-recuperación de cuentas y las operaciones legales fallan cerradas. Opciones gratis (solo si ofrecen 18.7):
+recuperación de cuentas falla cerrada. Opciones gratis (solo si ofrecen 18.7):
 - **Neon** (https://neon.tech) — serverless, ~0,5 GB free, se apaga sola.
 - **Supabase** (https://supabase.com) — 500 MB free.
 
@@ -168,18 +168,17 @@ Creá la base y copiá la cadena de conexión en formato JDBC:
 `jdbc:postgresql://<host>:<port>/<database>?sslmode=require` (Neon/Supabase requieren SSL).
 Usuario y password van en `DB_USERNAME` / `DB_PASSWORD`.
 
-> No hace falta crear tablas: **Flyway** aplica las migraciones V1…V20 en orden en el primer arranque.
+> No hace falta crear tablas: **Flyway** aplica las migraciones V1…V47 en orden en el primer arranque.
 
 ### 2.1 Política de versión de PostgreSQL
 
 - **Versión acreditada: PostgreSQL 18.7 sobre Debian/glibc** (en producción,
   `PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)`, glibc 2.41). Es la única versión aceptada por los
-  verificadores fail-closed: `RecoveryReadSchemaPreflight` (recuperación de cuentas) y los verificadores de
-  esquema legal V27–V43 (`legal/manifest/persistence`). PostgreSQL 16 ya no está acreditado.
-- **Por qué es exacta.** Esos verificadores comparan huellas SHA-256 del catálogo real: definiciones
+  verificador fail-closed `RecoveryReadSchemaPreflight` (recuperación de cuentas). PostgreSQL 16 ya no está acreditado.
+- **Por qué es exacta.** Ese verificador compara huellas SHA-256 del catálogo real: definiciones
   deparseadas por el servidor, restricciones (en 18 los `NOT NULL` son filas `contype='n'`), ACLs, locale y
   `datcollversion` (versión de collation de glibc). Un cambio de versión mayor, menor o de libc puede
-  cambiar esas huellas; el resultado es un rechazo seguro, pero bloquea recuperación y edición legal.
+  cambiar esas huellas; el resultado es un rechazo seguro, pero bloquea la recuperación.
 - **Producción usa un tag exacto.** Fijá la imagen del servicio Postgres de Railway en `18.7`, nunca en
   un tag flotante (`18`, `latest`) ni en una variante Alpine/musl. Después de cada deploy de la base,
   confirmá con `SELECT version();` que informa `18.7` sobre Debian.
@@ -187,8 +186,8 @@ Usuario y password van en `DB_USERNAME` / `DB_PASSWORD`.
   es la única referencia de imagen de Testcontainers; CI (`ci.yml` y `ci-heavy.yml`) corre sobre ella.
 - **Actualizar PostgreSQL es un cambio de código, nunca solo de infraestructura**, en este orden:
   1. cambiar `TestPostgres.IMAGE` al nuevo tag exacto y correr `./mvnw -o -B clean verify`;
-  2. recapturar las huellas con las herramientas de snapshot (`Legal*SchemaSnapshot`,
-     `RecoveryProfileDeletionIT`, `LegalV43CompatibilityIT` con `-Dordenfix.v43.measurement-dir`) sobre el
+  2. recapturar las huellas con las herramientas de snapshot (`RecoveryProfileDeletionIT` y
+     las pruebas de recuperación) sobre el
      catálogo real, sin comodines ni normalizaciones genéricas, y registrar la evidencia en `odd/tasks/`;
   3. actualizar esta sección y desplegar la app;
   4. recién entonces mover el tag de Railway. Nunca actualices la base de producción antes que el código.

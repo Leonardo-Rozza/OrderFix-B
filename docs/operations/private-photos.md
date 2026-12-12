@@ -20,7 +20,7 @@ La compatibilidad local V40 y sus límites de verificación se registran en el [
 `photos.private.enabled=false` es el estado predeterminado. No construye el servicio, el pool ni el adapter Cloudinary; los endpoints privados devuelven 503 `FOTOS_PRIVADAS_NO_DISPONIBLES`. Apagarlo también detiene su tarea de limpieza y hace inaccesibles por esta API los archivos privados existentes, sin borrarlos. El almacenamiento y las credenciales se configuran sólo en el backend; el navegador envía bytes autenticados al backend.
 
 Desde V45 el servicio usa el `DataSource` principal de la aplicación: no hay pool ni rol propios, ni
-claves de cifrado, ni dependencia del módulo legal. Claves necesarias para activar:
+claves de cifrado, ni dependencia del módulo de consentimiento. Claves necesarias para activar:
 
 ```properties
 photos.private.enabled=true
@@ -117,26 +117,17 @@ con el proveedor, no el rol/configuración del despliegue ni retención/backups/
 
 El indicador admite `true` o `false` exactos. La URL debe ser PostgreSQL TCP, sin fragmento; sus únicos parámetros admitidos son `sslmode`, `sslrootcert`, `sslcert`, `sslkey` y `sslpassword`. Usuario/contraseña no van en la URL. No hay fallback a credenciales de aplicación. Cada keyring contiene entre una y ocho versiones positivas, con claves distintas de 32 bytes; HMAC y AES tampoco pueden coincidir entre sí. Mantener las versiones históricas necesarias según la política de rotación legal existente. Usar fuentes de propiedades enumerables con los nombres canónicos anteriores; no asumir que cualquier alias de variable de entorno será descubierto como entrada del keyring.
 
-`photos.private.retention` debe representar segundos enteros, superar 15 minutos y no superar 315.360.000 segundos. Se guarda el vencimiento por intención al crearla; cambiar la configuración no recalcula filas existentes. La retención AES de metadata legal es independiente. `ordenfix.legal.idempotency.result-ttl` es opcional: predeterminado `PT25H`, mínimo 24 horas; no es el plazo de retención del archivo ni el vencimiento de la intención.
+`photos.private.retention` debe representar segundos enteros, superar 15 minutos y no superar 315.360.000 segundos. Se guarda el vencimiento por intención al crearla; cambiar la configuración no recalcula filas existentes.
 
 El pool privado tiene como máximo dos conexiones y no es el DataSource de JPA. Las transacciones SQL propias son `REQUIRES_NEW`/`READ_COMMITTED`; las operaciones del proveedor ocurren entre transacciones. Estos límites no constituyen una garantía de latencia total HTTP.
 
-## Esquema, publicación y rol
+## Esquema y roles de base
 
-El consumidor de fotos admite únicamente el esquema `public`; su configuración no admite `currentSchema`. La acreditación histórica de V29 en otros esquemas se conserva por separado y no acredita fotos V30 allí. Para el backend completo actual, aplicar las migraciones hasta V40 con la identidad de migraciones; no editar las migraciones históricas. V33 coordina las operaciones con el estado de cierre del taller, V34 agrega confirmaciones y efectos internos y V35 conserva objetivos y resultados de eliminación de fotos. El servicio de fotos exige la capacidad de constancias introducida por V35, acreditada sobre los perfiles compatibles V35–V40; los demás consumidores mantienen los contratos históricos que les corresponden. Debe existir una publicación legal vigente y coherente para `USO_CONTINUADO` y `ATESTACION_FOTOS`, con las audiencias de ADMIN y USER. La declaración FOTOS requerida se vuelve a confirmar por cada intención, sin duplicar los actos legales; cada nueva operación conserva su propio resultado idempotente y vínculo contextual sobre la persistencia legal existente.
-
-El consumidor usa el inventario de `LegalAcceptancePrivilegeVerifier` más su extensión de fotos. Es un rol dedicado `LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`, sin pertenencias ni propiedad de base/esquema/objetos. Necesita el inventario nominal legal previo y, adicionalmente:
-
-- `SELECT(cierre_estado)` sobre `public.talleres`, además de las columnas nominales legales existentes. V33 lo requiere para comprobar admisión; no conceder SELECT de tabla ni lectura de `cierre_referencia`.
-- `SELECT, INSERT` sobre `public.reparacion_fotos_privadas`, `public.reparacion_foto_atestaciones` y `public.reparacion_foto_eliminaciones`.
-- `UPDATE(asset_id,asset_version,identificada_en,resultado,observada_en,confirmada_en)` sobre `public.reparacion_foto_eliminaciones`.
-- `SELECT(id,taller_id), UPDATE(id)` sobre `public.reparaciones`, para acreditar pertenencia y tomar el lock.
-- `UPDATE(estado,asset_id,asset_version,lease_id,lease_hasta,asociada_en)` sobre `public.reparacion_fotos_privadas`.
-- `EXECUTE` sobre `foto_privada_insert_guard_v30()`, `foto_atestacion_insert_guard_v30()`, `foto_privada_completa_v30()` y `foto_privada_update_guard_v30()`.
-
-No conceder DELETE/TRUNCATE sobre ninguna de esas tres tablas, UPDATE de los vínculos/manifestaciones, ni EXECUTE sobre `foto_privada_conservar_objetos_v30()`, `foto_eliminacion_guard_v35()`, `foto_eliminada_recibo_guard_v35()` o `foto_eliminacion_completa_v35()`. Este último guard se ejecuta por el trigger referencial con privilegios de su propietario; su definición exacta, search_path fijo y propietario de migraciones/tablas se acreditan. No exige conceder lectura de fotos a los consumidores históricos para borrar una reparación sin objetos pendientes. El rechazo general de funciones SECURITY DEFINER ejecutables permanece activo. Los guards V33/V34/V35 se ejecutan por trigger con su propietario; el rol de fotos no recibe EXECUTE sobre ellos ni acceso a las tres tablas de confirmaciones, operaciones y efectos de cierre. El verificador acredita ese delta y rechaza grants adicionales.
-
-La provisión automatizada disponible hoy es **de laboratorio**: `LegalPrivatePhotoOperationsIT.prepare` compone el fixture de aceptación, publicación canónica y grants adicionales en un PostgreSQL efímero. Ese fixture revoca privilegios PUBLIC y exige un prefijo de base; **no es un instalador para bases compartidas**. La provisión de staging debe inventariar primero sus consumidores y acreditar las ACL efectivas con el verificador, sin trasladar esas revocaciones globales indiscriminadamente. El servicio verifica esquema/privilegios al ejecutar operaciones; construir el bean/pool no demuestra que ese preflight haya pasado.
+Desde V45 las fotos usan el rol y el `DataSource` principales de la aplicación; no existe un rol dedicado
+ni un inventario de privilegios propio. El esquema debe ser `public` y el guard de inserción de V30/V45
+exige transacción `READ COMMITTED` (función `legal_exigir_read_committed`, que V47 conserva por eso). V33
+coordina las operaciones con el estado de cierre del taller. Las migraciones históricas no se editan.
+La acreditación del despliegue real (rol, backups, CDN) sigue pendiente.
 
 ## Retención, reintentos y borrado
 

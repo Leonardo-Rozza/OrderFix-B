@@ -62,8 +62,8 @@ results. No public metrics endpoint or remote alert is enabled by this feature.
 
 ## Schema and verification boundaries
 
-V44 adds the two admission tables and narrowly extends current legal schema
-consumers, preserving historical V43 fingerprints. Historical recovery profiles
+V44 adds the two admission tables (the previous legal schema consumers it extended were
+removed by V47). Historical recovery profiles
 are not repinned: V44 checkpoint/restoration admission remains fail-closed and
 unaccredited. Do not infer readiness for those operations from email tests.
 

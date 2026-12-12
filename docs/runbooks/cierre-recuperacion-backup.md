@@ -184,12 +184,11 @@ no producir una falsa captura completa. El preflight admite exactamente dos perf
 V37 revisados: migrado y restaurado en PostgreSQL 16. Otra huella, nuevos grants,
 configuración de collation/locale distinta o cambios de catálogo requieren revisar
 el perfil; no hay opción para omitir la comprobación. No certifica roles globales ni
-privilegios de infraestructura. No reemplaza los gates históricos de escritura legal.
+privilegios de infraestructura.
 
 El [corte de compatibilidad V37](../plans/2026-09-19-compatibilidad-restauracion-v37-design.md)
 agrega variantes exactas para los metadatos reconstruidos por pg_dump/pg_restore
-PostgreSQL 16. Los consumidores de importación, edición legal, agregados, aceptación,
-registro, fotos y borrado operativo mantienen sus controles de sesión, historial,
+PostgreSQL 16. Los consumidores de registro, fotos y borrado operativo mantienen sus controles de sesión, historial,
 funciones y privilegios. El alcance es el esquema actual **public/V37**; no habilita
 restauraciones de V27–V36 ni representaciones de catálogo desconocidas. Las huellas
 originales y las migraciones permanecen congeladas.
