@@ -50,6 +50,12 @@ the first invalid field.
 Not covered yet in the hands-on pass: board drag and drop, list mode, search and filters, mobile layout,
 Clientes and Equipos pages, photos, warranty claim, WhatsApp message.
 
+## Decisions
+
+- P1 (owner, 2026-12-12): closed orders (ENTREGADO, CANCELADO, ABANDONADO) cannot be edited. The edit
+  (PUT) and photo changes are refused with a code. Registering or voiding a charge and opening a warranty
+  claim stay allowed: a delivered order can still be paid later, and the warranty creates a new order.
+
 ## Tasks
 
 - [ ] T1 Product decisions P1–P4 with the owner.
