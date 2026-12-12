@@ -35,4 +35,6 @@ Frontend CI green fixed two production bugs: login notices lost after access dea
 
 ## Ideas for later
 
+Pricing and margin advisor (owner idea, 2026-12-12; after the module review): parts are bought in dollars and repairs are sold in pesos. From the repair and parts data, report the real margin per repair after deflating by monthly inflation and the exchange rate, show whether the workshop is earning or losing money, and suggest how much to raise each repair. Later, let the owner set a target margin so suggested prices follow monthly inflation. Needs an inflation and exchange-rate source.
+
 Workshop contact and budget approval on the tracking page, a WhatsApp button per status change, WhatsApp automation as a PRO feature, ARCA invoicing, KPIs.
