@@ -49,6 +49,70 @@ class PublicEndpointRateLimitFilterTests {
         assertThat(execute("10.0.0.2", "198.51.100.1").getStatus()).isEqualTo(200);
     }
 
+    @Test
+    void windowExpiresAtTheExactBoundaryAndRetryAfterRoundsUp() throws Exception {
+        RateLimitProperties properties = new RateLimitProperties();
+        properties.setLogin(new RateLimitProperties.Limit(1, Duration.ofMinutes(1)));
+        MutableClock clock = new MutableClock();
+        var target = new PublicEndpointRateLimitFilter(properties, clock);
+        assertThat(run(target, documentRequest("POST", "/api/auth/login", "10.0.5.1")).getStatus()).isEqualTo(200);
+        clock.advance(Duration.ofMillis(59_999));
+        var limited = run(target, documentRequest("POST", "/api/auth/login", "10.0.5.1"));
+        assertThat(limited.getStatus()).isEqualTo(429);
+        assertThat(limited.getHeader("Retry-After")).isEqualTo("1");
+        clock.advance(Duration.ofMillis(1));
+        var next = run(target, documentRequest("POST", "/api/auth/login", "10.0.5.1"));
+        assertThat(next.getStatus()).isEqualTo(200);
+        assertThat(next.getHeader("Retry-After")).isNull();
+    }
+
+    @Test
+    void cleanupKeepsTheLongestConfiguredWindowUntilItsOwnDeadline() throws Exception {
+        RateLimitProperties properties = new RateLimitProperties();
+        properties.setPublicTrackingRead(new RateLimitProperties.Limit(1, Duration.ofDays(1)));
+        MutableClock clock = new MutableClock();
+        var target = new PublicEndpointRateLimitFilter(properties, clock);
+        String path = "/api/legales/documentos";
+        run(target, documentRequest("GET", path, "10.0.6.1"));
+        clock.advance(Duration.ofHours(3));
+        for (int index = 0; index < 999; index++) {
+            run(target, documentRequest("GET", path, "cleanup-fixture-" + index));
+        }
+        var stillLimited = run(target, documentRequest("GET", path, "10.0.6.1"));
+        assertThat(stillLimited.getStatus()).isEqualTo(429);
+        assertThat(stillLimited.getHeader("Retry-After")).isEqualTo("75600");
+    }
+
+    @Test
+    void forwardedForIsHonoredOnlyFromATrustedProxyCidr() throws Exception {
+        for (boolean trusted : new boolean[]{false, true}) {
+            RateLimitProperties properties = new RateLimitProperties();
+            if (trusted) properties.setTrustedProxyCidrs(java.util.List.of("10.0.7.0/24"));
+            properties.setLogin(new RateLimitProperties.Limit(1, Duration.ofMinutes(1)));
+            var target = new PublicEndpointRateLimitFilter(properties, new MutableClock());
+            for (int index = 0; index < 2; index++) {
+                MockHttpServletRequest request = documentRequest("POST", "/api/auth/login", "10.0.7.3");
+                request.addHeader("X-Forwarded-For", "192.0.2.1, 198.51.100." + index + ", 10.0.7.9");
+                assertThat(run(target, request).getStatus()).isEqualTo(index == 0 || trusted ? 200 : 429);
+            }
+        }
+    }
+
+    @Test
+    void theGlobalSwitchDisablesEveryPolicy() throws Exception {
+        RateLimitProperties properties = new RateLimitProperties();
+        properties.setEnabled(false);
+        properties.setLogin(new RateLimitProperties.Limit(1, Duration.ofMinutes(1)));
+        var target = new PublicEndpointRateLimitFilter(properties, new MutableClock());
+        for (int attempt = 0; attempt < 3; attempt++) {
+            var login = run(target, documentRequest("POST", "/api/auth/login", "10.0.8.1"));
+            assertThat(login.getStatus()).isEqualTo(200);
+            assertThat(login.getHeader("X-RateLimit-Limit")).isNull();
+            assertThat(run(target, documentRequest("GET", "/api/legales/documentos", "10.0.8.1"))
+                    .getHeader("X-RateLimit-Limit")).isNull();
+        }
+    }
+
     private static MockHttpServletRequest documentRequest(String method, String path, String address) {
         MockHttpServletRequest request = new MockHttpServletRequest(method, path);
         request.setRemoteAddr(address);
