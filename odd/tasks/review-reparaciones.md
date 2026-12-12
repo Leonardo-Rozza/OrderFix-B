@@ -60,6 +60,11 @@ Clientes and Equipos pages, photos, warranty claim, WhatsApp message.
   goes ahead: credit is allowed.
 - P3 (owner, 2026-12-12): add COMPLETADO → EN_PROCESO (rework before delivery) and EN_PROCESO →
   LISTO_SIN_REPARAR (the client takes the device back unfinished).
+- P4 (owner, 2026-12-12): only data-entry mistakes can be deleted: an order in INGRESADO with no charges,
+  quotes or parts. Any other order is cancelled and stays in the history.
+- UX rule (owner, 2026-12-12): every rule above must be visible and self-explanatory. Disabled actions
+  say why (tooltip or inline hint), state options show only what is allowed with a short description, and
+  a confirmation explains the consequence in plain words. Simple to use beats feature-rich.
 
 ## Tasks
 
