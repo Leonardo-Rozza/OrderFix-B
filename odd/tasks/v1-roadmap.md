@@ -9,15 +9,15 @@ Starting point for any new session. Updated 2026-12-12. The frontend lives in th
 | Legal module replacement | Published 2026-12-12; V47 applied in production | `odd/tasks/legal-module-replacement.md` |
 | Instant navigation | Published 2026-12-12 | frontend `odd/tasks/instant-navigation.md` |
 | Frontend CI green | Published 2026-12-12; run 48988312323 green end to end, Playwright 168/168 | frontend `odd/tasks/ci-green.md` |
+| Backend recovery check | 2026-12-12: fresh `CI heavy (recovery)` run 48989873222 at `70af3a0` green, 39 recovery ITs (V47 included) | Reruns of run 48975380200 failed twice before any test because `mvnw` could not download Maven 3.9.11 (`wget` rejected in about 165 ms; `mvnw` hides the reason). If it recurs, set `MVNW_VERBOSE` and retry the download in `ci-heavy.yml` |
 
 Frontend CI green fixed two production bugs: login notices lost after access deactivation or workshop closure (regression from lazy routes), and a stale Cobros date range after Back. Rule from now on: run the full Playwright suite locally with frontend `scripts/e2e-docker.sh` (needs Docker Desktop) before asking the owner to push; never use CI as the test machine. Local-only noise, not CI: ESLint also scans the ignored `release-validation.local/`, and one release test fails on macOS because `/var` is a symlink (use a non-symlinked `TMPDIR`). The published site has not been walked through by hand yet.
 
 ## Next, in order
 
-1. **Backend recovery check.** `CI heavy (recovery)` failed on `ce01b85` only because GitHub could not download Maven; no test ran. Rerun it.
-2. **Session and Google login.** The session stays open too long. Agreed direction: short access token, refresh token in an httpOnly cookie, logout on inactivity; then Google login. Facebook is out.
-3. **Excel exports.** Workshop header, autofilters, frozen panes, currency format, totals.
-4. **Module by module.** Repairs, customers, payments, inventory, dashboard.
+1. **Session and Google login.** The session stays open too long. Agreed direction: short access token, refresh token in an httpOnly cookie, logout on inactivity; then Google login. Facebook is out.
+2. **Excel exports.** Workshop header, autofilters, frozen panes, currency format, totals.
+3. **Module by module.** Repairs, customers, payments, inventory, dashboard.
 
 ## Waiting on the owner
 
