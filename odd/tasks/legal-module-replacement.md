@@ -46,7 +46,13 @@ Design (2026-12-11, user approved drafting the texts): new package `consent/` (n
 - [x] L7 Flyway V46 `legal_document` / `legal_acceptance` (append-only), no seed; closure inventory entry. Route: delegated writer.
 - [x] L8 Endpoints `/api/legales/**`, registration acceptance in the account transaction, pending/re-acceptance, history, export refill. Route: delegated writer.
 - Review of `900708a..29eb7bf` (L7, L8): high tier, granted, four lenses, approved and acknowledged 2026-12-11. Parent re-ran the whole fast IT tier: 697 tests, 0 failures, 10 skipped (`EmailDeliveryGuardPostgresIT`). Concurrent re-acceptance warning fixed in `28d6596` (retry once on the unique key; unit test RED then GREEN, no real two-thread IT). Rate-limit context-path warnings not applied: the app has no servlet context path and login/register match the same way. Open before L9b: acceptance rows keep IP and user agent forever (append-only), so decide an anonymization path or state it in the privacy policy.
-- [ ] L9 Frontend: registration checkbox with links, `/terminos` and `/privacidad`, re-acceptance gate, account history on the new API; remove the old consent code. Route: delegated writer.
+- [ ] L9 Frontend (delegated writer). Code done, NOT closed: the browser journeys have not run (no Chromium installed; download needs the owner's permission) and the frontend slice `4710049..5e2a12a` is high tier and not reviewed yet.
+  - Frontend commits: `ec047a0` public pages and API, `ccb8762` registration checkbox, `2e60206` re-acceptance gate, `ffc330c` account history, `5e2a12a` restored real-backend journeys. Backend: `6b2fb53`, `aa529a9` (opt-in harness `e2e/JourneysBrowserE2E`, no `legal/` imports).
+  - Parent checks: vitest 122 files / 1217 tests pass and typecheck passes (before `5e2a12a`); restored cobros/empleados/reparacion diffed against `4710049`, business assertions kept.
+  - The writer had first deleted those business journeys with the old consent flow; restored under `e2e-real/`.
+  - Pre-existing and unrelated: `npm run test:release` fails 1 of 45 at `4710049` too; lint errors only in the git-ignored `release-validation.local/`.
+  - Deploy backend before frontend: the register form blocks when `/api/legales/documentos` is missing.
+  - Phase 4 must also delete `LegalRegistrationBrowserE2E`.
 - [ ] L9b Publish v1 (Flyway seed) — blocked on owner identity data and professional review. Deploy order: backend, frontend, then the seed.
 ### Phase 4 — removal
 - [ ] L10 Delete `legal/` package, CLI jar/scripts, heavy CI tier and legal profiles in `pom.xml`.
