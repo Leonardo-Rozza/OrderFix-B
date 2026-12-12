@@ -38,7 +38,7 @@ public class EquipoServiceImpl implements EquipoService {
         Long tallerId = tenantService.currentTallerId();
 
         Cliente cliente = clienteRepository.findByIdAndTallerId(request.getClienteId(), tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado con ID: " + request.getClienteId()));
+                .orElseThrow(() -> clienteNoEncontrado(request.getClienteId()));
 
         Equipo equipo = equipoMapper.toEntity(request);
         equipo.setCliente(cliente);
@@ -53,10 +53,10 @@ public class EquipoServiceImpl implements EquipoService {
         Long tallerId = tenantService.currentTallerId();
 
         Equipo equipo = equipoRepository.findByIdAndTallerId(id, tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Equipo no encontrado con ID: " + id));
+                .orElseThrow(() -> equipoNoEncontrado(id));
 
         Cliente cliente = clienteRepository.findByIdAndTallerId(request.getClienteId(), tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado con ID: " + request.getClienteId()));
+                .orElseThrow(() -> clienteNoEncontrado(request.getClienteId()));
 
         equipo.setMarca(request.getMarca());
         equipo.setModelo(request.getModelo());
@@ -73,7 +73,7 @@ public class EquipoServiceImpl implements EquipoService {
     @Transactional(readOnly = true)
     public EquipoResponseDTO obtenerPorId(Long id) {
         Equipo equipo = equipoRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
-                .orElseThrow(() -> new ResourceNotFoundException("Equipo no encontrado con ID: " + id));
+                .orElseThrow(() -> equipoNoEncontrado(id));
 
         return equipoMapper.toDTO(equipo);
     }
@@ -103,7 +103,7 @@ public class EquipoServiceImpl implements EquipoService {
         Long tallerId = tenantService.currentTallerId();
 
         if (!clienteRepository.existsByIdAndTallerId(clienteId, tallerId)) {
-            throw new ResourceNotFoundException("Cliente no encontrado con ID: " + clienteId);
+            throw clienteNoEncontrado(clienteId);
         }
 
         return equipoRepository.findByClienteIdAndTallerId(clienteId, tallerId)
@@ -116,13 +116,22 @@ public class EquipoServiceImpl implements EquipoService {
     public void eliminar(Long id) {
         Long tallerId = tenantService.currentTallerId();
         Equipo equipo = equipoRepository.findByIdAndTallerId(id, tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Equipo no encontrado con ID: " + id));
+                .orElseThrow(() -> equipoNoEncontrado(id));
 
         if (reparacionRepository.existsByEquipoIdAndTallerId(id, tallerId)) {
             throw new ConflictException(
+                    "EQUIPO_CON_REPARACIONES",
                     "No se puede eliminar el equipo porque tiene reparaciones asociadas.");
         }
 
         equipoRepository.delete(equipo);
+    }
+
+    private static ResourceNotFoundException clienteNoEncontrado(Long id) {
+        return new ResourceNotFoundException("CLIENTE_NO_ENCONTRADO", "Cliente no encontrado con ID: " + id);
+    }
+
+    private static ResourceNotFoundException equipoNoEncontrado(Long id) {
+        return new ResourceNotFoundException("EQUIPO_NO_ENCONTRADO", "Equipo no encontrado con ID: " + id);
     }
 }

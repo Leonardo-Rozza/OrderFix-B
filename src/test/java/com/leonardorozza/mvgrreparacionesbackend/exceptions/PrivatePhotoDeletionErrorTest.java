@@ -20,16 +20,18 @@ class PrivatePhotoDeletionErrorTest {
         assertThat(result.getBody().getMessage()).isEqualTo("Eliminá primero las fotos privadas de la reparación e intentá nuevamente.");
         assertThat(result.getBody().toString()).doesNotContain("internal-sql","secret-row","23514");
     }
-    @Test void similarMessageOrDifferentSqlStateRetainsTheExistingGenericIntegrityResponse() {
-        for(var failure:java.util.List.of(
-                new DataIntegrityViolationException("foto_privada_borrado_pendiente"),
-                new DataIntegrityViolationException("internal",sql("23505","foto_privada_borrado_pendiente")),
-                new DataIntegrityViolationException("internal",sql("23514","other_constraint")))) {
+    @Test void similarMessageOrDifferentSqlStateIsNeverTakenForThePendingPhotoDeletion() {
+        // Only the exact SQLState + constraint pair is the photo case; the rest follows the generic cause mapping.
+        var cases=java.util.Map.of(
+                new DataIntegrityViolationException("foto_privada_borrado_pendiente"),"DATOS_INVALIDOS",
+                new DataIntegrityViolationException("internal",sql("23505","foto_privada_borrado_pendiente")),"DATO_DUPLICADO",
+                new DataIntegrityViolationException("internal",sql("23514","other_constraint")),"DATOS_INVALIDOS");
+        cases.forEach((failure,code)->{
             var result=handler.handleDataIntegrity(failure,request);
             assertThat(result.getStatusCode().value()).isEqualTo(409);
-            assertThat(result.getBody().getCode()).isNull();
-            assertThat(result.getBody().getMessage()).contains("teléfono o email");
-        }
+            assertThat(result.getBody().getCode()).isEqualTo(code).isNotEqualTo("FOTOS_PRIVADAS_PENDIENTES");
+            assertThat(result.getBody().getMessage()).doesNotContain("fotos privadas");
+        });
     }
     @Test void realDriverDiagnosticSurvivesHibernateLosingTheConstraintNameFromCustomRaiseMessage() {
         var driver=driver("23514","foto_privada_borrado_pendiente");
@@ -47,7 +49,7 @@ class PrivatePhotoDeletionErrorTest {
                 new PSQLException(new ServerErrorMessage("SERROR\0C23514\0Mfoto_privada_borrado_pendiente\0\0")),
                 new SQLException("foto_privada_borrado_pendiente","23514"))) {
             var result=handler.handleDataIntegrity(new DataIntegrityViolationException("internal",driver),request);
-            assertThat(result.getBody().getCode()).isNull();
+            assertThat(result.getBody().getCode()).isNotEqualTo("FOTOS_PRIVADAS_PENDIENTES");
         }
     }
     private static PSQLException driver(String state,String constraint) {

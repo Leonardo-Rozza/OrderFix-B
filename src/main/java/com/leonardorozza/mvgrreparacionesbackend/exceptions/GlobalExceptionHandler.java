@@ -149,13 +149,19 @@ public class GlobalExceptionHandler {
                 .stream()
                 .map(err -> err.getField() + ": " + err.getDefaultMessage())
                 .collect(Collectors.joining(" | "));
+        // Un mensaje por campo (el primero), para que el frontend marque cada input.
+        Map<String, Object> campos = new java.util.LinkedHashMap<>();
+        ex.getBindingResult().getFieldErrors()
+                .forEach(err -> campos.putIfAbsent(err.getField(), err.getDefaultMessage()));
 
         ApiError error = new ApiError(
                 LocalDateTime.now(),
                 HttpStatus.BAD_REQUEST.value(),
                 "Error de validación",
                 message,
-                request.getRequestURI()
+                request.getRequestURI(),
+                "VALIDACION_FALLIDA",
+                campos.isEmpty() ? null : Map.of("campos", campos)
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
@@ -191,7 +197,9 @@ public class GlobalExceptionHandler {
                 HttpStatus.PAYMENT_REQUIRED.value(),
                 "Límite del plan alcanzado",
                 ex.getMessage(),
-                request.getRequestURI()
+                request.getRequestURI(),
+                ex.getCode(),
+                null
         );
 
         return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(error);
@@ -234,6 +242,23 @@ public class GlobalExceptionHandler {
     }
 
     // ================================
+    // 403 - Regla de negocio que niega la acción (con código y mensaje propios)
+    // ================================
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ApiError> handleForbidden(ForbiddenException ex, HttpServletRequest request) {
+        ApiError error = new ApiError(
+                LocalDateTime.now(),
+                HttpStatus.FORBIDDEN.value(),
+                "Acceso denegado",
+                ex.getMessage(),
+                request.getRequestURI(),
+                ex.getCode(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    }
+
+    // ================================
     // 403 - Sin permisos para el recurso
     // ================================
     @ExceptionHandler(AccessDeniedException.class)
@@ -245,7 +270,9 @@ public class GlobalExceptionHandler {
                 HttpStatus.FORBIDDEN.value(),
                 "Acceso denegado",
                 "No tenés permisos para realizar esta acción",
-                request.getRequestURI()
+                request.getRequestURI(),
+                "ACCESO_DENEGADO",
+                null
         );
 
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
@@ -272,7 +299,7 @@ public class GlobalExceptionHandler {
     }
 
     // ================================
-    // 409 - Conflicto de integridad (ej: teléfono/email duplicado)
+    // Integridad de datos: 409 DATO_DUPLICADO / DATOS_INVALIDOS, 400 VALOR_DEMASIADO_LARGO
     // ================================
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException ex,
@@ -287,17 +314,50 @@ public class GlobalExceptionHandler {
                     request.getRequestURI(), "FOTOS_PRIVADAS_PENDIENTES", null));
         }
         // Los mensajes del driver pueden incluir valores del registro; no se vuelcan a logs.
-        log.warn("Violación de integridad de datos en {}.", request.getRequestURI());
+        // Se clasifica por SQLState (estándar, no depende del texto ni del idioma del motor).
+        String sqlState = sqlState(ex);
+        log.warn("Violación de integridad de datos en {} (SQLState {}).", request.getRequestURI(), sqlState);
 
-        ApiError error = new ApiError(
-                LocalDateTime.now(),
-                HttpStatus.CONFLICT.value(),
-                "Conflicto de datos",
-                "Ya existe un registro con esos datos (verificá teléfono o email).",
-                request.getRequestURI()
-        );
+        if (UNIQUE_VIOLATION.equals(sqlState)) {
+            return integrity(HttpStatus.CONFLICT, "DATO_DUPLICADO",
+                    "Ya existe un registro con esos datos (verificá teléfono o email).", request);
+        }
+        if (VALUE_TOO_LONG.equals(sqlState)) {
+            return integrity(HttpStatus.BAD_REQUEST, "VALOR_DEMASIADO_LARGO",
+                    "Uno de los textos es demasiado largo. Acortalo e intentá nuevamente.", request);
+        }
+        return integrity(HttpStatus.CONFLICT, "DATOS_INVALIDOS",
+                "No se pudieron guardar los datos: no son compatibles con los que ya existen. "
+                        + "Revisá la información e intentá nuevamente.", request);
+    }
 
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    /** SQLState estándar (SQL:2003), igual en PostgreSQL y en H2. */
+    private static final String UNIQUE_VIOLATION = "23505";
+    private static final String VALUE_TOO_LONG = "22001";
+
+    private ResponseEntity<ApiError> integrity(HttpStatus status, String code, String message,
+                                               HttpServletRequest request) {
+        return ResponseEntity.status(status).body(new ApiError(
+                LocalDateTime.now(), status.value(),
+                status == HttpStatus.CONFLICT ? "Conflicto de datos" : "Solicitud inválida",
+                message, request.getRequestURI(), code, null));
+    }
+
+    /** Primer SQLState informado en la cadena de causas (Hibernate lo repite del driver). */
+    private static String sqlState(Throwable failure) {
+        var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Throwable, Boolean>());
+        for (Throwable current = failure; current != null && seen.add(current); current = current.getCause()) {
+            String state = null;
+            if (current instanceof java.sql.SQLException sql) {
+                state = sql.getSQLState();
+            } else if (current instanceof org.hibernate.JDBCException jdbc) {
+                state = jdbc.getSQLState();
+            }
+            if (state != null && !state.isBlank()) {
+                return state;
+            }
+        }
+        return null;
     }
 
     private static boolean privatePhotoDeletionPending(Throwable failure) {
@@ -336,7 +396,9 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST.value(),
                 "Parámetro inválido",
                 "Valor inválido para el parámetro '" + ex.getName() + "'",
-                request.getRequestURI()
+                request.getRequestURI(),
+                "PARAMETRO_INVALIDO",
+                null
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
@@ -354,7 +416,9 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST.value(),
                 "Solicitud inválida",
                 "El cuerpo de la solicitud es inválido o tiene un formato incorrecto.",
-                request.getRequestURI()
+                request.getRequestURI(),
+                "CUERPO_INVALIDO",
+                null
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);

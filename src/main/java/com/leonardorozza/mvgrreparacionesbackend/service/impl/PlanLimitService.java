@@ -38,11 +38,13 @@ public class PlanLimitService {
     @Transactional
     public void registrarUsoReparacion(Long tallerId) {
         Suscripcion suscripcion = suscripcionRepository.findByTallerId(tallerId)
-                .orElseThrow(() -> new PlanLimitException("El taller no tiene una suscripción asociada."));
+                .orElseThrow(() -> new PlanLimitException(
+                        "PLAN_SIN_SUSCRIPCION", "El taller no tiene una suscripción asociada."));
 
         var entitlement = entitlementService.resolve(suscripcion);
         if (!entitlement.permiteReparaciones()) {
             throw new PlanLimitException(
+                    "SUSCRIPCION_NO_VIGENTE",
                     "Tu suscripción no está vigente. Reactivá tu plan para seguir cargando reparaciones.");
         }
 
@@ -57,6 +59,7 @@ public class PlanLimitService {
         if (!entitlement.tieneAccesoPro()
                 && suscripcion.getReparacionesMes() >= freeMaxReparacionesMes) {
             throw new PlanLimitException(
+                    "LIMITE_PLAN_ALCANZADO",
                     "Alcanzaste el límite de " + freeMaxReparacionesMes
                             + " reparaciones del mes del plan FREE. Pasá a PRO para tener reparaciones ilimitadas.");
         }

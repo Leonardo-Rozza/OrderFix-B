@@ -2,10 +2,10 @@ package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
+import com.leonardorozza.mvgrreparacionesbackend.exceptions.ForbiddenException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Cliente;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Equipo;
@@ -525,7 +525,8 @@ public class ReparacionServiceImpl implements ReparacionService {
                 || !(authentication.getPrincipal() instanceof AuthenticatedUserPrincipal principal)
                 || !Objects.equals(principal.getTallerId(), tallerId)
                 || principal.getAuthorities().stream().noneMatch(role -> role.getAuthority().equals("ROLE_ADMIN"))) {
-            throw new AccessDeniedException("Solo el titular puede cambiar el técnico asignado.");
+            throw new ForbiddenException(
+                    "TECNICO_SOLO_TITULAR", "Solo el titular puede cambiar el técnico asignado.");
         }
         if (tecnicoId == null) return null;
         User target = userRepository.findByIdAndTallerId(tecnicoId, tallerId)

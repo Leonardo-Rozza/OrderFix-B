@@ -39,7 +39,8 @@ public class ClienteServiceImpl implements ClienteService {
         Long tallerId = tenantService.currentTallerId();
 
         if (clienteRepository.existsByTelefonoAndTallerId(request.getTelefono(), tallerId)) {
-            throw new BadRequestException("Ya existe un cliente con ese teléfono.");
+            throw new BadRequestException(
+                    "CLIENTE_TELEFONO_DUPLICADO", "Ya existe un cliente con ese teléfono.");
         }
 
         Cliente cliente = clienteMapper.toEntity(request);
@@ -51,7 +52,7 @@ public class ClienteServiceImpl implements ClienteService {
     @Override
     public ClienteResponseDTO actualizar(Long id, ClienteRequestDTO request) {
         Cliente cliente = clienteRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
-                .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado"));
+                .orElseThrow(() -> clienteNoEncontrado(id));
 
         cliente.setNombre(request.getNombre());
         cliente.setApellido(request.getApellido());
@@ -66,7 +67,7 @@ public class ClienteServiceImpl implements ClienteService {
     @Transactional(readOnly = true)
     public ClienteResponseDTO obtenerPorId(Long id) {
         Cliente cliente = clienteRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
-                .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado"));
+                .orElseThrow(() -> clienteNoEncontrado(id));
         return clienteMapper.toDTO(cliente);
     }
 
@@ -102,13 +103,18 @@ public class ClienteServiceImpl implements ClienteService {
     public void eliminar(Long id) {
         Long tallerId = tenantService.currentTallerId();
         Cliente cliente = clienteRepository.findByIdAndTallerId(id, tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado"));
+                .orElseThrow(() -> clienteNoEncontrado(id));
 
         if (equipoRepository.existsByClienteIdAndTallerId(id, tallerId)) {
             throw new ConflictException(
+                    "CLIENTE_CON_EQUIPOS",
                     "No se puede eliminar el cliente porque tiene equipos asociados.");
         }
 
         clienteRepository.delete(cliente);
+    }
+
+    private static ResourceNotFoundException clienteNoEncontrado(Long id) {
+        return new ResourceNotFoundException("CLIENTE_NO_ENCONTRADO", "Cliente no encontrado con ID: " + id);
     }
 }
