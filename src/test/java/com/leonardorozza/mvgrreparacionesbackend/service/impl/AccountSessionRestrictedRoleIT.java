@@ -188,7 +188,7 @@ class AccountSessionRestrictedRoleIT {
             return new JpaRepositoryFactory(SharedEntityManagerCreator.createSharedEntityManager(factory)).getRepository(UserRepository.class);
         }
         @Bean PasswordEncoder encoder() { return new BCryptPasswordEncoder(); }
-        @Bean JwtUtils jwt() { return new JwtUtils(SECRET, 3_600_000, "ordenfix-restricted-it", "ordenfix-api-restricted-it", 30); }
+        @Bean JwtUtils jwt() { return new JwtUtils(SECRET, java.time.Duration.ofHours(1), java.time.Duration.ofHours(12), "ordenfix-restricted-it", "ordenfix-api-restricted-it", 30); }
         @Bean AuthTokenRepository tokens(EntityManagerFactory factory) {
             return new JpaRepositoryFactory(SharedEntityManagerCreator.createSharedEntityManager(factory)).getRepository(AuthTokenRepository.class);
         }

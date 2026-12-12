@@ -208,9 +208,10 @@ public class WorkshopClosureReauthenticationService {
             Instant graceEnd = user.getTaller().getCierreReversibleHasta().toInstant();
             if (graceEnd.isBefore(expiresAt)) expiresAt = graceEnd;
         }
+        // Bound to the stable session id, not the rotating access token, so a renewal keeps proofs valid.
         Authority authority = new Authority(user.getId(), routedWorkshop, user.getTokenVersion(),
                 user.getTaller().getCierreVersion(), user.getTaller().getCierreReferencia(), expiresAt,
-                hash(accessToken), user.getTaller().getCierreEstado());
+                hash(jwt.sessionId(verified)), user.getTaller().getCierreEstado());
         requireLive(authority);
         return new LockedSession(user, authority);
     }

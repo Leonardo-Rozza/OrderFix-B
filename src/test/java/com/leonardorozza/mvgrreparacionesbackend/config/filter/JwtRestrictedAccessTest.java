@@ -17,6 +17,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -30,12 +31,12 @@ class JwtRestrictedAccessTest {
     private static final String JOB = "4b306acb-ce32-47ca-b18d-dce56c3ed255";
     private final Instant now = Instant.now();
     private final User actor = actor(now);
-    private final JwtUtils jwt = new JwtUtils("closure-fixture-security-key-at-least-32-bytes", 600_000, "closure-test", "api", 0);
+    private final JwtUtils jwt = new JwtUtils("closure-fixture-security-key-at-least-32-bytes", Duration.ofMinutes(10), Duration.ofHours(1), "closure-test", "api", 0);
 
     @AfterEach void cleanup() { SecurityContextHolder.clearContext(); TenantContext.clear(); }
 
     @ParameterizedTest @CsvSource({
-        "GET,/api/perfil", "GET,/api/exportaciones/actual",
+        "GET,/api/perfil", "GET,/api/exportaciones/actual", "POST,/api/auth/refresh",
         "GET,/api/legales/pendientes", "GET,/api/legales/aceptaciones",
         "GET,/api/cuenta/cierre", "POST,/api/cuenta/cierre/reauthenticaciones", "POST,/api/cuenta/cierre/operaciones",
         "GET,/api/exportaciones/4b306acb-ce32-47ca-b18d-dce56c3ed255",

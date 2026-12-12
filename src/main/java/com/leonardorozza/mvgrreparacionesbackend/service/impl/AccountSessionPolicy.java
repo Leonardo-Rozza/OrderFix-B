@@ -1,6 +1,9 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.auth0.jwt.exceptions.JWTVerificationException;
+import com.auth0.jwt.interfaces.DecodedJWT;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
+import com.leonardorozza.mvgrreparacionesbackend.exceptions.UnauthorizedException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
@@ -15,6 +18,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -25,6 +29,7 @@ import java.util.function.Supplier;
 @Service
 public class AccountSessionPolicy {
 
+    public static final String SESSION_EXPIRED_CODE = "SESION_VENCIDA";
     private static final Runnable NO_CHECKPOINT = () -> { };
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -64,13 +69,7 @@ public class AccountSessionPolicy {
         AccountSessionSnapshot account = checked(checkpoint,
                 () -> userRepository.findSessionSnapshotByIdAndTallerId(userId, tallerId))
                 .orElseThrow(AccountSessionPolicy::rejected);
-        if (!Objects.equals(userId, account.userId()) || account.tallerId() == null
-                || !Objects.equals(tallerId, account.tallerId())
-                || !Boolean.TRUE.equals(account.active())
-                || WorkshopClosureAccess.modeFromSnapshot(account, clock.instant()) == WorkshopClosureAccess.Mode.DENIED
-                || account.role() == null || account.tokenVersion() < 0
-                || account.email() == null || account.email().isBlank()
-                || account.password() == null || account.password().isBlank()) {
+        if (!usable(account, userId, tallerId)) {
             throw rejected();
         }
         if (!checked(checkpoint, () -> passwordEncoder.matches(password, account.password()))) {
@@ -83,6 +82,55 @@ public class AccountSessionPolicy {
         String token = checked(checkpoint, () -> jwtUtils.generateToken(principal, principal.getTallerId()));
         if (WorkshopClosureAccess.modeFromSnapshot(account, clock.instant()) == WorkshopClosureAccess.Mode.DENIED) throw rejected();
         return new AuthResponseDto(token, "Bearer", principal.getUsername(), principal.isEmailVerificado());
+    }
+
+    /**
+     * Renews a live session: same checks as {@link #issueSession} except the password (the bearer
+     * token already proves it). Keeps {@code sid} and {@code auth_time}; the new expiry is capped by
+     * {@code auth_time + max-lifetime}. A session past that cap answers {@code SESION_VENCIDA}.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED,
+            readOnly = true)
+    public AuthResponseDto refreshSession(Long userId, Long tallerId, String accessToken) {
+        if (userId == null || userId <= 0 || tallerId == null || tallerId <= 0
+                || accessToken == null || accessToken.isBlank()) {
+            throw expiredSession();
+        }
+        final DecodedJWT current;
+        try {
+            current = jwtUtils.verifyToken(accessToken);
+        } catch (JWTVerificationException | IllegalArgumentException invalid) {
+            throw expiredSession();
+        }
+        String sessionId = jwtUtils.sessionId(current);
+        Instant authTime = jwtUtils.authTime(current);
+        Instant now = clock.instant();
+        if (sessionId == null || sessionId.isBlank() || authTime == null
+                || !now.isBefore(authTime.plus(jwtUtils.getMaxLifetime()))
+                || !now.isBefore(current.getExpiresAtAsInstant())) {
+            throw expiredSession();
+        }
+
+        AccountSessionSnapshot account = userRepository.findSessionSnapshotByIdAndTallerId(userId, tallerId)
+                .orElseThrow(AccountSessionPolicy::expiredSession);
+        if (!usable(account, userId, tallerId) || !account.email().equals(current.getSubject())
+                || !Objects.equals(current.getClaim("tokenVersion").asLong(), account.tokenVersion())) {
+            throw expiredSession();
+        }
+        AuthenticatedUserPrincipal principal = AuthenticatedUserPrincipal.fromSnapshot(account, now);
+        if (!principal.isEnabled()) throw expiredSession();
+        String token = jwtUtils.generateToken(principal, principal.getTallerId(), sessionId, authTime);
+        return new AuthResponseDto(token, "Bearer", principal.getUsername(), principal.isEmailVerificado());
+    }
+
+    private boolean usable(AccountSessionSnapshot account, Long userId, Long tallerId) {
+        return Objects.equals(userId, account.userId()) && account.tallerId() != null
+                && Objects.equals(tallerId, account.tallerId())
+                && Boolean.TRUE.equals(account.active())
+                && WorkshopClosureAccess.modeFromSnapshot(account, clock.instant()) != WorkshopClosureAccess.Mode.DENIED
+                && account.role() != null && account.tokenVersion() >= 0
+                && account.email() != null && !account.email().isBlank()
+                && account.password() != null && !account.password().isBlank();
     }
 
     private static <T> T checked(Runnable checkpoint, Supplier<T> operation) {
@@ -102,6 +150,10 @@ public class AccountSessionPolicy {
         // Keep this outside the operation's catch: a failed postcheck is not checked twice.
         checkpoint.run();
         return result;
+    }
+
+    private static UnauthorizedException expiredSession() {
+        return new UnauthorizedException(SESSION_EXPIRED_CODE, "La sesión venció. Iniciá sesión nuevamente.");
     }
 
     private static BadCredentialsException rejected() {

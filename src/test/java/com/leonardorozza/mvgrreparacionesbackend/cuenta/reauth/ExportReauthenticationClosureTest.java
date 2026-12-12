@@ -137,7 +137,7 @@ class ExportReauthenticationClosureTest {
         final PasswordEncoder passwords = mock(PasswordEncoder.class);
         final JdbcTemplate jdbc = mock(JdbcTemplate.class);
         final WorkshopClosureGate gate = mock(WorkshopClosureGate.class);
-        final JwtUtils jwt = new JwtUtils("closure-fixture-security-key-at-least-32-bytes", 600_000, "closure-test", "api", 0);
+        final JwtUtils jwt = new JwtUtils("closure-fixture-security-key-at-least-32-bytes", java.time.Duration.ofMinutes(10), java.time.Duration.ofHours(1), "closure-test", "api", 0);
         final String access = jwt.generateToken(new AuthenticatedUserPrincipal(user, clock.instant()), 20L);
         final ExportReauthenticationService service = new ExportReauthenticationService(users, security, passwords, jwt, jdbc, clock, gate);
         Fixture() { when(users.findByEmail(user.getEmail())).thenReturn(Optional.of(user)); }

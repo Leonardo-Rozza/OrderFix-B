@@ -222,7 +222,8 @@ public class ExportReauthenticationService {
             Instant graceEnd = user.getTaller().getCierreReversibleHasta().toInstant();
             if (graceEnd.isBefore(expiresAt)) expiresAt = graceEnd;
         }
-        LockedSession session = new LockedSession(user, hash(accessToken), expiresAt);
+        // Bound to the stable session id, not the rotating access token, so a renewal keeps proofs and jobs valid.
+        LockedSession session = new LockedSession(user, hash(jwt.sessionId(verified)), expiresAt);
         liveNow(session);
         return session;
     }

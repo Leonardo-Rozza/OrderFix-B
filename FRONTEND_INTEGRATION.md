@@ -119,8 +119,12 @@ CORS habilitado para:
   guards, debe decodificar el claim y normalizar el prefijo de forma explícita.
   Se puede decodificar en el front para mostrar email/rol, **pero la seguridad la
   valida siempre el backend** (no confíes en el token para habilitar acciones críticas).
-- Duración del token: la define cada entorno mediante `JWT_EXPIRATION`. El front debe guiarse por
-  el claim `exp`, no asumir una duración fija. En la configuración actual, una ruta protegida con
+- Duración del token: es corta (inactividad, `SESSION_IDLE_TIMEOUT`, 30 min por defecto) y se renueva
+  con `POST /api/auth/refresh` mientras el usuario está activo; ninguna sesión supera
+  `SESSION_MAX_LIFETIME` (12 h por defecto) desde el login (`auth_time`), momento en que el refresh
+  responde `401` con `code: SESION_VENCIDA`. El token rota en cada renovación: la sesión se identifica
+  por el claim `sid`, no por el string del token. El front debe guiarse por el claim `exp`, no asumir
+  una duración fija. En la configuración actual, una ruta protegida con
   token ausente, inválido, revocado o de un usuario/taller desactivado responde `403`; ver el manejo de
   sesión debajo.
 - **Roles**: `ADMIN` (dueño) y `USER` (empleado). Hoy el registro crea siempre ADMIN.

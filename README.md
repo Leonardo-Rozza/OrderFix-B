@@ -43,9 +43,15 @@ datos de otro (hay tests que lo garantizan). El frontend nunca manda `tallerId`.
 ### Autenticación
 - `POST /api/auth/register` crea taller + usuario admin + suscripción en TRIAL y devuelve un JWT.
 - `POST /api/auth/login` devuelve el JWT (`iss`, `aud`, `sub`=email, `exp`, `iat`, `nbf`, `jti`,
-  `role`, `tallerId`, `tokenVersion`). La duración la define `JWT_EXPIRATION` en cada entorno y el
-  cliente debe respetar `exp`. `role` usa exactamente `ROLE_ADMIN` o `ROLE_USER`; tenant y versión
+  `role`, `tallerId`, `tokenVersion`, `sid`, `auth_time`). `sid` identifica la sesión y se conserva al
+  renovar; `auth_time` es el instante del login (epoch seconds). El token vence tras
+  `SESSION_IDLE_TIMEOUT` (30 min por defecto) sin renovarse y ninguna sesión supera
+  `SESSION_MAX_LIFETIME` (12 h por defecto) desde el login; el cliente debe respetar `exp`. `role` usa exactamente `ROLE_ADMIN` o `ROLE_USER`; tenant y versión
   se contrastan contra DB.
+- `POST /api/auth/refresh` (requiere Bearer válido, sin body) renueva la sesión activa: devuelve el mismo
+  cuerpo que login con un token nuevo (mismos `sid` y `auth_time`, `exp` = mínimo entre ahora + inactividad
+  y `auth_time` + vida máxima). Pasada la vida máxima responde `401` con `code: SESION_VENCIDA`; sin token
+  válido o con token revocado, `403`. Funciona también con email sin verificar o cuenta en cierre.
 - Header en cada request: `Authorization: Bearer <token>`.
 - Roles: **ADMIN** (titular único del taller) y **USER** (empleado). Un empleado nunca puede crear o
   recibir otro ADMIN desde `/api/usuarios`; operaciones sensibles (borrados, suscripción, gestión de

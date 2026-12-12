@@ -11,6 +11,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -22,8 +23,13 @@ public class JwtUtils {
     private static final long MAX_CLOCK_SKEW_SECONDS = 300;
     private static final String TALLER_ID_CLAIM = "tallerId";
     private static final String TOKEN_VERSION_CLAIM = "tokenVersion";
+    /** Identificador estable de la sesión: se crea al iniciar sesión y se conserva al renovar. */
+    public static final String SESSION_ID_CLAIM = "sid";
+    /** Instante del inicio de sesión (epoch seconds): se conserva al renovar y acota la vida total. */
+    public static final String AUTH_TIME_CLAIM = "auth_time";
 
-    private final long jwtExpirationMs;
+    private final Duration idleTimeout;
+    private final Duration maxLifetime;
     private final String issuer;
     private final String audience;
     private final Algorithm algorithm;
@@ -31,12 +37,14 @@ public class JwtUtils {
 
     public JwtUtils(
             @Value("${security.jwt.secret}") String jwtSecret,
-            @Value("${security.jwt.expiration}") long jwtExpirationMs,
+            @Value("${security.session.idle-timeout}") Duration idleTimeout,
+            @Value("${security.session.max-lifetime}") Duration maxLifetime,
             @Value("${security.jwt.issuer}") String issuer,
             @Value("${security.jwt.audience:ordenfix-api}") String audience,
             @Value("${security.jwt.clock-skew-seconds:30}") long clockSkewSeconds) {
-        validateConfiguration(jwtSecret, jwtExpirationMs, issuer, audience, clockSkewSeconds);
-        this.jwtExpirationMs = jwtExpirationMs;
+        validateConfiguration(jwtSecret, idleTimeout, maxLifetime, issuer, audience, clockSkewSeconds);
+        this.idleTimeout = idleTimeout;
+        this.maxLifetime = maxLifetime;
         this.issuer = issuer.trim();
         this.audience = audience.trim();
         this.algorithm = Algorithm.HMAC256(jwtSecret);
@@ -51,15 +59,32 @@ public class JwtUtils {
                 .withClaimPresence("role")
                 .withClaimPresence(TALLER_ID_CLAIM)
                 .withClaimPresence(TOKEN_VERSION_CLAIM)
+                .withClaimPresence(SESSION_ID_CLAIM)
+                .withClaimPresence(AUTH_TIME_CLAIM)
                 .acceptLeeway(clockSkewSeconds)
                 .build();
     }
 
+    /** Máxima vida total de una sesión, contada desde {@code auth_time}. */
+    public Duration getMaxLifetime() {
+        return maxLifetime;
+    }
+
+    /** Inicia una sesión nueva: identificador aleatorio y {@code auth_time} actual. */
+    public String generateToken(UserDetails userDetails, Long tallerId) {
+        return generateToken(userDetails, tallerId, UUID.randomUUID().toString(), Instant.now());
+    }
+
     /**
      * Genera un access token con el contrato completo. Cuando el principal proviene de la base,
-     * verifica que el tenant recibido coincida y toma de allí la versión de revocación.
+     * verifica que el tenant recibido coincida y toma de allí la versión de revocación. El
+     * vencimiento es {@code min(ahora + inactividad, authTime + vida máxima)}; al renovar se
+     * reutilizan {@code sessionId} y {@code authTime} del token anterior.
      */
-    public String generateToken(UserDetails userDetails, Long tallerId) {
+    public String generateToken(UserDetails userDetails, Long tallerId, String sessionId, Instant authTime) {
+        if (sessionId == null || sessionId.isBlank() || authTime == null) {
+            throw new IllegalStateException("La sesión requiere identificador e instante de autenticación");
+        }
         long tokenVersion = 0L;
         if (userDetails instanceof AuthenticatedUserPrincipal principal) {
             if (!Objects.equals(principal.getTallerId(), tallerId)) {
@@ -76,6 +101,8 @@ public class JwtUtils {
                 .orElseThrow(() -> new IllegalStateException("El usuario autenticado no tiene rol"))
                 .getAuthority();
         Instant now = Instant.now();
+        Instant idleExpiry = now.plus(idleTimeout);
+        Instant hardExpiry = authTime.plus(maxLifetime);
 
         return JWT.create()
                 .withIssuer(issuer)
@@ -84,11 +111,24 @@ public class JwtUtils {
                 .withClaim("role", role)
                 .withClaim(TALLER_ID_CLAIM, tallerId)
                 .withClaim(TOKEN_VERSION_CLAIM, tokenVersion)
+                .withClaim(SESSION_ID_CLAIM, sessionId)
+                .withClaim(AUTH_TIME_CLAIM, authTime.getEpochSecond())
                 .withIssuedAt(now)
                 .withNotBefore(now)
                 .withJWTId(UUID.randomUUID().toString())
-                .withExpiresAt(now.plusMillis(jwtExpirationMs))
+                .withExpiresAt(idleExpiry.isBefore(hardExpiry) ? idleExpiry : hardExpiry)
                 .sign(algorithm);
+    }
+
+    /** Identificador de sesión del token ya verificado. */
+    public String sessionId(DecodedJWT decoded) {
+        return decoded.getClaim(SESSION_ID_CLAIM).asString();
+    }
+
+    /** Instante de inicio de sesión del token ya verificado, o {@code null} si no es numérico. */
+    public Instant authTime(DecodedJWT decoded) {
+        Long seconds = decoded.getClaim(AUTH_TIME_CLAIM).asLong();
+        return seconds == null ? null : Instant.ofEpochSecond(seconds);
     }
 
     public DecodedJWT verifyToken(String token) {
@@ -128,7 +168,8 @@ public class JwtUtils {
 
     private static void validateConfiguration(
             String jwtSecret,
-            long jwtExpirationMs,
+            Duration idleTimeout,
+            Duration maxLifetime,
             String issuer,
             String audience,
             long clockSkewSeconds) {
@@ -142,8 +183,15 @@ public class JwtUtils {
         if (audience == null || audience.isBlank()) {
             throw new IllegalStateException("security.jwt.audience es obligatorio");
         }
-        if (jwtExpirationMs <= 0) {
-            throw new IllegalStateException("security.jwt.expiration debe ser positivo");
+        if (idleTimeout == null || idleTimeout.isZero() || idleTimeout.isNegative()) {
+            throw new IllegalStateException("security.session.idle-timeout debe ser positivo");
+        }
+        if (maxLifetime == null || maxLifetime.isZero() || maxLifetime.isNegative()) {
+            throw new IllegalStateException("security.session.max-lifetime debe ser positivo");
+        }
+        if (idleTimeout.compareTo(maxLifetime) > 0) {
+            throw new IllegalStateException(
+                    "security.session.idle-timeout no puede superar a security.session.max-lifetime");
         }
         if (clockSkewSeconds < 0 || clockSkewSeconds > MAX_CLOCK_SKEW_SECONDS) {
             throw new IllegalStateException(

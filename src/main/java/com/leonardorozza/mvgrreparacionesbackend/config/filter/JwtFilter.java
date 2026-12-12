@@ -37,7 +37,8 @@ public class JwtFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = pathWithinApplication(request);
         // No filtramos login, el webhook de MercadoPago ni el health (entran sin JWT).
-        return path.startsWith("/api/auth/")
+        // Refresh is the one auth route that needs the Bearer token authenticated.
+        return (path.startsWith("/api/auth/") && !path.equals("/api/auth/refresh"))
                 || path.equals("/api/pagos/webhook")
                 || path.startsWith("/api/seguimiento/")
                 || isPublicConsentRead(request, path)
@@ -91,7 +92,8 @@ public class JwtFilter extends OncePerRequestFilter {
             // Consent reads stay available while restricted; accepting is not (no closure guard covers it).
             case "GET" -> path.equals("/api/perfil") || path.equals("/api/cuenta/cierre") || isConsentAccountRead(path)
                     || path.equals("/api/exportaciones/actual") || path.matches("/api/exportaciones/" + id);
-            case "POST" -> path.equals("/api/cuenta/reauthenticaciones")
+            case "POST" -> path.equals("/api/auth/refresh")
+                    || path.equals("/api/cuenta/reauthenticaciones")
                     || path.equals("/api/cuenta/cierre/reauthenticaciones")
                     || path.equals("/api/cuenta/cierre/operaciones")
                     || path.matches("/api/exportaciones/" + id + "/archivo");
@@ -114,7 +116,8 @@ public class JwtFilter extends OncePerRequestFilter {
         if (owner && (("GET".equals(request.getMethod()) && path.equals("/api/suscripcion"))
                 || ("POST".equals(request.getMethod()) && path.equals("/api/pagos/suscripcion/cancelar")))) return true;
         return ("GET".equals(request.getMethod()) && (path.equals("/api/perfil") || isConsentAccountRead(path)))
-                || ("POST".equals(request.getMethod()) && (path.equals("/api/cuenta/baja-acceso")
+                || ("POST".equals(request.getMethod()) && (path.equals("/api/auth/refresh")
+                        || path.equals("/api/cuenta/baja-acceso")
                         || path.equals("/api/legales/aceptaciones")));
     }
 

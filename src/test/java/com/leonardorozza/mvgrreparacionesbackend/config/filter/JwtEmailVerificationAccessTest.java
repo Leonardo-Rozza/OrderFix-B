@@ -18,6 +18,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -32,12 +33,12 @@ class JwtEmailVerificationAccessTest {
     private final User actor = User.builder().id(10L).username("Pending").email("pending@synthetic.invalid")
             .password("fixture-hash").role(UserRole.ADMIN).active(true).emailVerificado(false).tokenVersion(1L)
             .taller(Taller.builder().id(20L).nombre("Fixture").activo(true).build()).build();
-    private final JwtUtils jwt = new JwtUtils("verification-fixture-secret-at-least-32-bytes", 600_000, "test", "api", 0);
+    private final JwtUtils jwt = new JwtUtils("verification-fixture-secret-at-least-32-bytes", Duration.ofMinutes(10), Duration.ofHours(1), "test", "api", 0);
 
     @AfterEach void cleanup() { SecurityContextHolder.clearContext(); TenantContext.clear(); }
 
     @ParameterizedTest @CsvSource({
-            "GET,/api/perfil", "POST,/api/cuenta/baja-acceso",
+            "GET,/api/perfil", "POST,/api/cuenta/baja-acceso", "POST,/api/auth/refresh",
             "GET,/api/legales/pendientes", "GET,/api/legales/aceptaciones", "POST,/api/legales/aceptaciones"
     })
     void exactAccountSelfServiceRemainsAvailableToBothRoles(String method, String path) throws Exception {

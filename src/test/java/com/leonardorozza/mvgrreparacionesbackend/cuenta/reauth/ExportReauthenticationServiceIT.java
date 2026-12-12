@@ -117,7 +117,7 @@ class ExportReauthenticationServiceIT {
         assertThat(Base64.getUrlDecoder().decode(grant.token())).hasSize(32);
         assertThat(grant.toString()).doesNotContain(grant.token());
         assertThat(persisted.tokenHash()).isEqualTo(sha(grant.token()));
-        assertThat(persisted.sessionHash()).isEqualTo(sha(access));
+        assertThat(persisted.sessionHash()).isEqualTo(sha(JWT.decode(access).getClaim("sid").asString()));
         assertThat(persisted.userId()).isEqualTo(actor.userId());
         assertThat(persisted.workshopId()).isEqualTo(actor.workshopId());
         assertThat(persisted.tokenVersion()).isZero();
@@ -160,6 +160,20 @@ class ExportReauthenticationServiceIT {
         assertThatThrownBy(() -> consumeWithEffect(actor, access, grant.token(), EXPORTAR)).isInstanceOf(mutation.failureType);
         assertThat(rows(actor)).isEqualTo(before);
         assertThat(effectCount(actor)).isZero();
+    }
+
+    @Test
+    void aRenewedTokenOfTheSameSessionStillConsumesTheGrantButANewLoginCannot() {
+        Identity actor = seed();
+        String access = accessToken(actor);
+        ReauthenticationGrant grant = reauthentication.issue(access, PASSWORD, EXPORTAR);
+        String renewed = renewed(actor, access);
+        assertThat(renewed).isNotEqualTo(access);
+        assertThat(JWT.decode(renewed).getId()).isNotEqualTo(JWT.decode(access).getId());
+        badRequest(() -> consumeWithEffect(actor, accessToken(actor), grant.token(), EXPORTAR), "REAUTENTICACION_INVALIDA");
+        consumeWithEffect(actor, renewed, grant.token(), EXPORTAR);
+        assertThat(grantFor(grant.token()).usedAt()).isEqualTo(clock.instant());
+        assertThat(effectCount(actor)).isEqualTo(1L);
     }
 
     @Test
@@ -439,6 +453,14 @@ class ExportReauthenticationServiceIT {
     private String accessToken(Identity actor) {
         var user = users.findSessionByIdAndTallerId(actor.userId(), actor.workshopId()).orElseThrow();
         return jwt.generateToken(new AuthenticatedUserPrincipal(user), actor.workshopId());
+    }
+
+    /** Same session (sid, auth_time), new jti/iat/exp: what POST /api/auth/refresh produces. */
+    private String renewed(Identity actor, String access) {
+        var current = JWT.decode(access);
+        var user = users.findSessionByIdAndTallerId(actor.userId(), actor.workshopId()).orElseThrow();
+        return jwt.generateToken(new AuthenticatedUserPrincipal(user), actor.workshopId(),
+                current.getClaim("sid").asString(), jwt.authTime(current));
     }
 
     private void consumeWithEffect(Identity actor, String access, String token, ExportReauthenticationPurpose purpose) {

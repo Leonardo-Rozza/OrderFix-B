@@ -45,6 +45,11 @@ public class AuthService {
         return response;
     }
 
+    /** Renews the caller's session while it is active and inside its absolute lifetime. */
+    public AuthResponseDto refresh(AuthenticatedUserPrincipal principal, String accessToken) {
+        return accountSessionPolicy.refreshSession(principal.getUserId(), principal.getTallerId(), accessToken);
+    }
+
     private AuthResponseDto authenticate(String email, String password) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(email, password)

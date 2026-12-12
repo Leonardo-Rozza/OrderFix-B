@@ -98,7 +98,7 @@ class WorkshopClosureReauthenticationIT {
         assertThat(row.get("user_id")).isEqualTo(actor.user());
         assertThat(row.get("taller_id")).isEqualTo(actor.workshop());
         assertThat(row.get("token_version")).isEqualTo(0L);
-        assertThat(row.get("session_hash")).isEqualTo(sha(access));
+        assertThat(row.get("session_hash")).isEqualTo(sha(com.auth0.jwt.JWT.decode(access).getClaim("sid").asString()));
         assertThat(row.get("proposito")).isEqualTo("CERRAR");
         assertThat(row.get("operacion_id")).isEqualTo(operation);
         assertThat(row.get("cierre_referencia")).isEqualTo(operation);
@@ -252,6 +252,17 @@ class WorkshopClosureReauthenticationIT {
                 """,Long.class,UUID.randomUUID()+"@closure.synthetic.invalid",passwords.encode(PASSWORD),workshop));
         return new Actor(user,workshop);
     }
+    @Test void aRenewedTokenOfTheSameSessionStillConsumesTheProofButANewLoginCannot() {
+        var actor=actor(); String access=access(actor); UUID operation=UUID.randomUUID(); var grant=issue(access,operation);
+        var current=com.auth0.jwt.JWT.decode(access);
+        var user=users.findSessionByIdAndTallerId(actor.user(),actor.workshop()).orElseThrow();
+        String renewed=jwt.generateToken(new AuthenticatedUserPrincipal(user,clock.instant()),actor.workshop(),
+                current.getClaim("sid").asString(),jwt.authTime(current));
+        assertThat(renewed).isNotEqualTo(access);
+        badProof(()->consume(access(actor),grant.token(),operation));
+        consume(renewed,grant.token(),operation);
+    }
+
     private String access(Actor actor) {
         var user=users.findSessionByIdAndTallerId(actor.user(),actor.workshop()).orElseThrow();
         return jwt.generateToken(new AuthenticatedUserPrincipal(user,clock.instant()),actor.workshop());

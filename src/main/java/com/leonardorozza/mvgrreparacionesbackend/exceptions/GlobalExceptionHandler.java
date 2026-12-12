@@ -130,7 +130,9 @@ public class GlobalExceptionHandler {
                 HttpStatus.UNAUTHORIZED.value(),
                 "No autorizado",
                 ex.getMessage(),
-                request.getRequestURI()
+                request.getRequestURI(),
+                ex.getCode(),
+                null
         );
 
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);

@@ -28,7 +28,8 @@ aparece configuración secreta o local.
 | `JWT_SECRET` | ✅ | mínimo 32 bytes | Firma HS256. Generar con `openssl rand -base64 48`; la app no inicia con un secreto débil |
 | `JWT_ISSUER` | ✅ | `ordenfix` | Emisor esperado de los access tokens |
 | `JWT_AUDIENCE` | ⬜ | `ordenfix-api` | Audiencia que acepta esta API |
-| `JWT_EXPIRATION` | ✅ | `86400000` | Vida del access token en milisegundos |
+| `SESSION_IDLE_TIMEOUT` | ⬜ | `PT30M` | Inactividad tras la cual vence el access token si no se renueva con `POST /api/auth/refresh` (duración ISO-8601). Debe ser positiva y <= `SESSION_MAX_LIFETIME` |
+| `SESSION_MAX_LIFETIME` | ⬜ | `PT12H` | Vida máxima de una sesión desde el login; pasada esta, el refresh responde `401 SESION_VENCIDA` (duración ISO-8601) |
 | `JWT_CLOCK_SKEW_SECONDS` | ⬜ | `30` | Tolerancia para `iat`/`nbf`/`exp`; rango 0–300 s |
 | `DEVICE_CREDENTIALS_ENCRYPTION_KEY` | ✅ | Base64 de exactamente 32 bytes | Clave AES-256-GCM para PIN y patrón de desbloqueo |
 | `ADMIN_USER` | ✅ | `admin` | Nombre visible del admin inicial |

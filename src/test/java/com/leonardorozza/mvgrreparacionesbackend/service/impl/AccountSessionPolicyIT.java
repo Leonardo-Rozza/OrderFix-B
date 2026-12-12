@@ -101,7 +101,7 @@ class AccountSessionPolicyIT {
         assertThat(session.email()).isEqualTo(identity.email());
         assertThat(session.emailVerificado()).isFalse();
         assertThat(token.getClaims().keySet()).containsExactlyInAnyOrder(
-                "iss", "aud", "sub", "role", "tallerId", "tokenVersion", "iat", "nbf", "jti", "exp");
+                "iss", "aud", "sub", "role", "tallerId", "tokenVersion", "sid", "auth_time", "iat", "nbf", "jti", "exp");
         assertThat(token.getIssuer()).isEqualTo("ordenfix-test");
         assertThat(token.getAudience()).containsExactly("ordenfix-api-test");
         assertThat(token.getSubject()).isEqualTo(identity.email());

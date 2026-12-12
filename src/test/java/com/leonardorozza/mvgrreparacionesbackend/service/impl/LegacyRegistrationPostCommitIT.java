@@ -447,7 +447,8 @@ class LegacyRegistrationPostCommitIT {
     static final class ObservingJwt extends JwtUtils {
         private final DataSource source;
         ObservingJwt(Environment environment, DataSource source) {
-            super(environment.getRequiredProperty("security.jwt.secret"), environment.getRequiredProperty("security.jwt.expiration", Long.class),
+            super(environment.getRequiredProperty("security.jwt.secret"), environment.getRequiredProperty("security.session.idle-timeout", java.time.Duration.class),
+                    environment.getRequiredProperty("security.session.max-lifetime", java.time.Duration.class),
                     environment.getRequiredProperty("security.jwt.issuer"), environment.getRequiredProperty("security.jwt.audience"),
                     environment.getRequiredProperty("security.jwt.clock-skew-seconds", Long.class));
             this.source = source;

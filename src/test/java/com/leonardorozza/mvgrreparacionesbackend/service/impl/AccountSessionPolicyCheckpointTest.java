@@ -206,7 +206,7 @@ class AccountSessionPolicyCheckpointTest {
         assertThat(AccountSessionPolicy.class.isAnnotationPresent(Transactional.class)).isFalse();
         assertThat(Arrays.stream(AccountSessionPolicy.class.getDeclaredMethods())
                 .filter(method -> method.isAnnotationPresent(Transactional.class)).map(java.lang.reflect.Method::getName).toList())
-                .containsExactly("issueSession");
+                .containsExactlyInAnyOrder("issueSession", "refreshSession");
         assertThat(AccountSessionPolicy.class.getConstructor(UserRepository.class, PasswordEncoder.class, JwtUtils.class)).isNotNull();
     }
 

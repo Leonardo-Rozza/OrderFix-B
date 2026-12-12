@@ -116,7 +116,8 @@ class JourneysBrowserE2E {
         values.put("security.jwt.secret", "journeys-browser-synthetic-jwt-secret-at-least-32-bytes");
         values.put("security.jwt.issuer", "ordenfix-journeys-browser");
         values.put("security.jwt.audience", "ordenfix-journeys-browser-api");
-        values.put("security.jwt.expiration", "3600000");
+        values.put("security.session.idle-timeout", "PT1H");
+        values.put("security.session.max-lifetime", "PT12H");
         values.put("DEVICE_CREDENTIALS_ENCRYPTION_KEY", Base64.getEncoder().encodeToString("dddddddddddddddddddddddddddddddd".getBytes(StandardCharsets.US_ASCII)));
         values.put("mail.enabled", "false");
         values.put("auth.token.reset-horas", "1");

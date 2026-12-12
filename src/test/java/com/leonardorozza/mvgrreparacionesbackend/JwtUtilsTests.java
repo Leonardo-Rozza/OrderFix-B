@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -27,7 +28,7 @@ class JwtUtilsTests {
     private static final String ISSUER = "ordenfix-test";
     private static final String AUDIENCE = "ordenfix-api-test";
 
-    private final JwtUtils jwtUtils = new JwtUtils(SECRET, 3_600_000, ISSUER, AUDIENCE, 30);
+    private final JwtUtils jwtUtils = new JwtUtils(SECRET, Duration.ofHours(1), Duration.ofHours(12), ISSUER, AUDIENCE, 30);
     private final UserDetails user = User.withUsername("jwt@test.com")
             .password("irrelevante")
             .authorities("ROLE_ADMIN")
@@ -59,7 +60,7 @@ class JwtUtilsTests {
 
     @Test
     void rechazaSecretoMenorA256BitsAlConstruirElBean() {
-        assertThatThrownBy(() -> new JwtUtils("demasiado-corto", 3_600_000, ISSUER, AUDIENCE, 30))
+        assertThatThrownBy(() -> new JwtUtils("demasiado-corto", Duration.ofHours(1), Duration.ofHours(12), ISSUER, AUDIENCE, 30))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("32 bytes");
     }
@@ -70,7 +71,7 @@ class JwtUtilsTests {
         var principal = new AuthenticatedUserPrincipal(persisted);
         DecodedJWT token = jwtUtils.verifyToken(jwtUtils.generateToken(principal, 42L));
         assertThat(token.getClaims()).containsOnlyKeys("iss", "aud", "sub", "role", "tallerId", "tokenVersion",
-                "iat", "nbf", "jti", "exp");
+                "sid", "auth_time", "iat", "nbf", "jti", "exp");
         assertThat(token.getAlgorithm()).isEqualTo("HS256");
         assertThat(token.getAudience()).containsExactly(AUDIENCE);
         assertThat(token.getSubject()).isEqualTo(persisted.getEmail());
@@ -136,6 +137,60 @@ class JwtUtilsTests {
         assertThatThrownBy(() -> jwtUtils.generateToken(principal, null)).isInstanceOf(IllegalStateException.class);
     }
 
+    @Test void elLoginEmiteSidYAuthTimeYElVencimientoPorInactividad() {
+        Instant before = Instant.now().minusSeconds(1);
+        DecodedJWT token = jwtUtils.verifyToken(jwtUtils.generateToken(user, 42L));
+        assertThat(UUID.fromString(jwtUtils.sessionId(token))).isNotNull();
+        assertThat(jwtUtils.authTime(token)).isBetween(before, Instant.now().plusSeconds(1));
+        assertThat(token.getExpiresAtAsInstant()).isBetween(
+                before.plus(Duration.ofHours(1)), Instant.now().plus(Duration.ofHours(1)).plusSeconds(1));
+        assertThat(jwtUtils.sessionId(jwtUtils.verifyToken(jwtUtils.generateToken(user, 42L))))
+                .isNotEqualTo(jwtUtils.sessionId(token));
+    }
+
+    @Test void laRenovacionConservaSidYAuthTimeYRotaElJti() {
+        Instant authTime = Instant.now().minus(Duration.ofHours(2)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        DecodedJWT first = jwtUtils.verifyToken(jwtUtils.generateToken(user, 42L, "sesion-1", authTime));
+        DecodedJWT renewed = jwtUtils.verifyToken(jwtUtils.generateToken(user, 42L, jwtUtils.sessionId(first), jwtUtils.authTime(first)));
+        assertThat(jwtUtils.sessionId(renewed)).isEqualTo("sesion-1");
+        assertThat(jwtUtils.authTime(renewed)).isEqualTo(authTime);
+        assertThat(renewed.getId()).isNotEqualTo(first.getId());
+    }
+
+    @Test void elVencimientoNoSuperaAuthTimeMasLaVidaMaxima() {
+        Instant authTime = Instant.now().minus(Duration.ofHours(12)).plus(Duration.ofMinutes(10))
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        DecodedJWT token = jwtUtils.verifyToken(jwtUtils.generateToken(user, 42L, "sesion-2", authTime));
+        assertThat(token.getExpiresAtAsInstant()).isEqualTo(authTime.plus(Duration.ofHours(12)));
+        assertThat(token.getExpiresAtAsInstant()).isBefore(Instant.now().plus(Duration.ofHours(1)));
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"sid", "auth_time"})
+    void unTokenSinSidOAuthTimeEsInvalido(String missing) {
+        Instant now = Instant.now();
+        var builder = JWT.create().withIssuer(ISSUER).withAudience(AUDIENCE).withSubject(user.getUsername())
+                .withClaim("role", "ROLE_ADMIN").withClaim("tallerId", 42L).withClaim("tokenVersion", 0L)
+                .withIssuedAt(now).withNotBefore(now).withJWTId(UUID.randomUUID().toString())
+                .withExpiresAt(now.plusSeconds(600));
+        if (!missing.equals("sid")) builder.withClaim("sid", "s");
+        if (!missing.equals("auth_time")) builder.withClaim("auth_time", now.getEpochSecond());
+        String token = builder.sign(Algorithm.HMAC256(SECRET));
+        assertThatThrownBy(() -> jwtUtils.verifyToken(token)).isInstanceOf(JWTVerificationException.class);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"PT0S", "-PT1M"})
+    void rechazaInactividadNoPositiva(String idle) {
+        assertThatThrownBy(() -> new JwtUtils(SECRET, Duration.parse(idle), Duration.ofHours(12), ISSUER, AUDIENCE, 30))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("idle-timeout");
+    }
+
+    @Test void rechazaVidaMaximaNoPositivaOMenorQueLaInactividad() {
+        assertThatThrownBy(() -> new JwtUtils(SECRET, Duration.ofHours(1), Duration.ZERO, ISSUER, AUDIENCE, 30))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("max-lifetime");
+        assertThatThrownBy(() -> new JwtUtils(SECRET, Duration.ofHours(2), Duration.ofHours(1), ISSUER, AUDIENCE, 30))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("no puede superar");
+    }
+
     @Test void elEmailSinVerificarSigueSiendoUnaCondicionSuave() {
         var persisted = persistedUser(); persisted.setEmailVerificado(false);
         var principal = new AuthenticatedUserPrincipal(persisted);
@@ -160,6 +215,8 @@ class JwtUtilsTests {
                 .withClaim("role", "ROLE_ADMIN")
                 .withClaim("tallerId", 42L)
                 .withClaim("tokenVersion", 0L)
+                .withClaim("sid", UUID.randomUUID().toString())
+                .withClaim("auth_time", now.getEpochSecond())
                 .withIssuedAt(now)
                 .withNotBefore(now)
                 .withJWTId(UUID.randomUUID().toString())

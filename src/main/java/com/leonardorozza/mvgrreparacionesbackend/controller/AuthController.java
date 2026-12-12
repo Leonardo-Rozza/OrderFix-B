@@ -2,6 +2,7 @@ package com.leonardorozza.mvgrreparacionesbackend.controller;
 
 
 import com.leonardorozza.mvgrreparacionesbackend.config.filter.TrustedProxyClientAddressResolver;
+import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties;
 import com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
@@ -11,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.cuenta.OlvidePasswordRequestDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.cuenta.ResetPasswordRequestDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.cuenta.VerificarEmailRequestDto;
@@ -49,6 +51,15 @@ public class AuthController {
                                                  HttpServletRequest httpRequest) {
         return ResponseEntity.ok(authService.login(request.email(), request.password(),
                 clientAddressResolver.resolve(httpRequest)));
+    }
+
+    @Operation(summary = "Renovar la sesión activa (requiere Bearer válido; 401 SESION_VENCIDA pasada la vida máxima)")
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponseDto> refresh(@AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+                                                   @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        String token = authorization.startsWith("Bearer ") ? authorization.substring(7) : "";
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(authService.refresh(principal, token));
     }
 
     @PostMapping("/register")
