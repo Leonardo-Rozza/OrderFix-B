@@ -58,6 +58,8 @@ Clientes and Equipos pages, photos, warranty claim, WhatsApp message.
 - P2 (owner, 2026-12-12): delivering (→ ENTREGADO) requires a final price; 0 is valid (warranty, no
   charge). If a balance is pending, the frontend asks to confirm "Se entrega con $X pendiente" and delivery
   goes ahead: credit is allowed.
+- P3 (owner, 2026-12-12): add COMPLETADO → EN_PROCESO (rework before delivery) and EN_PROCESO →
+  LISTO_SIN_REPARAR (the client takes the device back unfinished).
 
 ## Tasks
 
