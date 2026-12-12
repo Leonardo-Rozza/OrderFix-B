@@ -177,6 +177,31 @@ class ConsentHttpIT {
                 .containsEntry("user_id", user.user()).containsEntry("taller_id", user.workshop());
     }
 
+    /** A real race: the winner's row is uncommitted while the request checks, then blocks its insert and commits. */
+    @Test
+    void aRequestThatLosesTheRaceReturnsTheWinnersAcceptance() throws Exception {
+        Actor actor = actor("ADMIN", true);
+        long terms = publish("TERMINOS", "1", "Términos", "uno", "now() - interval '1 day'");
+        try (var winner = POSTGRES.createConnection(""); var pool = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            winner.setAutoCommit(false);
+            try (var insert = winner.createStatement()) {
+                insert.executeUpdate("INSERT INTO legal_acceptance(user_id,taller_id,document_id,aceptado_en,contexto) VALUES ("
+                        + actor.user() + "," + actor.workshop() + "," + terms + ",now(),'REACEPTACION')");
+            }
+            var loser = pool.submit(() -> auth(accept(terms), actor).andReturn().getResponse());
+            long deadline = System.nanoTime() + java.time.Duration.ofSeconds(15).toNanos();
+            while (count("SELECT count(*) FROM pg_locks WHERE NOT granted") == 0) {
+                assertThat(System.nanoTime()).as("the losing insert never blocked").isLessThan(deadline);
+                Thread.sleep(20);
+            }
+            winner.commit();
+            var response = loser.get(15, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(response.getStatus()).isEqualTo(200);
+            assertThat(json.readTree(response.getContentAsString())).hasSize(1);
+        }
+        assertThat(count("SELECT count(*) FROM legal_acceptance WHERE user_id=?", actor.user())).isEqualTo(1);
+    }
+
     @Test
     void usersNeverSeeOrAffectEachOthersAcceptances() throws Exception {
         long terms = publish("TERMINOS", "1", "T1", "t1", "now() - interval '1 day'");

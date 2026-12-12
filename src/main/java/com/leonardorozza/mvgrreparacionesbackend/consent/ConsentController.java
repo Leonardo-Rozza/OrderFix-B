@@ -8,6 +8,7 @@ import com.leonardorozza.mvgrreparacionesbackend.consent.ConsentDtos.AcceptanceV
 import com.leonardorozza.mvgrreparacionesbackend.consent.ConsentDtos.DocumentView;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/legales")
 public class ConsentController {
+    static final String UNIQUE_ACCEPTANCE = "uk_legal_acceptance_user_document";
+
     private final ConsentService service;
     private final TrustedProxyClientAddressResolver clientAddressResolver;
 
@@ -65,10 +68,17 @@ public class ConsentController {
         var evidence = ClientEvidence.of(clientAddressResolver.resolve(http), http.getHeader("User-Agent"));
         try {
             return noStore(service.accept(actor.getUserId(), actor.getTallerId(), request.documentos(), evidence));
-        } catch (DataIntegrityViolationException concurrentAcceptance) {
-            // A double click lost the race on the unique key; the retry runs in a new transaction and finds the row.
+        } catch (DataIntegrityViolationException violation) {
+            if (!lostAcceptanceRace(violation)) throw violation;
+            // A double click lost the race. This method must stay non-transactional: the retry needs
+            // a new transaction to see the row the winner committed.
             return noStore(service.accept(actor.getUserId(), actor.getTallerId(), request.documentos(), evidence));
         }
+    }
+
+    private static boolean lostAcceptanceRace(DataIntegrityViolationException violation) {
+        return violation.getCause() instanceof ConstraintViolationException cause
+                && UNIQUE_ACCEPTANCE.equals(cause.getConstraintName());
     }
 
     private static <T> ResponseEntity<T> noStore(T body) {
