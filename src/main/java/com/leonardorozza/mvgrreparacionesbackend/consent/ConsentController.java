@@ -8,6 +8,7 @@ import com.leonardorozza.mvgrreparacionesbackend.consent.ConsentDtos.AcceptanceV
 import com.leonardorozza.mvgrreparacionesbackend.consent.ConsentDtos.DocumentView;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -62,7 +63,12 @@ public class ConsentController {
                                                        @Valid @RequestBody AcceptRequest request,
                                                        HttpServletRequest http) {
         var evidence = ClientEvidence.of(clientAddressResolver.resolve(http), http.getHeader("User-Agent"));
-        return noStore(service.accept(actor.getUserId(), actor.getTallerId(), request.documentos(), evidence));
+        try {
+            return noStore(service.accept(actor.getUserId(), actor.getTallerId(), request.documentos(), evidence));
+        } catch (DataIntegrityViolationException concurrentAcceptance) {
+            // A double click lost the race on the unique key; the retry runs in a new transaction and finds the row.
+            return noStore(service.accept(actor.getUserId(), actor.getTallerId(), request.documentos(), evidence));
+        }
     }
 
     private static <T> ResponseEntity<T> noStore(T body) {
