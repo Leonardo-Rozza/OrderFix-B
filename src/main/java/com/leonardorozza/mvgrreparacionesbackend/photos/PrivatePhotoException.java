@@ -7,8 +7,8 @@ public final class PrivatePhotoException extends RuntimeException {
     private final HttpStatus status;
     private final String code;
     private final Map<String,Object> details;
-    private PrivatePhotoException(HttpStatus status, String code, Map<String,Object> details) {
-        super("No se pudo completar la operación de fotos.");
+    private PrivatePhotoException(HttpStatus status, String code, String message, Map<String,Object> details) {
+        super(message);
         this.status=status; this.code=code; this.details=Map.copyOf(details);
     }
     public HttpStatus status() { return status; }
@@ -20,5 +20,7 @@ public final class PrivatePhotoException extends RuntimeException {
     public static PrivatePhotoException forbidden() { return of(HttpStatus.FORBIDDEN,"FOTO_ACTOR_NO_PERMITIDO"); }
     public static PrivatePhotoException expired() { return of(HttpStatus.CONFLICT,"INTENCION_FOTO_EXPIRADA"); }
     public static PrivatePhotoException required() { return of(HttpStatus.UNPROCESSABLE_ENTITY,"ATESTACION_REQUERIDA"); }
-    public static PrivatePhotoException of(HttpStatus status, String code) { return new PrivatePhotoException(status,code,Map.of()); }
+    public static PrivatePhotoException of(HttpStatus status, String code) { return new PrivatePhotoException(status,code,"No se pudo completar la operación de fotos.",Map.of()); }
+    /** The order is closed: its photos are frozen along with the rest of the order. */
+    public static PrivatePhotoException closed(String message) { return new PrivatePhotoException(HttpStatus.CONFLICT,"REPARACION_CERRADA",message,Map.of()); }
 }

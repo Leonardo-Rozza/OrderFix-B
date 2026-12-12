@@ -236,6 +236,22 @@ public abstract class IntegrationTestBase {
         return mvc.perform(delete(url).header(AUTH, bearer(token)));
     }
 
+    /**
+     * Fija el precio final de una orden (entregar lo exige). Conserva el resto de los datos que
+     * el PUT reescribe: equipo, descripción y precio estimado.
+     */
+    protected void fijarPrecioFinal(String token, long reparacionId, int precioFinal) throws Exception {
+        JsonNode actual = node(authGet("/api/reparaciones/" + reparacionId, token).andExpect(status().isOk()));
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("equipoId", actual.get("equipoId").asLong());
+        body.put("descripcionProblema", actual.get("descripcionProblema").asText());
+        if (!actual.get("precioEstimado").isNull()) {
+            body.put("precioEstimado", actual.get("precioEstimado").decimalValue());
+        }
+        body.put("precioFinal", precioFinal);
+        authPut("/api/reparaciones/" + reparacionId, token, json(body)).andExpect(status().isOk());
+    }
+
     // ---- JSON helpers ----
 
     protected String json(Object value) throws Exception {

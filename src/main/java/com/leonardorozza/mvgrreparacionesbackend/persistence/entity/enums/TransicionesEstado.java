@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -21,6 +22,8 @@ import static com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums
  * <ul>
  *   <li>Quedarse en el mismo estado (X → X) es un no-op permitido (idempotente).</li>
  *   <li>ENTREGADO, CANCELADO y ABANDONADO son terminales: no se sale de ellos.</li>
+ *   <li>Desde COMPLETADO se puede volver a EN_PROCESO (retrabajo) y desde EN_PROCESO se puede
+ *       pasar a LISTO_SIN_REPARAR (el cliente retira el equipo sin terminar).</li>
  * </ul>
  */
 public final class TransicionesEstado {
@@ -32,11 +35,13 @@ public final class TransicionesEstado {
         PERMITIDAS.put(INGRESADO, EnumSet.of(EN_DIAGNOSTICO, PRESUPUESTADO, EN_PROCESO, CANCELADO));
         PERMITIDAS.put(EN_DIAGNOSTICO, EnumSet.of(PRESUPUESTADO, NO_REPARABLE, CANCELADO));
         PERMITIDAS.put(PRESUPUESTADO, EnumSet.of(EN_PROCESO, LISTO_SIN_REPARAR, CANCELADO));
-        PERMITIDAS.put(EN_PROCESO, EnumSet.of(ESPERANDO_REPUESTO, ESPERANDO_ADICIONAL, COMPLETADO, NO_REPARABLE));
+        PERMITIDAS.put(EN_PROCESO, EnumSet.of(ESPERANDO_REPUESTO, ESPERANDO_ADICIONAL, COMPLETADO, NO_REPARABLE,
+                LISTO_SIN_REPARAR));
         PERMITIDAS.put(ESPERANDO_REPUESTO, EnumSet.of(EN_PROCESO, NO_REPARABLE, CANCELADO));
         PERMITIDAS.put(ESPERANDO_ADICIONAL, EnumSet.of(EN_PROCESO, COMPLETADO, LISTO_SIN_REPARAR));
         PERMITIDAS.put(NO_REPARABLE, EnumSet.of(LISTO_SIN_REPARAR));
-        PERMITIDAS.put(COMPLETADO, EnumSet.of(ENTREGADO, ABANDONADO));
+        // COMPLETADO → EN_PROCESO: retrabajo detectado antes de entregar.
+        PERMITIDAS.put(COMPLETADO, EnumSet.of(EN_PROCESO, ENTREGADO, ABANDONADO));
         PERMITIDAS.put(LISTO_SIN_REPARAR, EnumSet.of(ENTREGADO, ABANDONADO));
         // Estados terminales: sin salida.
         PERMITIDAS.put(ENTREGADO, EnumSet.noneOf(EstadoReparacion.class));
@@ -62,7 +67,16 @@ public final class TransicionesEstado {
     public static void validar(EstadoReparacion desde, EstadoReparacion hacia) {
         if (!permitida(desde, hacia)) {
             throw new ConflictException(
-                    "No se puede pasar de " + desde + " a " + hacia + ".");
+                    "TRANSICION_INVALIDA",
+                    "No se puede pasar de " + desde.etiqueta() + " a " + hacia.etiqueta() + ".");
         }
+    }
+
+    /**
+     * Estados a los que se puede pasar desde {@code desde} (sin contar quedarse en el mismo),
+     * en el orden del enum.
+     */
+    public static List<EstadoReparacion> destinos(EstadoReparacion desde) {
+        return List.copyOf(PERMITIDAS.getOrDefault(desde, EnumSet.noneOf(EstadoReparacion.class)));
     }
 }

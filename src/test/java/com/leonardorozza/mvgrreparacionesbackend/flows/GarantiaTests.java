@@ -24,6 +24,7 @@ class GarantiaTests extends IntegrationTestBase {
     }
 
     private void entregar(String t, long repId) throws Exception {
+        fijarPrecioFinal(t, repId, 0);
         for (String estado : List.of("EN_PROCESO", "COMPLETADO", "ENTREGADO")) {
             authPatch("/api/reparaciones/" + repId + "/estado", t, json(Map.of("estado", estado)))
                     .andExpect(status().isOk());

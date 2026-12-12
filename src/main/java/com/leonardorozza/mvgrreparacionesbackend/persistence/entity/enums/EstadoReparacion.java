@@ -10,16 +10,41 @@ package com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums;
  * ("no salió", "el cliente no aceptó", "qué hago con el equipo").
  */
 public enum EstadoReparacion {
-    INGRESADO,             // entró, sin diagnóstico
-    EN_DIAGNOSTICO,        // se está revisando para presupuestar
-    PRESUPUESTADO,         // hay presupuesto, esperando que el cliente acepte/rechace
-    EN_PROCESO,            // presupuesto aprobado (o arreglo simple), reparando
-    ESPERANDO_REPUESTO,    // falta una parte
-    ESPERANDO_ADICIONAL,   // apareció trabajo extra, esperando aprobación
-    NO_REPARABLE,          // diagnosticado, no tiene arreglo / no conviene
-    COMPLETADO,            // reparado, listo para retirar
-    LISTO_SIN_REPARAR,     // listo para devolver sin arreglo (rechazó presup. o no reparable)
-    ENTREGADO,             // el cliente lo retiró
-    ABANDONADO,            // no lo retiró en el plazo definido
-    CANCELADO              // anulado
+    INGRESADO("Ingresado"),                    // entró, sin diagnóstico
+    EN_DIAGNOSTICO("En diagnóstico"),          // se está revisando para presupuestar
+    PRESUPUESTADO("Presupuestado"),            // hay presupuesto, esperando que el cliente acepte/rechace
+    EN_PROCESO("En proceso"),                  // presupuesto aprobado (o arreglo simple), reparando
+    ESPERANDO_REPUESTO("Esperando repuesto"),  // falta una parte
+    ESPERANDO_ADICIONAL("Esperando adicional"),// apareció trabajo extra, esperando aprobación
+    NO_REPARABLE("No reparable"),              // diagnosticado, no tiene arreglo / no conviene
+    COMPLETADO("Completado"),                  // reparado, listo para retirar
+    LISTO_SIN_REPARAR("Listo sin reparar"),    // listo para devolver sin arreglo (rechazó presup. o no reparable)
+    ENTREGADO("Entregado"),                    // el cliente lo retiró
+    ABANDONADO("Abandonado"),                  // no lo retiró en el plazo definido
+    CANCELADO("Cancelado");                    // anulado
+
+    private final String etiqueta;
+
+    EstadoReparacion(String etiqueta) {
+        this.etiqueta = etiqueta;
+    }
+
+    /** Nombre para mostrar al usuario (único lugar donde se define). */
+    public String etiqueta() {
+        return etiqueta;
+    }
+
+    /**
+     * Una orden cerrada ya no se edita: solo admite cobros y reclamos en garantía.
+     * Coincide con los estados terminales de {@code TransicionesEstado}.
+     */
+    public boolean esCerrado() {
+        return this == ENTREGADO || this == CANCELADO || this == ABANDONADO;
+    }
+
+    /** Mensaje para el usuario cuando se intenta modificar una orden cerrada. */
+    public String mensajeOrdenCerrada() {
+        return "La orden está en estado " + etiqueta + " y ya no se puede modificar. "
+                + "Solo admite cobros y reclamos en garantía.";
+    }
 }

@@ -54,6 +54,12 @@ public interface RepuestoRepository extends JpaRepository<Repuesto, Long> {
 
     List<Repuesto> findByReparacionId(Long reparacionId);
 
+    boolean existsByReparacionIdAndTallerId(Long reparacionId, Long tallerId);
+
+    /** IDs (de los pedidos) que tienen al menos un repuesto: una sola query para listados. */
+    @Query("SELECT DISTINCT r.reparacion.id FROM Repuesto r WHERE r.reparacion.id IN :ids AND r.taller.id = :tallerId")
+    List<Long> idsReparacionConRepuestos(@Param("ids") List<Long> ids, @Param("tallerId") Long tallerId);
+
     @Query(value = """
             SELECT r FROM Repuesto r
             LEFT JOIN FETCH r.reparacion rep

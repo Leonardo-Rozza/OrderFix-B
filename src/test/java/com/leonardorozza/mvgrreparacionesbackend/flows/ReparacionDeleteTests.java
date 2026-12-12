@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.flows;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.leonardorozza.mvgrreparacionesbackend.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ReparacionDeleteTests extends IntegrationTestBase {
 
     @Test
-    void borrarReparacionLimpiaPresupuestosYReponeStock() throws Exception {
+    void noSePuedeBorrarUnaOrdenConRepuestosOPresupuestosYElStockNoSeToca() throws Exception {
         String t = registrar("Taller Del", "del-ok@test.com");
         activarPro(t);
 
@@ -36,10 +37,11 @@ class ReparacionDeleteTests extends IntegrationTestBase {
                 "items", List.of(Map.of("descripcion", "Modulo", "cantidad", 1, "precioUnitario", 9000)))))
                 .andExpect(status().isCreated());
 
-        // borrar → limpia presupuesto (cascade) y repone stock (10)
-        authDelete("/api/reparaciones/" + repId, t).andExpect(status().isNoContent());
-        assertThat(node(authGet("/api/inventario/" + artId, t)).get("stock").asInt()).isEqualTo(10);
-        authGet("/api/reparaciones/" + repId, t).andExpect(status().isNotFound());
+        // P4: con repuestos o presupuestos ya no es un error de carga → 409 y nada cambia
+        JsonNode error = node(authDelete("/api/reparaciones/" + repId, t).andExpect(status().isConflict()));
+        assertThat(error.get("code").asText()).isEqualTo("REPARACION_NO_ELIMINABLE");
+        assertThat(node(authGet("/api/inventario/" + artId, t)).get("stock").asInt()).isEqualTo(6);
+        authGet("/api/reparaciones/" + repId, t).andExpect(status().isOk());
     }
 
     @Test
@@ -56,13 +58,14 @@ class ReparacionDeleteTests extends IntegrationTestBase {
                 json(Map.of("monto", 5000, "metodo", "EFECTIVO")))
                 .andExpect(status().isCreated()));
 
-        // borrar bloqueado → 400, y la reparación sigue existiendo
-        authDelete("/api/reparaciones/" + repId, t).andExpect(status().isBadRequest());
+        // borrar bloqueado → 409 con código, y la reparación sigue existiendo
+        JsonNode error = node(authDelete("/api/reparaciones/" + repId, t).andExpect(status().isConflict()));
+        assertThat(error.get("code").asText()).isEqualTo("REPARACION_NO_ELIMINABLE");
         authPost("/api/reparaciones/" + repId + "/cobros/" + cobroId + "/anulacion", t,
                 json(Map.of("motivo", "Cobro cargado por error")))
                 .andExpect(status().isOk());
         // La anulación conserva el movimiento histórico: la baja continúa bloqueada.
-        authDelete("/api/reparaciones/" + repId, t).andExpect(status().isBadRequest());
+        authDelete("/api/reparaciones/" + repId, t).andExpect(status().isConflict());
         authGet("/api/reparaciones/" + repId, t).andExpect(status().isOk());
     }
 }

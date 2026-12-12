@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MomentoFoto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
 import com.leonardorozza.mvgrreparacionesbackend.photos.storage.PrivatePhotoStorage;
@@ -65,6 +66,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             return tx(principal, repair, actor -> {
                 lockActor(actor, true);
                 lockRepair(actor, repair, true);
+                requireOpenRepair(actor, repair);
                 List<Row> replay = jdbc.query(SELECT + " WHERE taller_id=? AND idempotency_key=?", (rs, n) -> row(rs), actor.tallerId(), idempotency.toString());
                 if (!replay.isEmpty()) {
                     Row row = replay.getFirst();
@@ -184,6 +186,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             deletions.admit(actor.tallerId());
             lockActor(actor, false);
             Row found = load(id, actor, repair, true);
+            requireOpenRepair(actor, repair);
             if (found.state().equals("ELIMINADA")) return new DeletionWork(found, null);
             requireNoLease(found);
             if (!found.state().equals("LIMPIEZA_PENDIENTE")) jdbc.update(
@@ -313,6 +316,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             lockActor(actor, false);
             Row row = load(id, actor, repair, true);
             requireContext(row, actor, repair, true);
+            requireOpenRepair(actor, repair);
             requireLive(row);
             if (upload ? !Set.of("AUTORIZADA", "SUBIDA").contains(row.state()) : !row.state().equals("SUBIDA")) throw PrivatePhotoException.invalid();
             requireNoLease(row);
@@ -406,6 +410,13 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
     private void lockRepair(Actor actor, long repair, boolean exclusive) {
         if (jdbc.queryForList("SELECT id FROM public.reparaciones WHERE id=? AND taller_id=? FOR " + (exclusive ? "UPDATE" : "SHARE"), repair, actor.tallerId()).size() != 1)
             throw PrivatePhotoException.missing();
+    }
+
+    /** Closed orders (delivered, cancelled, abandoned) accept no photo changes; reading stays allowed. */
+    private void requireOpenRepair(Actor actor, long repair) {
+        String state = jdbc.queryForObject("SELECT estado FROM public.reparaciones WHERE id=? AND taller_id=?", String.class, repair, actor.tallerId());
+        EstadoReparacion current = EstadoReparacion.valueOf(Objects.requireNonNull(state));
+        if (current.esCerrado()) throw PrivatePhotoException.closed(current.mensajeOrdenCerrada());
     }
 
     private Row load(UUID id, Actor actor, long repair, boolean lock) {

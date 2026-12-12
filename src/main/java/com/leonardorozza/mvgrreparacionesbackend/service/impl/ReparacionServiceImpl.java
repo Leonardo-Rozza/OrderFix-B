@@ -5,12 +5,12 @@ import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUs
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
+import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Cliente;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Equipo;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.FotoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Reparacion;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Repuesto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.CuentaVinculada;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EquipoTipo;
@@ -19,11 +19,11 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.Estado
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MomentoFoto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TransicionesEstado;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ArticuloRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ClienteRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.EquipoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ReparacionRepository;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.PresupuestoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.RepuestoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
@@ -50,6 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.net.URLEncoder;
+import java.time.Clock;
 import java.time.LocalDate;
 import com.leonardorozza.mvgrreparacionesbackend.service.notification.RepairReadyEmailEnqueuer;
 import java.time.LocalDateTime;
@@ -60,7 +61,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.TreeSet;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -74,7 +75,7 @@ public class ReparacionServiceImpl implements ReparacionService {
     private final UserSecurityStateLock userSecurityState;
     private final CobroRepository cobroRepository;
     private final RepuestoRepository repuestoRepository;
-    private final ArticuloRepository articuloRepository;
+    private final PresupuestoRepository presupuestoRepository;
     private final TallerRepository tallerRepository;
     private final JdbcTemplate jdbc;
     private final ReparacionMapper reparacionMapper;
@@ -83,6 +84,8 @@ public class ReparacionServiceImpl implements ReparacionService {
     private final DeviceCredentialCipher deviceCredentialCipher;
     private final CobroInvariantPolicy cobroInvariantPolicy;
     private final RepairReadyEmailEnqueuer readyEmailEnqueuer;
+    private final ReparacionReglas reglas;
+    private final Clock clock;
 
     @Value("${app.public-url:http://localhost:5173}")
     private String publicUrl;
@@ -93,6 +96,10 @@ public class ReparacionServiceImpl implements ReparacionService {
     @Value("${photos.private.enabled:false}")
     private boolean privatePhotosEnabled;
 
+    /** Estados con los que puede nacer una orden; el resto se alcanza con transiciones. */
+    private static final Set<EstadoReparacion> ESTADOS_INICIALES = Set.of(
+            EstadoReparacion.INGRESADO, EstadoReparacion.EN_DIAGNOSTICO, EstadoReparacion.EN_PROCESO);
+
     private static final SecureRandom RANDOM = new SecureRandom();
     // Sin caracteres ambiguos (O/0, I/1) para dictarlo por teléfono
     private static final String ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -100,14 +107,14 @@ public class ReparacionServiceImpl implements ReparacionService {
     @Override
     public ReparacionResponseDTO crear(ReparacionRequestDTO request) {
         requireNoNewLegacyPhotos(request.getFotos(), List.of());
+        requireEstadoInicial(request.getEstado());
         Long tallerId = tenantService.currentTallerId();
 
         // Gating freemium: respeta el tope del plan / suscripción vigente
         planLimitService.registrarUsoReparacion(tallerId);
 
         Equipo equipo = equipoRepository.findByIdAndTallerId(request.getEquipoId(), tallerId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Equipo no encontrado con ID: " + request.getEquipoId()));
+                .orElseThrow(() -> equipoNoEncontrado(request.getEquipoId()));
 
         Reparacion reparacion = reparacionMapper.toEntity(request);
         reparacion.setEquipo(equipo);
@@ -116,6 +123,9 @@ public class ReparacionServiceImpl implements ReparacionService {
         // Si el usuario no envía estado → equipo recién ingresado
         if (request.getEstado() == null) {
             reparacion.setEstado(EstadoReparacion.INGRESADO);
+        }
+        if (reparacion.getFechaIngreso() == null) {
+            reparacion.setFechaIngreso(hoy());
         }
         // Cuenta vinculada: el mapper la ignora; default NINGUNA si no vino.
         reparacion.setTieneCuentaVinculada(request.getTieneCuentaVinculada() != null
@@ -128,7 +138,6 @@ public class ReparacionServiceImpl implements ReparacionService {
         reparacion.getFotos().addAll(mapFotos(request.getFotos()));
         reparacion.setCodigoSeguimiento(generarCodigoSeguimiento());
 
-        procesarEntrega(reparacion);
         Reparacion guardada = reparacionRepository.save(reparacion);
         actualizarCredenciales(guardada, request, false);
 
@@ -174,6 +183,7 @@ public class ReparacionServiceImpl implements ReparacionService {
         reparacion.setDescripcionProblema(request.getDescripcionProblema());
         reparacion.setPrecioEstimado(request.getPrecioEstimado());
         reparacion.setEstado(EstadoReparacion.INGRESADO);
+        reparacion.setFechaIngreso(hoy());
         reparacion.setCodigoSeguimiento(generarCodigoSeguimiento());
         reparacion.setNumeroOrden(generarNumeroOrden(tallerId));
         reparacion.setEquipo(equipo);
@@ -192,13 +202,13 @@ public class ReparacionServiceImpl implements ReparacionService {
     public ReparacionResponseDTO crearReclamoGarantia(Long origenId, GarantiaReclamoRequestDTO request) {
         Long tallerId = tenantService.currentTallerId();
         Reparacion original = reparacionRepository.findByIdAndTallerId(origenId, tallerId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Reparación no encontrada con ID: " + origenId));
+                .orElseThrow(() -> reparacionNoEncontrada(origenId));
 
         // Reclamo en garantía: NO consume cupo del plan ni arranca con precio.
         Reparacion reclamo = new Reparacion();
         reclamo.setDescripcionProblema(request.getDescripcionProblema());
         reclamo.setEstado(EstadoReparacion.INGRESADO);
+        reclamo.setFechaIngreso(hoy());
         reclamo.setEquipo(original.getEquipo());
         reclamo.setTaller(tenantService.currentTallerRef());
         reclamo.setEsGarantia(true);
@@ -214,15 +224,17 @@ public class ReparacionServiceImpl implements ReparacionService {
         Long tallerId = tenantService.currentTallerId();
 
         Reparacion reparacion = reparacionRepository.findByIdAndTallerIdForUpdate(id, tallerId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Reparación no encontrada con ID: " + id));
+                .orElseThrow(() -> reparacionNoEncontrada(id));
 
         EstadoReparacion previousState = reparacion.getEstado();
+        // Una orden cerrada no se edita (solo admite cobros y reclamos en garantía).
+        if (previousState.esCerrado()) {
+            throw ordenCerrada(previousState);
+        }
         requireNoNewLegacyPhotos(request.getFotos(), reparacion.getFotos());
 
         Equipo equipo = equipoRepository.findByIdAndTallerId(request.getEquipoId(), tallerId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Equipo no encontrado con ID: " + request.getEquipoId()));
+                .orElseThrow(() -> equipoNoEncontrado(request.getEquipoId()));
 
         User tecnico = request.hasTecnicoId()
                 ? resolverTecnico(request.getTecnicoId(), reparacion.getTecnico(), tallerId)
@@ -243,11 +255,15 @@ public class ReparacionServiceImpl implements ReparacionService {
         // Si trae un estado distinto, debe ser una transición válida desde el actual.
         if (request.getEstado() != null) {
             TransicionesEstado.validar(reparacion.getEstado(), request.getEstado());
+            requirePrecioFinalParaEntregar(previousState, request.getEstado(), request.getPrecioFinal());
             reparacion.setEstado(request.getEstado());
         }
         reparacion.setPrecioEstimado(request.getPrecioEstimado());
         reparacion.setPrecioFinal(request.getPrecioFinal());
-        reparacion.setFechaIngreso(request.getFechaIngreso());
+        // La fecha de ingreso no se borra: si el request no la trae, se conserva la actual.
+        if (request.getFechaIngreso() != null) {
+            reparacion.setFechaIngreso(request.getFechaIngreso());
+        }
         reparacion.setFechaEstimadaEntrega(request.getFechaEstimadaEntrega());
         reparacion.setFechaEntrega(request.getFechaEntrega());
 
@@ -293,11 +309,11 @@ public class ReparacionServiceImpl implements ReparacionService {
     @Override
     public ReparacionResponseDTO cambiarEstado(Long id, EstadoReparacion nuevoEstado) {
         Reparacion reparacion = reparacionRepository.findByIdAndTallerIdForUpdate(id, tenantService.currentTallerId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Reparación no encontrada con ID: " + id));
+                .orElseThrow(() -> reparacionNoEncontrada(id));
 
         EstadoReparacion previousState = reparacion.getEstado();
         TransicionesEstado.validar(reparacion.getEstado(), nuevoEstado);
+        requirePrecioFinalParaEntregar(previousState, nuevoEstado, reparacion.getPrecioFinal());
         reparacion.setEstado(nuevoEstado);
         procesarEntrega(reparacion);
 
@@ -310,8 +326,7 @@ public class ReparacionServiceImpl implements ReparacionService {
     @Transactional(readOnly = true)
     public ReparacionDetalleResponseDTO obtenerPorId(Long id) {
         Reparacion reparacion = reparacionRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Reparación no encontrada con ID: " + id));
+                .orElseThrow(() -> reparacionNoEncontrada(id));
 
         return toDetalleDtoConPago(reparacion);
     }
@@ -332,7 +347,7 @@ public class ReparacionServiceImpl implements ReparacionService {
         Long tallerId = tenantService.currentTallerId();
 
         if (!equipoRepository.existsByIdAndTallerId(equipoId, tallerId)) {
-            throw new ResourceNotFoundException("Equipo no encontrado con ID: " + equipoId);
+            throw equipoNoEncontrado(equipoId);
         }
 
         return aplicarPagoBatch(reparacionRepository.findByEquipoIdAndTallerId(equipoId, tallerId)
@@ -356,6 +371,7 @@ public class ReparacionServiceImpl implements ReparacionService {
     private ReparacionResponseDTO toDtoConPago(Reparacion entity) {
         ReparacionResponseDTO dto = reparacionMapper.toDTO(entity);
         aplicarPago(dto, cobroRepository.sumByReparacionId(entity.getId()));
+        reglas.aplicar(dto);
         return dto;
     }
 
@@ -363,6 +379,7 @@ public class ReparacionServiceImpl implements ReparacionService {
     private ReparacionDetalleResponseDTO toDetalleDtoConPago(Reparacion entity) {
         ReparacionDetalleResponseDTO dto = reparacionMapper.toDetalleDTO(entity);
         aplicarPago(dto, cobroRepository.sumByReparacionId(entity.getId()));
+        reglas.aplicar(dto);
         if (entity.getEstado() != EstadoReparacion.ENTREGADO) {
             dto.setPatronDesbloqueo(deviceCredentialCipher.decryptPattern(
                     entity.getPatronDesbloqueoCifrado(), entity.getId()));
@@ -381,7 +398,7 @@ public class ReparacionServiceImpl implements ReparacionService {
         dto.setEstadoPago(EstadoPago.de(estado.total(), estado.cobrado()));
     }
 
-    /** Enriquece una lista de DTOs con una sola query de cobros (sin N+1). */
+    /** Enriquece una lista de DTOs con cobros y reglas de negocio, en lote (sin N+1). */
     private List<ReparacionResponseDTO> aplicarPagoBatch(List<ReparacionResponseDTO> dtos) {
         if (dtos.isEmpty()) {
             return dtos;
@@ -392,6 +409,7 @@ public class ReparacionServiceImpl implements ReparacionService {
             cobrados.put((Long) row[0], toBigDecimal(row[1]));
         }
         dtos.forEach(d -> aplicarPago(d, cobrados.get(d.getId())));
+        reglas.aplicar(dtos);
         return dtos;
     }
 
@@ -438,49 +456,20 @@ public class ReparacionServiceImpl implements ReparacionService {
     public void eliminar(Long id) {
         Long tallerId = tenantService.currentTallerId();
         Reparacion reparacion = reparacionRepository.findByIdAndTallerIdForUpdate(id, tallerId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Reparación no encontrada con ID: " + id));
+                .orElseThrow(() -> reparacionNoEncontrada(id));
 
-        // La anulación conserva el movimiento: cualquier historial impide la baja física.
-        if (cobroRepository.existsByReparacionId(id)) {
-            throw new BadRequestException(
-                    "No podés borrar una reparación con historial de cobros. "
-                            + "Los movimientos, incluso anulados, deben conservarse para auditoría.");
+        // Solo se borran los errores de carga: una orden recién ingresada y sin historial.
+        // Los cobros anulados cuentan: la anulación conserva el movimiento para auditoría.
+        if (reparacion.getEstado() != EstadoReparacion.INGRESADO
+                || cobroRepository.existsByReparacionId(id)
+                || presupuestoRepository.existsByReparacionIdAndTallerId(id, tallerId)
+                || repuestoRepository.existsByReparacionIdAndTallerId(id, tallerId)) {
+            throw new ConflictException(
+                    "REPARACION_NO_ELIMINABLE",
+                    "Solo se pueden eliminar órdenes recién ingresadas, sin cobros, presupuestos ni repuestos. "
+                            + "Cancelala para que quede en el historial.");
         }
 
-        List<Repuesto> repuestos = repuestoRepository
-                .findByReparacionIdAndTallerIdForUpdateOrderByIdAsc(id, tallerId);
-        Map<Long, Long> cantidadesPorArticulo = new HashMap<>();
-        for (Repuesto repuesto : repuestos) {
-            if (repuesto.getArticulo() == null) {
-                continue;
-            }
-            cantidadesPorArticulo.merge(
-                    repuesto.getArticulo().getId(),
-                    (long) Math.max(1, repuesto.getCantidad()),
-                    (acumulado, cantidad) -> {
-                        if (acumulado > Integer.MAX_VALUE - cantidad) {
-                            throw new BadRequestException(
-                                    "La cantidad de stock a reponer excede el máximo permitido.");
-                        }
-                        return acumulado + cantidad;
-                    });
-        }
-
-        // Bloquea artículos por ID y repone cada stock una sola vez.
-        for (Long articuloId : new TreeSet<>(cantidadesPorArticulo.keySet())) {
-            var articulo = articuloRepository.findByIdAndTallerIdForUpdate(articuloId, tallerId)
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "Artículo no encontrado con ID: " + articuloId));
-            long stockProyectado = (long) articulo.getStock() + cantidadesPorArticulo.get(articuloId);
-            if (stockProyectado > Integer.MAX_VALUE) {
-                throw new BadRequestException("El stock resultante excede el máximo permitido.");
-            }
-            articulo.setStock((int) stockProyectado);
-            articuloRepository.save(articulo);
-        }
-
-        // Cascade JPA: repuestos, presupuestos y fotos se borran junto con la reparación
         reparacionRepository.delete(reparacion);
     }
 
@@ -488,7 +477,7 @@ public class ReparacionServiceImpl implements ReparacionService {
     @Transactional(readOnly = true)
     public WhatsappLinkDTO linkWhatsapp(Long id) {
         Reparacion r = reparacionRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
-                .orElseThrow(() -> new ResourceNotFoundException("Reparación no encontrada con ID: " + id));
+                .orElseThrow(() -> reparacionNoEncontrada(id));
 
         var cliente = r.getEquipo().getCliente();
         String tel = cliente.getTelefono() == null ? "" : cliente.getTelefono().replaceAll("[^0-9]", "");
@@ -518,13 +507,52 @@ public class ReparacionServiceImpl implements ReparacionService {
         }
         if (tecnicoId == null) return null;
         User target = userRepository.findByIdAndTallerId(tecnicoId, tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Técnico no disponible."));
+                .orElseThrow(ReparacionServiceImpl::tecnicoNoDisponible);
         // Share the deactivation lock and discard a snapshot loaded before its commit.
         userSecurityState.refreshAndLock(target);
         if (!Boolean.TRUE.equals(target.getActive()) || !Objects.equals(target.getTaller().getId(), tallerId)) {
-            throw new ResourceNotFoundException("Técnico no disponible.");
+            throw tecnicoNoDisponible();
         }
         return target;
+    }
+
+    private LocalDate hoy() {
+        return LocalDate.now(clock);
+    }
+
+    private static void requireEstadoInicial(EstadoReparacion estado) {
+        if (estado != null && !ESTADOS_INICIALES.contains(estado)) {
+            throw new BadRequestException(
+                    "ESTADO_INICIAL_INVALIDO",
+                    "Una orden nueva solo puede empezar en Ingresado, En diagnóstico o En proceso.");
+        }
+    }
+
+    /** Entregar exige precio final; 0 es válido (garantía, sin cargo). El saldo pendiente no bloquea. */
+    private static void requirePrecioFinalParaEntregar(
+            EstadoReparacion desde, EstadoReparacion hacia, BigDecimal precioFinal) {
+        if (hacia == EstadoReparacion.ENTREGADO && desde != EstadoReparacion.ENTREGADO && precioFinal == null) {
+            throw new ConflictException(
+                    "PRECIO_FINAL_REQUERIDO",
+                    "Para entregar la orden cargá el precio final (puede ser 0).");
+        }
+    }
+
+    private static ConflictException ordenCerrada(EstadoReparacion estado) {
+        return new ConflictException("REPARACION_CERRADA", estado.mensajeOrdenCerrada());
+    }
+
+    private static ResourceNotFoundException reparacionNoEncontrada(Long id) {
+        return new ResourceNotFoundException(
+                "REPARACION_NO_ENCONTRADA", "Reparación no encontrada con ID: " + id);
+    }
+
+    private static ResourceNotFoundException equipoNoEncontrado(Long id) {
+        return new ResourceNotFoundException("EQUIPO_NO_ENCONTRADO", "Equipo no encontrado con ID: " + id);
+    }
+
+    private static ResourceNotFoundException tecnicoNoDisponible() {
+        return new ResourceNotFoundException("TECNICO_NO_DISPONIBLE", "Técnico no disponible.");
     }
 
     private String generarCodigoSeguimiento() {
@@ -578,12 +606,15 @@ public class ReparacionServiceImpl implements ReparacionService {
         reparacion.setPatronDesbloqueoCifrado(null);
         reparacion.setPinDesbloqueoCifrado(null);
         reparacion.setCredencialesCifradoVersion((short) 1);
+        if (reparacion.getFechaEntrega() == null) {
+            reparacion.setFechaEntrega(hoy());
+        }
         if (reparacion.getFechaConformidadEntrega() == null) {
-            reparacion.setFechaConformidadEntrega(LocalDateTime.now());
+            reparacion.setFechaConformidadEntrega(LocalDateTime.now(clock));
         }
         if (reparacion.getGarantiaFin() == null) {
             int dias = reparacion.getGarantiaDias() != null ? reparacion.getGarantiaDias() : garantiaDiasDefault;
-            LocalDate inicio = LocalDate.now();
+            LocalDate inicio = hoy();
             reparacion.setGarantiaDias(dias);
             reparacion.setGarantiaInicio(inicio);
             reparacion.setGarantiaFin(inicio.plusDays(dias));
@@ -597,7 +628,8 @@ public class ReparacionServiceImpl implements ReparacionService {
      */
     private String generarNumeroOrden(Long tallerId) {
         Taller taller = tallerRepository.findByIdForUpdate(tallerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Taller no encontrado con ID: " + tallerId));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "TALLER_NO_ENCONTRADO", "Taller no encontrado con ID: " + tallerId));
 
         // The lock does not refresh an already managed Taller. Read only the counter
         // from the same transaction, preserving pending subscription changes.

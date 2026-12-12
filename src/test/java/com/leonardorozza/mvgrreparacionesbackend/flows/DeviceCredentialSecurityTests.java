@@ -107,6 +107,7 @@ class DeviceCredentialSecurityTests extends IntegrationTestBase {
     void borraCiphertextAlEntregarYNoLoVuelveAExponer() throws Exception {
         Scenario scenario = createWithCredentials("delivery", "9703");
 
+        fijarPrecioFinal(scenario.token(), scenario.repairId(), 0);
         for (String state : List.of("EN_PROCESO", "COMPLETADO", "ENTREGADO")) {
             JsonNode response = node(authPatch(
                     "/api/reparaciones/" + scenario.repairId() + "/estado",

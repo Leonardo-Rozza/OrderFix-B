@@ -53,7 +53,8 @@ class EntregaYFotosTests extends IntegrationTestBase {
         assertThat(node(authGet("/api/reparaciones/" + repId, t))
                 .get("fechaConformidadEntrega").isNull()).isTrue();
 
-        // Camino legal hasta ENTREGADO
+        // Camino legal hasta ENTREGADO (entregar exige precio final)
+        fijarPrecioFinal(t, repId, 0);
         for (String estado : List.of("EN_PROCESO", "COMPLETADO", "ENTREGADO")) {
             authPatch("/api/reparaciones/" + repId + "/estado", t, json(Map.of("estado", estado)))
                     .andExpect(status().isOk());

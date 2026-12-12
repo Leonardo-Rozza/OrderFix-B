@@ -38,6 +38,9 @@ public interface ReparacionMapper {
     @Mapping(target = "excedente", ignore = true)
     @Mapping(target = "requiereRevision", ignore = true)
     @Mapping(target = "estadoPago", ignore = true)
+    @Mapping(target = "editable", ignore = true)
+    @Mapping(target = "eliminable", ignore = true)
+    @Mapping(target = "transicionesPermitidas", ignore = true)
     ReparacionResponseDTO toDTO(Reparacion entity);
 
     @Mapping(target = "equipoId", source = "equipo.id")
@@ -59,5 +62,8 @@ public interface ReparacionMapper {
     @Mapping(target = "excedente", ignore = true)
     @Mapping(target = "requiereRevision", ignore = true)
     @Mapping(target = "estadoPago", ignore = true)
+    @Mapping(target = "editable", ignore = true)
+    @Mapping(target = "eliminable", ignore = true)
+    @Mapping(target = "transicionesPermitidas", ignore = true)
     ReparacionDetalleResponseDTO toDetalleDTO(Reparacion entity);
 }

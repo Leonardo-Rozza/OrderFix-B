@@ -43,6 +43,10 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
     /** Incluye activos y anulados: cualquier movimiento histórico impide la baja física. */
     boolean existsByReparacionId(Long reparacionId);
 
+    /** IDs (de los pedidos) con algún cobro, anulado o no: una sola query para listados. */
+    @Query("SELECT DISTINCT c.reparacion.id FROM Cobro c WHERE c.reparacion.id IN :ids AND c.taller.id = :tallerId")
+    List<Long> idsReparacionConCobros(@Param("ids") List<Long> ids, @Param("tallerId") Long tallerId);
+
     @Query("""
             SELECT COALESCE(SUM(c.monto), 0)
             FROM Cobro c

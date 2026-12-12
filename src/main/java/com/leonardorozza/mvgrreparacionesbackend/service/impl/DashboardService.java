@@ -33,6 +33,7 @@ public class DashboardService {
     private final ArticuloRepository articuloRepository;
     private final CobroRepository cobroRepository;
     private final TenantService tenantService;
+    private final ReparacionReglas reglas;
     private final com.leonardorozza.mvgrreparacionesbackend.utils.mapper.ReparacionMapper reparacionMapper;
 
     @Value("${plan.free.max-reparaciones-mes:25}")
@@ -72,6 +73,7 @@ public class DashboardService {
                     dto.setEstadoPago(EstadoPago.de(cuenta.total(), cuenta.cobrado()));
                     return dto;
                 }).toList();
+        reglas.aplicar(ultimas);
 
         return new DashboardResponseDto(
                 porEstado,

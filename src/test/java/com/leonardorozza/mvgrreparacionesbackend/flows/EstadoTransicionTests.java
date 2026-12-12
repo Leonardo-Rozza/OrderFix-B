@@ -32,6 +32,7 @@ class EstadoTransicionTests extends IntegrationTestBase {
         String t = registrar("Taller Tr", "tr-ok@test.com");
         long id = nuevaReparacion(t, "7001");
 
+        fijarPrecioFinal(t, id, 0); // entregar exige precio final
         patchEstado(t, id, "EN_DIAGNOSTICO", 200);
         patchEstado(t, id, "PRESUPUESTADO", 200);
         patchEstado(t, id, "EN_PROCESO", 200);

@@ -87,4 +87,12 @@ public class ReparacionResponseDTO {
     private boolean requiereRevision;
     /** Derivado de total vs cobrado: SIN_COBRAR | PARCIAL | PAGADO. */
     private EstadoPago estadoPago;
+
+    // ----- Reglas de negocio para la UI (derivadas del estado y del historial) -----
+    /** false si la orden está cerrada (Entregado, Cancelado, Abandonado): no se edita ni cambian sus fotos. */
+    private boolean editable;
+    /** true solo si la orden se puede borrar: Ingresado, sin cobros, presupuestos ni repuestos. */
+    private boolean eliminable;
+    /** Estados a los que se puede pasar desde el actual (sin incluir el actual). */
+    private List<EstadoReparacion> transicionesPermitidas;
 }

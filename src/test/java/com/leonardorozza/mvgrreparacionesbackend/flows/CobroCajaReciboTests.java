@@ -562,7 +562,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
 
         // existsByReparacionId incluye toda la historia, aun cuando cobrado activo sea cero.
         authDelete("/api/reparaciones/" + reparacionId, token)
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isConflict());
         authGet("/api/reparaciones/" + reparacionId, token).andExpect(status().isOk());
     }
 
