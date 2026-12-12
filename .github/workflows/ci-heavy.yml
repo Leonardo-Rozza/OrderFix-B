@@ -1,16 +1,13 @@
-name: CI heavy (legal + recovery)
+name: CI heavy (recovery)
 
-# Legal schema-compatibility and recovery ITs migrate and fingerprint full PostgreSQL catalogs per
-# case (~1 hour). They only change outcome when migrations, legal, recovery or closure code change,
-# so they run on those paths and on demand.
+# Recovery ITs migrate and restore full PostgreSQL databases per case. They only change outcome
+# when migrations, recovery or closure code change, so they run on those paths and on demand.
 on:
   push:
     paths:
       - "src/main/resources/db/migration/**"
-      - "src/main/java/**/legal/**"
       - "src/main/java/**/cuenta/recovery/**"
       - "src/main/java/**/cuenta/closure/**"
-      - "src/test/java/**/legal/**"
       - "src/test/java/**/cuenta/recovery/**"
       - "src/test/java/**/*RecoveryIT.java"
       - "pom.xml"
@@ -18,10 +15,8 @@ on:
   pull_request:
     paths:
       - "src/main/resources/db/migration/**"
-      - "src/main/java/**/legal/**"
       - "src/main/java/**/cuenta/recovery/**"
       - "src/main/java/**/cuenta/closure/**"
-      - "src/test/java/**/legal/**"
       - "src/test/java/**/cuenta/recovery/**"
       - "src/test/java/**/*RecoveryIT.java"
       - "pom.xml"
@@ -50,5 +45,5 @@ jobs:
       - name: Verify Docker for Testcontainers
         run: docker info
 
-      - name: Legal compatibility and recovery integration tests
+      - name: Recovery integration tests
         run: ./mvnw --batch-mode --no-transfer-progress clean verify -Pit-heavy

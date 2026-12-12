@@ -69,14 +69,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "spring.config.import=", "spring.config.additional-location=",
         "spring.config.location=optional:classpath:/application.properties",
         "mail.enabled=false", "mercadopago.enabled=false", "mercadopago.checkout-enabled=false",
-        "photos.private.enabled=false", "ordenfix.legal.registration-consent.enabled=false",
-        "ordenfix.legal.registration-enforcement.enabled=false", "ordenfix.legal.account-read.enabled=false",
-        "ordenfix.legal.account-acceptance.enabled=false", "ordenfix.legal.public-documents.enabled=false",
-        "ordenfix.legal.public-requirements.enabled=false", "ordenfix.legal.aggregate-context.enabled=false",
-        "ordenfix.legal.editorial-context.enabled=false", "ordenfix.legal.import-context.enabled=false",
-        "ordenfix.legal.dry-run-context.enabled=false", "ordenfix.legal.public-document-read-context.enabled=false",
-        "ordenfix.legal.public-requirements-context.enabled=false"
-})
+        "photos.private.enabled=false"})
 @Import(ExportReauthenticationServiceIT.TestClockConfiguration.class)
 @Testcontainers
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)

@@ -840,7 +840,7 @@ class WorkshopOperationalDeletionIT {
     private String retained(Actor actor) {
         StringBuilder result = new StringBuilder();
         for (String table : List.of("users", "cuenta_cierres", "cuenta_cierre_operaciones", "cuenta_cierre_efectos",
-                "suscripciones", "legal_aceptacion_lotes", "legal_aceptaciones", "legal_acceptance"))
+                "suscripciones", "legal_acceptance"))
             result.append(rows(table, "taller_id=?", actor.taller()));
         result.append(rows("talleres", "id=?", actor.taller()));
         for (String table : List.of("subscription_provider_links", "subscription_payments"))

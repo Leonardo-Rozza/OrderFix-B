@@ -26,8 +26,7 @@ jobs:
       - name: Verify Docker for Testcontainers
         run: docker info
 
-      # Unit tests + business integration tests. The legal schema-compatibility and recovery
-      # suites run in ci-heavy.yml (see the it-fast / it-heavy profiles in pom.xml).
+      # Unit tests + business integration tests. The recovery suites run in ci-heavy.yml (see the it-fast / it-heavy profiles in pom.xml).
       - name: Test and verify artifact secrets
         run: ./mvnw --batch-mode --no-transfer-progress clean verify -Pit-fast
 

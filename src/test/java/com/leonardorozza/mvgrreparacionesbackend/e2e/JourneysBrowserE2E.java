@@ -56,8 +56,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Real PostgreSQL (Testcontainers), the complete Boot/Tomcat application, JWT/BCrypt/CORS and a real
  * browser subprocess; nothing is mocked. Two synthetic published documents make registration and the
  * re-acceptance gate real. It verifies, from the database, registration with acceptance evidence,
- * employees, repairs with budgets and manual collections. It has no dependency on the legacy {@code legal/}
- * package.
+ * employees, repairs with budgets and manual collections.
  *
  * <p>Publishing a new version mid-run is requested by the browser through a file in a control directory
  * ({@code <name>.request} containing a version such as {@code 2.0}); this harness inserts the document

@@ -3,9 +3,6 @@ package com.leonardorozza.mvgrreparacionesbackend.config.filter;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
-import com.leonardorozza.mvgrreparacionesbackend.config.security.LegalPublicDocumentRequestMatcher;
-import com.leonardorozza.mvgrreparacionesbackend.config.security.LegalPrivateRequirementsAuthenticationEntryPoint;
-import com.leonardorozza.mvgrreparacionesbackend.config.security.LegalPublicRequirementsRequestMatcher;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantContext;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.UserDetailsServiceImpl;
 import com.leonardorozza.mvgrreparacionesbackend.utils.jwt.JwtUtils;
@@ -30,36 +27,17 @@ public class JwtFilter extends OncePerRequestFilter {
 
     private final JwtUtils jwtUtils;
     private final UserDetailsServiceImpl userDetailsService;
-    private final LegalPublicDocumentRequestMatcher legalPublicDocumentRequestMatcher;
-    private final LegalPublicRequirementsRequestMatcher legalPublicRequirementsRequestMatcher;
-
-    @Autowired
-    public JwtFilter(JwtUtils jwtUtils, UserDetailsServiceImpl userDetailsService,
-                     LegalPublicDocumentRequestMatcher legalPublicDocumentRequestMatcher,
-                     LegalPublicRequirementsRequestMatcher legalPublicRequirementsRequestMatcher) {
-        this.jwtUtils = jwtUtils;
-        this.userDetailsService = userDetailsService;
-        this.legalPublicDocumentRequestMatcher = legalPublicDocumentRequestMatcher;
-        this.legalPublicRequirementsRequestMatcher = legalPublicRequirementsRequestMatcher;
-    }
-
-    public JwtFilter(JwtUtils jwtUtils, UserDetailsServiceImpl userDetailsService,
-                     LegalPublicDocumentRequestMatcher legalPublicDocumentRequestMatcher) {
-        this(jwtUtils, userDetailsService, legalPublicDocumentRequestMatcher,
-                new LegalPublicRequirementsRequestMatcher(false));
-    }
 
     public JwtFilter(JwtUtils jwtUtils, UserDetailsServiceImpl userDetailsService) {
-        this(jwtUtils, userDetailsService, new LegalPublicDocumentRequestMatcher(false));
+        this.jwtUtils = jwtUtils;
+        this.userDetailsService = userDetailsService;
     }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = pathWithinApplication(request);
         // No filtramos login, el webhook de MercadoPago ni el health (entran sin JWT).
-        return legalPublicDocumentRequestMatcher.matches(request)
-                || legalPublicRequirementsRequestMatcher.matches(request)
-                || path.startsWith("/api/auth/")
+        return path.startsWith("/api/auth/")
                 || path.equals("/api/pagos/webhook")
                 || path.startsWith("/api/seguimiento/")
                 || isPublicConsentRead(request, path)
@@ -103,9 +81,6 @@ public class JwtFilter extends OncePerRequestFilter {
 
     /** Exact method/path admission. Sensitive services independently enforce the same lifecycle state. */
     private static boolean restrictedAccessAllowed(HttpServletRequest request) {
-        // The history controller owns query validation (pagination/context, unknown or repeated keys).
-        // Admit only its existing exact GET route, so that contract also works during restriction.
-        if (LegalPrivateRequirementsAuthenticationEntryPoint.isHistoryGet(request)) return true;
         String uri = request.getRequestURI(), context = request.getContextPath();
         if (uri == null || context == null || (!context.isEmpty()
                 && (!context.startsWith("/") || context.endsWith("/") || !uri.startsWith(context + "/")))) return false;
@@ -129,9 +104,6 @@ public class JwtFilter extends OncePerRequestFilter {
      * role, credential and feature checks; this allowlist never grants those permissions.
      */
     private static boolean unverifiedEmailAccessAllowed(HttpServletRequest request, AuthenticatedUserPrincipal principal) {
-        if (LegalPrivateRequirementsAuthenticationEntryPoint.isPrivateGet(request)
-                || LegalPrivateRequirementsAuthenticationEntryPoint.isHistoryGet(request)
-                || LegalPrivateRequirementsAuthenticationEntryPoint.isAcceptancePost(request)) return true;
         String uri = request.getRequestURI(), context = request.getContextPath();
         if (uri == null || context == null || (!context.isEmpty()
                 && (!context.startsWith("/") || context.endsWith("/") || !uri.startsWith(context + "/")))) return false;

@@ -3,11 +3,6 @@ package com.leonardorozza.mvgrreparacionesbackend.config.filter;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantContext;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosurePolicy;
-import com.leonardorozza.mvgrreparacionesbackend.legal.http.LegalAcceptanceHistoryController;
-import com.leonardorozza.mvgrreparacionesbackend.legal.http.LegalAcceptanceHistoryExceptionHandler;
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalAcceptanceHistoryPage;
-import com.leonardorozza.mvgrreparacionesbackend.legal.manifest.persistence.LegalAcceptanceHistoryService;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.ContextoLegal;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
@@ -18,32 +13,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.http.HttpMethod;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.ArgumentMatchers.nullable;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.mockito.Mockito.when;
 
 class JwtRestrictedAccessTest {
@@ -55,7 +35,7 @@ class JwtRestrictedAccessTest {
     @AfterEach void cleanup() { SecurityContextHolder.clearContext(); TenantContext.clear(); }
 
     @ParameterizedTest @CsvSource({
-        "GET,/api/perfil", "GET,/api/aceptaciones-legales", "GET,/api/exportaciones/actual",
+        "GET,/api/perfil", "GET,/api/exportaciones/actual",
         "GET,/api/legales/pendientes", "GET,/api/legales/aceptaciones",
         "GET,/api/cuenta/cierre", "POST,/api/cuenta/cierre/reauthenticaciones", "POST,/api/cuenta/cierre/operaciones",
         "GET,/api/exportaciones/4b306acb-ce32-47ca-b18d-dce56c3ed255",
@@ -86,7 +66,7 @@ class JwtRestrictedAccessTest {
         "POST,/api/cuenta/baja-acceso", "POST,/api/cuenta/cierre", "GET,/api/cuenta/reauthenticaciones",
         "HEAD,/api/cuenta/cierre", "GET,/api/cuenta/cierre/", "GET,/api/cuenta/cierre/operaciones",
         "POST,/api/cuenta/cierre/operaciones/", "POST,/api/cuenta/cierre/reauthenticaciones/",
-        "GET,/api/%63uenta/cierre", "GET,//api/cuenta/cierre", "POST,/api/legales/documentos", "GET,/api/legales/documentos/7/x", "HEAD,/api/perfil", "OPTIONS,/api/perfil", "POST,/api/aceptaciones-legales", "GET,/api/perfil/",
+        "GET,/api/%63uenta/cierre", "GET,//api/cuenta/cierre", "POST,/api/legales/documentos", "GET,/api/legales/documentos/7/x", "HEAD,/api/perfil", "OPTIONS,/api/perfil", "POST,/api/aceptaciones-legales", "GET,/api/aceptaciones-legales", "GET,/api/requisitos-legales", "GET,/api/perfil/",
         "GET,/api/perfil;ignored=true", "GET,/api/%70erfil", "GET,//api/perfil", "GET,/api/PERFIL",
         "GET,/api/exportaciones/4B306ACB-CE32-47CA-B18D-DCE56C3ED255", "GET,/api/exportaciones/not-a-uuid",
         "POST,/api/exportaciones/4b306acb-ce32-47ca-b18d-dce56c3ed255/archivo/",
@@ -111,59 +91,6 @@ class JwtRestrictedAccessTest {
         filter().doFilter(request, response, (req, res) -> { throw new AssertionError("must not reach handler"); });
         assertThat(response.getStatus()).isEqualTo(423);
     }
-
-    @ParameterizedTest @CsvSource({"0,20,", "2,10,USO_CONTINUADO", "2147483647,100,CIERRE_CUENTA"})
-    void restrictedHistoryKeepsTheControllersPaginationAndContextContract(int page, int size, String context) throws Exception {
-        var service = mock(LegalAcceptanceHistoryService.class);
-        ContextoLegal expectedContext = context == null ? null : ContextoLegal.valueOf(context);
-        when(service.read(any(AuthenticatedUserPrincipal.class), nullable(ContextoLegal.class), eq(page), eq(size)))
-                .thenReturn(new LegalAcceptanceHistoryPage(List.of(), page, size, 0, 0));
-        var request = get("/api/aceptaciones-legales").queryParam("page", Integer.toString(page))
-                .queryParam("size", Integer.toString(size)).header("Authorization", bearer());
-        if (context != null) request.queryParam("contexto", context);
-        historyMvc(service).perform(request).andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "private, no-store"));
-        if (expectedContext == null) verify(service).read(any(AuthenticatedUserPrincipal.class), isNull(), eq(page), eq(size));
-        else verify(service).read(any(AuthenticatedUserPrincipal.class), eq(expectedContext), eq(page), eq(size));
-        assertThat(TenantContext.getTallerId()).isNull();
-    }
-
-    @ParameterizedTest @ValueSource(strings = {"actor", "oversized", "repeated"})
-    void historyQueryErrorsRemainController400WithoutReadingAnyEvidence(String invalid) throws Exception {
-        var service = mock(LegalAcceptanceHistoryService.class);
-        var request = get("/api/aceptaciones-legales").header("Authorization", bearer());
-        switch (invalid) {
-            case "actor" -> request.queryParam("tallerId", "999");
-            case "oversized" -> request.queryParam("size", "101");
-            default -> request.queryParam("page", "0", "1");
-        }
-        historyMvc(service).perform(request).andExpect(status().isBadRequest())
-                .andExpect(header().string("Cache-Control", "no-store"));
-        verifyNoInteractions(service);
-        assertThat(TenantContext.getTallerId()).isNull();
-    }
-
-    @ParameterizedTest @CsvSource({
-        "POST,/api/aceptaciones-legales", "HEAD,/api/aceptaciones-legales", "GET,/api/aceptaciones-legales/",
-        "GET,/api/aceptaciones-legales/child", "GET,/api/perfil", "GET,/api/exportaciones/actual",
-        "POST,/api/cuenta/reauthenticaciones"
-    })
-    void historyQueryAdmissionDoesNotEnableOtherMethodsOrPaths(String method, String path) throws Exception {
-        var service = mock(LegalAcceptanceHistoryService.class);
-        historyMvc(service).perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .request(HttpMethod.valueOf(method), path).queryParam("page", "0").queryParam("size", "20")
-                        .header("Authorization", bearer()))
-                .andExpect(status().isLocked()).andExpect(header().string("Cache-Control", "private, no-store"));
-        verifyNoInteractions(service);
-    }
-
-    private MockMvc historyMvc(LegalAcceptanceHistoryService service) {
-        return MockMvcBuilders.standaloneSetup(new LegalAcceptanceHistoryController(service))
-                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
-                .setControllerAdvice(new LegalAcceptanceHistoryExceptionHandler()).addFilters(filter()).build();
-    }
-
-    private String bearer() { return "Bearer " + jwt.generateToken(new AuthenticatedUserPrincipal(actor, now), 20L); }
 
     @Test void openWorkshopKeepsItsOperativeRoutes() throws Exception {
         actor.getTaller().setCierreEstado("ABIERTO");

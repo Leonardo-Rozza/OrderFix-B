@@ -4,9 +4,6 @@ import com.leonardorozza.mvgrreparacionesbackend.config.filter.JwtFilter;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.http.ExportHttpGuardFilter;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.http.WorkshopClosureHttpGuardFilter;
 import com.leonardorozza.mvgrreparacionesbackend.config.filter.PublicEndpointRateLimitFilter;
-import com.leonardorozza.mvgrreparacionesbackend.config.security.LegalPublicDocumentRequestMatcher;
-import com.leonardorozza.mvgrreparacionesbackend.config.security.LegalPublicRequirementsRequestMatcher;
-import com.leonardorozza.mvgrreparacionesbackend.config.security.LegalPrivateRequirementsAuthenticationEntryPoint;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -28,7 +25,6 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.Http403ForbiddenEntryPoint;
@@ -51,24 +47,20 @@ public class SecurityConfig {
     private final JwtFilter jwtFilter;
     private final PublicEndpointRateLimitFilter publicEndpointRateLimitFilter;
     private final UserDetailsService userDetailsService;
-    private final LegalPublicDocumentRequestMatcher legalPublicDocumentRequestMatcher;
-    private final LegalPublicRequirementsRequestMatcher legalPublicRequirementsRequestMatcher;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-            ObjectProvider<LegalPrivateRequirementsAuthenticationEntryPoint> privateLegalEntryPoint,
             ObjectProvider<ExportHttpGuardFilter> exportGuard,
             ObjectProvider<WorkshopClosureHttpGuardFilter> closureGuard) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .exceptionHandling(exceptions -> {
                     // Consent endpoints answer 401 when unauthenticated; everything else keeps the
-                    // framework default (403) or the legacy legal entry point when present.
-                    AuthenticationEntryPoint legal = privateLegalEntryPoint.getIfAvailable();
+                    // framework default (403).
                     var entryPoint = new DelegatingAuthenticationEntryPoint(new LinkedHashMap<>(Map.of(
                             PathPatternRequestMatcher.withDefaults().matcher("/api/legales/**"),
                             new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))));
-                    entryPoint.setDefaultEntryPoint(legal != null ? legal : new Http403ForbiddenEntryPoint());
+                    entryPoint.setDefaultEntryPoint(new Http403ForbiddenEntryPoint());
                     exceptions.authenticationEntryPoint(entryPoint);
                 })
                 .cors(withDefaults())
@@ -83,8 +75,6 @@ public class SecurityConfig {
                                 .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(legalPublicDocumentRequestMatcher).permitAll()
-                        .requestMatchers(legalPublicRequirementsRequestMatcher).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/legales/documentos", "/api/legales/documentos/{id}").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/pagos/webhook").permitAll()

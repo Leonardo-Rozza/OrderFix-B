@@ -37,8 +37,7 @@ class JwtEmailVerificationAccessTest {
     @AfterEach void cleanup() { SecurityContextHolder.clearContext(); TenantContext.clear(); }
 
     @ParameterizedTest @CsvSource({
-            "GET,/api/perfil", "GET,/api/requisitos-legales", "GET,/api/aceptaciones-legales",
-            "POST,/api/aceptaciones-legales", "POST,/api/cuenta/baja-acceso",
+            "GET,/api/perfil", "POST,/api/cuenta/baja-acceso",
             "GET,/api/legales/pendientes", "GET,/api/legales/aceptaciones", "POST,/api/legales/aceptaciones"
     })
     void exactAccountSelfServiceRemainsAvailableToBothRoles(String method, String path) throws Exception {
@@ -74,19 +73,12 @@ class JwtEmailVerificationAccessTest {
             "POST,/api/perfil", "HEAD,/api/perfil", "GET,/api/perfil/", "GET,//api/perfil",
             "GET,/api/%70erfil", "GET,/api/perfil;ignored=true", "GET,/api/PERFIL",
             "GET,/api/perfil/child", "GET,/api/cuenta/baja-acceso", "POST,/api/cuenta/baja-acceso/",
+            "GET,/api/requisitos-legales", "GET,/api/aceptaciones-legales", "POST,/api/aceptaciones-legales",
             "GET,/api/aceptaciones-legales/child", "DELETE,/api/aceptaciones-legales",
             "POST,/api/pagos/suscripcion/cancelar/", "GET,/api/pagos/suscripcion/cancelar", "HEAD,/api/suscripcion"
     })
     void everyOtherPrivateOperationStopsBeforeTheHandler(String method, String path) throws Exception {
         assertDenied(method, path);
-    }
-
-    @Test void legalHistoryQueryValidationStaysWithItsController() throws Exception {
-        var request = request("GET", "/api/aceptaciones-legales", "");
-        request.setQueryString("page=0&size=20&contexto=USO_CONTINUADO");
-        var reached = new AtomicBoolean();
-        filter().doFilter(request, new MockHttpServletResponse(), (req, res) -> reached.set(true));
-        assertThat(reached).isTrue();
     }
 
     @Test void confirmationBecomesEffectiveForTheSameJwtOnTheNextRequest() throws Exception {

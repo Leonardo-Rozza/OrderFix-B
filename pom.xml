@@ -29,16 +29,12 @@
     <properties>
         <java.version>21</java.version>
         <start-class>com.leonardorozza.mvgrreparacionesbackend.MvgrReparacionesBackendApplication</start-class>
-        <legal-cli.main-class>com.leonardorozza.mvgrreparacionesbackend.legal.manifest.cli.LegalManifestCli</legal-cli.main-class>
         <recovery-cli.main-class>com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoveryCheckpointCli</recovery-cli.main-class>
         <jackson-2-bom.version>2.22.1</jackson-2-bom.version>
-        <networknt-json-schema-validator.version>2.0.7</networknt-json-schema-validator.version>
-        <java-json-canonicalization.version>1.1</java-json-canonicalization.version>
-        <commonmark.version>0.30.0</commonmark.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
     </properties>
     <dependencies>
-        <!-- Parser JSON 2 aislado para el contrato legal; no reemplaza el ObjectMapper HTTP de Jackson 3. -->
+        <!-- Jackson 2 (com.fasterxml) annotations and ObjectMapper are still used by DTOs, entities, filters and export code; they coexist with Jackson 3. -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-core</artifactId>
@@ -46,27 +42,6 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.networknt</groupId>
-            <artifactId>json-schema-validator</artifactId>
-            <version>${networknt-json-schema-validator.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>com.fasterxml.jackson.dataformat</groupId>
-                    <artifactId>jackson-dataformat-yaml</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-        <dependency>
-            <groupId>io.github.erdtman</groupId>
-            <artifactId>java-json-canonicalization</artifactId>
-            <version>${java-json-canonicalization.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.commonmark</groupId>
-            <artifactId>commonmark</artifactId>
-            <version>${commonmark.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -189,17 +164,6 @@
                 <artifactId>maven-jar-plugin</artifactId>
                 <executions>
                     <execution>
-                        <id>legal-cli-source-jar</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                        <configuration>
-                            <classifier>legal-cli</classifier>
-                            <forceCreation>true</forceCreation>
-                        </configuration>
-                    </execution>
-                    <execution>
                         <id>recovery-cli-source-jar</id>
                         <phase>package</phase>
                         <goals>
@@ -251,16 +215,6 @@
                         </goals>
                         <configuration>
                             <mainClass>${start-class}</mainClass>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>repackage-legal-cli</id>
-                        <goals>
-                            <goal>repackage</goal>
-                        </goals>
-                        <configuration>
-                            <classifier>legal-cli</classifier>
-                            <mainClass>${legal-cli.main-class}</mainClass>
                         </configuration>
                     </execution>
                     <execution>
@@ -323,11 +277,6 @@
                                         src="${project.build.directory}/${project.build.finalName}.jar"
                                         includes="application-secret.properties,**/application-secret.properties"/>
                                 </resourcecount>
-                                <resourcecount property="application.secret.entries.cli">
-                                    <zipfileset
-                                        src="${project.build.directory}/${project.build.finalName}-legal-cli.jar"
-                                        includes="application-secret.properties,**/application-secret.properties"/>
-                                </resourcecount>
                                 <resourcecount property="application.secret.entries.recovery">
                                     <zipfileset
                                         src="${project.build.directory}/${project.build.finalName}-recovery-cli.jar"
@@ -337,9 +286,6 @@
                                     <or>
                                         <not>
                                             <equals arg1="${application.secret.entries.main}" arg2="0"/>
-                                        </not>
-                                        <not>
-                                            <equals arg1="${application.secret.entries.cli}" arg2="0"/>
                                         </not>
                                         <not>
                                             <equals arg1="${application.secret.entries.recovery}" arg2="0"/>
@@ -358,9 +304,9 @@
 
     <!--
         Integration test tiers. A plain `verify` still runs every IT.
-        - it-fast: unit tests + business ITs (minutes); excludes the schema-compatibility suites.
-        - it-heavy: only the legal schema-compatibility and recovery ITs (they migrate and fingerprint
-          full catalogs per case, ~90% of IT time); unit tests are skipped because it-fast runs them.
+        - it-fast: unit tests + business ITs (minutes); excludes the recovery suites.
+        - it-heavy: only the recovery ITs (they migrate and restore full databases per case);
+          unit tests are skipped because it-fast runs them.
     -->
     <profiles>
         <profile>
@@ -372,7 +318,6 @@
                         <artifactId>maven-failsafe-plugin</artifactId>
                         <configuration>
                             <excludes>
-                                <exclude>**/legal/**/*IT.java</exclude>
                                 <exclude>**/cuenta/recovery/**/*IT.java</exclude>
                                 <exclude>**/*RecoveryIT.java</exclude>
                             </excludes>
@@ -397,7 +342,6 @@
                         <artifactId>maven-failsafe-plugin</artifactId>
                         <configuration>
                             <includes combine.self="override">
-                                <include>**/legal/**/*IT.java</include>
                                 <include>**/cuenta/recovery/**/*IT.java</include>
                                 <include>**/*RecoveryIT.java</include>
                             </includes>

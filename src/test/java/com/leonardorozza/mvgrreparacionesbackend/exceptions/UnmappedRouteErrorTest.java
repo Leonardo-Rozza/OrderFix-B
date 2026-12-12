@@ -41,10 +41,10 @@ class UnmappedRouteErrorTest {
 
     @Test
     void unmappedRouteAnswersNotFoundWithApiErrorShape() throws Exception {
-        mvc.perform(get("/api/aceptaciones-legales"))
+        mvc.perform(get("/api/ruta-inexistente"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.path").value("/api/aceptaciones-legales"))
+                .andExpect(jsonPath("$.path").value("/api/ruta-inexistente"))
                 .andExpect(jsonPath("$.error").exists())
                 .andExpect(jsonPath("$.message").exists());
     }

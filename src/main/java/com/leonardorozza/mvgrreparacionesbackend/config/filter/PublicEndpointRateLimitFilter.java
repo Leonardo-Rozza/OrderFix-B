@@ -2,8 +2,6 @@ package com.leonardorozza.mvgrreparacionesbackend.config.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.controller.AccountAccessExitController;
-import com.leonardorozza.mvgrreparacionesbackend.config.security.LegalPublicDocumentRequestMatcher;
-import com.leonardorozza.mvgrreparacionesbackend.config.security.LegalPublicRequirementsRequestMatcher;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ApiError;
 import jakarta.servlet.FilterChain;
@@ -30,32 +28,16 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimitProperties properties;
     private final Clock clock;
-    private final LegalPublicDocumentRequestMatcher legalPublicDocumentRequestMatcher;
-    private final LegalPublicRequirementsRequestMatcher legalPublicRequirementsRequestMatcher;
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
     private final Map<String, SlidingWindow> windows = new ConcurrentHashMap<>();
     private final AtomicLong requestsSeen = new AtomicLong();
     private final TrustedProxyClientAddressResolver addressResolver;
 
     @Autowired
-    public PublicEndpointRateLimitFilter(RateLimitProperties properties, Clock clock,
-                                        LegalPublicDocumentRequestMatcher legalPublicDocumentRequestMatcher,
-                     LegalPublicRequirementsRequestMatcher legalPublicRequirementsRequestMatcher) {
+    public PublicEndpointRateLimitFilter(RateLimitProperties properties, Clock clock) {
         this.properties = properties;
         this.addressResolver = new TrustedProxyClientAddressResolver(properties.getTrustedProxyCidrs());
         this.clock = clock;
-        this.legalPublicDocumentRequestMatcher = legalPublicDocumentRequestMatcher;
-        this.legalPublicRequirementsRequestMatcher = legalPublicRequirementsRequestMatcher;
-    }
-
-    public PublicEndpointRateLimitFilter(RateLimitProperties properties, Clock clock,
-                     LegalPublicDocumentRequestMatcher legalPublicDocumentRequestMatcher) {
-        this(properties, clock, legalPublicDocumentRequestMatcher,
-                new LegalPublicRequirementsRequestMatcher(false));
-    }
-
-    public PublicEndpointRateLimitFilter(RateLimitProperties properties, Clock clock) {
-        this(properties, clock, new LegalPublicDocumentRequestMatcher(false));
     }
 
     @Override
@@ -84,10 +66,6 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
         response.setHeader("X-RateLimit-Limit", String.valueOf(policy.limit().getRequests()));
         response.setHeader("X-RateLimit-Remaining", String.valueOf(decision.remaining()));
         if (!decision.allowed()) {
-            if (legalPublicDocumentRequestMatcher.matches(request)
-                    || legalPublicRequirementsRequestMatcher.matches(request)) {
-                response.setHeader("Cache-Control", "no-store");
-            }
             response.setHeader("Retry-After", String.valueOf(decision.retryAfterSeconds()));
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -106,12 +84,6 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
     }
 
     private Policy policy(HttpServletRequest request) {
-        if (legalPublicDocumentRequestMatcher.matches(request)) {
-            return new Policy("public-legal-documents", properties.getPublicLegalDocuments());
-        }
-        if (legalPublicRequirementsRequestMatcher.matches(request)) {
-            return new Policy("public-legal-requirements", properties.getPublicLegalRequirements());
-        }
         if ("GET".equals(request.getMethod()) && isPublicConsentDocument(request.getRequestURI())) {
             return new Policy("public-consent-documents", properties.getPublicTrackingRead());
         }
@@ -175,8 +147,6 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
                 properties.getAccountRecovery(),
                 properties.getPublicTrackingRead(),
                 properties.getPublicTrackingAction(),
-                properties.getPublicLegalDocuments(),
-                properties.getPublicLegalRequirements(),
                 properties.getMercadoPagoWebhook()}) {
             if (limit.getWindow().compareTo(longest) > 0) {
                 longest = limit.getWindow();

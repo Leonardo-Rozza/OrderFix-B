@@ -36,14 +36,14 @@ class DeploymentPackagingTest {
             "BOOT-INF/classes/application-local.properties", "BOOT-INF/classes/application-dev.yml",
             "BOOT-INF/classes/application-prod.yaml"})
     void rejectsForbiddenConfigurationInAnyArtifact(String entry) throws Exception {
-        for (String name : new String[]{MAIN, "tool-legal-cli.jar", "tool-recovery-cli.jar"}) {
+        for (String name : new String[]{MAIN, "tool-recovery-cli.jar"}) {
             cleanArtifacts();
             archive(name, MIGRATION, entry);
             assertThat(runGuard()).as("forbidden entry in %s", name).isNotZero();
         }
     }
 
-    @ParameterizedTest @ValueSource(strings = {MAIN, "tool-legal-cli.jar", "tool-recovery-cli.jar"})
+    @ParameterizedTest @ValueSource(strings = {MAIN, "tool-recovery-cli.jar"})
     void rejectsEveryUnreadableArtifact(String name) throws Exception {
         cleanArtifacts();
         Files.writeString(workspace.resolve("target").resolve(name), "not a zip archive");
@@ -64,13 +64,12 @@ class DeploymentPackagingTest {
     @Test void rejectsMainJarWithoutV38EvenWhenCliContainsIt() throws Exception {
         cleanArtifacts();
         archive(MAIN, "safe.txt");
-        archive("tool-legal-cli.jar", MIGRATION);
+        archive("tool-recovery-cli.jar", MIGRATION);
         assertThat(runGuard()).isNotZero();
     }
 
     private void cleanArtifacts() throws Exception {
         archive(MAIN, MIGRATION);
-        archive("tool-legal-cli.jar", "safe.txt");
         archive("tool-recovery-cli.jar", "safe.txt");
     }
 

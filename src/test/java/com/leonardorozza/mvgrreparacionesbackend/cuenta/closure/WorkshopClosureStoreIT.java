@@ -35,13 +35,7 @@ import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest(properties={"spring.config.import=","spring.config.additional-location=",
  "spring.config.location=optional:classpath:/application.properties","exports.jobs.enabled=false",
- "mail.enabled=false","mercadopago.enabled=false","mercadopago.checkout-enabled=false","photos.private.enabled=false",
- "ordenfix.legal.registration-consent.enabled=false","ordenfix.legal.registration-enforcement.enabled=false",
- "ordenfix.legal.account-read.enabled=false","ordenfix.legal.account-acceptance.enabled=false",
- "ordenfix.legal.public-documents.enabled=false","ordenfix.legal.public-requirements.enabled=false",
- "ordenfix.legal.aggregate-context.enabled=false","ordenfix.legal.editorial-context.enabled=false",
- "ordenfix.legal.import-context.enabled=false","ordenfix.legal.dry-run-context.enabled=false",
- "ordenfix.legal.public-document-read-context.enabled=false","ordenfix.legal.public-requirements-context.enabled=false"})
+ "mail.enabled=false","mercadopago.enabled=false","mercadopago.checkout-enabled=false","photos.private.enabled=false"})
 @Testcontainers
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class WorkshopClosureStoreIT {
@@ -154,14 +148,14 @@ class WorkshopClosureStoreIT {
   assertThat(fingerprint()).isEqualTo(before);
  }
 
- @ParameterizedTest @ValueSource(strings={"clientes","users","cuenta_exportaciones","legal_aceptacion_lotes"})
+ @ParameterizedTest @ValueSource(strings={"clientes","users","cuenta_exportaciones"})
  void directSqlCannotBypassTheClosedWorkshop(String table){
   close(own,UUID.randomUUID());var before=fingerprint();
   String sql=switch(table){
    case "clientes" -> "INSERT INTO clientes(nombre,taller_id) VALUES('blocked',"+own.workshop()+")";
    case "users" -> "INSERT INTO users(username,email,password,role,taller_id,active,email_verificado,token_version) VALUES('blocked','blocked@synthetic.invalid','hash','USER',"+own.workshop()+",true,true,0)";
    case "cuenta_exportaciones" -> "INSERT INTO cuenta_exportaciones(taller_id,user_id) VALUES("+own.workshop()+","+own.owner()+")";
-   default -> "INSERT INTO legal_aceptacion_lotes(taller_id,user_id) VALUES("+own.workshop()+","+own.owner()+")";
+   default -> throw new IllegalArgumentException(table);
   };
   assertThatThrownBy(()->jdbc.execute(sql)).satisfies(failure->assertThat(sqlState(failure)).isEqualTo("P0033"));
   assertThat(fingerprint()).isEqualTo(before);
