@@ -159,8 +159,8 @@ Apagar el flag no borra los archivos existentes: sólo los vuelve inaccesibles p
 
 ## 2. Base de datos (Postgres)
 
-**PostgreSQL 18.7 exacto (Debian/glibc)**; ver la sección 2.1. Otra versión arranca y migra, pero la
-recuperación de cuentas falla cerrada. Opciones gratis (solo si ofrecen 18.7):
+**PostgreSQL 18.7 (Debian/glibc)**, la misma versión que usan los tests; ver la sección 2.1.
+Opciones gratis (conviene que ofrezcan 18):
 - **Neon** (https://neon.tech) — serverless, ~0,5 GB free, se apaga sola.
 - **Supabase** (https://supabase.com) — 500 MB free.
 
@@ -172,27 +172,20 @@ Usuario y password van en `DB_USERNAME` / `DB_PASSWORD`.
 
 ### 2.1 Política de versión de PostgreSQL
 
-- **Versión acreditada: PostgreSQL 18.7 sobre Debian/glibc** (en producción,
-  `PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)`, glibc 2.41). Es la única versión aceptada por los
-  verificador fail-closed `RecoveryReadSchemaPreflight` (recuperación de cuentas). PostgreSQL 16 ya no está acreditado.
-- **Por qué es exacta.** Ese verificador compara huellas SHA-256 del catálogo real: definiciones
-  deparseadas por el servidor, restricciones (en 18 los `NOT NULL` son filas `contype='n'`), ACLs, locale y
-  `datcollversion` (versión de collation de glibc). Un cambio de versión mayor, menor o de libc puede
-  cambiar esas huellas; el resultado es un rechazo seguro, pero bloquea la recuperación.
+- **Versión probada: PostgreSQL 18.7 sobre Debian/glibc** (en producción,
+  `PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)`, glibc 2.41). Las migraciones y las pruebas de integración
+  corren sobre ella.
+- **No hay huellas del catálogo.** El preflight de los checkpoints de recuperación
+  (`RecoveryReadSchemaPreflight`) exige PostgreSQL 16 o superior, la configuración de sesión esperada y que
+  todas las migraciones incluidas en la app estén aplicadas con éxito. Una actualización menor no lo bloquea.
 - **Producción usa un tag exacto.** Fijá la imagen del servicio Postgres de Railway en `18.7`, nunca en
-  un tag flotante (`18`, `latest`) ni en una variante Alpine/musl. Después de cada deploy de la base,
-  confirmá con `SELECT version();` que informa `18.7` sobre Debian.
+  un tag flotante (`18`, `latest`) ni en una variante Alpine/musl: cambiar de libc altera las collations.
 - **Los tests usan la misma imagen.** `src/test/java/.../TestPostgres.java` (`IMAGE = "postgres:18.7"`)
   es la única referencia de imagen de Testcontainers; CI (`ci.yml` y `ci-heavy.yml`) corre sobre ella.
-- **Actualizar PostgreSQL es un cambio de código, nunca solo de infraestructura**, en este orden:
-  1. cambiar `TestPostgres.IMAGE` al nuevo tag exacto y correr `./mvnw -o -B clean verify`;
-  2. recapturar las huellas con las herramientas de snapshot (`RecoveryProfileDeletionIT` y
-     las pruebas de recuperación) sobre el
-     catálogo real, sin comodines ni normalizaciones genéricas, y registrar la evidencia en `odd/tasks/`;
-  3. actualizar esta sección y desplegar la app;
-  4. recién entonces mover el tag de Railway. Nunca actualices la base de producción antes que el código.
+- **Para actualizar PostgreSQL**, primero cambiá `TestPostgres.IMAGE`, corré `./mvnw -o -B clean verify` y
+  actualizá esta sección; recién después mové el tag de Railway.
 - **Datos.** Hoy los datos de Railway son de prueba y pueden recrearse; con datos reales, un cambio de
-  versión mayor requiere además un plan de `pg_dump`/`pg_restore` verificado antes del paso 4.
+  versión mayor requiere además un plan de `pg_dump`/`pg_restore` verificado antes de mover el tag.
 
 ---
 

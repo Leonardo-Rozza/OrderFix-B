@@ -192,10 +192,11 @@ El `429` protege login, registro, recuperación/verificación, seguimiento públ
 | V24 | Alias, titular, entidad y visibilidad de datos de cobro por taller |
 | V25 | QR raster normalizado, aislado 1:1 por taller |
 | V26 | Tenant/roles válidos y un único ADMIN titular por taller |
-| V27 | Persistencia legal append-only para publicaciones, documentos, requisitos, transiciones y proyecciones editoriales internas |
-| V28 | Agregados legales multicontexto inmutables, procedencia exacta, vínculo de lotes nuevos y preservación de evidencia histórica V27; materialización interna sin HTTP |
-| V29 | Resultados idempotentes de aceptación legal y evidencia de cuenta |
+| V27–V29 | Registro legal anterior; eliminado por V47 |
 | V30 | Intenciones de fotos privadas, confirmación contextual canónica, leases, retención y protección del borrado de reparaciones |
+| V45 | Fotos privadas sin dependencia del registro legal anterior |
+| V46 | Consentimiento legal: documentos publicados y aceptaciones append-only |
+| V47 | Elimina el registro legal anterior; se cancela sin borrar nada si contiene aceptaciones |
 
 ---
 
