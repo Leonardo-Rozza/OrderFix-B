@@ -42,6 +42,17 @@ public enum EstadoReparacion {
         return this == ENTREGADO || this == CANCELADO || this == ABANDONADO;
     }
 
+    /**
+     * Rechaza con 409 {@code REPARACION_CERRADA} cualquier cambio sobre una orden cerrada. Llamar con la
+     * fila de la orden ya bloqueada, para que un cierre concurrente no se intercale con el cambio.
+     */
+    public void exigirAbierta() {
+        if (esCerrado()) {
+            throw new com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException(
+                    "REPARACION_CERRADA", mensajeOrdenCerrada());
+        }
+    }
+
     /** Mensaje para el usuario cuando se intenta modificar una orden cerrada. */
     public String mensajeOrdenCerrada() {
         return "La orden está en estado " + etiqueta + " y ya no se puede modificar. "

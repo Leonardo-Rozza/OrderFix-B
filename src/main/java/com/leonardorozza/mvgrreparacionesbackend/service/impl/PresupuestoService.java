@@ -49,6 +49,7 @@ public class PresupuestoService {
     public PresupuestoResponseDTO crear(Long reparacionId, PresupuestoRequestDTO request) {
         Long tallerId = tenantService.currentTallerId();
         Reparacion reparacion = bloquearReparacion(reparacionId, tallerId);
+        reparacion.getEstado().exigirAbierta();
 
         TipoPresupuesto tipo = request.getTipo() != null ? request.getTipo() : TipoPresupuesto.ORIGINAL;
         int validezDias = request.getValidezDias() != null ? request.getValidezDias() : validezDiasDefault;
@@ -71,6 +72,7 @@ public class PresupuestoService {
     public PresupuestoResponseDTO represupuestar(Long reparacionId, Long presupuestoId, PresupuestoRequestDTO request) {
         Long tallerId = tenantService.currentTallerId();
         Reparacion reparacion = bloquearReparacion(reparacionId, tallerId);
+        reparacion.getEstado().exigirAbierta();
         Presupuesto original = presupuestoRepository
                 .findByIdAndReparacionIdAndTallerId(presupuestoId, reparacionId, tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Presupuesto no encontrado con ID: " + presupuestoId));
@@ -103,7 +105,7 @@ public class PresupuestoService {
     /** El taller responde el presupuesto (ej: el cliente lo aprueba en persona). */
     public PresupuestoResponseDTO responder(Long reparacionId, Long presupuestoId, boolean aprobar) {
         Long tallerId = tenantService.currentTallerId();
-        bloquearReparacion(reparacionId, tallerId);
+        bloquearReparacion(reparacionId, tallerId).getEstado().exigirAbierta();
         Presupuesto presupuesto = presupuestoRepository
                 .findByIdAndReparacionIdAndTallerId(presupuestoId, reparacionId, tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Presupuesto no encontrado con ID: " + presupuestoId));
@@ -120,6 +122,7 @@ public class PresupuestoService {
         Reparacion bloqueada = bloquearReparacion(reparacion.getId(), reparacion.getTaller().getId());
         // The initial code lookup may have cached repair state before waiting for the lock.
         entityManager.refresh(bloqueada);
+        bloqueada.getEstado().exigirAbierta();
         Presupuesto presupuesto = presupuestoRepository
                 .findFirstByReparacionIdOrderByCreatedAtDescIdDesc(bloqueada.getId())
                 .filter(actual -> actual.getId().equals(presupuestoId))

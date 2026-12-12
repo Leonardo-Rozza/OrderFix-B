@@ -54,6 +54,7 @@ public class RepuestoServiceImpl implements RepuestoService {
         // Orden global de locks: reparaciones -> repuesto -> artículos.
         Reparacion reparacion = resolverReparacionForUpdate(request.getReparacionId(), tallerId);
         if (reparacion != null) {
+            reparacion.getEstado().exigirAbierta();
             validarTotalProyectado(
                     reparacion,
                     reparacion.calcularTotal().add(contribucion(request.getPrecio(), cantidad)));
@@ -83,6 +84,8 @@ public class RepuestoServiceImpl implements RepuestoService {
 
         Map<Long, Reparacion> reparaciones = bloquearReparaciones(
                 vinculo.getReparacionId(), request.getReparacionId(), tallerId);
+        // Ni sacar un repuesto de una orden cerrada ni asignarlo a una.
+        reparaciones.values().forEach(r -> r.getEstado().exigirAbierta());
 
         Repuesto repuesto = repuestoRepository.findByIdAndTallerIdForUpdate(id, tallerId)
                 .orElseThrow(() -> repuestoNoEncontrado(id));
@@ -159,6 +162,9 @@ public class RepuestoServiceImpl implements RepuestoService {
                 .orElseThrow(() -> repuestoNoEncontrado(id));
 
         Reparacion reparacion = resolverReparacionForUpdate(vinculo.getReparacionId(), tallerId);
+        if (reparacion != null) {
+            reparacion.getEstado().exigirAbierta();
+        }
         Repuesto repuesto = repuestoRepository.findByIdAndTallerIdForUpdate(id, tallerId)
                 .orElseThrow(() -> repuestoNoEncontrado(id));
         revalidarVinculo(vinculo, repuesto);
