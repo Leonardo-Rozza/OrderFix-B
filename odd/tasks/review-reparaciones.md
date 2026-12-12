@@ -55,6 +55,9 @@ Clientes and Equipos pages, photos, warranty claim, WhatsApp message.
 - P1 (owner, 2026-12-12): closed orders (ENTREGADO, CANCELADO, ABANDONADO) cannot be edited. The edit
   (PUT) and photo changes are refused with a code. Registering or voiding a charge and opening a warranty
   claim stay allowed: a delivered order can still be paid later, and the warranty creates a new order.
+- P2 (owner, 2026-12-12): delivering (→ ENTREGADO) requires a final price; 0 is valid (warranty, no
+  charge). If a balance is pending, the frontend asks to confirm "Se entrega con $X pendiente" and delivery
+  goes ahead: credit is allowed.
 
 ## Tasks
 
