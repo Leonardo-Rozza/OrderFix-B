@@ -62,9 +62,9 @@ Design (2026-12-11, user approved drafting the texts): new package `consent/` (n
   - Known harness risks for its first run: the `.request` control file is not handed over atomically, and its row-count arithmetic is unproven.
 - [ ] L9b Publish v1 (Flyway seed) — blocked on owner identity data and professional review. Deploy order: backend, frontend, then the seed.
 ### Phase 4 — removal
-- [ ] L10 Delete `legal/` package, CLI jar/scripts, heavy CI tier and legal profiles in `pom.xml`.
-- [ ] L11 Flyway migration dropping V27–V30 legal objects (incl. V29 identity triggers), after the production count check.
-- [ ] L12 Docs: DEPLOY.md, runbooks, operations docs.
+- [x] L10 Delete `legal/` package, CLI jar/scripts, heavy CI tier and legal profiles in `pom.xml`. (9ac542d; living rate-limit coverage re-added in d69f43a)
+- [x] L11 Flyway migration dropping V27–V30 legal objects (incl. V29 identity triggers), after the production count check. (4c43a0b, V47)
+- [x] L12 Docs: DEPLOY.md, runbooks, operations docs. (1e3e9ea)
 
 ## Progress / evidence
 - L1 done, backend commit f0e5806. RED: UnmappedRouteErrorTest expected 404 got 500 (unmapped route) and expected 405 got 500 (wrong method; also swallowed by the generic handler). GREEN: handlers for NoResourceFoundException/NoHandlerFoundException (404 ApiError) and HttpRequestMethodNotSupportedException (405 + Allow); 3/3 pass, SecurityHeadersTest and PrivatePhoto* still pass. Unauthenticated unknown /api routes are answered by Spring Security (anyRequest().authenticated()) before routing, unchanged.
@@ -91,3 +91,4 @@ Design (2026-12-11, user approved drafting the texts): new package `consent/` (n
 
 ## Engram mirror
 Pending: Engram tools unavailable in this session.
+- Phase 4 done. L10 9ac542d, rate-limit pins d69f43a (no RED: they pin existing behavior), L11 4c43a0b, L12 1e3e9ea. RED: `LegalLedgerRemovalMigrationIT` without V47 failed (Flyway: no migration with target 47); the first run with a null target had 3 of 5 failing on the old ledger. GREEN with V47: 5/5, `PostgresMigrationIT` 8/8. Fast tier on the final tree: 1874 unit tests 0 failures, 686 ITs 0 failures 10 skipped, BUILD SUCCESS. V47 refuses to run if `legal_aceptacion_lotes` or `legal_aceptaciones` hold rows (user confirmed 0 in production).
