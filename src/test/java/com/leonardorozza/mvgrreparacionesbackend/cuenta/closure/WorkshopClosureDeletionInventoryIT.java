@@ -56,6 +56,7 @@ class WorkshopClosureDeletionInventoryIT {
         inventory = new WorkshopClosureDeletionInventory(jdbc, manager, clock);
         own = actor();
         assertThat(jdbc.queryForObject("SHOW session_replication_role", String.class)).isEqualTo("origin");
+        // One per living table of the V33 guard list; V45 and V47 dropped the other nine.
         assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_trigger WHERE tgname='aa_cuenta_guard_v33' AND tgenabled='O'", Long.class)).isEqualTo(19);
     }
 

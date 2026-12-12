@@ -104,6 +104,32 @@ class LegalLedgerRemovalMigrationIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE NOT success", Long.class)).isZero();
     }
 
+    /** A rolling deploy keeps the previous instance reading users: the migration gives up instead of queueing every login. */
+    @Test
+    void givesUpQuicklyWhenALiveTransactionHoldsUsersAndSucceedsOnRetry() throws Exception {
+        DataSource source = database("v47_contended");
+        migrate(source, "46");
+        var jdbc = new JdbcTemplate(source);
+        try (Connection reader = source.getConnection(); var pool = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            reader.setAutoCommit(false);
+            reader.createStatement().execute("SELECT count(*) FROM users");
+            var migration = pool.submit(() -> migrate(source, "47"));
+            try {
+                assertThatThrownBy(() -> migration.get(30, java.util.concurrent.TimeUnit.SECONDS))
+                        .isInstanceOf(java.util.concurrent.ExecutionException.class)
+                        .rootCause().isInstanceOfSatisfying(SQLException.class,
+                                failure -> assertThat(failure.getSQLState()).isEqualTo("55P03"));
+            } finally {
+                reader.rollback();
+            }
+        }
+        assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history WHERE success", Integer.class)).isEqualTo(46);
+        assertThat(jdbc.queryForObject("SELECT to_regclass('public.legal_aceptaciones') IS NOT NULL", Boolean.class)).isTrue();
+
+        migrate(source, "47");
+        assertThat(jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history WHERE success", Integer.class)).isEqualTo(47);
+    }
+
     @Test
     void ordinaryWorkshopDataSurvivesAndTheCatalogHoldsOnlyTheKeepList() {
         assertThat(droppedTables).hasSize(29);
@@ -155,9 +181,8 @@ class LegalLedgerRemovalMigrationIT {
         assertThat(guard.get("prosecdef")).isEqualTo(true);
         assertThat((String) guard.get("config")).contains("search_path=pg_catalog, public, pg_temp");
         assertThat(guard.get("volatility")).isEqualTo("v");
-        assertThat(latest.queryForObject("""
-                SELECT count(*) FROM pg_proc p, aclexplode(p.proacl) a WHERE p.proname='cuenta_cierre_guard_v33' AND a.grantee=0
-                """, Long.class)).isZero();
+        assertThat(latest.queryForObject(
+                "SELECT has_function_privilege('public','public.cuenta_cierre_guard_v33()','EXECUTE')", Boolean.class)).isFalse();
     }
 
     @Test

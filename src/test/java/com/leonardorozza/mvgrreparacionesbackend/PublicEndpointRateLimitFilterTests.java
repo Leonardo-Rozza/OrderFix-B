@@ -55,13 +55,13 @@ class PublicEndpointRateLimitFilterTests {
         properties.setLogin(new RateLimitProperties.Limit(1, Duration.ofMinutes(1)));
         MutableClock clock = new MutableClock();
         var target = new PublicEndpointRateLimitFilter(properties, clock);
-        assertThat(run(target, documentRequest("POST", "/api/auth/login", "10.0.5.1")).getStatus()).isEqualTo(200);
+        assertThat(run(target, request("POST", "/api/auth/login", "10.0.5.1")).getStatus()).isEqualTo(200);
         clock.advance(Duration.ofMillis(59_999));
-        var limited = run(target, documentRequest("POST", "/api/auth/login", "10.0.5.1"));
+        var limited = run(target, request("POST", "/api/auth/login", "10.0.5.1"));
         assertThat(limited.getStatus()).isEqualTo(429);
         assertThat(limited.getHeader("Retry-After")).isEqualTo("1");
         clock.advance(Duration.ofMillis(1));
-        var next = run(target, documentRequest("POST", "/api/auth/login", "10.0.5.1"));
+        var next = run(target, request("POST", "/api/auth/login", "10.0.5.1"));
         assertThat(next.getStatus()).isEqualTo(200);
         assertThat(next.getHeader("Retry-After")).isNull();
     }
@@ -69,16 +69,17 @@ class PublicEndpointRateLimitFilterTests {
     @Test
     void cleanupKeepsTheLongestConfiguredWindowUntilItsOwnDeadline() throws Exception {
         RateLimitProperties properties = new RateLimitProperties();
+        // Public consent documents share the tracking-read limit.
         properties.setPublicTrackingRead(new RateLimitProperties.Limit(1, Duration.ofDays(1)));
         MutableClock clock = new MutableClock();
         var target = new PublicEndpointRateLimitFilter(properties, clock);
         String path = "/api/legales/documentos";
-        run(target, documentRequest("GET", path, "10.0.6.1"));
+        run(target, request("GET", path, "10.0.6.1"));
         clock.advance(Duration.ofHours(3));
         for (int index = 0; index < 999; index++) {
-            run(target, documentRequest("GET", path, "cleanup-fixture-" + index));
+            run(target, request("GET", path, "cleanup-fixture-" + index));
         }
-        var stillLimited = run(target, documentRequest("GET", path, "10.0.6.1"));
+        var stillLimited = run(target, request("GET", path, "10.0.6.1"));
         assertThat(stillLimited.getStatus()).isEqualTo(429);
         assertThat(stillLimited.getHeader("Retry-After")).isEqualTo("75600");
     }
@@ -91,7 +92,7 @@ class PublicEndpointRateLimitFilterTests {
             properties.setLogin(new RateLimitProperties.Limit(1, Duration.ofMinutes(1)));
             var target = new PublicEndpointRateLimitFilter(properties, new MutableClock());
             for (int index = 0; index < 2; index++) {
-                MockHttpServletRequest request = documentRequest("POST", "/api/auth/login", "10.0.7.3");
+                MockHttpServletRequest request = request("POST", "/api/auth/login", "10.0.7.3");
                 request.addHeader("X-Forwarded-For", "192.0.2.1, 198.51.100." + index + ", 10.0.7.9");
                 assertThat(run(target, request).getStatus()).isEqualTo(index == 0 || trusted ? 200 : 429);
             }
@@ -105,15 +106,15 @@ class PublicEndpointRateLimitFilterTests {
         properties.setLogin(new RateLimitProperties.Limit(1, Duration.ofMinutes(1)));
         var target = new PublicEndpointRateLimitFilter(properties, new MutableClock());
         for (int attempt = 0; attempt < 3; attempt++) {
-            var login = run(target, documentRequest("POST", "/api/auth/login", "10.0.8.1"));
+            var login = run(target, request("POST", "/api/auth/login", "10.0.8.1"));
             assertThat(login.getStatus()).isEqualTo(200);
             assertThat(login.getHeader("X-RateLimit-Limit")).isNull();
-            assertThat(run(target, documentRequest("GET", "/api/legales/documentos", "10.0.8.1"))
+            assertThat(run(target, request("GET", "/api/legales/documentos", "10.0.8.1"))
                     .getHeader("X-RateLimit-Limit")).isNull();
         }
     }
 
-    private static MockHttpServletRequest documentRequest(String method, String path, String address) {
+    private static MockHttpServletRequest request(String method, String path, String address) {
         MockHttpServletRequest request = new MockHttpServletRequest(method, path);
         request.setRemoteAddr(address);
         return request;
@@ -127,25 +128,25 @@ class PublicEndpointRateLimitFilterTests {
         var target = new PublicEndpointRateLimitFilter(properties, clock);
         String path = "/api/cuenta/baja-acceso";
         for (String other : new String[]{path + "/", path + "/extra", path + "-extra"}) {
-            assertThat(run(target, documentRequest("POST", other, "10.0.4.1"))
+            assertThat(run(target, request("POST", other, "10.0.4.1"))
                     .getHeader("X-RateLimit-Limit")).isNull();
         }
-        assertThat(run(target, documentRequest("GET", path, "10.0.4.1")).getHeader("X-RateLimit-Limit")).isNull();
-        assertThat(run(target, documentRequest("POST", "/api/auth/password/reset", "10.0.4.1"))
+        assertThat(run(target, request("GET", path, "10.0.4.1")).getHeader("X-RateLimit-Limit")).isNull();
+        assertThat(run(target, request("POST", "/api/auth/password/reset", "10.0.4.1"))
                 .getHeader("X-RateLimit-Remaining")).isEqualTo("1");
-        var first = run(target, documentRequest("POST", path, "10.0.4.1"));
+        var first = run(target, request("POST", path, "10.0.4.1"));
         assertThat(first.getHeader("X-RateLimit-Remaining")).isEqualTo("1");
         assertThat(first.getHeader("Cache-Control")).isEqualTo("private, no-store");
-        var contextual = documentRequest("POST", "/ordenfix" + path, "10.0.4.1");
+        var contextual = request("POST", "/ordenfix" + path, "10.0.4.1");
         contextual.setContextPath("/ordenfix");
         assertThat(run(target, contextual).getHeader("X-RateLimit-Remaining")).isEqualTo("0");
-        var rejected = run(target, documentRequest("POST", path, "10.0.4.1"));
+        var rejected = run(target, request("POST", path, "10.0.4.1"));
         assertThat(rejected.getStatus()).isEqualTo(429);
         assertThat(rejected.getHeader("Retry-After")).isEqualTo("60");
         assertThat(rejected.getHeader("Cache-Control")).isEqualTo("private, no-store");
-        assertThat(run(target, documentRequest("POST", path, "10.0.4.2")).getStatus()).isEqualTo(200);
+        assertThat(run(target, request("POST", path, "10.0.4.2")).getStatus()).isEqualTo(200);
         clock.advance(Duration.ofMinutes(1));
-        assertThat(run(target, documentRequest("POST", path, "10.0.4.1")).getStatus()).isEqualTo(200);
+        assertThat(run(target, request("POST", path, "10.0.4.1")).getStatus()).isEqualTo(200);
     }
 
     private static MockHttpServletResponse run(PublicEndpointRateLimitFilter target, MockHttpServletRequest request)

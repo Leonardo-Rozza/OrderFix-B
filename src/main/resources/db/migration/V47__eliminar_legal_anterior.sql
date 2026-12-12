@@ -1,7 +1,15 @@
 -- V47: remove the previous legal evidence ledger (V27-V30) now that consent lives in V46.
 --
--- Fail closed: both evidence tables are locked first and the migration aborts, before dropping
+-- Fail closed: both acceptance tables are locked first and the migration aborts, before dropping
 -- anything, when either holds a row. The migration is transactional.
+-- The other tables need no check: acceptance documents, metadata and legal_idempotencia_resultados
+-- cannot exist without a batch or acceptance (NOT NULL foreign keys), legal_idempotencia_sin_actos only
+-- records retries that accepted nothing, and publications/requirements are texts nobody accepted.
+
+-- Dropping these objects needs exclusive locks on users and talleres. During a rolling deploy the
+-- previous instance still reads them: give up after a few seconds instead of queueing every login.
+SET LOCAL lock_timeout = '5s';
+
 LOCK TABLE public.legal_aceptacion_lotes, public.legal_aceptaciones IN ACCESS EXCLUSIVE MODE;
 
 DO $$
