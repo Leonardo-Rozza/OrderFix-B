@@ -122,8 +122,12 @@ class RepairReadyEmailCaptureIT extends IntegrationTestBase {
         authPatch("/api/reparaciones/" + f.repair() + "/estado", f.token(), json(Map.of("estado", "NO_REPARABLE")))
                 .andExpect(status().isOk());
         assertThat(rows(f.repair())).isEmpty();
-        long direct = idOf(authPost("/api/reparaciones", f.token(), json(Map.of(
+        // A new order can no longer start as COMPLETADO, so a completed-on-creation event cannot exist.
+        authPost("/api/reparaciones", f.token(), json(Map.of(
                 "equipoId", f.equipment(), "descripcionProblema", "Synthetic issue", "estado", "COMPLETADO")))
+                .andExpect(status().isBadRequest());
+        long direct = idOf(authPost("/api/reparaciones", f.token(), json(Map.of(
+                "equipoId", f.equipment(), "descripcionProblema", "Synthetic issue", "estado", "EN_PROCESO")))
                 .andExpect(status().isCreated()));
         assertThat(rows(direct)).isEmpty();
     }
