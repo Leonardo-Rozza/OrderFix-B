@@ -56,7 +56,7 @@ class WorkshopClosureDeletionInventoryIT {
         inventory = new WorkshopClosureDeletionInventory(jdbc, manager, clock);
         own = actor();
         assertThat(jdbc.queryForObject("SHOW session_replication_role", String.class)).isEqualTo("origin");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_trigger WHERE tgname='aa_cuenta_guard_v33' AND tgenabled='O'", Long.class)).isEqualTo(27);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_trigger WHERE tgname='aa_cuenta_guard_v33' AND tgenabled='O'", Long.class)).isEqualTo(19);
     }
 
     @Test void countsBelongToTheRequestedWorkshopAcrossOrdinaryParentAndChildRelations() {

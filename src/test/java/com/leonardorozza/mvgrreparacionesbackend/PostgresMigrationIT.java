@@ -64,11 +64,8 @@ class PostgresMigrationIT {
                             Stream.of("legal_requisito_agregados", "legal_requisito_agregado_scopes"))
                     .toList());
 
-    private static final Set<String> TABLAS_LEGALES_LATEST = Set.copyOf(
-            Stream.concat(TABLAS_LEGALES_V28.stream(), Stream.of(
-                    "legal_idempotencia_sin_actos", "legal_idempotencia_sin_actos_referencias",
-                    "legal_document", "legal_acceptance"))
-                    .toList());
+    /** Only the consent module (V46) keeps `legal_*` tables after V47 removed the previous ledger. */
+    private static final Set<String> TABLAS_LEGALES_LATEST = Set.of("legal_document", "legal_acceptance");
 
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(TestPostgres.IMAGE)
@@ -104,9 +101,9 @@ class PostgresMigrationIT {
                 .map(MigrationInfo::getVersion)
                 .filter(version -> version != null)
                 .map(Object::toString))
-                .contains("17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46");
+                .contains("17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47");
 
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("46");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("47");
 
         Integer migracionV28Exitosa = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
@@ -309,7 +306,7 @@ class PostgresMigrationIT {
     }
 
     @Test
-    void latestV37ConservaLaEstructuraLegalFotosYCuentaSinDatosSemilla() {
+    void latestConservaConsentimientoFotosYCuentaSinDatosSemilla() {
         var tablasLegales = jdbcTemplate.queryForList("""
                 SELECT table_name
                 FROM information_schema.tables
@@ -334,50 +331,6 @@ class PostgresMigrationIT {
                 "cuenta_cierre_confirmaciones", "cuenta_cierre_operaciones", "cuenta_cierre_efectos",
                 "cuenta_borrado_lotes", "cuenta_borrado_contextos"));
 
-        var tiposRepresentativos = jdbcTemplate.queryForList("""
-                SELECT table_name || '.' || column_name || ':' || data_type
-                FROM information_schema.columns
-                WHERE table_schema = 'public'
-                  AND (table_name, column_name) IN (
-                    ('legal_publicaciones', 'id'),
-                    ('legal_publicaciones', 'importado_en'),
-                    ('legal_documento_contextos', 'id'),
-                    ('legal_aceptacion_lotes', 'user_id'),
-                    ('legal_aceptacion_lotes', 'revision_scheme'),
-                    ('legal_aceptacion_lotes', 'perfil'),
-                    ('legal_aceptacion_lotes', 'agregado_id'),
-                    ('legal_aceptacion_metadatos_cifrados', 'nonce')
-                  )
-                """, String.class);
-        assertThat(tiposRepresentativos).containsExactlyInAnyOrder(
-                "legal_publicaciones.id:uuid",
-                "legal_publicaciones.importado_en:timestamp with time zone",
-                "legal_documento_contextos.id:bigint",
-                "legal_aceptacion_lotes.user_id:bigint",
-                "legal_aceptacion_lotes.revision_scheme:character varying",
-                "legal_aceptacion_lotes.perfil:character varying",
-                "legal_aceptacion_lotes.agregado_id:uuid",
-                "legal_aceptacion_metadatos_cifrados.nonce:bytea");
-
-        String identidadFisicaAgregado = jdbcTemplate.queryForObject("""
-                SELECT pg_get_constraintdef(oid)
-                FROM pg_constraint
-                WHERE conname = 'uk_legal_requisito_agregado_identidad_fisica'
-                  AND connamespace = 'public'::regnamespace
-                """, String.class);
-        assertThat(identidadFisicaAgregado).isEqualTo(
-                "UNIQUE (perfil, locale, audiencia, revision_scheme, required_set_revision, provenance_fingerprint)");
-
-        var triggerAgregadoDiferido = jdbcTemplate.queryForMap("""
-                SELECT tgdeferrable, tginitdeferred
-                FROM pg_trigger
-                WHERE tgname = 'ct_legal_requisito_agregado_completo'
-                  AND tgrelid = 'public.legal_requisito_agregados'::regclass
-                """);
-        assertThat(triggerAgregadoDiferido)
-                .containsEntry("tgdeferrable", true)
-                .containsEntry("tginitdeferred", true);
-
         String uniqueActorTenant = jdbcTemplate.queryForObject("""
                 SELECT pg_get_constraintdef(oid)
                 FROM pg_constraint
@@ -386,166 +339,19 @@ class PostgresMigrationIT {
                 """, String.class);
         assertThat(uniqueActorTenant).isEqualTo("UNIQUE (id, taller_id)");
 
-        var constraintsClave = jdbcTemplate.queryForList("""
-                SELECT conname
-                FROM pg_constraint
-                WHERE connamespace = 'public'::regnamespace
-                  AND conname IN (
-                    'ck_legal_publicaciones_manifest_sha',
-                    'pk_legal_documento_vigentes',
-                    'fk_legal_aceptacion_lote_actor',
-                    'uk_legal_aceptacion_usuario_requisito',
-                    'uk_legal_aceptacion_metadata_nonce',
-                    'uk_legal_idempotencia_resultado',
-                    'ck_legal_idempotencia_expiracion'
-                  )
-                """, String.class);
-        assertThat(constraintsClave).containsExactlyInAnyOrder(
-                "ck_legal_publicaciones_manifest_sha",
-                "pk_legal_documento_vigentes",
-                "fk_legal_aceptacion_lote_actor",
-                "uk_legal_aceptacion_usuario_requisito",
-                "uk_legal_aceptacion_metadata_nonce",
-                "uk_legal_idempotencia_resultado",
-                "ck_legal_idempotencia_expiracion");
-
-        String fkActorTenant = jdbcTemplate.queryForObject("""
-                SELECT pg_get_constraintdef(oid)
-                FROM pg_constraint
-                WHERE conname = 'fk_legal_aceptacion_lote_actor'
-                  AND connamespace = 'public'::regnamespace
-                """, String.class);
-        assertThat(fkActorTenant)
-                .contains("FOREIGN KEY (user_id, taller_id)", "REFERENCES users(id, taller_id)",
-                        "ON DELETE RESTRICT");
-
-        Integer foreignKeysLegalesNoRestrict = jdbcTemplate.queryForObject("""
-                SELECT COUNT(*)
-                FROM pg_constraint c
-                JOIN pg_class tabla ON tabla.oid = c.conrelid
-                JOIN pg_namespace esquema ON esquema.oid = tabla.relnamespace
-                WHERE esquema.nspname = 'public'
-                  AND tabla.relname LIKE 'legal_%'
-                  AND c.contype = 'f'
-                  AND c.confdeltype <> 'r'
-                """, Integer.class);
-        assertThat(foreignKeysLegalesNoRestrict).isZero();
-
-        var indicesClave = jdbcTemplate.queryForList("""
-                SELECT indexname
-                FROM pg_indexes
-                WHERE schemaname = 'public'
-                  AND indexname IN (
-                    'idx_legal_publicaciones_locale_estado',
-                    'idx_legal_documento_versiones_lineage',
-                    'idx_legal_requisito_lineas_scope',
-                    'idx_legal_aceptacion_lotes_actor_fecha',
-                    'idx_legal_idempotencia_lookup'
-                  )
-                """, String.class);
-        assertThat(indicesClave).containsExactlyInAnyOrder(
-                "idx_legal_publicaciones_locale_estado",
-                "idx_legal_documento_versiones_lineage",
-                "idx_legal_requisito_lineas_scope",
-                "idx_legal_aceptacion_lotes_actor_fecha",
-                "idx_legal_idempotencia_lookup");
-
-        var triggersClave = jdbcTemplate.queryForList("""
-                SELECT trigger.tgname
-                FROM pg_trigger trigger
-                JOIN pg_class tabla ON tabla.oid = trigger.tgrelid
-                JOIN pg_namespace esquema ON esquema.oid = tabla.relnamespace
-                WHERE esquema.nspname = 'public'
-                  AND NOT trigger.tgisinternal
-                  AND trigger.tgname IN (
-                    'trg_legal_publicacion_update_statement',
-                    'trg_legal_publicacion_update_guard',
-                    'ct_legal_publicacion_sello',
-                    'trg_legal_documento_transicion_isolation',
-                    'trg_legal_requisito_transicion_isolation',
-                    'ct_legal_documento_estado_slots',
-                    'ct_legal_requisito_actual_insert',
-                    'trg_legal_reemplazo_lote_update_isolation',
-                    'ct_legal_reemplazo_lote_sello',
-                    'ct_legal_aceptacion_lote_completo',
-                    'ct_legal_metadata_cifrada_completa',
-                    'trg_legal_idempotencia_update_delete'
-                  )
-                """, String.class);
-        assertThat(triggersClave).containsExactlyInAnyOrder(
-                "trg_legal_publicacion_update_statement",
-                "trg_legal_publicacion_update_guard",
-                "ct_legal_publicacion_sello",
-                "trg_legal_documento_transicion_isolation",
-                "trg_legal_requisito_transicion_isolation",
-                "ct_legal_documento_estado_slots",
-                "ct_legal_requisito_actual_insert",
-                "trg_legal_reemplazo_lote_update_isolation",
-                "ct_legal_reemplazo_lote_sello",
-                "ct_legal_aceptacion_lote_completo",
-                "ct_legal_metadata_cifrada_completa",
-                "trg_legal_idempotencia_update_delete");
-
-        Integer constraintTriggersDiferidos = jdbcTemplate.queryForObject("""
-                SELECT COUNT(*)
-                FROM pg_trigger trigger
-                JOIN pg_class relation ON relation.oid = trigger.tgrelid
-                JOIN pg_namespace schema ON schema.oid = relation.relnamespace
-                WHERE schema.nspname = 'public'
-                  AND trigger.tgname IN (
-                    'ct_legal_publicacion_sello',
-                    'ct_legal_documento_estado_slots',
-                    'ct_legal_requisito_actual_insert',
-                    'ct_legal_reemplazo_lote_sello',
-                    'ct_legal_aceptacion_lote_completo',
-                    'ct_legal_metadata_cifrada_completa'
-                  )
-                  AND trigger.tgdeferrable
-                  AND trigger.tginitdeferred
-                """, Integer.class);
-        assertThat(constraintTriggersDiferidos).isEqualTo(6);
-
-        var funcionesClave = jdbcTemplate.queryForList("""
-                SELECT rutina.proname
-                FROM pg_proc rutina
-                JOIN pg_namespace esquema ON esquema.oid = rutina.pronamespace
-                WHERE esquema.nspname = 'public'
-                  AND rutina.proname IN (
-                    'legal_exigir_read_committed',
-                    'legal_publicacion_update_statement_guard',
-                    'legal_publicacion_constraint_guard',
-                    'legal_slots_constraint_guard',
-                    'legal_conjuntos_actuales_constraint_guard',
-                    'legal_reemplazo_constraint_guard',
-                    'legal_aceptacion_constraint_guard',
-                    'legal_idempotencia_update_delete_guard'
-                  )
-                """, String.class);
-        assertThat(funcionesClave).containsExactlyInAnyOrder(
-                "legal_exigir_read_committed",
-                "legal_publicacion_update_statement_guard",
-                "legal_publicacion_constraint_guard",
-                "legal_slots_constraint_guard",
-                "legal_conjuntos_actuales_constraint_guard",
-                "legal_reemplazo_constraint_guard",
-                "legal_aceptacion_constraint_guard",
-                "legal_idempotencia_update_delete_guard");
-
-        Integer funcionesLegalesSinSearchPathSeguro = jdbcTemplate.queryForObject("""
+        Integer funcionesLegalesAnteriores = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM pg_proc funcion
                 JOIN pg_namespace esquema ON esquema.oid = funcion.pronamespace
-                WHERE esquema.nspname = current_schema()
+                WHERE esquema.nspname = 'public'
                   AND funcion.proname LIKE 'legal\\_%' ESCAPE '\\'
-                  AND NOT EXISTS (
-                      SELECT 1
-                      FROM unnest(funcion.proconfig) configuracion
-                      WHERE configuracion = format(
-                          'search_path=pg_catalog, %I, pg_temp', current_schema()
-                      )
-                  )
+                  AND funcion.proname <> 'legal_exigir_read_committed'
                 """, Integer.class);
-        assertThat(funcionesLegalesSinSearchPathSeguro).isZero();
+        assertThat(funcionesLegalesAnteriores).isZero();
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM pg_proc
+                WHERE pronamespace = 'public'::regnamespace AND proname = 'legal_exigir_read_committed'
+                """, Integer.class)).isOne();
     }
 
     @Test
