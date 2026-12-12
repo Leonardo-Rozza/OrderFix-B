@@ -56,6 +56,10 @@ Design (2026-12-11, user approved drafting the texts): new package `consent/` (n
   - Pre-existing and unrelated: `npm run test:release` fails 1 of 45 at `4710049` too; lint errors only in the git-ignored `release-validation.local/`.
   - Deploy order no longer matters for registration after `a0b480f`; a network failure or 5xx still blocks it with a retry.
   - Phase 4 must also delete `LegalRegistrationBrowserE2E`.
+  - Review of the rest of the frontend (`ffc330c..a0b480f`): medium, approved and acknowledged. Fixed in `faf9b15`: a registration rejected without readable documents now explains why. vitest 1224/1224.
+  - Review of the final backend slice (`29eb7bf..e1744c8`): high, four lenses, approved and acknowledged. Fixed in `bd6a84a`: the double-click retry only covers the unique acceptance key, proven by a real PostgreSQL race (`ConsentHttpIT`, fails without the retry).
+  - Not reviewed on their own: `7ee475a` (old legal tests deleted), `faf9b15` and `bd6a84a` (under budget).
+  - Known harness risks for its first run: the `.request` control file is not handed over atomically, and its row-count arithmetic is unproven.
 - [ ] L9b Publish v1 (Flyway seed) — blocked on owner identity data and professional review. Deploy order: backend, frontend, then the seed.
 ### Phase 4 — removal
 - [ ] L10 Delete `legal/` package, CLI jar/scripts, heavy CI tier and legal profiles in `pom.xml`.
