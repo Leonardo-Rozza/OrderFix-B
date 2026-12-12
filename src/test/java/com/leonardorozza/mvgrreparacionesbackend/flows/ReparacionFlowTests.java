@@ -23,13 +23,13 @@ class ReparacionFlowTests extends IntegrationTestBase {
         String t = registrar("Taller IR", "ir@test.com");
 
         JsonNode r1 = node(authPost("/api/reparaciones/ingreso-rapido", t,
-                ingresoRapido("Ana", "5551", "Apple", "iPhone 12", "pantalla")).andExpect(status().isCreated()));
+                ingresoRapido("Ana", "115551", "Apple", "iPhone 12", "pantalla")).andExpect(status().isCreated()));
         assertThat(r1.get("clienteNuevo").asBoolean()).isTrue();
         long clienteId = r1.get("clienteId").asLong();
 
         // Mismo teléfono → reutiliza el cliente, crea equipo nuevo
         JsonNode r2 = node(authPost("/api/reparaciones/ingreso-rapido", t,
-                ingresoRapido("Ana", "5551", "Samsung", "A52", "no carga")).andExpect(status().isCreated()));
+                ingresoRapido("Ana", "115551", "Samsung", "A52", "no carga")).andExpect(status().isCreated()));
         assertThat(r2.get("clienteNuevo").asBoolean()).isFalse();
         assertThat(r2.get("clienteId").asLong()).isEqualTo(clienteId);
     }
@@ -40,7 +40,7 @@ class ReparacionFlowTests extends IntegrationTestBase {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .post("/api/reparaciones/ingreso-rapido").header("Authorization", "Bearer " + t)
                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                .content(json(Map.of("clienteNombre", "X", "clienteTelefono", "1",
+                .content(json(Map.of("clienteNombre", "X", "clienteTelefono", "1155551",
                         "equipoModelo", "Y", "descripcionProblema", "z"))))
                 .andExpect(status().isBadRequest());
     }
@@ -49,7 +49,7 @@ class ReparacionFlowTests extends IntegrationTestBase {
     void listadoTraeEquipoYClienteDenormalizadoYBuscaPorCliente() throws Exception {
         String t = registrar("Taller Den", "den@test.com");
         authPost("/api/reparaciones/ingreso-rapido", t,
-                ingresoRapido("Marcos", "5552", "Samsung", "A52", "bateria")).andExpect(status().isCreated());
+                ingresoRapido("Marcos", "115552", "Samsung", "A52", "bateria")).andExpect(status().isCreated());
 
         JsonNode page = node(authGet("/api/reparaciones?q=Marcos", t).andExpect(status().isOk()));
         assertThat(page.get("page").get("totalElements").asInt()).isEqualTo(1);
@@ -67,7 +67,7 @@ class ReparacionFlowTests extends IntegrationTestBase {
     void cambiarEstadoConDtoYRechazaEstadoInvalido() throws Exception {
         String t = registrar("Taller Est", "est@test.com");
         long repId = node(authPost("/api/reparaciones/ingreso-rapido", t,
-                ingresoRapido("Leo", "5553", "LG", "K50", "no enciende")).andExpect(status().isCreated()))
+                ingresoRapido("Leo", "115553", "LG", "K50", "no enciende")).andExpect(status().isCreated()))
                 .get("reparacion").get("id").asLong();
 
         JsonNode upd = node(authPatch("/api/reparaciones/" + repId + "/estado", t,
@@ -82,7 +82,7 @@ class ReparacionFlowTests extends IntegrationTestBase {
     void ordenDeTrabajoAmpliadaSeGuarda() throws Exception {
         String t = registrar("Taller OT", "ot@test.com");
         JsonNode ir = node(authPost("/api/reparaciones/ingreso-rapido", t,
-                ingresoRapido("Sol", "5554", "Apple", "iPhone 14", "no carga")).andExpect(status().isCreated()));
+                ingresoRapido("Sol", "115554", "Apple", "iPhone 14", "no carga")).andExpect(status().isCreated()));
         long repId = ir.get("reparacion").get("id").asLong();
         long equipoId = ir.get("equipoId").asLong();
 
@@ -106,7 +106,7 @@ class ReparacionFlowTests extends IntegrationTestBase {
     void listadoEsPaginado() throws Exception {
         String t = registrar("Taller Pag", "pag@test.com");
         authPost("/api/reparaciones/ingreso-rapido", t,
-                ingresoRapido("P", "5555", "M", "X", "z")).andExpect(status().isCreated());
+                ingresoRapido("P", "115555", "M", "X", "z")).andExpect(status().isCreated());
 
         JsonNode page = node(authGet("/api/reparaciones?size=1&page=0", t).andExpect(status().isOk()));
         assertThat(page.has("content")).isTrue();

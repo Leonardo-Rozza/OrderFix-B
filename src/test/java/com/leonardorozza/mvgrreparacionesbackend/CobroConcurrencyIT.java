@@ -60,7 +60,7 @@ class CobroConcurrencyIT extends IntegrationTestBase {
         String token = registrar("Taller Cobro Concurrente", "cobro-concurrente@test.com");
         activarPro(token);
         long reparacionId = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
-                "clienteNombre", "Con", "clienteTelefono", "8801",
+                "clienteNombre", "Con", "clienteTelefono", "118801",
                 "equipoMarca", "Nokia", "equipoModelo", "G50",
                 "descripcionProblema", "Pantalla", "precioEstimado", 100000)))
                 .andExpect(status().isCreated())).at("/reparacion/id").asLong();
@@ -124,7 +124,7 @@ class CobroConcurrencyIT extends IntegrationTestBase {
         String token = registrar("Taller Cobro vs Total", "cobro-vs-total@test.com");
         activarPro(token);
         JsonNode ingreso = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
-                "clienteNombre", "Rita", "clienteTelefono", "8802",
+                "clienteNombre", "Rita", "clienteTelefono", "118802",
                 "equipoMarca", "Apple", "equipoModelo", "iPhone 15",
                 "descripcionProblema", "Pantalla", "precioEstimado", 100000)))
                 .andExpect(status().isCreated()));
@@ -194,7 +194,7 @@ class CobroConcurrencyIT extends IntegrationTestBase {
         String token = registrar("Taller Anulación Concurrente", "anulacion-concurrente@test.com");
         activarPro(token);
         long reparacionId = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
-                "clienteNombre", "Ana", "clienteTelefono", "8803",
+                "clienteNombre", "Ana", "clienteTelefono", "118803",
                 "equipoMarca", "Samsung", "equipoModelo", "S24",
                 "descripcionProblema", "Pantalla", "precioEstimado", 40000)))
                 .andExpect(status().isCreated())).at("/reparacion/id").asLong();
@@ -264,7 +264,7 @@ class CobroConcurrencyIT extends IntegrationTestBase {
         String token = registrar("Taller Alias Concurrente", "alias-concurrente@test.com");
         activarPro(token);
         long reparacionId = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
-                "clienteNombre", "Leo", "clienteTelefono", "8804",
+                "clienteNombre", "Leo", "clienteTelefono", "118804",
                 "equipoMarca", "Motorola", "equipoModelo", "G84",
                 "descripcionProblema", "Conector", "precioEstimado", 30000)))
                 .andExpect(status().isCreated())).at("/reparacion/id").asLong();
@@ -330,7 +330,7 @@ class CobroConcurrencyIT extends IntegrationTestBase {
         String token = registrar("Taller Operation Race", "operation-race-" + conflictingPayload + "@test.com");
         activarPro(token);
         long repairId = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
-                "clienteNombre", "Ana", "clienteTelefono", "8810",
+                "clienteNombre", "Ana", "clienteTelefono", "118810",
                 "equipoMarca", "Nokia", "equipoModelo", "G50",
                 "descripcionProblema", "Pantalla", "precioEstimado", 1000)))
                 .andExpect(status().isCreated())).at("/reparacion/id").asLong();

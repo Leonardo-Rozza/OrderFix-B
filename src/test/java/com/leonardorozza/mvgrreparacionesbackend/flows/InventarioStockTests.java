@@ -26,7 +26,7 @@ class InventarioStockTests extends IntegrationTestBase {
                 .get("stock").asInt()).isEqualTo(15);
 
         long repId = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
-                "clienteNombre", "C", "clienteTelefono", "7001",
+                "clienteNombre", "C", "clienteTelefono", "117001",
                 "equipoMarca", "M", "equipoModelo", "X", "descripcionProblema", "z")))
                 .andExpect(status().isCreated())).get("reparacion").get("id").asLong();
 
@@ -51,7 +51,7 @@ class InventarioStockTests extends IntegrationTestBase {
                 "nombre", "Bateria", "precio", 5000, "stock", 1, "stockMinimo", 0)))
                 .andExpect(status().isCreated()));
         long repId = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
-                "clienteNombre", "C", "clienteTelefono", "7002",
+                "clienteNombre", "C", "clienteTelefono", "117002",
                 "equipoMarca", "M", "equipoModelo", "X", "descripcionProblema", "z")))
                 .andExpect(status().isCreated())).get("reparacion").get("id").asLong();
 

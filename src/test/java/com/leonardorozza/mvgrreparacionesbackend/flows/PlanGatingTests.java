@@ -31,7 +31,7 @@ class PlanGatingTests extends IntegrationTestBase {
         String t = registrar("Taller Free", "gating-free@test.com");
         long reparacionId = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
                 "clienteNombre", "Cliente",
-                "clienteTelefono", "8201",
+                "clienteTelefono", "118201",
                 "equipoMarca", "Samsung",
                 "equipoModelo", "A54",
                 "descripcionProblema", "Pantalla")))
@@ -65,7 +65,7 @@ class PlanGatingTests extends IntegrationTestBase {
         String t = registrar("Taller Trial", "gating-trial@test.com");
         long reparacionId = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
                 "clienteNombre", "Cliente",
-                "clienteTelefono", "8202",
+                "clienteTelefono", "118202",
                 "equipoMarca", "Apple",
                 "equipoModelo", "iPhone",
                 "descripcionProblema", "Carga")))

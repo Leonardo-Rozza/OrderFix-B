@@ -35,7 +35,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
 
         // Reparación con mano de obra 30000
         long repId = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
-                "clienteNombre", "Caro", "clienteApellido", "P", "clienteTelefono", "8001",
+                "clienteNombre", "Caro", "clienteApellido", "P", "clienteTelefono", "118001",
                 "equipoMarca", "Samsung", "equipoModelo", "A52",
                 "descripcionProblema", "pantalla", "precioEstimado", 30000)))
                 .andExpect(status().isCreated())).get("reparacion").get("id").asLong();
@@ -92,7 +92,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
         JsonNode ingreso = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
                 "clienteNombre", "Ana",
                 "clienteApellido", "Pérez",
-                "clienteTelefono", "8111",
+                "clienteTelefono", "118111",
                 "equipoMarca", "Samsung",
                 "equipoModelo", "A54",
                 "descripcionProblema", "No enciende",
@@ -138,7 +138,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
         assertThat(resumen.at("/taller/telefono").asText()).isEqualTo("1100000000");
         assertThat(resumen.at("/cliente/nombre").asText()).isEqualTo("Ana");
         assertThat(resumen.at("/cliente/apellido").asText()).isEqualTo("Pérez");
-        assertThat(resumen.at("/cliente/telefono").asText()).isEqualTo("8111");
+        assertThat(resumen.at("/cliente/telefono").asText()).isEqualTo("118111");
         assertThat(resumen.at("/equipo/marca").asText()).isEqualTo("Samsung");
         assertThat(resumen.at("/equipo/modelo").asText()).isEqualTo("A54");
         assertThat(resumen.at("/equipo/descripcionProblema").asText()).isEqualTo("No enciende");
@@ -180,7 +180,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
         assertThat(resumen.get("tallerTelefono").asText()).isEqualTo("1100000000");
         assertThat(resumen.get("clienteNombre").asText()).isEqualTo("Ana");
         assertThat(resumen.get("clienteApellido").asText()).isEqualTo("Pérez");
-        assertThat(resumen.get("clienteTelefono").asText()).isEqualTo("8111");
+        assertThat(resumen.get("clienteTelefono").asText()).isEqualTo("118111");
         assertThat(resumen.get("equipoMarca").asText()).isEqualTo("Samsung");
         assertThat(resumen.get("equipoModelo").asText()).isEqualTo("A54");
         assertThat(resumen.get("descripcionProblema").asText()).isEqualTo("No enciende");
@@ -200,7 +200,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
     void resumenOrdenaPagosActivosYNoExponeCamposDeAuditoriaONotasInternas() throws Exception {
         String token = registrar("Taller Pagos Resumen", "resumen-pagos@test.com");
         activarPro(token);
-        long reparacionId = crearOrden(token, "8112", 100000);
+        long reparacionId = crearOrden(token, "118112", 100000);
 
         authPost("/api/reparaciones/" + reparacionId + "/cobros", token, json(Map.of(
                 "monto", 10000, "metodo", "EFECTIVO", "referencia", "PAGO-1",
@@ -241,7 +241,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
     void datosPublicosSoloSeIncluyenConPendienteBanderaYContenidoIncluidoQrSolo() throws Exception {
         String token = registrar("Taller Visibilidad Resumen", "resumen-visibilidad@test.com");
         activarPro(token);
-        long reparacionId = crearOrden(token, "8113", 30000);
+        long reparacionId = crearOrden(token, "118113", 30000);
         String url = "/api/reparaciones/" + reparacionId + "/resumen-digital";
 
         assertThat(node(authGet(url, token).andExpect(status().isOk())).get("datosCobro").isNull()).isTrue();
@@ -292,7 +292,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
     void resumenExponeElExcedenteHistoricoSinSaldoNegativo() throws Exception {
         String token = registrar("Taller Excedente Resumen", "resumen-excedente@test.com");
         activarPro(token);
-        long reparacionId = crearOrden(token, "8114", 100000);
+        long reparacionId = crearOrden(token, "118114", 100000);
         authPost("/api/reparaciones/" + reparacionId + "/cobros", token,
                 json(Map.of("monto", 100000, "metodo", "TRANSFERENCIA")))
                 .andExpect(status().isCreated());
@@ -320,7 +320,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
         String token = registrar("Taller Límite Cobro", "cobro-limite@test.com");
         activarPro(token);
         long reparacionId = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
-                "clienteNombre", "Luz", "clienteTelefono", "8002",
+                "clienteNombre", "Luz", "clienteTelefono", "118002",
                 "equipoMarca", "Apple", "equipoModelo", "iPhone 13",
                 "descripcionProblema", "No carga", "precioEstimado", 50000)))
                 .andExpect(status().isCreated())).at("/reparacion/id").asLong();
@@ -358,7 +358,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
         activarPro(tokenB);
 
         long reparacionId = node(authPost("/api/reparaciones/ingreso-rapido", tokenA, json(Map.of(
-                "clienteNombre", "Rita", "clienteTelefono", "8003",
+                "clienteNombre", "Rita", "clienteTelefono", "118003",
                 "equipoMarca", "Samsung", "equipoModelo", "S23",
                 "descripcionProblema", "No enciende", "precioEstimado", 40000)))
                 .andExpect(status().isCreated())).at("/reparacion/id").asLong();
@@ -397,7 +397,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
     void anulacionCanonicaConservaHistoriaYExcluyeElCobroDeTodosLosAgregados() throws Exception {
         String token = registrar("Taller Anulación", "anulacion@test.com");
         activarPro(token);
-        long reparacionId = crearOrden(token, "8004", 50000);
+        long reparacionId = crearOrden(token, "118004", 50000);
 
         JsonNode cobro = node(authPost("/api/reparaciones/" + reparacionId + "/cobros", token,
                 json(Map.of(
@@ -492,8 +492,8 @@ class CobroCajaReciboTests extends IntegrationTestBase {
     void anulacionValidaMotivoYRelacionExactaSinMutarElCobro() throws Exception {
         String token = registrar("Taller Validación Anulación", "anulacion-validacion@test.com");
         activarPro(token);
-        long reparacionId = crearOrden(token, "8005", 30000);
-        long otraReparacionId = crearOrden(token, "8006", 10000);
+        long reparacionId = crearOrden(token, "118005", 30000);
+        long otraReparacionId = crearOrden(token, "118006", 10000);
         long cobroId = idOf(authPost("/api/reparaciones/" + reparacionId + "/cobros", token,
                 json(Map.of("monto", 10000, "metodo", "EFECTIVO")))
                 .andExpect(status().isCreated()));
@@ -529,7 +529,7 @@ class CobroCajaReciboTests extends IntegrationTestBase {
     void aliasLegadoEsIdempotenteConservaAuditoriaYLaHistoriaBloqueaLaBaja() throws Exception {
         String token = registrar("Taller Alias Anulación", "anulacion-alias@test.com");
         activarPro(token);
-        long reparacionId = crearOrden(token, "8007", 25000);
+        long reparacionId = crearOrden(token, "118007", 25000);
         long cobroId = idOf(authPost("/api/reparaciones/" + reparacionId + "/cobros", token,
                 json(Map.of("monto", 25000, "metodo", "EFECTIVO")))
                 .andExpect(status().isCreated()));

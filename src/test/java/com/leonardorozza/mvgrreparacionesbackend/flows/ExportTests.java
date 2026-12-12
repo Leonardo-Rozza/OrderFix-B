@@ -35,7 +35,7 @@ class ExportTests extends IntegrationTestBase {
 
         // Datos del taller A: orden con cobro parcial
         JsonNode ingreso = node(authPost("/api/reparaciones/ingreso-rapido", a, json(Map.of(
-                "clienteNombre", "ClienteExport", "clienteTelefono", "7301",
+                "clienteNombre", "ClienteExport", "clienteTelefono", "117301",
                 "equipoMarca", "Samsung", "equipoModelo", "A54",
                 "descripcionProblema", "pantalla rota", "precioEstimado", 80000)))
                 .andExpect(status().isCreated()));
@@ -52,7 +52,7 @@ class ExportTests extends IntegrationTestBase {
         // Segunda orden del mismo taller con un sobrepago histórico para verificar
         // que el export lo marca sin convertir EstadoPago en un enum incompatible.
         JsonNode ingresoLegacy = node(authPost("/api/reparaciones/ingreso-rapido", a, json(Map.of(
-                "clienteNombre", "ClienteLegacy", "clienteTelefono", "7303",
+                "clienteNombre", "ClienteLegacy", "clienteTelefono", "117303",
                 "equipoMarca", "Nokia", "equipoModelo", "G50",
                 "descripcionProblema", "batería", "precioEstimado", 20000)))
                 .andExpect(status().isCreated()));
@@ -69,7 +69,7 @@ class ExportTests extends IntegrationTestBase {
         // Tercera orden: el movimiento anulado permanece en Cobros pero deja de
         // participar en las sumas de la hoja Órdenes.
         JsonNode ingresoAnulado = node(authPost("/api/reparaciones/ingreso-rapido", a, json(Map.of(
-                "clienteNombre", "ClienteAnulado", "clienteTelefono", "7304",
+                "clienteNombre", "ClienteAnulado", "clienteTelefono", "117304",
                 "equipoMarca", "Motorola", "equipoModelo", "G84",
                 "descripcionProblema", "conector", "precioEstimado", 15000)))
                 .andExpect(status().isCreated()));
@@ -88,7 +88,7 @@ class ExportTests extends IntegrationTestBase {
 
         // Datos del taller B: NO deben aparecer en el export de A
         authPost("/api/reparaciones/ingreso-rapido", b, json(Map.of(
-                "clienteNombre", "ClienteAjeno", "clienteTelefono", "7302",
+                "clienteNombre", "ClienteAjeno", "clienteTelefono", "117302",
                 "equipoMarca", "Xiaomi", "equipoModelo", "Note12",
                 "descripcionProblema", "no enciende"))).andExpect(status().isCreated());
 

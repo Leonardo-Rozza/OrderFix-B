@@ -13,7 +13,7 @@ class IntegridadBajasTests extends IntegrationTestBase {
 
     @Test
     void noBorraClienteConDependenciasNiPierdeReparacionCobroOStock() throws Exception {
-        Escenario escenario = escenarioCompleto("cliente", "9601");
+        Escenario escenario = escenarioCompleto("cliente", "119601");
 
         authDelete("/api/clientes/" + escenario.clienteId(), escenario.token())
                 .andExpect(status().isConflict());
@@ -23,7 +23,7 @@ class IntegridadBajasTests extends IntegrationTestBase {
 
     @Test
     void noBorraEquipoConDependenciasNiPierdeReparacionCobroOStock() throws Exception {
-        Escenario escenario = escenarioCompleto("equipo", "9602");
+        Escenario escenario = escenarioCompleto("equipo", "119602");
 
         authDelete("/api/equipos/" + escenario.equipoId(), escenario.token())
                 .andExpect(status().isConflict());

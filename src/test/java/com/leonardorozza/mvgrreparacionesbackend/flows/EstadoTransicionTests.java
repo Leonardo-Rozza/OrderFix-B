@@ -30,7 +30,7 @@ class EstadoTransicionTests extends IntegrationTestBase {
     @Test
     void caminoLegalCompletoAvanza() throws Exception {
         String t = registrar("Taller Tr", "tr-ok@test.com");
-        long id = nuevaReparacion(t, "7001");
+        long id = nuevaReparacion(t, "117001");
 
         fijarPrecioFinal(t, id, 0); // entregar exige precio final
         patchEstado(t, id, "EN_DIAGNOSTICO", 200);
@@ -47,7 +47,7 @@ class EstadoTransicionTests extends IntegrationTestBase {
     @Test
     void saltoIlegalDevuelve409() throws Exception {
         String t = registrar("Taller Tr2", "tr-409@test.com");
-        long id = nuevaReparacion(t, "7002");
+        long id = nuevaReparacion(t, "117002");
 
         // INGRESADO → ENTREGADO no es legal
         patchEstado(t, id, "ENTREGADO", 409);
@@ -58,7 +58,7 @@ class EstadoTransicionTests extends IntegrationTestBase {
     @Test
     void mismoEstadoEsIdempotente() throws Exception {
         String t = registrar("Taller Tr3", "tr-idem@test.com");
-        long id = nuevaReparacion(t, "7003");
+        long id = nuevaReparacion(t, "117003");
 
         patchEstado(t, id, "INGRESADO", 200);
     }
@@ -66,7 +66,7 @@ class EstadoTransicionTests extends IntegrationTestBase {
     @Test
     void estadoTerminalNoTransiciona() throws Exception {
         String t = registrar("Taller Tr4", "tr-term@test.com");
-        long id = nuevaReparacion(t, "7004");
+        long id = nuevaReparacion(t, "117004");
 
         patchEstado(t, id, "CANCELADO", 200);   // INGRESADO → CANCELADO es legal
         patchEstado(t, id, "EN_PROCESO", 409);  // CANCELADO es terminal

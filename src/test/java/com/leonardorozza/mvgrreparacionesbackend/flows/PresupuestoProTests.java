@@ -40,7 +40,7 @@ class PresupuestoProTests extends IntegrationTestBase {
     @Test
     void totalesDiscriminadosAutoEstadoYAprobacionTaller() throws Exception {
         String t = registrar("Taller Pro", "presupro@test.com");
-        long repId = ingreso(t, "6101").get("reparacion").get("id").asLong();
+        long repId = ingreso(t, "116101").get("reparacion").get("id").asLong();
 
         // Crear el presupuesto directo desde INGRESADO mueve a PRESUPUESTADO (edge directo)
         JsonNode creado = node(authPost("/api/reparaciones/" + repId + "/presupuestos", t, itemsManoYRepuesto())
@@ -71,7 +71,7 @@ class PresupuestoProTests extends IntegrationTestBase {
     @Test
     void represupuestarClonaLosItems() throws Exception {
         String t = registrar("Taller Repre", "represu@test.com");
-        long repId = ingreso(t, "6102").get("reparacion").get("id").asLong();
+        long repId = ingreso(t, "116102").get("reparacion").get("id").asLong();
 
         JsonNode original = node(authPost("/api/reparaciones/" + repId + "/presupuestos", t, itemsManoYRepuesto())
                 .andExpect(status().isCreated()));
@@ -90,7 +90,7 @@ class PresupuestoProTests extends IntegrationTestBase {
     @Test
     void presupuestoVencidoNoSeAprueba() throws Exception {
         String t = registrar("Taller Venc", "venc@test.com");
-        JsonNode ir = ingreso(t, "6103");
+        JsonNode ir = ingreso(t, "116103");
         long repId = ir.get("reparacion").get("id").asLong();
         String codigo = ir.get("reparacion").get("codigoSeguimiento").asText();
 

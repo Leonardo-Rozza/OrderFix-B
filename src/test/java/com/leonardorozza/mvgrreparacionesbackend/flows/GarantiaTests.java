@@ -34,7 +34,7 @@ class GarantiaTests extends IntegrationTestBase {
     @Test
     void garantiaSeFijaAlEntregarConElDefault() throws Exception {
         String t = registrar("Taller Gar", "gar@test.com");
-        long repId = nuevaReparacion(t, "5301");
+        long repId = nuevaReparacion(t, "115301");
 
         // Antes de entregar no hay garantía
         assertThat(node(authGet("/api/reparaciones/" + repId, t)).get("garantiaFin").isNull()).isTrue();
@@ -51,7 +51,7 @@ class GarantiaTests extends IntegrationTestBase {
     @Test
     void reclamoEnGarantiaVinculaAlOriginal() throws Exception {
         String t = registrar("Taller Gar2", "gar2@test.com");
-        long original = nuevaReparacion(t, "5302");
+        long original = nuevaReparacion(t, "115302");
         entregar(t, original);
 
         JsonNode reclamo = node(authPost("/api/reparaciones/" + original + "/garantia", t,

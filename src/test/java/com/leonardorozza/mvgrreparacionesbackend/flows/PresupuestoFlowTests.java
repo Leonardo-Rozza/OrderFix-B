@@ -26,7 +26,7 @@ class PresupuestoFlowTests extends IntegrationTestBase {
     void crearPresupuestoYAprobarDesdeElLinkPublico() throws Exception {
         String t = registrar("Taller Presu", "presu@test.com");
         JsonNode ir = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
-                "clienteNombre", "Pia", "clienteTelefono", "6001",
+                "clienteNombre", "Pia", "clienteTelefono", "116001",
                 "equipoMarca", "Motorola", "equipoModelo", "G60", "descripcionProblema", "no carga")))
                 .andExpect(status().isCreated()));
         long repId = ir.get("reparacion").get("id").asLong();
@@ -63,7 +63,7 @@ class PresupuestoFlowTests extends IntegrationTestBase {
     void presupuestoSinItemsDa400() throws Exception {
         String t = registrar("Taller Presu2", "presu2@test.com");
         long repId = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
-                "clienteNombre", "Tom", "clienteTelefono", "6002",
+                "clienteNombre", "Tom", "clienteTelefono", "116002",
                 "equipoMarca", "Nokia", "equipoModelo", "X", "descripcionProblema", "z")))
                 .andExpect(status().isCreated())).get("reparacion").get("id").asLong();
 
@@ -167,7 +167,7 @@ class PresupuestoFlowTests extends IntegrationTestBase {
         String unique = UUID.randomUUID().toString();
         String token = registrar("Taller Privado " + unique, "tracking-" + unique + "@test.com");
         JsonNode repair = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
-                "clienteNombre", "Cliente", "clienteTelefono", "6004", "equipoMarca", "Motorola",
+                "clienteNombre", "Cliente", "clienteTelefono", "116004", "equipoMarca", "Motorola",
                 "equipoModelo", "G60", "descripcionProblema", "Detalle reservado")))
                 .andExpect(status().isCreated())).get("reparacion");
         long repairId = repair.get("id").asLong();

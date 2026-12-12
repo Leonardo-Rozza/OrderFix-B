@@ -30,7 +30,7 @@ class DeviceCredentialSecurityTests extends IntegrationTestBase {
 
     @Test
     void cifraEnBaseYDescifraSoloEnDetalleAutenticado() throws Exception {
-        Scenario scenario = createWithCredentials("db", "9701");
+        Scenario scenario = createWithCredentials("db", "119701");
 
         Map<String, Object> row = credentialRow(scenario.repairId());
         String encryptedPattern = (String) row.get("patron_desbloqueo_cifrado");
@@ -71,7 +71,7 @@ class DeviceCredentialSecurityTests extends IntegrationTestBase {
 
     @Test
     void noExponeCredencialesEnAltasActualizacionesListadosOSeguimientoPublico() throws Exception {
-        Scenario scenario = createWithCredentials("responses", "9702");
+        Scenario scenario = createWithCredentials("responses", "119702");
 
         JsonNode updateResponse = node(authPut(
                 "/api/reparaciones/" + scenario.repairId(),
@@ -105,7 +105,7 @@ class DeviceCredentialSecurityTests extends IntegrationTestBase {
 
     @Test
     void borraCiphertextAlEntregarYNoLoVuelveAExponer() throws Exception {
-        Scenario scenario = createWithCredentials("delivery", "9703");
+        Scenario scenario = createWithCredentials("delivery", "119703");
 
         fijarPrecioFinal(scenario.token(), scenario.repairId(), 0);
         for (String state : List.of("EN_PROCESO", "COMPLETADO", "ENTREGADO")) {
@@ -131,7 +131,7 @@ class DeviceCredentialSecurityTests extends IntegrationTestBase {
 
     @Test
     void migraLegacyEnFormaAtomicaSinPerderElValor() throws Exception {
-        Scenario scenario = createWithCredentials("legacy", "9704");
+        Scenario scenario = createWithCredentials("legacy", "119704");
         String legacyPattern = "zigzag legacy";
         String legacyPin = "2468";
 

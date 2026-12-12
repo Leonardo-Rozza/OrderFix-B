@@ -27,7 +27,7 @@ class EntregaYFotosTests extends IntegrationTestBase {
     @Test
     void fotoSinMomentoDefaultaIngreso() throws Exception {
         String t = registrar("Taller Foto", "foto@test.com");
-        JsonNode ir = ingreso(t, "5201");
+        JsonNode ir = ingreso(t, "115201");
         long repId = ir.get("reparacion").get("id").asLong();
         long equipoId = ir.get("equipoId").asLong();
 
@@ -47,7 +47,7 @@ class EntregaYFotosTests extends IntegrationTestBase {
     @Test
     void conformidadDeEntregaSeSellaAlEntregar() throws Exception {
         String t = registrar("Taller Entrega", "entrega@test.com");
-        long repId = ingreso(t, "5202").get("reparacion").get("id").asLong();
+        long repId = ingreso(t, "115202").get("reparacion").get("id").asLong();
 
         // Todavía sin entregar → sin conformidad
         assertThat(node(authGet("/api/reparaciones/" + repId, t))

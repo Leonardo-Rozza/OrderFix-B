@@ -27,7 +27,7 @@ class EstadoPagoTests extends IntegrationTestBase {
 
         // Reparación con total 50000 (mano de obra)
         long repId = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
-                "clienteNombre", "Pa", "clienteTelefono", "8101",
+                "clienteNombre", "Pa", "clienteTelefono", "118101",
                 "equipoMarca", "Motorola", "equipoModelo", "G31",
                 "descripcionProblema", "no carga", "precioEstimado", 50000)))
                 .andExpect(status().isCreated())).get("reparacion").get("id").asLong();
@@ -71,7 +71,7 @@ class EstadoPagoTests extends IntegrationTestBase {
         String t = registrar("Taller PagoFree", "pago-free@test.com");
 
         long repId = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
-                "clienteNombre", "Fr", "clienteTelefono", "8102",
+                "clienteNombre", "Fr", "clienteTelefono", "118102",
                 "equipoMarca", "LG", "equipoModelo", "K50",
                 "descripcionProblema", "x", "precioEstimado", 10000)))
                 .andExpect(status().isCreated())).get("reparacion").get("id").asLong();
@@ -90,7 +90,7 @@ class EstadoPagoTests extends IntegrationTestBase {
         activarPro(token);
 
         JsonNode ingreso = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
-                "clienteNombre", "Lara", "clienteTelefono", "8103",
+                "clienteNombre", "Lara", "clienteTelefono", "118103",
                 "equipoMarca", "Apple", "equipoModelo", "iPhone 12",
                 "descripcionProblema", "Pantalla", "precioEstimado", 50000)))
                 .andExpect(status().isCreated()));

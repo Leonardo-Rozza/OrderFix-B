@@ -22,7 +22,7 @@ class ReparacionDeleteTests extends IntegrationTestBase {
                 .andExpect(status().isCreated()));
 
         long repId = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
-                "clienteNombre", "C", "clienteTelefono", "9501",
+                "clienteNombre", "C", "clienteTelefono", "119501",
                 "equipoMarca", "M", "equipoModelo", "X", "descripcionProblema", "z")))
                 .andExpect(status().isCreated())).get("reparacion").get("id").asLong();
 
@@ -50,7 +50,7 @@ class ReparacionDeleteTests extends IntegrationTestBase {
         activarPro(t);
 
         long repId = node(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of(
-                "clienteNombre", "C", "clienteTelefono", "9502",
+                "clienteNombre", "C", "clienteTelefono", "119502",
                 "equipoMarca", "M", "equipoModelo", "X", "descripcionProblema", "z", "precioEstimado", 5000)))
                 .andExpect(status().isCreated())).get("reparacion").get("id").asLong();
 

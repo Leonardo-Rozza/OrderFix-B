@@ -29,6 +29,7 @@ public class ReparacionRequestDTO {
     private Long equipoId;
 
     @NotBlank
+    @Size(max = 255)
     private String descripcionProblema;
 
     private EstadoReparacion estado;

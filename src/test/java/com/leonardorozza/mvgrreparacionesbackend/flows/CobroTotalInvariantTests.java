@@ -21,7 +21,7 @@ class CobroTotalInvariantTests extends IntegrationTestBase {
     void rechazaBajarManoDeObraDebajoDeLoCobradoSinMutarLaOrden() throws Exception {
         String token = registrar("Taller Invariante Mano Obra", "invariante-mano-obra@test.com");
         activarPro(token);
-        Orden orden = crearOrden(token, "9101", 50000);
+        Orden orden = crearOrden(token, "119101", 50000);
 
         cobrar(token, orden.id(), 40000);
 
@@ -46,7 +46,7 @@ class CobroTotalInvariantTests extends IntegrationTestBase {
     void permiteBajarManoDeObraSiElNuevoTotalCubreLoCobrado() throws Exception {
         String token = registrar("Taller Reducción Válida", "reduccion-valida@test.com");
         activarPro(token);
-        Orden orden = crearOrden(token, "9102", 50000);
+        Orden orden = crearOrden(token, "119102", 50000);
 
         cobrar(token, orden.id(), 20000);
 
@@ -67,8 +67,8 @@ class CobroTotalInvariantTests extends IntegrationTestBase {
     void rechazaReducirMoverODesasignarUnRepuestoPagadoYConservaVinculoYStock() throws Exception {
         String token = registrar("Taller Invariante Repuesto", "invariante-repuesto@test.com");
         activarPro(token);
-        Orden origen = crearOrden(token, "9103", 10000);
-        Orden destino = crearOrden(token, "9104", null);
+        Orden origen = crearOrden(token, "119103", 10000);
+        Orden destino = crearOrden(token, "119104", null);
 
         long articuloId = idOf(authPost("/api/inventario", token, json(Map.of(
                 "nombre", "Módulo OLED", "sku", "OLED-INV", "precio", 20000,
@@ -113,7 +113,7 @@ class CobroTotalInvariantTests extends IntegrationTestBase {
     void unSobrepagoLegacyNoExponeSaldoNegativoNiAdmiteEmpeorarElExcedente() throws Exception {
         String token = registrar("Taller Legacy", "legacy-excedente@test.com");
         activarPro(token);
-        Orden orden = crearOrden(token, "9105", 100000);
+        Orden orden = crearOrden(token, "119105", 100000);
         cobrar(token, orden.id(), 100000);
 
         // Simula un dato histórico anterior a V21 y a la protección de totales.

@@ -164,7 +164,7 @@ class CobroOperacionTests extends IntegrationTestBase {
 
     private long repair(String token) throws Exception {
         return node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
-                "clienteNombre", "Ana", "clienteTelefono", "8809",
+                "clienteNombre", "Ana", "clienteTelefono", "118809",
                 "equipoMarca", "Nokia", "equipoModelo", "G50",
                 "descripcionProblema", "Pantalla", "precioEstimado", 1000)))
                 .andExpect(status().isCreated())).at("/reparacion/id").asLong();

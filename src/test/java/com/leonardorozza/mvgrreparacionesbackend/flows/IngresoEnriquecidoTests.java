@@ -26,18 +26,18 @@ class IngresoEnriquecidoTests extends IntegrationTestBase {
     @Test
     void numeroOrdenEsCorrelativoPorTaller() throws Exception {
         String t = registrar("Taller Num", "num@test.com");
-        assertThat(ingreso(t, "9001").get("reparacion").get("numeroOrden").asText()).matches("ORD-\\d{4}-0001");
-        assertThat(ingreso(t, "9002").get("reparacion").get("numeroOrden").asText()).matches("ORD-\\d{4}-0002");
+        assertThat(ingreso(t, "119001").get("reparacion").get("numeroOrden").asText()).matches("ORD-\\d{4}-0001");
+        assertThat(ingreso(t, "119002").get("reparacion").get("numeroOrden").asText()).matches("ORD-\\d{4}-0002");
 
         // Otro taller arranca su propia numeración en 0001
         String t2 = registrar("Taller Num2", "num2@test.com");
-        assertThat(ingreso(t2, "9003").get("reparacion").get("numeroOrden").asText()).matches("ORD-\\d{4}-0001");
+        assertThat(ingreso(t2, "119003").get("reparacion").get("numeroOrden").asText()).matches("ORD-\\d{4}-0001");
     }
 
     @Test
     void banderaRojaCuentaSinCredenciales() throws Exception {
         String t = registrar("Taller Flag", "flag@test.com");
-        JsonNode ir = ingreso(t, "9101");
+        JsonNode ir = ingreso(t, "119101");
         long repId = ir.get("reparacion").get("id").asLong();
         long equipoId = ir.get("equipoId").asLong();
 

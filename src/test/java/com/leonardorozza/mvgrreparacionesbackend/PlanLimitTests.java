@@ -33,8 +33,8 @@ class PlanLimitTests extends IntegrationTestBase {
         String t = registrar("Taller Limite", "limit@test.com");
         configurarSuscripcion(t, PlanType.FREE, EstadoSuscripcion.ACTIVA);
 
-        authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("7001")).andExpect(status().isCreated());
-        authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("7002")).andExpect(status().is(402));
+        authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("117001")).andExpect(status().isCreated());
+        authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("117002")).andExpect(status().is(402));
     }
 
     @Test
@@ -43,8 +43,8 @@ class PlanLimitTests extends IntegrationTestBase {
         var subscription = configurePaidProTerm(token,
                 fixtureClock.instant().atZone(ZoneOffset.UTC).minusMonths(2).toInstant());
         var originalDeadline = subscription.getProPaidThrough();
-        authPost("/api/reparaciones/ingreso-rapido", token, ingresoRapido("7301")).andExpect(status().isCreated());
-        authPost("/api/reparaciones/ingreso-rapido", token, ingresoRapido("7302")).andExpect(status().is(402));
+        authPost("/api/reparaciones/ingreso-rapido", token, ingresoRapido("117301")).andExpect(status().isCreated());
+        authPost("/api/reparaciones/ingreso-rapido", token, ingresoRapido("117302")).andExpect(status().is(402));
         var durable = suscripcionRepository.findById(subscription.getId()).orElseThrow();
         assertThat(durable.getPlan()).isEqualTo(PlanType.PRO);
         assertThat(durable.getProPaidThrough()).isEqualTo(originalDeadline);
@@ -57,8 +57,8 @@ class PlanLimitTests extends IntegrationTestBase {
     void trialNoTieneTopeMensual() throws Exception {
         String t = registrar("Taller Trial Sin Limite", "trial-limit@test.com");
 
-        authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("7101")).andExpect(status().isCreated());
-        authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("7102")).andExpect(status().isCreated());
+        authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("117101")).andExpect(status().isCreated());
+        authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("117102")).andExpect(status().isCreated());
     }
 
     @Test
@@ -67,10 +67,10 @@ class PlanLimitTests extends IntegrationTestBase {
         configurarSuscripcion(t, PlanType.FREE, EstadoSuscripcion.ACTIVA);
 
         // Consume el único cupo del mes
-        long repId = node(authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("7201"))
+        long repId = node(authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("117201"))
                 .andExpect(status().isCreated())).get("reparacion").get("id").asLong();
         // Una reparación normal más → 402
-        authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("7202")).andExpect(status().is(402));
+        authPost("/api/reparaciones/ingreso-rapido", t, ingresoRapido("117202")).andExpect(status().is(402));
 
         // Pero un reclamo en garantía del primero SÍ se crea (no consume cupo)
         JsonNode reclamo = node(authPost("/api/reparaciones/" + repId + "/garantia", t,

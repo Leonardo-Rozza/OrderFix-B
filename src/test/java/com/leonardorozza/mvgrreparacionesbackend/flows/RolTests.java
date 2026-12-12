@@ -89,7 +89,7 @@ class RolTests extends IntegrationTestBase {
 
         // USER puede crear un cliente (CRUD normal)
         long clienteId = idOf(authPost("/api/clientes", user, json(Map.of(
-                "nombre", "Cli", "apellido", "Ente", "telefono", "9100")))
+                "nombre", "Cli", "apellido", "Ente", "telefono", "119100")))
                 .andExpect(status().isOk()));
 
         // USER NO puede borrar (solo ADMIN) → 403
@@ -145,7 +145,7 @@ class RolTests extends IntegrationTestBase {
         String user = empleadoUser(admin, "rol-cobro-user@test.com");
 
         long reparacionId = node(authPost("/api/reparaciones/ingreso-rapido", admin, json(Map.of(
-                "clienteNombre", "Cliente", "clienteTelefono", "9101",
+                "clienteNombre", "Cliente", "clienteTelefono", "119101",
                 "equipoMarca", "Samsung", "equipoModelo", "A54",
                 "descripcionProblema", "Pantalla", "precioEstimado", 20000)))
                 .andExpect(status().isCreated())).at("/reparacion/id").asLong();

@@ -139,17 +139,22 @@ public class ReparacionServiceImpl implements ReparacionService {
         reparacion.setCodigoSeguimiento(generarCodigoSeguimiento());
 
         Reparacion guardada = reparacionRepository.save(reparacion);
-        actualizarCredenciales(guardada, request, false);
+        actualizarCredenciales(guardada, request.getPatronDesbloqueo(), request.getPinDesbloqueo(), false);
 
         return toDtoConPago(guardada);
     }
 
     @Override
     public IngresoRapidoResponseDTO crearIngresoRapido(IngresoRapidoRequestDTO request) {
+        requireEstadoInicial(request.getEstado());
         Long tallerId = tenantService.currentTallerId();
 
         // Gating freemium: respeta el tope del plan / suscripción vigente
         planLimitService.registrarUsoReparacion(tallerId);
+
+        // Mismo criterio que al editar: asignar técnico es cosa del titular. Se resuelve antes
+        // de crear nada para fallar sin haber tocado datos.
+        User tecnico = resolverTecnico(request.getTecnicoId(), null, tallerId);
 
         // 1) Cliente: si ya existe uno con ese teléfono en el taller, lo reutilizamos
         //    (evita duplicados); si no, lo creamos con los datos mínimos.
@@ -182,13 +187,30 @@ public class ReparacionServiceImpl implements ReparacionService {
         Reparacion reparacion = new Reparacion();
         reparacion.setDescripcionProblema(request.getDescripcionProblema());
         reparacion.setPrecioEstimado(request.getPrecioEstimado());
-        reparacion.setEstado(EstadoReparacion.INGRESADO);
-        reparacion.setFechaIngreso(hoy());
+        reparacion.setPrecioFinal(request.getPrecioFinal());
+        reparacion.setEstado(request.getEstado() != null ? request.getEstado() : EstadoReparacion.INGRESADO);
+        reparacion.setFechaIngreso(request.getFechaIngreso() != null ? request.getFechaIngreso() : hoy());
+        reparacion.setFechaEstimadaEntrega(request.getFechaEstimadaEntrega());
+        reparacion.setAccesorios(request.getAccesorios());
+        reparacion.setCondicionesIngreso(request.getCondicionesIngreso());
+        reparacion.setObservaciones(request.getObservaciones());
+        reparacion.setMojado(request.isMojado());
+        reparacion.setTrabajoEnPlaca(request.isTrabajoEnPlaca());
+        reparacion.setNoTesteableAlIngreso(request.isNoTesteableAlIngreso());
+        reparacion.setTieneBloqueoPantalla(request.isTieneBloqueoPantalla());
+        reparacion.setTieneCuentaVinculada(request.getTieneCuentaVinculada() != null
+                ? request.getTieneCuentaVinculada() : CuentaVinculada.NINGUNA);
+        reparacion.setClienteConoceCredenciales(request.isClienteConoceCredenciales());
+        reparacion.setGarantiaDias(request.getGarantiaDias());
+        reparacion.setGarantiaCondiciones(request.getGarantiaCondiciones());
+        reparacion.setTecnico(tecnico);
         reparacion.setCodigoSeguimiento(generarCodigoSeguimiento());
         reparacion.setNumeroOrden(generarNumeroOrden(tallerId));
         reparacion.setEquipo(equipo);
         reparacion.setTaller(tenantService.currentTallerRef());
         Reparacion guardada = reparacionRepository.save(reparacion);
+        // Las credenciales se cifran con el ID de la orden: solo se pueden cifrar ya guardada.
+        actualizarCredenciales(guardada, request.getPatronDesbloqueo(), request.getPinDesbloqueo(), false);
 
         return new IngresoRapidoResponseDTO(
                 cliente.getId(),
@@ -268,7 +290,7 @@ public class ReparacionServiceImpl implements ReparacionService {
         reparacion.setFechaEntrega(request.getFechaEntrega());
 
         // Orden de trabajo ampliada
-        actualizarCredenciales(reparacion, request, true);
+        actualizarCredenciales(reparacion, request.getPatronDesbloqueo(), request.getPinDesbloqueo(), true);
         reparacion.setAccesorios(request.getAccesorios());
         reparacion.setCondicionesIngreso(request.getCondicionesIngreso());
         reparacion.setObservaciones(request.getObservaciones());
@@ -425,22 +447,22 @@ public class ReparacionServiceImpl implements ReparacionService {
      * actual para no obligar al cliente a reenviar secretos; cadena vacía lo borra.
      */
     private void actualizarCredenciales(
-            Reparacion reparacion, ReparacionRequestDTO request, boolean conservarSiOmitida) {
+            Reparacion reparacion, String patron, String pin, boolean conservarSiOmitida) {
         if (reparacion.getEstado() == EstadoReparacion.ENTREGADO) {
             reparacion.setPatronDesbloqueoCifrado(null);
             reparacion.setPinDesbloqueoCifrado(null);
             reparacion.setCredencialesCifradoVersion((short) 1);
             return;
         }
-        if (!conservarSiOmitida || request.getPatronDesbloqueo() != null) {
-            String pattern = normalizarCredencial(request.getPatronDesbloqueo());
+        if (!conservarSiOmitida || patron != null) {
+            String pattern = normalizarCredencial(patron);
             reparacion.setPatronDesbloqueoCifrado(
                     deviceCredentialCipher.encryptPattern(pattern, reparacion.getId()));
         }
-        if (!conservarSiOmitida || request.getPinDesbloqueo() != null) {
-            String pin = normalizarCredencial(request.getPinDesbloqueo());
+        if (!conservarSiOmitida || pin != null) {
+            String pinNormalizado = normalizarCredencial(pin);
             reparacion.setPinDesbloqueoCifrado(
-                    deviceCredentialCipher.encryptPin(pin, reparacion.getId()));
+                    deviceCredentialCipher.encryptPin(pinNormalizado, reparacion.getId()));
         }
         reparacion.setCredencialesCifradoVersion((short) 1);
     }

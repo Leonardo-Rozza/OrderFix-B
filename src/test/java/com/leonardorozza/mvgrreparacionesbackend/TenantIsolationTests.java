@@ -25,10 +25,10 @@ class TenantIsolationTests extends IntegrationTestBase {
         String a = registrar("Taller identidad A", emailA);
         String b = registrar("Taller identidad B", "iso-current-tenant-b@test.com");
         long clienteA = idOf(authPost("/api/clientes", a, json(Map.of(
-                "nombre", "Cliente previo", "apellido", "A", "telefono", "9091")))
+                "nombre", "Cliente previo", "apellido", "A", "telefono", "119091")))
                 .andExpect(status().isOk()));
         long clienteB = idOf(authPost("/api/clientes", b, json(Map.of(
-                "nombre", "Cliente actual", "apellido", "B", "telefono", "9092")))
+                "nombre", "Cliente actual", "apellido", "B", "telefono", "119092")))
                 .andExpect(status().isOk()));
         Long tallerB = jdbc.queryForObject("SELECT taller_id FROM users WHERE email = ?",
                 Long.class, "iso-current-tenant-b@test.com");
@@ -50,7 +50,7 @@ class TenantIsolationTests extends IntegrationTestBase {
         String b = registrar("Taller B", "iso-b@test.com");
 
         long cliA = idOf(authPost("/api/clientes", a, json(Map.of(
-                "nombre", "AnaDeA", "apellido", "X", "telefono", "9001"))).andExpect(status().isOk()));
+                "nombre", "AnaDeA", "apellido", "X", "telefono", "119001"))).andExpect(status().isOk()));
 
         JsonNode listaB = node(authGet("/api/clientes", b).andExpect(status().isOk()));
         assertThat(listaB.get("page").get("totalElements").asInt()).isZero();
@@ -65,7 +65,7 @@ class TenantIsolationTests extends IntegrationTestBase {
         String b = registrar("Taller D", "iso-d@test.com");
 
         JsonNode ir = node(authPost("/api/reparaciones/ingreso-rapido", a, json(Map.of(
-                "clienteNombre", "Cli", "clienteTelefono", "9002",
+                "clienteNombre", "Cli", "clienteTelefono", "119002",
                 "equipoMarca", "Apple", "equipoModelo", "iPhone", "descripcionProblema", "z")))
                 .andExpect(status().isCreated()));
         long equipoId = ir.get("equipoId").asLong();
@@ -86,7 +86,7 @@ class TenantIsolationTests extends IntegrationTestBase {
         String b = registrar("Taller F", "iso-f@test.com");
 
         long cliA = idOf(authPost("/api/clientes", a, json(Map.of(
-                "nombre", "Pedro", "apellido", "X", "telefono", "9003"))).andExpect(status().isOk()));
+                "nombre", "Pedro", "apellido", "X", "telefono", "119003"))).andExpect(status().isOk()));
 
         authDelete("/api/clientes/" + cliA, b).andExpect(status().isNotFound());
         authGet("/api/clientes/" + cliA, a).andExpect(status().isOk());
@@ -100,7 +100,7 @@ class TenantIsolationTests extends IntegrationTestBase {
         activarPro(b);
 
         long reparacionA = node(authPost("/api/reparaciones/ingreso-rapido", a, json(Map.of(
-                "clienteNombre", "Cliente A", "clienteTelefono", "9004",
+                "clienteNombre", "Cliente A", "clienteTelefono", "119004",
                 "equipoMarca", "Samsung", "equipoModelo", "A54",
                 "descripcionProblema", "Pantalla", "precioEstimado", 30000)))
                 .andExpect(status().isCreated())).at("/reparacion/id").asLong();

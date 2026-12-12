@@ -59,8 +59,8 @@ class InventarioConcurrencyIT extends IntegrationTestBase {
                 "nombre", "Último módulo", "sku", "LAST-1", "precio", 15000,
                 "stock", 1, "stockMinimo", 0)))
                 .andExpect(status().isCreated()));
-        long reparacionA = crearReparacion(token, "9201");
-        long reparacionB = crearReparacion(token, "9202");
+        long reparacionA = crearReparacion(token, "119201");
+        long reparacionB = crearReparacion(token, "119202");
 
         CountDownLatch listos = new CountDownLatch(2);
         CountDownLatch inicio = new CountDownLatch(1);
@@ -121,7 +121,7 @@ class InventarioConcurrencyIT extends IntegrationTestBase {
         long article = idOf(authPost("/api/inventario", token, json(Map.of(
                 "nombre", "Module", "precio", 1000, "stock", 10, "stockMinimo", 0)))
                 .andExpect(status().isCreated()));
-        long repair = crearReparacion(token, "9290");
+        long repair = crearReparacion(token, "119290");
         long part = idOf(authPost("/api/repuestos", token, json(Map.of(
                 "nombre", "Module", "precio", 1000, "reparacionId", repair,
                 "articuloId", article, "cantidad", 2))).andExpect(status().isCreated()));

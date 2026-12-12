@@ -205,7 +205,7 @@ class EquipoTipoFlowTests extends IntegrationTestBase {
 
     private long cliente(String token) throws Exception {
         return idOf(authPost("/api/clientes", token, json(Map.of(
-                "nombre", "Cliente", "apellido", "Prueba", "telefono", "39001"))).andExpect(status().isOk()));
+                "nombre", "Cliente", "apellido", "Prueba", "telefono", "1139001"))).andExpect(status().isOk()));
     }
 
     private JsonNode crearEquipo(String token, long cliente, EquipoTipo tipo, String modelo, String imei) throws Exception {
@@ -221,7 +221,7 @@ class EquipoTipoFlowTests extends IntegrationTestBase {
     }
 
     private Map<String, Object> ingreso() {
-        return new HashMap<>(Map.of("clienteNombre", "Cliente", "clienteTelefono", "39001",
+        return new HashMap<>(Map.of("clienteNombre", "Cliente", "clienteTelefono", "1139001",
                 "equipoMarca", "Marca", "equipoModelo", "Modelo rápido", "descripcionProblema", "No enciende"));
     }
 }

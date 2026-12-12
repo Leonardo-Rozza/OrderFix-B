@@ -18,7 +18,7 @@ class ConsistenciaCobroInventarioFlowTests extends IntegrationTestBase {
     void permiteActualizarPrecioFinalYReducirloMientrasCubraLoCobrado() throws Exception {
         String token = registrar("Taller Precio Final", "precio-final-valido@test.com");
         activarPro(token);
-        Orden orden = crearOrden(token, "9401", 60000);
+        Orden orden = crearOrden(token, "119401", 60000);
 
         cobrar(token, orden.id(), 30000);
 
@@ -44,8 +44,8 @@ class ConsistenciaCobroInventarioFlowTests extends IntegrationTestBase {
     void actualizaDeltaDeStockYMantieneConsistenciaAlMoverYDesasignarRepuesto() throws Exception {
         String token = registrar("Taller Flujo Repuesto", "flujo-repuesto-valido@test.com");
         activarPro(token);
-        Orden origen = crearOrden(token, "9402", 40000);
-        Orden destino = crearOrden(token, "9403", null);
+        Orden origen = crearOrden(token, "119402", 40000);
+        Orden destino = crearOrden(token, "119403", null);
         long articuloId = crearArticulo(token, "Flex principal", "FLEX-FLUJO", 10);
 
         long repuestoId = idOf(authPost("/api/repuestos", token,
@@ -100,8 +100,8 @@ class ConsistenciaCobroInventarioFlowTests extends IntegrationTestBase {
         activarPro(tokenA);
         activarPro(tokenB);
 
-        Orden ordenA = crearOrden(tokenA, "9404", 20000);
-        Orden ordenB = crearOrden(tokenB, "9405", 15000);
+        Orden ordenA = crearOrden(tokenA, "119404", 20000);
+        Orden ordenB = crearOrden(tokenB, "119405", 15000);
         long articuloA = crearArticulo(tokenA, "Batería A", "BAT-TENANT-A", 6);
         long articuloB = crearArticulo(tokenB, "Batería B", "BAT-TENANT-B", 9);
         long repuestoA = idOf(authPost("/api/repuestos", tokenA,
@@ -228,7 +228,7 @@ class ConsistenciaCobroInventarioFlowTests extends IntegrationTestBase {
     private StockFixture linkedPart(String identity) throws Exception {
         String token = registrar("Preserved inventory", identity + "@test.com");
         activarPro(token);
-        Orden order = crearOrden(token, "9490", null);
+        Orden order = crearOrden(token, "119490", null);
         long article = crearArticulo(token, "Linked part", "LINKED", 10);
         long part = idOf(authPost("/api/repuestos", token,
                 repuestoRequest("Original part", 1000, order.id(), article, 2))

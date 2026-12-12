@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.cliente;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.TelefonoValido;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -18,6 +19,7 @@ public class ClienteRequestDTO {
 
     @NotBlank
     @Size(max = 20)
+    @TelefonoValido
     private String telefono;
 
     @Email

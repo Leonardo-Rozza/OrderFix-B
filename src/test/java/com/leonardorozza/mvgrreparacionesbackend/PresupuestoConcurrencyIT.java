@@ -168,7 +168,7 @@ class PresupuestoConcurrencyIT extends IntegrationTestBase {
         String token = registrar("Concurrent budgets", "budget-race-" + unique + "@test.com");
         activarPro(token);
         JsonNode repair = node(authPost("/api/reparaciones/ingreso-rapido", token, json(Map.of(
-                "clienteNombre", "Client", "clienteTelefono", "9301", "equipoMarca", "Motorola",
+                "clienteNombre", "Client", "clienteTelefono", "119301", "equipoMarca", "Motorola",
                 "equipoModelo", "Edge", "descripcionProblema", "Does not turn on")))
                 .andExpect(status().isCreated())).get("reparacion");
         long repairId = repair.get("id").asLong();
