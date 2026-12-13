@@ -6,7 +6,7 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.ClienteRepository;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.EquipoRepository;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.EquipoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ReparacionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.http.ClienteRequest;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.http.ClienteResponse;
@@ -68,6 +68,13 @@ public class ClienteService {
         cliente.setDireccion(request.direccion());
 
         return ClienteMapper.toResponse(cliente);
+    }
+
+    /** Cliente del taller actual para otras funcionalidades; 404 si no existe o es de otro taller. */
+    @Transactional(readOnly = true)
+    public Cliente obtenerEntidad(Long id) {
+        return clienteRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
+                .orElseThrow(() -> clienteNoEncontrado(id));
     }
 
     @Transactional(readOnly = true)

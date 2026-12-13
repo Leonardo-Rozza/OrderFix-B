@@ -1,6 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.clientes.persistence;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Equipo;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;

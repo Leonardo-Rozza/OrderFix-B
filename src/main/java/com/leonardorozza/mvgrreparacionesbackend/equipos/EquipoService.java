@@ -1,19 +1,16 @@
-package com.leonardorozza.mvgrreparacionesbackend.service.impl;
+package com.leonardorozza.mvgrreparacionesbackend.equipos;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Equipo;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EquipoTipo;
-import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.ClienteRepository;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.EquipoRepository;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.EquipoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ReparacionRepository;
-import com.leonardorozza.mvgrreparacionesbackend.service.EquipoService;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.equipo.EquipoRequestDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.equipo.EquipoResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.ClienteService;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.http.EquipoRequest;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.http.EquipoResponse;
 
-import com.leonardorozza.mvgrreparacionesbackend.utils.mapper.EquipoMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,62 +22,53 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class EquipoServiceImpl implements EquipoService {
+public class EquipoService {
 
     private final EquipoRepository equipoRepository;
-    private final ClienteRepository clienteRepository;
+    private final ClienteService clienteService;
     private final ReparacionRepository reparacionRepository;
-    private final EquipoMapper equipoMapper;
     private final TenantService tenantService;
 
-    @Override
-    public EquipoResponseDTO crear(EquipoRequestDTO request) {
-        Long tallerId = tenantService.currentTallerId();
+    public EquipoResponse crear(EquipoRequest request) {
+        Cliente cliente = clienteService.obtenerEntidad(request.clienteId());
 
-        Cliente cliente = clienteRepository.findByIdAndTallerId(request.getClienteId(), tallerId)
-                .orElseThrow(() -> clienteNoEncontrado(request.getClienteId()));
-
-        Equipo equipo = equipoMapper.toEntity(request);
+        Equipo equipo = EquipoMapper.toEntity(request);
         equipo.setCliente(cliente);
         equipo.setTaller(tenantService.currentTallerRef());
 
         Equipo guardado = equipoRepository.save(equipo);
-        return equipoMapper.toDTO(guardado);
+        return EquipoMapper.toResponse(guardado);
     }
 
-    @Override
-    public EquipoResponseDTO actualizar(Long id, EquipoRequestDTO request) {
+    public EquipoResponse actualizar(Long id, EquipoRequest request) {
         Long tallerId = tenantService.currentTallerId();
 
         Equipo equipo = equipoRepository.findByIdAndTallerId(id, tallerId)
                 .orElseThrow(() -> equipoNoEncontrado(id));
 
-        Cliente cliente = clienteRepository.findByIdAndTallerId(request.getClienteId(), tallerId)
-                .orElseThrow(() -> clienteNoEncontrado(request.getClienteId()));
+        Cliente cliente = clienteService.obtenerEntidad(request.clienteId());
 
-        equipo.setMarca(request.getMarca());
-        equipo.setModelo(request.getModelo());
-        if (request.getTipo() != null) equipo.setTipo(request.getTipo());
-        equipo.setImei(request.getImei());
-        equipo.setColor(request.getColor());
-        equipo.setDescripcion(request.getDescripcion());
+        equipo.setMarca(request.marca());
+        equipo.setModelo(request.modelo());
+        if (request.tipo() != null) equipo.setTipo(request.tipo());
+        equipo.setImei(request.imei());
+        equipo.setColor(request.color());
+        equipo.setDescripcion(request.descripcion());
         equipo.setCliente(cliente);
 
-        return equipoMapper.toDTO(equipoRepository.save(equipo));
+        return EquipoMapper.toResponse(equipoRepository.save(equipo));
     }
 
-    @Override
     @Transactional(readOnly = true)
-    public EquipoResponseDTO obtenerPorId(Long id) {
+    public EquipoResponse obtenerPorId(Long id) {
         Equipo equipo = equipoRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
                 .orElseThrow(() -> equipoNoEncontrado(id));
 
-        return equipoMapper.toDTO(equipo);
+        return EquipoMapper.toResponse(equipo);
     }
 
-    @Override
     @Transactional(readOnly = true)
-    public Page<EquipoResponseDTO> listar(String q, EquipoTipo tipo, Pageable pageable) {
+    public Page<EquipoResponse> listar(String q, EquipoTipo tipo, Pageable pageable) {
         Page<Equipo> page = equipoRepository.search(tenantService.currentTallerId(), q, tipo, pageable);
 
         java.util.List<Long> ids = page.getContent().stream().map(Equipo::getId).toList();
@@ -91,28 +79,22 @@ public class EquipoServiceImpl implements EquipoService {
                                 row -> (Long) row[0], row -> (Long) row[1]));
 
         return page.map(equipo -> {
-            EquipoResponseDTO dto = equipoMapper.toDTO(equipo);
-            dto.setReparacionesCount(conteos.getOrDefault(equipo.getId(), 0L));
-            return dto;
+            return EquipoMapper.toResponse(equipo, conteos.getOrDefault(equipo.getId(), 0L));
         });
     }
 
-    @Override
     @Transactional(readOnly = true)
-    public List<EquipoResponseDTO> listarPorCliente(Long clienteId) {
+    public List<EquipoResponse> listarPorCliente(Long clienteId) {
         Long tallerId = tenantService.currentTallerId();
 
-        if (!clienteRepository.existsByIdAndTallerId(clienteId, tallerId)) {
-            throw clienteNoEncontrado(clienteId);
-        }
+        clienteService.obtenerEntidad(clienteId);
 
         return equipoRepository.findByClienteIdAndTallerId(clienteId, tallerId)
                 .stream()
-                .map(equipoMapper::toDTO)
+                .map(EquipoMapper::toResponse)
                 .toList();
     }
 
-    @Override
     public void eliminar(Long id) {
         Long tallerId = tenantService.currentTallerId();
         Equipo equipo = equipoRepository.findByIdAndTallerId(id, tallerId)
@@ -125,10 +107,6 @@ public class EquipoServiceImpl implements EquipoService {
         }
 
         equipoRepository.delete(equipo);
-    }
-
-    private static ResourceNotFoundException clienteNoEncontrado(Long id) {
-        return new ResourceNotFoundException("CLIENTE_NO_ENCONTRADO", "Cliente no encontrado con ID: " + id);
     }
 
     private static ResourceNotFoundException equipoNoEncontrado(Long id) {

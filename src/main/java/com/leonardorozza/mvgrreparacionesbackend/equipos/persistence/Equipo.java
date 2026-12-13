@@ -1,11 +1,14 @@
-package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
+package com.leonardorozza.mvgrreparacionesbackend.equipos.persistence;
+
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Reparacion;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
 
 
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EquipoTipo;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoTipo;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -45,7 +48,7 @@ public class Equipo {
     @Column(length = 255)
     private String descripcion;
 
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "cliente_id", nullable = false)
     private Cliente cliente;
 

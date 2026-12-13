@@ -1,9 +1,7 @@
-package com.leonardorozza.mvgrreparacionesbackend.controller;
+package com.leonardorozza.mvgrreparacionesbackend.equipos.http;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EquipoTipo;
-import com.leonardorozza.mvgrreparacionesbackend.service.EquipoService;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.equipo.EquipoRequestDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.equipo.EquipoResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoTipo;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,28 +30,28 @@ public class EquipoController {
 
     @PostMapping
     @Operation(summary = "Crear un equipo")
-    public ResponseEntity<EquipoResponseDTO> crear(@Valid @RequestBody EquipoRequestDTO dto) {
+    public ResponseEntity<EquipoResponse> crear(@Valid @RequestBody EquipoRequest dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(equipoService.crear(dto));
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Actualizar un equipo")
-    public ResponseEntity<EquipoResponseDTO> actualizar(
+    public ResponseEntity<EquipoResponse> actualizar(
             @PathVariable Long id,
-            @Valid @RequestBody EquipoRequestDTO dto
+            @Valid @RequestBody EquipoRequest dto
     ) {
         return ResponseEntity.ok(equipoService.actualizar(id, dto));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Obtener equipo por ID")
-    public ResponseEntity<EquipoResponseDTO> obtenerPorId(@PathVariable Long id) {
+    public ResponseEntity<EquipoResponse> obtenerPorId(@PathVariable Long id) {
         return ResponseEntity.ok(equipoService.obtenerPorId(id));
     }
 
     @GetMapping
     @Operation(summary = "Listar equipos (paginado). Búsqueda por marca/modelo/serie/IMEI con ?q= y filtro exacto ?tipo=")
-    public ResponseEntity<Page<EquipoResponseDTO>> listar(
+    public ResponseEntity<Page<EquipoResponse>> listar(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) EquipoTipo tipo,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
@@ -62,7 +60,7 @@ public class EquipoController {
 
     @GetMapping("/cliente/{clienteId}")
     @Operation(summary = "Listar equipos por cliente")
-    public ResponseEntity<List<EquipoResponseDTO>> listarPorCliente(@PathVariable Long clienteId) {
+    public ResponseEntity<List<EquipoResponse>> listarPorCliente(@PathVariable Long clienteId) {
         return ResponseEntity.ok(equipoService.listarPorCliente(clienteId));
     }
 

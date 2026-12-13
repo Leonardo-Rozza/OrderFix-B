@@ -1,4 +1,4 @@
-package com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums;
+package com.leonardorozza.mvgrreparacionesbackend.equipos;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 

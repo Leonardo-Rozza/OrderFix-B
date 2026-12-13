@@ -1,9 +1,10 @@
-package com.leonardorozza.mvgrreparacionesbackend.persistence.repository;
+package com.leonardorozza.mvgrreparacionesbackend.equipos.persistence;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Equipo;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EquipoTipo;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoTipo;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,12 +18,14 @@ public interface EquipoRepository extends JpaRepository<Equipo, Long> {
 
     List<Equipo> findAllByTallerId(Long tallerId);
 
+    @EntityGraph(attributePaths = "cliente")
     Optional<Equipo> findByIdAndTallerId(Long id, Long tallerId);
 
     boolean existsByIdAndTallerId(Long id, Long tallerId);
 
     boolean existsByClienteIdAndTallerId(Long clienteId, Long tallerId);
 
+    @EntityGraph(attributePaths = "cliente")
     List<Equipo> findByClienteIdAndTallerId(Long clienteId, Long tallerId);
 
     @Query(value = """

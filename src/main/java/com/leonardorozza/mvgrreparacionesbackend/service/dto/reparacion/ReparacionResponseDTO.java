@@ -1,7 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.CuentaVinculada;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EquipoTipo;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoTipo;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoPago;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
 import lombok.Data;

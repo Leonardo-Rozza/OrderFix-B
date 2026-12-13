@@ -1,7 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.flows;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EquipoTipo;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoTipo;
 import com.leonardorozza.mvgrreparacionesbackend.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

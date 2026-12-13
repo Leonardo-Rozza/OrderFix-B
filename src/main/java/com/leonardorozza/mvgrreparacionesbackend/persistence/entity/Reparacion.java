@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
 
+import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.CuentaVinculada;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
