@@ -75,13 +75,16 @@ Clientes and Equipos pages, photos, warranty claim, WhatsApp message.
   (photo lock, legacy phones, technician before quota), `a55418c` price on PATCH estado, `e9e4544` parts and
   quotes frozen on closed orders (F14), `ff10fe4` V48 backfill of missing dates.
   Native review: `de08667`..`d7a8e5c` approved and acknowledged in 4 slices (budget forced the split).
-  `061fe12`..`ff10fe4` pending review (consent asked).
+  `061fe12`..`ff10fe4` approved and acknowledged. Then `c4aa903` (photo lock order, V48 only from known
+  delivery dates, no final price below what was charged) and `441a7a1` (business dates in
+  `APP_BUSINESS_ZONE`, default America/Argentina/Buenos_Aires).
 - [ ] T3 Backend structure: move Reparaciones, Clientes, Equipos to feature packages; record DTOs and manual
   mappers; lazy associations; paged lists; `(taller_id, estado)` index (F11, F12).
 - [x] T4 Frontend fixes (route: delegated writer). Commits: `57a1b70` form reset on token renewal (F3),
   `79567d7` one-request creation, `b784dce` rules explained, `bc66e4a` e2e + phone, `6c9cb6f` delivery in
   one PATCH, `d5ac657` named disabled actions, parts and quotes frozen on closed orders.
-  Native review pending (consent asked, 4 slices).
+  Native review: 4 slices approved and acknowledged. Then `5ad4adf` (allowed-state preselection, legacy
+  phones editable on clients, server field errors always shown, closed-order guard tests).
 - [ ] T5 Frontend structure: `src/features/{reparaciones,clientes,equipos}`, split giant files (F13).
 - [ ] T6 Rest of the hands-on pass: board drag and drop, list, search and filters, mobile, Clientes and
   Equipos pages, photos, warranty claim, WhatsApp message (still shows the raw enum name).
@@ -94,19 +97,15 @@ build, `scripts/e2e-docker.sh`).
 
 ## Progress
 
-2026-12-12, end of session:
-- Backend `clean verify -Pit-fast` at `ff10fe4`: 1989 unit, 741 integration, 0 failures (10 skipped,
+2026-12-13, stop for push:
+- Backend `clean verify -Pit-fast` at `441a7a1`: 1996 unit, 742 integration, 0 failures (10 skipped,
   pre-existing).
-- Frontend at `d5ac657`: tsc, lint, 1453 unit, build OK. Full Playwright not re-run after `d5ac657`; only
-  mobile, navigation-mobile and reparacion specs (58 passed). Last full run at `6c9cb6f`: 172 passed,
-  1 known WebKit flaky.
-- Hands-on with the local stack confirmed: one-request creation with intake date, only allowed initial
-  states, delivery asks for the price and confirms the pending balance, closed order explains why it is
-  locked, idle session expiry.
-- Known follow-ups: bootstrap workshop trial expires after 14 days (DataLoader runs once); login page fields
-  announced by placeholder in the browser tool (check with a DOM test when reviewing Auth); WhatsApp message
-  uses raw state names.
+- Frontend at `5ad4adf`: tsc, lint, 1458 unit, build OK. Full Playwright skipped by the owner's choice;
+  last full run at `6c9cb6f` (172 passed, 1 known WebKit flaky); specs touched later were not run.
+- Deploy order: backend first (V48 migration, new PATCH body, new response fields), then frontend.
+- Known follow-ups: DashboardService month start uses the JVM zone; bootstrap workshop trial expires after
+  14 days; WhatsApp message uses raw state names; login fields check in the Auth review.
 
 ## Next step
 
-Answer the pending review consents, run full Playwright, then T3 (backend feature packages).
+T3 backend feature packages and T5 frontend features folders, each on its own branch; then T6.
