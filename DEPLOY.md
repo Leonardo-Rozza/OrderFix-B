@@ -125,6 +125,7 @@ automático: conexión hasta 5 s y plazo completo de envío/respuesta hasta 10 s
 | `MAIL_FROM` | ⬜ | `OrdenFix <onboarding@resend.dev>` | Remitente; usar dominio verificado en producción. Valor **sin comillas** (formato `Nombre <email@dominio>`): con comillas la app no inicia si `MAIL_ENABLED=true` |
 | `APP_PUBLIC_URL` | ✅ para enlaces públicos | `http://localhost:5173` | Origen HTTPS del frontend desplegado, sin ruta, query ni fragmento |
 | `FREE_MAX_REPARACIONES` | ⬜ | `25` | Tope mensual del plan FREE |
+| `APP_BUSINESS_ZONE` | ⬜ | `America/Argentina/Buenos_Aires` | Zona IANA que define el día calendario de ingreso, entrega y garantía (un ingreso a las 23:30 de Argentina es del día en curso, no del siguiente en UTC). Los instantes se guardan siempre en UTC |
 
 En Railway, cargar `API_KEY_RESEND` explícitamente en el servicio backend: una variable
 `MAIL_PASSWORD` existente no configura HTTPS. Mantener `MAIL_ENABLED=false` hasta validar

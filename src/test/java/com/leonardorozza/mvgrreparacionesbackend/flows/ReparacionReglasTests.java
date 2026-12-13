@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class ReparacionReglasTests extends IntegrationTestBase {
 
-    @Autowired private Clock clock;
+    @Autowired private com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar businessCalendar;
 
     private long orden(String t, String tel) throws Exception {
         return ordenCon(t, tel, Map.of());
@@ -130,7 +130,7 @@ class ReparacionReglasTests extends IntegrationTestBase {
 
         assertThat(entregada.get("estado").asText()).isEqualTo("ENTREGADO");
         assertThat(entregada.get("precioFinal").decimalValue()).isEqualByComparingTo("1500.5");
-        assertThat(entregada.get("fechaEntrega").asText()).isEqualTo(LocalDate.now(clock).toString());
+        assertThat(entregada.get("fechaEntrega").asText()).isEqualTo(businessCalendar.hoy().toString());
     }
 
     @Test
@@ -427,7 +427,7 @@ class ReparacionReglasTests extends IntegrationTestBase {
     @Test
     void fechaDeIngresoPorDefectoYFechaDeEntregaAlEntregar() throws Exception {
         String t = registrar("Taller Fechas", "fechas@test.com");
-        String hoy = LocalDate.now(clock).toString();
+        String hoy = businessCalendar.hoy().toString();
 
         long rapida = orden(t, "1155500021");
         JsonNode d = detalle(t, rapida);

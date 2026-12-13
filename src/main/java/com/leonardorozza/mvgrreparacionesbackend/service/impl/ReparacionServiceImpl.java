@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -86,6 +87,7 @@ public class ReparacionServiceImpl implements ReparacionService {
     private final RepairReadyEmailEnqueuer readyEmailEnqueuer;
     private final ReparacionReglas reglas;
     private final Clock clock;
+    private final BusinessCalendar businessCalendar;
 
     @Value("${app.public-url:http://localhost:5173}")
     private String publicUrl;
@@ -552,7 +554,7 @@ public class ReparacionServiceImpl implements ReparacionService {
     }
 
     private LocalDate hoy() {
-        return LocalDate.now(clock);
+        return businessCalendar.hoy();
     }
 
     private static void requireEstadoInicial(EstadoReparacion estado) {
@@ -672,7 +674,7 @@ public class ReparacionServiceImpl implements ReparacionService {
                 SELECT anio_secuencia_orden, secuencia_orden FROM talleres WHERE id = ?
                 """, (row, index) -> new OrderCounter(row.getObject("anio_secuencia_orden", Integer.class),
                 row.getInt("secuencia_orden")), tallerId);
-        int anio = LocalDate.now().getYear();
+        int anio = businessCalendar.hoy().getYear();
         int secuencia = (counter.year() != null && counter.year() == anio) ? counter.sequence() + 1 : 1;
 
         taller.setAnioSecuenciaOrden(anio);
