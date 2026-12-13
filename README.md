@@ -288,12 +288,15 @@ integridad de bajas y PostgreSQL/Testcontainers. Los flujos extienden `support/I
 ```
 src/main/java/com/leonardorozza/mvgrreparacionesbackend/
 ├── config/            # Security, CORS, JWT filter, tenant, MercadoPago, Web (paginación), auditoría
-├── controller/        # Endpoints REST
-├── service/           # Lógica + impl/ + dto/
-├── persistence/       # entity/ (+ enums) y repository/
+├── reparaciones/      # migrado: http/ (controller + DTOs), persistence/, servicios, mapper y dominio
+├── clientes/          # migrado, misma forma
+├── equipos/           # migrado, misma forma
+├── controller/        # Endpoints REST (módulos aún sin migrar)
+├── service/           # Lógica + impl/ + dto/ (módulos aún sin migrar)
+├── persistence/       # entity/ (+ enums) y repository/ (módulos aún sin migrar)
 ├── exceptions/        # GlobalExceptionHandler + excepciones de dominio
-└── utils/             # mappers MapStruct (se reemplazan al migrar cada módulo) + jwt
-src/main/resources/db/migration/   # Flyway V1..V47
+└── utils/             # mapper MapStruct de Repuestos (se reemplaza al migrarlo) + jwt
+src/main/resources/db/migration/   # Flyway V1..V49
 ```
 
 ## Consentimiento legal

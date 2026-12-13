@@ -64,8 +64,8 @@ com.leonardorozza.mvgrreparacionesbackend
 - El mapeo es manual, en un `<Funcionalidad>Mapper` con métodos estáticos. Nada de `toDTO` privados
   dispersos en los servicios.
 - Sin MapStruct: el constructor del `record` ya obliga a completar cada campo, que es la misma garantía
-  sin código generado. Los mappers MapStruct que quedan (Reparaciones, Clientes, Equipos, Repuestos) se
-  reemplazan al migrar su módulo, y la dependencia se quita del `pom.xml` con el último.
+  sin código generado. El único mapper MapStruct que queda es el de Repuestos: se
+  reemplaza al migrar su módulo, y la dependencia se quita del `pom.xml` con el último.
 - Una entidad JPA nunca sale por HTTP.
 
 ## Validación
@@ -93,7 +93,8 @@ com.leonardorozza.mvgrreparacionesbackend
 - Cada filtro frecuente tiene su índice. Los índices de listas empiezan por `taller_id`
   (por ejemplo `(taller_id, estado)`).
 - Las búsquedas de texto libre (`LIKE '%texto%'`) necesitan un índice `pg_trgm`. Si no lo tienen, se
-  documenta el límite.
+  documenta el límite. Hoy lo tienen pendiente las búsquedas de Clientes, Equipos y Reparaciones (V49 lo
+  anota); habilitar `pg_trgm` depende de los permisos del usuario de la base en producción.
 - Las migraciones Flyway nunca se editan una vez publicadas: siempre una `V<n>` nueva.
 
 ## Listas y paginación
@@ -144,7 +145,7 @@ Cada módulo se migra a este estilo cuando se revisa, en su propia rama. Estado:
 
 | Módulo | Estado |
 | --- | --- |
-| Reparaciones, Clientes, Equipos | en revisión |
+| Reparaciones, Clientes, Equipos | migrado |
 | Presupuestos | pendiente |
 | Cobros, Caja, Datos de cobro | pendiente |
 | Inventario, Repuestos | pendiente |
