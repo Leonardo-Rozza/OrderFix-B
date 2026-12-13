@@ -103,7 +103,9 @@ build, `scripts/e2e-docker.sh`).
 - Frontend at `5ad4adf`: tsc, lint, 1458 unit, build OK. Full Playwright skipped by the owner's choice;
   last full run at `6c9cb6f` (172 passed, 1 known WebKit flaky); specs touched later were not run.
 - Deploy order: backend first (V48 migration, new PATCH body, new response fields), then frontend.
-- Known follow-ups: DashboardService month start uses the JVM zone; bootstrap workshop trial expires after
+- Native review of `c4aa903`..`4bff9e6` and frontend `5ad4adf` approved and acknowledged.
+- Known follow-ups: the form's general server-error banner is not cleared when the modal reopens; warranty
+  claim date not covered by an HTTP test; DashboardService month start uses the JVM zone; bootstrap workshop trial expires after
   14 days; WhatsApp message uses raw state names; login fields check in the Auth review.
 
 ## Next step
