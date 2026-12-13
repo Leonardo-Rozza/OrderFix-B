@@ -44,7 +44,7 @@ public class ReparacionAssembler {
         }
         Map<Long, ReglasOrden> reglasPorOrden = reglas.evaluar(reparaciones);
         return reparaciones.stream()
-                .map(r -> ReparacionMapper.toResponse(r, cobrados.get(r.getId()), reglasPorOrden.get(r.getId())))
+                .map(r -> ReparacionMapper.toResponse(r, cobrados.getOrDefault(r.getId(), BigDecimal.ZERO), reglasPorOrden.get(r.getId())))
                 .toList();
     }
 

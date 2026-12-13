@@ -41,13 +41,7 @@ public class ReparacionReglas {
                 .filter(o -> o.getEstado() == EstadoReparacion.INGRESADO)
                 .map(Reparacion::getId)
                 .toList();
-        Set<Long> conHistorial = new HashSet<>();
-        if (!candidatas.isEmpty()) {
-            Long tallerId = tenantService.currentTallerId();
-            conHistorial.addAll(cobroRepository.idsReparacionConCobros(candidatas, tallerId));
-            conHistorial.addAll(presupuestoRepository.idsReparacionConPresupuestos(candidatas, tallerId));
-            conHistorial.addAll(repuestoRepository.idsReparacionConRepuestos(candidatas, tallerId));
-        }
+        Set<Long> conHistorial = conHistorial(candidatas, candidatas.isEmpty() ? null : tenantService.currentTallerId());
         Map<Long, ReglasOrden> reglas = new HashMap<>();
         for (Reparacion orden : ordenes) {
             EstadoReparacion estado = orden.getEstado();
@@ -57,6 +51,20 @@ public class ReparacionReglas {
                     TransicionesEstado.destinos(estado)));
         }
         return reglas;
+    }
+
+    /**
+     * Única definición de "tiene historial" para la baja: algún cobro (anulado o no), presupuesto o
+     * repuesto de la orden, dentro del taller. La usan la lista (campo {@code eliminable}) y el borrado.
+     */
+    public Set<Long> conHistorial(List<Long> ids, Long tallerId) {
+        Set<Long> conHistorial = new HashSet<>();
+        if (!ids.isEmpty()) {
+            conHistorial.addAll(cobroRepository.idsReparacionConCobros(ids, tallerId));
+            conHistorial.addAll(presupuestoRepository.idsReparacionConPresupuestos(ids, tallerId));
+            conHistorial.addAll(repuestoRepository.idsReparacionConRepuestos(ids, tallerId));
+        }
+        return conHistorial;
     }
 
     public ReglasOrden evaluar(Reparacion orden) {

@@ -31,6 +31,7 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
             @Param("id") Long id, @Param("tallerId") Long tallerId);
 
     /** Public codes only resolve while their workshop is active. */
+    @EntityGraph(attributePaths = {"equipo"})
     Optional<Reparacion> findByCodigoSeguimientoAndTallerActivoTrue(String codigoSeguimiento);
 
     boolean existsByCodigoSeguimiento(String codigoSeguimiento);

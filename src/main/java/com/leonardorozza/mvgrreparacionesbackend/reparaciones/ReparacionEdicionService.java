@@ -6,8 +6,6 @@ import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.PresupuestoRepository;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.RepuestoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionRequest;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionResponse;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
@@ -25,6 +23,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
 
 import static com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionErrores.ordenCerrada;
 import static com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionErrores.reparacionNoEncontrada;
@@ -41,8 +40,7 @@ public class ReparacionEdicionService {
     private final ReparacionRepository reparacionRepository;
     private final EquipoService equipoService;
     private final CobroRepository cobroRepository;
-    private final RepuestoRepository repuestoRepository;
-    private final PresupuestoRepository presupuestoRepository;
+    private final ReparacionReglas reglas;
     private final TenantService tenantService;
     private final CobroInvariantPolicy cobroInvariantPolicy;
     private final RepairReadyEmailEnqueuer readyEmailEnqueuer;
@@ -173,9 +171,7 @@ public class ReparacionEdicionService {
         // Solo se borran los errores de carga: una orden recién ingresada y sin historial.
         // Los cobros anulados cuentan: la anulación conserva el movimiento para auditoría.
         if (reparacion.getEstado() != EstadoReparacion.INGRESADO
-                || cobroRepository.existsByReparacionId(id)
-                || presupuestoRepository.existsByReparacionIdAndTallerId(id, tallerId)
-                || repuestoRepository.existsByReparacionIdAndTallerId(id, tallerId)) {
+                || reglas.conHistorial(List.of(id), tallerId).contains(id)) {
             throw new ConflictException(
                     "REPARACION_NO_ELIMINABLE",
                     "Solo se pueden eliminar órdenes recién ingresadas, sin cobros, presupuestos ni repuestos. "
