@@ -40,10 +40,10 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
     boolean existsByEquipoIdAndTallerId(Long equipoId, Long tallerId);
 
     @EntityGraph(attributePaths = {"equipo", "equipo.cliente", "tecnico"})
-    List<Reparacion> findByEstadoAndTallerId(EstadoReparacion estado, Long tallerId);
+    List<Reparacion> findByEstadoAndTallerId(EstadoReparacion estado, Long tallerId, Pageable limite);
 
     @EntityGraph(attributePaths = {"equipo", "equipo.cliente", "tecnico"})
-    List<Reparacion> findByEquipoIdAndTallerId(Long equipoId, Long tallerId);
+    List<Reparacion> findByEquipoIdAndTallerId(Long equipoId, Long tallerId, Pageable limite);
 
     long countByTallerIdAndCreatedAtAfter(Long tallerId, LocalDateTime desde);
 
