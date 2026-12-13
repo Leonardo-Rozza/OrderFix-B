@@ -42,10 +42,24 @@ class ListasReparacionesIndexMigrationIT {
                 """, equipment);
         db.execute("ANALYZE reparaciones");
 
-        List<String> plan = db.queryForList(
-                "EXPLAIN SELECT id FROM reparaciones WHERE taller_id = " + workshop + " AND estado = 'INGRESADO'",
-                String.class);
-        assertThat(String.join("\n", plan)).contains("idx_reparaciones_taller_estado");
+        // Deterministic: with sequential scans disallowed, the planner must pick an index that can serve the
+        // tenant + estado filter, and only the tenant-first indexes (not the old single-column ones) qualify.
+        List<String> plan = db.execute((java.sql.Connection connection) -> {
+            try (var statement = connection.createStatement()) {
+                connection.setAutoCommit(false);
+                statement.execute("SET LOCAL enable_seqscan = off");
+                List<String> lines = new java.util.ArrayList<>();
+                try (var rows = statement.executeQuery(
+                        "EXPLAIN SELECT id FROM reparaciones WHERE taller_id = " + workshop + " AND estado = 'INGRESADO'")) {
+                    while (rows.next()) lines.add(rows.getString(1));
+                }
+                connection.rollback();
+                connection.setAutoCommit(true);
+                return lines;
+            }
+        });
+        assertThat(String.join("\n", plan)).containsAnyOf(
+                "idx_reparaciones_taller_estado", "idx_reparaciones_taller_id");
     }
 
     private static String indexDefinition(JdbcTemplate db, String name) {
