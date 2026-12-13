@@ -2,8 +2,8 @@ package com.leonardorozza.mvgrreparacionesbackend.flows;
 
 import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.GlobalExceptionHandler;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Cliente;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ClienteRepository;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.ClienteRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

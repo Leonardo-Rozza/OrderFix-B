@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
 
+import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
+
 
 
 import com.fasterxml.jackson.annotation.JsonIgnore;

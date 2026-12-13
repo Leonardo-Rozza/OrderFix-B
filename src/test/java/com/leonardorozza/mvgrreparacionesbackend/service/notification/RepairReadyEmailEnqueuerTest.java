@@ -1,7 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Reparacion;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Cliente;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Equipo;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;

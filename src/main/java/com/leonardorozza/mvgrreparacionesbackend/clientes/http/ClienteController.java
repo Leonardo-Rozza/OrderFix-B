@@ -1,9 +1,7 @@
-package com.leonardorozza.mvgrreparacionesbackend.controller;
+package com.leonardorozza.mvgrreparacionesbackend.clientes.http;
 
 
-import com.leonardorozza.mvgrreparacionesbackend.service.ClienteService;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.cliente.ClienteRequestDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.cliente.ClienteResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.ClienteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.TelefonoValido;
@@ -29,29 +27,29 @@ public class ClienteController {
 
     @Operation(summary = "Crear un cliente")
     @PostMapping
-    public ResponseEntity<ClienteResponseDTO> crear(
-            @Validated({Default.class, TelefonoValido.Estricto.class}) @RequestBody ClienteRequestDTO request) {
+    public ResponseEntity<ClienteResponse> crear(
+            @Validated({Default.class, TelefonoValido.Estricto.class}) @RequestBody ClienteRequest request) {
         return ResponseEntity.ok(clienteService.crear(request));
     }
 
     @Operation(summary = "Actualizar un cliente")
     @PutMapping("/{id}")
-    public ResponseEntity<ClienteResponseDTO> actualizar(
+    public ResponseEntity<ClienteResponse> actualizar(
             @PathVariable Long id,
-            @Valid @RequestBody ClienteRequestDTO request
+            @Valid @RequestBody ClienteRequest request
     ) {
         return ResponseEntity.ok(clienteService.actualizar(id, request));
     }
 
     @Operation(summary = "Obtener cliente por ID")
     @GetMapping("/{id}")
-    public ResponseEntity<ClienteResponseDTO> obtenerPorId(@PathVariable Long id) {
+    public ResponseEntity<ClienteResponse> obtenerPorId(@PathVariable Long id) {
         return ResponseEntity.ok(clienteService.obtenerPorId(id));
     }
 
     @Operation(summary = "Listar clientes (paginado). Búsqueda por nombre/apellido/teléfono con ?q=")
     @GetMapping
-    public ResponseEntity<Page<ClienteResponseDTO>> listar(
+    public ResponseEntity<Page<ClienteResponse>> listar(
             @RequestParam(required = false) String q,
             @PageableDefault(size = 20, sort = "nombre", direction = Sort.Direction.ASC) Pageable pageable) {
         return ResponseEntity.ok(clienteService.listar(q, pageable));

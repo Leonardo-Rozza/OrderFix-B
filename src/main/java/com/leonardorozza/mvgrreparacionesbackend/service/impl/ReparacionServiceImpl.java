@@ -8,7 +8,7 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ForbiddenException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Cliente;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Equipo;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.FotoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Reparacion;
@@ -20,7 +20,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.Estado
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MomentoFoto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TransicionesEstado;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ClienteRepository;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.ClienteRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.EquipoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ReparacionRepository;

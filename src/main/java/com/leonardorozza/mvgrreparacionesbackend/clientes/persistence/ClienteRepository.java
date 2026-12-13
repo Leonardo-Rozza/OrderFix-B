@@ -1,6 +1,6 @@
-package com.leonardorozza.mvgrreparacionesbackend.persistence.repository;
+package com.leonardorozza.mvgrreparacionesbackend.clientes.persistence;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Cliente;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

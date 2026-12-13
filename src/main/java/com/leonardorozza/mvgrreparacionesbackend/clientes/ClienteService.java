@@ -1,17 +1,15 @@
-package com.leonardorozza.mvgrreparacionesbackend.service.impl;
+package com.leonardorozza.mvgrreparacionesbackend.clientes;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Cliente;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ClienteRepository;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.ClienteRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.EquipoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ReparacionRepository;
-import com.leonardorozza.mvgrreparacionesbackend.service.ClienteService;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.cliente.ClienteRequestDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.cliente.ClienteResponseDTO;
-import com.leonardorozza.mvgrreparacionesbackend.utils.mapper.ClienteMapper;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.http.ClienteRequest;
+import com.leonardorozza.mvgrreparacionesbackend.clientes.http.ClienteResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,64 +26,59 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class ClienteServiceImpl implements ClienteService {
+public class ClienteService {
 
     private final ClienteRepository clienteRepository;
     private final EquipoRepository equipoRepository;
     private final ReparacionRepository reparacionRepository;
-    private final ClienteMapper clienteMapper;
     private final TenantService tenantService;
 
-    @Override
-    public ClienteResponseDTO crear(ClienteRequestDTO request) {
+    public ClienteResponse crear(ClienteRequest request) {
         Long tallerId = tenantService.currentTallerId();
 
-        if (clienteRepository.existsByTelefonoAndTallerId(request.getTelefono(), tallerId)) {
+        if (clienteRepository.existsByTelefonoAndTallerId(request.telefono(), tallerId)) {
             throw new BadRequestException(
                     "CLIENTE_TELEFONO_DUPLICADO", "Ya existe un cliente con ese teléfono.");
         }
 
-        Cliente cliente = clienteMapper.toEntity(request);
+        Cliente cliente = ClienteMapper.toEntity(request);
         cliente.setTaller(tenantService.currentTallerRef());
         clienteRepository.save(cliente);
-        return clienteMapper.toDTO(cliente);
+        return ClienteMapper.toResponse(cliente);
     }
 
-    @Override
-    public ClienteResponseDTO actualizar(Long id, ClienteRequestDTO request) {
+    public ClienteResponse actualizar(Long id, ClienteRequest request) {
         Cliente cliente = clienteRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
                 .orElseThrow(() -> clienteNoEncontrado(id));
 
         // Un teléfono legado que no cumple la regla actual se puede conservar; solo se exige el
         // formato cuando el valor cambia.
-        if (!Objects.equals(cliente.getTelefono(), request.getTelefono())
-                && request.getTelefono() != null
-                && !request.getTelefono().matches(TelefonoValido.REGEX)) {
+        if (!Objects.equals(cliente.getTelefono(), request.telefono())
+                && request.telefono() != null
+                && !request.telefono().matches(TelefonoValido.REGEX)) {
             throw new BadRequestException("VALIDACION_FALLIDA",
                     "telefono: " + TelefonoValido.MENSAJE,
                     Map.of("campos", Map.of("telefono", TelefonoValido.MENSAJE)));
         }
 
-        cliente.setNombre(request.getNombre());
-        cliente.setApellido(request.getApellido());
-        cliente.setTelefono(request.getTelefono());
-        cliente.setEmail(request.getEmail());
-        cliente.setDireccion(request.getDireccion());
+        cliente.setNombre(request.nombre());
+        cliente.setApellido(request.apellido());
+        cliente.setTelefono(request.telefono());
+        cliente.setEmail(request.email());
+        cliente.setDireccion(request.direccion());
 
-        return clienteMapper.toDTO(cliente);
+        return ClienteMapper.toResponse(cliente);
     }
 
-    @Override
     @Transactional(readOnly = true)
-    public ClienteResponseDTO obtenerPorId(Long id) {
+    public ClienteResponse obtenerPorId(Long id) {
         Cliente cliente = clienteRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
                 .orElseThrow(() -> clienteNoEncontrado(id));
-        return clienteMapper.toDTO(cliente);
+        return ClienteMapper.toResponse(cliente);
     }
 
-    @Override
     @Transactional(readOnly = true)
-    public Page<ClienteResponseDTO> listar(String q, Pageable pageable) {
+    public Page<ClienteResponse> listar(String q, Pageable pageable) {
         Page<Cliente> page = clienteRepository.search(tenantService.currentTallerId(), q, pageable);
 
         List<Long> ids = page.getContent().stream().map(Cliente::getId).toList();
@@ -100,18 +93,15 @@ public class ClienteServiceImpl implements ClienteService {
                         .collect(Collectors.toMap(r -> (Long) r[0], r -> r));
 
         return page.map(cliente -> {
-            ClienteResponseDTO dto = clienteMapper.toDTO(cliente);
-            dto.setEquiposCount(equiposPorCliente.getOrDefault(cliente.getId(), 0L));
             Object[] agg = repPorCliente.get(cliente.getId());
-            if (agg != null) {
-                dto.setReparacionesCount((Long) agg[1]);
-                dto.setUltimaVisita((LocalDateTime) agg[2]);
-            }
-            return dto;
+            return ClienteMapper.toResponse(
+                    cliente,
+                    equiposPorCliente.getOrDefault(cliente.getId(), 0L),
+                    agg != null ? (Long) agg[1] : 0L,
+                    agg != null ? (LocalDateTime) agg[2] : null);
         });
     }
 
-    @Override
     public void eliminar(Long id) {
         Long tallerId = tenantService.currentTallerId();
         Cliente cliente = clienteRepository.findByIdAndTallerId(id, tallerId)
