@@ -134,6 +134,25 @@ class ReparacionReglasTests extends IntegrationTestBase {
     }
 
     @Test
+    void elPatchNoBajaElPrecioFinalPorDebajoDeLoCobrado() throws Exception {
+        String t = registrar("Taller Patch Cobrado", "patch-cobrado@test.com");
+        long id = ordenCon(t, "1155500058", Map.of("precioEstimado", 3000));
+        avanzar(t, id, "EN_PROCESO", "COMPLETADO");
+        authPost("/api/reparaciones/" + id + "/cobros", t, json(Map.of("monto", 2000, "metodo", "EFECTIVO")))
+                .andExpect(status().isCreated());
+
+        assertError(authPatch("/api/reparaciones/" + id + "/estado", t,
+                json(Map.of("estado", "ENTREGADO", "precioFinal", 1000))), 409, "TOTAL_MENOR_QUE_COBRADO");
+        JsonNode igual = detalle(t, id);
+        assertThat(igual.get("estado").asText()).isEqualTo("COMPLETADO");
+        assertThat(igual.get("precioFinal").isNull()).isTrue();
+
+        // Igual a lo cobrado o más sí se acepta.
+        authPatch("/api/reparaciones/" + id + "/estado", t, json(Map.of("estado", "ENTREGADO", "precioFinal", 2000)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void elPatchDeEstadoAceptaPrecioFinalCeroYSigueExigiendoElPrecioSiNoHay() throws Exception {
         String t = registrar("Taller Patch Cero", "patch-cero@test.com");
         long sinPrecio = orden(t, "1155500052");

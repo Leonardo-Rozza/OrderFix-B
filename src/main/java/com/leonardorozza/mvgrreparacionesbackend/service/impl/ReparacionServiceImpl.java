@@ -340,6 +340,11 @@ public class ReparacionServiceImpl implements ReparacionService {
         }
         TransicionesEstado.validar(reparacion.getEstado(), nuevoEstado);
         if (precioFinal != null) {
+            // Misma regla que la edición completa: el nuevo total no puede quedar por debajo de lo cobrado.
+            EstadoCuentaOrden estadoActual = EstadoCuentaOrden.de(
+                    reparacion.calcularTotal(), cobroRepository.sumByReparacionId(reparacion.getId()));
+            cobroInvariantPolicy.validarTotalProyectado(
+                    reparacion.getId(), estadoActual, precioFinal.add(reparacion.calcularTotalRepuestos()));
             reparacion.setPrecioFinal(precioFinal);
         }
         requirePrecioFinalParaEntregar(previousState, nuevoEstado, reparacion.getPrecioFinal());

@@ -114,6 +114,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             PrivatePhotoImageValidator.validate(row.mime(), actual, row.bytes(), row.sha());
             return tx(principal, repair, actor -> {
                 lockActor(actor, false);
+                lockRepair(actor, repair, false); // lock order: repair row first, then the photo row
                 Row locked = load(id, actor, repair, true);
                 requireLease(locked, lease);
                 requireLive(locked);
@@ -145,6 +146,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             PrivatePhotoImageValidator.validate(row.mime(), storage.read(asset, PrivatePhotoImageValidator.MAX_BYTES), row.bytes(), row.sha());
             return tx(principal, repair, actor -> {
                 lockActor(actor, false);
+                lockRepair(actor, repair, false); // lock order: repair row first, then the photo row
                 Row locked = load(id, actor, repair, true);
                 requireLease(locked, lease);
                 requireLive(locked);
@@ -186,6 +188,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
         DeletionWork work = tx(principal, repair, actor -> {
             deletions.admit(actor.tallerId());
             lockActor(actor, false);
+            lockRepair(actor, repair, false); // lock order: repair row first, then the photo row
             Row found = load(id, actor, repair, true);
             if (found.state().equals("ELIMINADA")) return new DeletionWork(found, null);
             requireOpenRepair(actor, repair);
@@ -315,6 +318,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
     private Lease claim(AuthenticatedUserPrincipal principal, long repair, UUID id, boolean upload) {
         return tx(principal, repair, actor -> {
             lockActor(actor, false);
+            lockRepair(actor, repair, false); // lock order: repair row first, then the photo row
             Row row = load(id, actor, repair, true);
             requireContext(row, actor, repair, true);
             requireOpenRepair(actor, repair);

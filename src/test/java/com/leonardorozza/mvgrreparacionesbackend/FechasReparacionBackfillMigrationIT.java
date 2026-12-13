@@ -33,13 +33,18 @@ class FechasReparacionBackfillMigrationIT {
         long soloCreada = repair(db, equipment, workshop, "ENTREGADO", null, null, "2026-05-02 23:30", null, null);
         long conFechas = repair(db, equipment, workshop, "ENTREGADO", "2026-01-05", "2026-01-15", "2026-03-01 10:00", "2026-03-09 18:00", "2026-03-08 12:00");
         long abierta = repair(db, equipment, workshop, "EN_PROCESO", null, null, "2026-06-01 10:00", "2026-06-02 10:00", null);
+        long cercaDeMedianoche = repair(db, equipment, workshop, "ENTREGADO", null, null, "2026-07-10 23:59", "2026-07-12 08:00", "2026-07-10 23:59:59");
         long sinAuditoria = repair(db, equipment, workshop, "ENTREGADO", null, null, null, null, null);
 
         migrate(source, null);
 
+        // La fecha es el día de pared UTC de la conformidad, igual que el "hoy" de la aplicación.
+        assertThat(dates(db, cercaDeMedianoche)).containsExactly(Date.valueOf("2026-07-10"), Date.valueOf("2026-07-10"));
+
         assertThat(dates(db, sinFechas)).containsExactly(Date.valueOf("2026-03-01"), Date.valueOf("2026-03-08"));
-        assertThat(dates(db, sinConformidad)).containsExactly(Date.valueOf("2026-04-01"), Date.valueOf("2026-04-20"));
-        assertThat(dates(db, soloCreada)).containsExactly(Date.valueOf("2026-05-02"), Date.valueOf("2026-05-02"));
+        // Sin conformidad no hay prueba de la entrega: updated_at puede ser posterior, así que queda vacía.
+        assertThat(dates(db, sinConformidad)).containsExactly(Date.valueOf("2026-04-01"), null);
+        assertThat(dates(db, soloCreada)).containsExactly(Date.valueOf("2026-05-02"), null);
         // Lo cargado por el taller no se pisa.
         assertThat(dates(db, conFechas)).containsExactly(Date.valueOf("2026-01-05"), Date.valueOf("2026-01-15"));
         // Una orden abierta recibe ingreso pero nunca fecha de entrega.
