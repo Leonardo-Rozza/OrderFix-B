@@ -6,10 +6,10 @@ import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureB
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureGate;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Reparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.PresupuestoRepository;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ReparacionRepository;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

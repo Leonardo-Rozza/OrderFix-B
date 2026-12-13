@@ -1,12 +1,18 @@
-package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence;
+
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Presupuesto;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Repuesto;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 
 import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.CuentaVinculada;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.CuentaVinculada;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -121,6 +127,7 @@ public class Reparacion {
     private User tecnico;
 
     @ElementCollection
+    @BatchSize(size = 100)
     @CollectionTable(name = "reparacion_fotos", joinColumns = @JoinColumn(name = "reparacion_id"))
     @Builder.Default
     private List<FotoReparacion> fotos = new ArrayList<>();
@@ -154,7 +161,7 @@ public class Reparacion {
     @Column(name = "reparacion_origen_id")
     private Long reparacionOrigenId;
 
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "equipo_id", nullable = false)
     private Equipo equipo;
 
@@ -164,6 +171,7 @@ public class Reparacion {
     private Taller taller;
 
     @OneToMany(mappedBy = "reparacion", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 100)
     @JsonIgnore
     @Builder.Default
     private List<Repuesto> repuestos = new ArrayList<>();

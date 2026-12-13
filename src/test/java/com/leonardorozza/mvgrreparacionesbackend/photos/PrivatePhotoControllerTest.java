@@ -3,7 +3,7 @@ package com.leonardorozza.mvgrreparacionesbackend.photos;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MomentoFoto;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.MomentoFoto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
 import jakarta.servlet.ServletInputStream;
 import org.junit.jupiter.api.AfterEach;

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos;
 
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.MomentoFoto;
+
 import com.leonardorozza.mvgrreparacionesbackend.TestPostgres;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.*;

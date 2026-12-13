@@ -6,7 +6,7 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundExce
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.EquipoRepository;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ReparacionRepository;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.ClienteService;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.http.EquipoRequest;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.http.EquipoResponse;
@@ -57,6 +57,32 @@ public class EquipoService {
         equipo.setCliente(cliente);
 
         return EquipoMapper.toResponse(equipoRepository.save(equipo));
+    }
+
+    /** Equipo del taller actual para otras funcionalidades; 404 si no existe o es de otro taller. */
+    @Transactional(readOnly = true)
+    public Equipo obtenerEntidad(Long id) {
+        return equipoRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
+                .orElseThrow(() -> equipoNoEncontrado(id));
+    }
+
+    /** 404 si el equipo no existe o es de otro taller. */
+    @Transactional(readOnly = true)
+    public void exigirExistente(Long id) {
+        if (!equipoRepository.existsByIdAndTallerId(id, tenantService.currentTallerId())) {
+            throw equipoNoEncontrado(id);
+        }
+    }
+
+    /** Alta de un equipo para una carga rápida: sin descripción ni IMEI, tipo OTRO por defecto. */
+    public Equipo crearParaCliente(String marca, String modelo, EquipoTipo tipo, Cliente cliente) {
+        Equipo equipo = new Equipo();
+        equipo.setMarca(marca);
+        equipo.setModelo(modelo);
+        equipo.setTipo(tipo != null ? tipo : EquipoTipo.OTRO);
+        equipo.setCliente(cliente);
+        equipo.setTaller(tenantService.currentTallerRef());
+        return equipoRepository.save(equipo);
     }
 
     @Transactional(readOnly = true)

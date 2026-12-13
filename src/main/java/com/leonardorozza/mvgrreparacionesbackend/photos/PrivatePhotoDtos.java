@@ -1,6 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MomentoFoto;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.MomentoFoto;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;

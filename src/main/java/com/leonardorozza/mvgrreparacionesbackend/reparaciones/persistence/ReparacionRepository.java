@@ -1,10 +1,11 @@
-package com.leonardorozza.mvgrreparacionesbackend.persistence.repository;
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Reparacion;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -18,8 +19,10 @@ import java.util.Optional;
 @Repository
 public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
 
+    @EntityGraph(attributePaths = {"equipo", "equipo.cliente"})
     List<Reparacion> findAllByTallerId(Long tallerId);
 
+    @EntityGraph(attributePaths = {"equipo", "equipo.cliente", "tecnico"})
     Optional<Reparacion> findByIdAndTallerId(Long id, Long tallerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -36,8 +39,10 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
 
     boolean existsByEquipoIdAndTallerId(Long equipoId, Long tallerId);
 
+    @EntityGraph(attributePaths = {"equipo", "equipo.cliente", "tecnico"})
     List<Reparacion> findByEstadoAndTallerId(EstadoReparacion estado, Long tallerId);
 
+    @EntityGraph(attributePaths = {"equipo", "equipo.cliente", "tecnico"})
     List<Reparacion> findByEquipoIdAndTallerId(Long equipoId, Long tallerId);
 
     long countByTallerIdAndCreatedAtAfter(Long tallerId, LocalDateTime desde);
@@ -50,6 +55,7 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
             SELECT r FROM Reparacion r
             JOIN FETCH r.equipo e
             JOIN FETCH e.cliente c
+            LEFT JOIN FETCH r.tecnico
             WHERE r.taller.id = :tallerId
               AND (:estado IS NULL OR r.estado = :estado)
               AND (:q IS NULL OR :q = ''
@@ -78,6 +84,7 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
                             @Param("estado") EstadoReparacion estado,
                             Pageable pageable);
 
+    @EntityGraph(attributePaths = {"equipo", "equipo.cliente", "tecnico"})
     List<Reparacion> findTop5ByTallerIdOrderByIdDesc(Long tallerId);
 
     @Query("SELECT r.equipo.id, COUNT(r) FROM Reparacion r WHERE r.equipo.id IN :equipoIds GROUP BY r.equipo.id")

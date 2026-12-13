@@ -1,17 +1,17 @@
-package com.leonardorozza.mvgrreparacionesbackend.service.impl;
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TransicionesEstado;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.PresupuestoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.RepuestoRepository;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -27,15 +27,19 @@ public class ReparacionReglas {
     private final RepuestoRepository repuestoRepository;
     private final TenantService tenantService;
 
-    /** Completa {@code editable}, {@code eliminable} y {@code transicionesPermitidas} de cada DTO. */
-    public void aplicar(List<? extends ReparacionResponseDTO> dtos) {
-        if (dtos.isEmpty()) {
-            return;
+    /** Lo que la UI necesita saber de una orden: qué puede hacer el usuario con ella. */
+    public record ReglasOrden(boolean editable, boolean eliminable, List<EstadoReparacion> transicionesPermitidas) {
+    }
+
+    /** Calcula las reglas de cada orden (por id), en lote. */
+    public Map<Long, ReglasOrden> evaluar(List<Reparacion> ordenes) {
+        if (ordenes.isEmpty()) {
+            return Map.of();
         }
         // Solo una orden recién ingresada puede borrarse: las demás no necesitan consultar el historial.
-        List<Long> candidatas = dtos.stream()
-                .filter(d -> d.getEstado() == EstadoReparacion.INGRESADO)
-                .map(ReparacionResponseDTO::getId)
+        List<Long> candidatas = ordenes.stream()
+                .filter(o -> o.getEstado() == EstadoReparacion.INGRESADO)
+                .map(Reparacion::getId)
                 .toList();
         Set<Long> conHistorial = new HashSet<>();
         if (!candidatas.isEmpty()) {
@@ -44,15 +48,18 @@ public class ReparacionReglas {
             conHistorial.addAll(presupuestoRepository.idsReparacionConPresupuestos(candidatas, tallerId));
             conHistorial.addAll(repuestoRepository.idsReparacionConRepuestos(candidatas, tallerId));
         }
-        for (ReparacionResponseDTO dto : dtos) {
-            EstadoReparacion estado = dto.getEstado();
-            dto.setEditable(!estado.esCerrado());
-            dto.setEliminable(estado == EstadoReparacion.INGRESADO && !conHistorial.contains(dto.getId()));
-            dto.setTransicionesPermitidas(TransicionesEstado.destinos(estado));
+        Map<Long, ReglasOrden> reglas = new HashMap<>();
+        for (Reparacion orden : ordenes) {
+            EstadoReparacion estado = orden.getEstado();
+            reglas.put(orden.getId(), new ReglasOrden(
+                    !estado.esCerrado(),
+                    estado == EstadoReparacion.INGRESADO && !conHistorial.contains(orden.getId()),
+                    TransicionesEstado.destinos(estado)));
         }
+        return reglas;
     }
 
-    public void aplicar(ReparacionResponseDTO dto) {
-        aplicar(List.of(dto));
+    public ReglasOrden evaluar(Reparacion orden) {
+        return evaluar(List.of(orden)).get(orden.getId());
     }
 }

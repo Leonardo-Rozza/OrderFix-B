@@ -1,17 +1,19 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionAssembler;
+
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoPago;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ArticuloRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ReparacionRepository;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.DashboardResponseDto;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionResponse;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.EstadoCuentaOrden;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,8 +35,7 @@ public class DashboardService {
     private final ArticuloRepository articuloRepository;
     private final CobroRepository cobroRepository;
     private final TenantService tenantService;
-    private final ReparacionReglas reglas;
-    private final com.leonardorozza.mvgrreparacionesbackend.utils.mapper.ReparacionMapper reparacionMapper;
+    private final ReparacionAssembler assembler;
 
     @Value("${plan.free.max-reparaciones-mes:25}")
     private int freeMaxReparacionesMes;
@@ -61,19 +62,7 @@ public class DashboardService {
 
         Integer limite = (suscripcion.getPlan() == PlanType.PRO) ? null : freeMaxReparacionesMes;
 
-        var ultimas = reparacionRepository.findTop5ByTallerIdOrderByIdDesc(tallerId)
-                .stream().map(r -> {
-                    ReparacionResponseDTO dto = reparacionMapper.toDTO(r);
-                    BigDecimal cobrado = cobroRepository.sumByReparacionId(r.getId());
-                    EstadoCuentaOrden cuenta = EstadoCuentaOrden.de(dto.getTotal(), cobrado);
-                    dto.setCobrado(cuenta.cobrado());
-                    dto.setSaldo(cuenta.saldo());
-                    dto.setExcedente(cuenta.excedente());
-                    dto.setRequiereRevision(cuenta.requiereRevision());
-                    dto.setEstadoPago(EstadoPago.de(cuenta.total(), cuenta.cobrado()));
-                    return dto;
-                }).toList();
-        reglas.aplicar(ultimas);
+        var ultimas = assembler.responder(reparacionRepository.findTop5ByTallerIdOrderByIdDesc(tallerId));
 
         return new DashboardResponseDto(
                 porEstado,

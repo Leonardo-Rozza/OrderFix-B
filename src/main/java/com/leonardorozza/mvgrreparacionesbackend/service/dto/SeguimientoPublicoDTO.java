@@ -1,6 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto.PresupuestoResponseDTO;
 
 import java.time.LocalDate;

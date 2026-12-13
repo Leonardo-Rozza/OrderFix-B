@@ -1,4 +1,4 @@
-package com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums;
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones;
 
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 
@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion.*;
+import static com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion.*;
 
 /**
  * Máquina de transiciones de estado de una reparación.

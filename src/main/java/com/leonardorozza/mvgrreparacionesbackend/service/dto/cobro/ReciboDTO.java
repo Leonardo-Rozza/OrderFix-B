@@ -1,6 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.cobro;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

@@ -1,9 +1,9 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoSuscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionResponse;
 
 import java.util.List;
 import java.util.Map;
@@ -20,6 +20,6 @@ public record DashboardResponseDto(
         PlanType plan,
         EstadoSuscripcion estadoSuscripcion,
         Integer limiteReparacionesMes, // null = ilimitado (PRO)
-        List<ReparacionResponseDTO> ultimasReparaciones
+        List<ReparacionResponse> ultimasReparaciones
 ) {
 }

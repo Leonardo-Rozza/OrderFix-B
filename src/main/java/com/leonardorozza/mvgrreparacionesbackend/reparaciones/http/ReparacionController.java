@@ -1,15 +1,17 @@
-package com.leonardorozza.mvgrreparacionesbackend.controller;
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones.http;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
-import com.leonardorozza.mvgrreparacionesbackend.service.ReparacionService;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.CambiarEstadoRequestDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.GarantiaReclamoRequestDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.IngresoRapidoRequestDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.IngresoRapidoResponseDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionDetalleResponseDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionRequestDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionResponseDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.WhatsappLinkDTO;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionConsultaService;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionCreacionService;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionEdicionService;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.CambiarEstadoRequest;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.GarantiaReclamoRequest;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.IngresoRapidoRequest;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.IngresoRapidoResponse;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionDetalleResponse;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionRequest;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionResponse;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.WhatsappLinkResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -34,7 +36,9 @@ import java.util.List;
 @Tag(name = "Reparaciones", description = "Gestión de las reparaciones")
 public class ReparacionController {
 
-    private final ReparacionService reparacionService;
+    private final ReparacionCreacionService creacion;
+    private final ReparacionEdicionService edicion;
+    private final ReparacionConsultaService consulta;
 
     // =====================================================
     // CREAR
@@ -42,14 +46,14 @@ public class ReparacionController {
     @Operation(summary = "Crear una reparación")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Reparación creada correctamente",
-                    content = @Content(schema = @Schema(implementation = ReparacionResponseDTO.class))),
+                    content = @Content(schema = @Schema(implementation = ReparacionResponse.class))),
             @ApiResponse(responseCode = "404", description = "Equipo no encontrado"),
     })
     @PostMapping
-    public ResponseEntity<ReparacionResponseDTO> crear(
-            @Valid @RequestBody ReparacionRequestDTO request) {
+    public ResponseEntity<ReparacionResponse> crear(
+            @Valid @RequestBody ReparacionRequest request) {
 
-        ReparacionResponseDTO response = reparacionService.crear(request);
+        ReparacionResponse response = creacion.crear(request);
         return ResponseEntity.status(201).body(response);
     }
 
@@ -59,14 +63,14 @@ public class ReparacionController {
     @Operation(summary = "Carga rápida: crea cliente + equipo + reparación de una sola vez")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Reparación creada (con IDs de cliente y equipo)",
-                    content = @Content(schema = @Schema(implementation = IngresoRapidoResponseDTO.class))),
+                    content = @Content(schema = @Schema(implementation = IngresoRapidoResponse.class))),
             @ApiResponse(responseCode = "402", description = "Límite del plan alcanzado")
     })
     @PostMapping("/ingreso-rapido")
-    public ResponseEntity<IngresoRapidoResponseDTO> ingresoRapido(
-            @Valid @RequestBody IngresoRapidoRequestDTO request) {
+    public ResponseEntity<IngresoRapidoResponse> ingresoRapido(
+            @Valid @RequestBody IngresoRapidoRequest request) {
 
-        return ResponseEntity.status(201).body(reparacionService.crearIngresoRapido(request));
+        return ResponseEntity.status(201).body(creacion.crearIngresoRapido(request));
     }
 
     // =====================================================
@@ -74,11 +78,11 @@ public class ReparacionController {
     // =====================================================
     @Operation(summary = "Crear un reclamo en garantía de una reparación (no consume cupo ni arranca con precio)")
     @PostMapping("/{id}/garantia")
-    public ResponseEntity<ReparacionResponseDTO> reclamoGarantia(
+    public ResponseEntity<ReparacionResponse> reclamoGarantia(
             @PathVariable Long id,
-            @Valid @RequestBody GarantiaReclamoRequestDTO request) {
+            @Valid @RequestBody GarantiaReclamoRequest request) {
 
-        return ResponseEntity.status(201).body(reparacionService.crearReclamoGarantia(id, request));
+        return ResponseEntity.status(201).body(creacion.crearReclamoGarantia(id, request));
     }
 
     // =====================================================
@@ -90,11 +94,11 @@ public class ReparacionController {
             @ApiResponse(responseCode = "404", description = "Reparación o equipo no encontrado")
     })
     @PutMapping("/{id}")
-    public ResponseEntity<ReparacionResponseDTO> actualizar(
+    public ResponseEntity<ReparacionResponse> actualizar(
             @PathVariable Long id,
-            @Valid @RequestBody ReparacionRequestDTO request) {
+            @Valid @RequestBody ReparacionRequest request) {
 
-        return ResponseEntity.ok(reparacionService.actualizar(id, request));
+        return ResponseEntity.ok(edicion.actualizar(id, request));
     }
 
     // =====================================================
@@ -106,11 +110,11 @@ public class ReparacionController {
             @ApiResponse(responseCode = "404", description = "Reparación no encontrada")
     })
     @PatchMapping("/{id}/estado")
-    public ResponseEntity<ReparacionResponseDTO> cambiarEstado(
+    public ResponseEntity<ReparacionResponse> cambiarEstado(
             @PathVariable Long id,
-            @Valid @RequestBody CambiarEstadoRequestDTO body) {
+            @Valid @RequestBody CambiarEstadoRequest body) {
 
-        return ResponseEntity.ok(reparacionService.cambiarEstado(id, body.getEstado(), body.getPrecioFinal()));
+        return ResponseEntity.ok(edicion.cambiarEstado(id, body.estado(), body.precioFinal()));
     }
 
     // =====================================================
@@ -122,9 +126,9 @@ public class ReparacionController {
             @ApiResponse(responseCode = "404", description = "No encontrada")
     })
     @GetMapping("/{id}")
-    public ResponseEntity<ReparacionDetalleResponseDTO> obtenerPorId(@PathVariable Long id) {
+    public ResponseEntity<ReparacionDetalleResponse> obtenerPorId(@PathVariable Long id) {
 
-        return ResponseEntity.ok(reparacionService.obtenerPorId(id));
+        return ResponseEntity.ok(consulta.obtenerPorId(id));
     }
 
     // =====================================================
@@ -133,12 +137,12 @@ public class ReparacionController {
     @Operation(summary = "Listar reparaciones (paginado). Filtros: ?q=texto y ?estado=EN_PROCESO")
     @ApiResponse(responseCode = "200", description = "Página de reparaciones")
     @GetMapping
-    public ResponseEntity<Page<ReparacionResponseDTO>> listar(
+    public ResponseEntity<Page<ReparacionResponse>> listar(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) EstadoReparacion estado,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
 
-        return ResponseEntity.ok(reparacionService.listar(q, estado, pageable));
+        return ResponseEntity.ok(consulta.listar(q, estado, pageable));
     }
 
     // =====================================================
@@ -150,9 +154,9 @@ public class ReparacionController {
             @ApiResponse(responseCode = "404", description = "Equipo no encontrado")
     })
     @GetMapping("/equipo/{equipoId}")
-    public ResponseEntity<List<ReparacionResponseDTO>> listarPorEquipo(@PathVariable Long equipoId) {
+    public ResponseEntity<List<ReparacionResponse>> listarPorEquipo(@PathVariable Long equipoId) {
 
-        return ResponseEntity.ok(reparacionService.listarPorEquipo(equipoId));
+        return ResponseEntity.ok(consulta.listarPorEquipo(equipoId));
     }
 
     // =====================================================
@@ -161,10 +165,10 @@ public class ReparacionController {
     @Operation(summary = "Listar reparaciones por estado")
     @ApiResponse(responseCode = "200", description = "Lista obtenida")
     @GetMapping("/estado")
-    public ResponseEntity<List<ReparacionResponseDTO>> listarPorEstado(
+    public ResponseEntity<List<ReparacionResponse>> listarPorEstado(
             @RequestParam EstadoReparacion estado) {
 
-        return ResponseEntity.ok(reparacionService.listarPorEstado(estado));
+        return ResponseEntity.ok(consulta.listarPorEstado(estado));
     }
 
     // =====================================================
@@ -172,8 +176,8 @@ public class ReparacionController {
     // =====================================================
     @Operation(summary = "Generar link de WhatsApp para avisar al cliente (incluye link de seguimiento)")
     @GetMapping("/{id}/whatsapp")
-    public ResponseEntity<WhatsappLinkDTO> whatsapp(@PathVariable Long id) {
-        return ResponseEntity.ok(reparacionService.linkWhatsapp(id));
+    public ResponseEntity<WhatsappLinkResponse> whatsapp(@PathVariable Long id) {
+        return ResponseEntity.ok(consulta.linkWhatsapp(id));
     }
 
     // =====================================================
@@ -188,7 +192,7 @@ public class ReparacionController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
 
-        reparacionService.eliminar(id);
+        edicion.eliminar(id);
         return ResponseEntity.noContent().build();
     }
 }

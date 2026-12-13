@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
 
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
+
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoPresupuesto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoPresupuesto;
 import jakarta.persistence.*;

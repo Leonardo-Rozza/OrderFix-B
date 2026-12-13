@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums;
 
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
+
 import java.math.BigDecimal;
 
 /**

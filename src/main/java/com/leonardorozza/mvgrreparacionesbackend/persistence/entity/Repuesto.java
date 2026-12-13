@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
 
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;

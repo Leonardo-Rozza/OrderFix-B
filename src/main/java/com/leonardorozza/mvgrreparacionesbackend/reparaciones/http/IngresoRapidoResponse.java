@@ -1,4 +1,4 @@
-package com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion;
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones.http;
 
 /**
  * Resultado de una carga rápida. Devuelve los IDs creados para que el frontend
@@ -6,10 +6,10 @@ package com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion;
  * {@code clienteNuevo} indica si se creó un cliente o se reutilizó uno existente
  * (match por teléfono dentro del taller).
  */
-public record IngresoRapidoResponseDTO(
+public record IngresoRapidoResponse(
         Long clienteId,
         Long equipoId,
         boolean clienteNuevo,
-        ReparacionResponseDTO reparacion
+        ReparacionResponse reparacion
 ) {
 }

@@ -1,0 +1,80 @@
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones;
+
+import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
+import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoService;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionDetalleResponse;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionResponse;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.WhatsappLinkResponse;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import static com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionErrores.reparacionNoEncontrada;
+
+/** Lecturas de órdenes: detalle, listas y el link de WhatsApp. Nada de aquí escribe. */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ReparacionConsultaService {
+
+    private final ReparacionRepository reparacionRepository;
+    private final EquipoService equipoService;
+    private final TenantService tenantService;
+    private final ReparacionAssembler assembler;
+
+    @Value("${app.public-url:http://localhost:5173}")
+    private String publicUrl;
+
+    public ReparacionDetalleResponse obtenerPorId(Long id) {
+        Reparacion reparacion = reparacionRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
+                .orElseThrow(() -> reparacionNoEncontrada(id));
+        return assembler.detallar(reparacion);
+    }
+
+    public Page<ReparacionResponse> listar(String q, EstadoReparacion estado, Pageable pageable) {
+        Page<Reparacion> page = reparacionRepository.search(tenantService.currentTallerId(), q, estado, pageable);
+        return new PageImpl<>(assembler.responder(page.getContent()), pageable, page.getTotalElements());
+    }
+
+    public List<ReparacionResponse> listarPorEquipo(Long equipoId) {
+        equipoService.exigirExistente(equipoId);
+        return assembler.responder(
+                reparacionRepository.findByEquipoIdAndTallerId(equipoId, tenantService.currentTallerId()));
+    }
+
+    public List<ReparacionResponse> listarPorEstado(EstadoReparacion estado) {
+        return assembler.responder(
+                reparacionRepository.findByEstadoAndTallerId(estado, tenantService.currentTallerId()));
+    }
+
+    /** Arma un link de WhatsApp (wa.me) para avisar al cliente, con el link de seguimiento. */
+    public WhatsappLinkResponse linkWhatsapp(Long id) {
+        Reparacion r = reparacionRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
+                .orElseThrow(() -> reparacionNoEncontrada(id));
+
+        var cliente = r.getEquipo().getCliente();
+        String tel = cliente.getTelefono() == null ? "" : cliente.getTelefono().replaceAll("[^0-9]", "");
+        String track = publicUrl + "/seguimiento/" + r.getCodigoSeguimiento();
+
+        String estadoTxt = switch (r.getEstado()) {
+            case COMPLETADO -> "lista para retirar";
+            case ENTREGADO -> "entregada";
+            default -> "en estado " + r.getEstado();
+        };
+        String mensaje = "Hola " + cliente.getNombre() + "! Tu " + r.getEquipo().getMarca() + " "
+                + r.getEquipo().getModelo() + " está " + estadoTxt + ". Seguí el estado acá: " + track;
+
+        String url = "https://wa.me/" + tel + "?text=" + URLEncoder.encode(mensaje, StandardCharsets.UTF_8);
+        return new WhatsappLinkResponse(url, tel, mensaje, track);
+    }
+}

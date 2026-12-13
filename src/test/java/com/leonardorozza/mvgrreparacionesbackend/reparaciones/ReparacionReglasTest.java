@@ -1,14 +1,15 @@
-package com.leonardorozza.mvgrreparacionesbackend.service.impl;
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.PresupuestoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.RepuestoRepository;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionReglas.ReglasOrden;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,11 +30,8 @@ class ReparacionReglasTest {
     private final TenantService tenant = mock(TenantService.class);
     private final ReparacionReglas reglas = new ReparacionReglas(cobros, presupuestos, repuestos, tenant);
 
-    private static ReparacionResponseDTO dto(long id, EstadoReparacion estado) {
-        ReparacionResponseDTO dto = new ReparacionResponseDTO();
-        dto.setId(id);
-        dto.setEstado(estado);
-        return dto;
+    private static Reparacion orden(long id, EstadoReparacion estado) {
+        return Reparacion.builder().id(id).estado(estado).build();
     }
 
     @Test
@@ -42,27 +40,27 @@ class ReparacionReglasTest {
         when(cobros.idsReparacionConCobros(anyList(), eq(7L))).thenReturn(List.of(2L));
         when(presupuestos.idsReparacionConPresupuestos(anyList(), eq(7L))).thenReturn(List.of(3L));
         when(repuestos.idsReparacionConRepuestos(anyList(), eq(7L))).thenReturn(List.of(4L));
-        List<ReparacionResponseDTO> lista = List.of(
-                dto(1, EstadoReparacion.INGRESADO), dto(2, EstadoReparacion.INGRESADO),
-                dto(3, EstadoReparacion.INGRESADO), dto(4, EstadoReparacion.INGRESADO),
-                dto(5, EstadoReparacion.ENTREGADO), dto(6, EstadoReparacion.EN_PROCESO));
+        List<Reparacion> lista = List.of(
+                orden(1, EstadoReparacion.INGRESADO), orden(2, EstadoReparacion.INGRESADO),
+                orden(3, EstadoReparacion.INGRESADO), orden(4, EstadoReparacion.INGRESADO),
+                orden(5, EstadoReparacion.ENTREGADO), orden(6, EstadoReparacion.EN_PROCESO));
 
-        reglas.aplicar(lista);
+        Map<Long, ReglasOrden> resultado = reglas.evaluar(lista);
 
         verify(cobros, times(1)).idsReparacionConCobros(any(), any());
         verify(presupuestos, times(1)).idsReparacionConPresupuestos(any(), any());
         verify(repuestos, times(1)).idsReparacionConRepuestos(any(), any());
-        assertThat(lista).extracting(ReparacionResponseDTO::isEliminable)
+        assertThat(lista).extracting(o -> resultado.get(o.getId()).eliminable())
                 .containsExactly(true, false, false, false, false, false);
-        assertThat(lista).extracting(ReparacionResponseDTO::isEditable)
+        assertThat(lista).extracting(o -> resultado.get(o.getId()).editable())
                 .containsExactly(true, true, true, true, false, true);
-        assertThat(lista.get(4).getTransicionesPermitidas()).isEmpty();
-        assertThat(lista.get(5).getTransicionesPermitidas()).contains(EstadoReparacion.COMPLETADO);
+        assertThat(resultado.get(5L).transicionesPermitidas()).isEmpty();
+        assertThat(resultado.get(6L).transicionesPermitidas()).contains(EstadoReparacion.COMPLETADO);
     }
 
     @Test
     void sinOrdenesIngresadasNoConsultaElHistorial() {
-        reglas.aplicar(List.of(dto(1, EstadoReparacion.EN_PROCESO), dto(2, EstadoReparacion.CANCELADO)));
+        reglas.evaluar(List.of(orden(1, EstadoReparacion.EN_PROCESO), orden(2, EstadoReparacion.CANCELADO)));
 
         verifyNoInteractions(cobros, presupuestos, repuestos);
         verify(tenant, never()).currentTallerId();

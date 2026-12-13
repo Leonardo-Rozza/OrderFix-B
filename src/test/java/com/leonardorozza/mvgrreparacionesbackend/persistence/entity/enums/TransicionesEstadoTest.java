@@ -1,11 +1,14 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums;
 
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.TransicionesEstado;
+
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import static com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion.*;
+import static com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

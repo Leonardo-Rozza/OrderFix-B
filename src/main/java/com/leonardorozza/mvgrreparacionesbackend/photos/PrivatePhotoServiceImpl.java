@@ -1,8 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MomentoFoto;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.MomentoFoto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
 import com.leonardorozza.mvgrreparacionesbackend.photos.storage.PrivatePhotoStorage;
 import com.leonardorozza.mvgrreparacionesbackend.photos.storage.PrivatePhotoStorage.StoredAsset;

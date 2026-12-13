@@ -1,7 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Reparacion;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;

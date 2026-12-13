@@ -1,4 +1,4 @@
-package com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums;
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones;
 
 /**
  * Cuenta vinculada al equipo (Activation Lock / FRP). Si está activa y el cliente

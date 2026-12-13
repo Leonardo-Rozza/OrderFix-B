@@ -1,4 +1,4 @@
-package com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums;
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones;
 
 /**
  * Momento en que se tomó la foto del equipo. Las de ingreso prueban la condición

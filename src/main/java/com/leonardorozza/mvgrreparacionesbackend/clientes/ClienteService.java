@@ -7,7 +7,7 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundExce
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.ClienteRepository;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.EquipoRepository;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ReparacionRepository;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.http.ClienteRequest;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.http.ClienteResponse;
 import lombok.RequiredArgsConstructor;
@@ -75,6 +75,28 @@ public class ClienteService {
     public Cliente obtenerEntidad(Long id) {
         return clienteRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
                 .orElseThrow(() -> clienteNoEncontrado(id));
+    }
+
+    /** Cliente usado por una carga rápida y si hubo que crearlo. */
+    public record ClienteIngreso(Cliente cliente, boolean nuevo) {
+    }
+
+    /**
+     * Reutiliza el cliente del taller con ese teléfono (evita duplicados) o lo crea con los datos mínimos.
+     * El apellido es NOT NULL en la base; en la carga rápida puede venir vacío y completarse luego.
+     */
+    public ClienteIngreso obtenerOCrearPorTelefono(String nombre, String apellido, String telefono) {
+        Long tallerId = tenantService.currentTallerId();
+        Cliente existente = clienteRepository.findByTelefonoAndTallerId(telefono, tallerId).orElse(null);
+        if (existente != null) {
+            return new ClienteIngreso(existente, false);
+        }
+        Cliente cliente = new Cliente();
+        cliente.setNombre(nombre);
+        cliente.setApellido(apellido != null ? apellido : "");
+        cliente.setTelefono(telefono);
+        cliente.setTaller(tenantService.currentTallerRef());
+        return new ClienteIngreso(clienteRepository.save(cliente), true);
     }
 
     @Transactional(readOnly = true)

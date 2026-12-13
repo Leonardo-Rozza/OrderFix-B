@@ -1,6 +1,6 @@
-package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
+package com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MomentoFoto;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.MomentoFoto;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;

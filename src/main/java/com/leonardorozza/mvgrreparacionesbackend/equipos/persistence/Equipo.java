@@ -1,6 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.equipos.persistence;
 
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Reparacion;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;

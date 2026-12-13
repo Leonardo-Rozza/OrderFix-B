@@ -7,9 +7,9 @@ import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantContext;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.*;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.*;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
-import com.leonardorozza.mvgrreparacionesbackend.service.ReparacionService;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionRequestDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.reparacion.ReparacionResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionCreacionService;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionRequest;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionResponse;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.UserSecurityStateLock;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -65,7 +65,7 @@ class WorkshopClosureHttpIT {
     @Autowired PlatformTransactionManager manager;
     @Autowired WorkshopClosureStore store;
     @Autowired WorkshopClosureGate gate;
-    @Autowired ReparacionService repairs;
+    @Autowired ReparacionCreacionService repairs;
     @PersistenceContext EntityManager entityManager;
     @Autowired Clock clock;
     @Autowired PasswordEncoder passwords;
@@ -117,22 +117,20 @@ class WorkshopClosureHttpIT {
     @Test void twoAdmittedReadCommittedRepairCreationsCommitDistinctNumbersWithoutShareLockUpgradeDeadlock() throws Exception {
         var admitted=new CountDownLatch(2);
         try(var executor=Executors.newVirtualThreadPerTaskExecutor()) {
-            Callable<ReparacionResponseDTO> create=()-> {
+            Callable<ReparacionResponse> create=()-> {
                 TenantContext.setTallerId(actor.workshop());
                 try { return tx(()-> {
                     assertThat(jdbc.queryForObject("SHOW transaction_isolation",String.class)).isEqualTo("read committed");
                     gate.requireOperational(actor.workshop());
                     admitted.countDown();await(admitted);
-                    var request=new ReparacionRequestDTO();request.setEquipoId(actor.equipment());
-                    request.setDescripcionProblema("Concurrent fixture");request.setFechaIngreso(LocalDate.now());
-                    return repairs.crear(request);
+                    return repairs.crear(fixtureRequest(actor.equipment(), "Concurrent fixture"));
                 }); } finally { TenantContext.clear(); }
             };
             var first=executor.submit(create);var second=executor.submit(create);
             var a=first.get(8,TimeUnit.SECONDS);var b=second.get(8,TimeUnit.SECONDS);
-            assertThat(a.getId()).isNotEqualTo(b.getId());
+            assertThat(a.id()).isNotEqualTo(b.id());
             String prefix="ORD-"+LocalDate.now().getYear()+"-";
-            assertThat(List.of(a.getNumeroOrden(),b.getNumeroOrden())).containsExactlyInAnyOrder(prefix+"0001",prefix+"0002");
+            assertThat(List.of(a.numeroOrden(),b.numeroOrden())).containsExactlyInAnyOrder(prefix+"0001",prefix+"0002");
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM reparaciones WHERE taller_id=?",Long.class,actor.workshop())).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?",Integer.class,actor.workshop())).isEqualTo(2);
@@ -186,9 +184,9 @@ class WorkshopClosureHttpIT {
             var a = first.get(8, TimeUnit.SECONDS);
             var b = second.get(8, TimeUnit.SECONDS);
             int firstSequence = "CURRENT".equals(yearState) ? 8 : 1;
-            assertThat(a.getId()).isNotEqualTo(b.getId());
-            assertThat(a.getNumeroOrden()).isEqualTo(orderNumber(year, firstSequence));
-            assertThat(b.getNumeroOrden()).isEqualTo(orderNumber(year, firstSequence + 1));
+            assertThat(a.id()).isNotEqualTo(b.id());
+            assertThat(a.numeroOrden()).isEqualTo(orderNumber(year, firstSequence));
+            assertThat(b.numeroOrden()).isEqualTo(orderNumber(year, firstSequence + 1));
             assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop()))
                     .isEqualTo(firstSequence + 1);
         }
@@ -202,8 +200,8 @@ class WorkshopClosureHttpIT {
         int year = LocalDate.now().getYear();
         jdbc.update("UPDATE talleres SET secuencia_orden=7, anio_secuencia_orden=? WHERE id=?", year, actor.workshop());
         TenantContext.setTallerId(actor.workshop());
-        var numbers = tx(() -> List.of(createFixtureRepair(actor.equipment()).getNumeroOrden(),
-                createFixtureRepair(actor.equipment()).getNumeroOrden()));
+        var numbers = tx(() -> List.of(createFixtureRepair(actor.equipment()).numeroOrden(),
+                createFixtureRepair(actor.equipment()).numeroOrden()));
         assertThat(numbers).containsExactly(orderNumber(year, 8), orderNumber(year, 9));
         assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop()))
                 .isEqualTo(9);
@@ -215,7 +213,7 @@ class WorkshopClosureHttpIT {
         TenantContext.setTallerId(actor.workshop());
         var transaction = new TransactionTemplate(manager);
         String rolledBack = transaction.execute(status -> {
-            String number = createFixtureRepair(actor.equipment()).getNumeroOrden();
+            String number = createFixtureRepair(actor.equipment()).numeroOrden();
             status.setRollbackOnly();
             return number;
         });
@@ -223,7 +221,7 @@ class WorkshopClosureHttpIT {
         assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop()))
                 .isEqualTo(7);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM reparaciones WHERE taller_id=?", Long.class, actor.workshop())).isZero();
-        assertThat(tx(() -> createFixtureRepair(actor.equipment())).getNumeroOrden()).isEqualTo(rolledBack);
+        assertThat(tx(() -> createFixtureRepair(actor.equipment())).numeroOrden()).isEqualTo(rolledBack);
         assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop()))
                 .isEqualTo(8);
     }
@@ -235,7 +233,7 @@ class WorkshopClosureHttpIT {
         jdbc.update("UPDATE suscripciones SET consumo_mes=?, reparaciones_mes=3 WHERE taller_id=?",
                 YearMonth.now(clock).toString(), actor.workshop());
         TenantContext.setTallerId(actor.workshop());
-        assertThat(tx(() -> createFixtureRepair(actor.equipment())).getNumeroOrden()).isEqualTo(orderNumber(year, 1));
+        assertThat(tx(() -> createFixtureRepair(actor.equipment())).numeroOrden()).isEqualTo(orderNumber(year, 1));
         assertThat(jdbc.queryForObject("SELECT reparaciones_mes FROM suscripciones WHERE taller_id=?", Integer.class, actor.workshop()))
                 .isEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, other)).isEqualTo(41);
@@ -246,7 +244,7 @@ class WorkshopClosureHttpIT {
         long otherEquipment = jdbc.queryForObject("INSERT INTO equipos(marca,modelo,cliente_id,taller_id) VALUES('Other','Equipment',?,?) RETURNING id",
                 Long.class, otherCustomer, other);
         TenantContext.setTallerId(other);
-        assertThat(tx(() -> createFixtureRepair(otherEquipment)).getNumeroOrden()).isEqualTo(orderNumber(year, 42));
+        assertThat(tx(() -> createFixtureRepair(otherEquipment)).numeroOrden()).isEqualTo(orderNumber(year, 42));
         assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, other)).isEqualTo(42);
         assertThat(jdbc.queryForObject("SELECT secuencia_orden FROM talleres WHERE id=?", Integer.class, actor.workshop())).isEqualTo(1);
     }
@@ -261,12 +259,14 @@ class WorkshopClosureHttpIT {
         return workshop;
     }
 
-    private ReparacionResponseDTO createFixtureRepair(long equipment) {
-        var request = new ReparacionRequestDTO();
-        request.setEquipoId(equipment);
-        request.setDescripcionProblema("Order numbering fixture");
-        request.setFechaIngreso(LocalDate.now());
-        return repairs.crear(request);
+    private ReparacionResponse createFixtureRepair(long equipment) {
+        return repairs.crear(fixtureRequest(equipment, "Order numbering fixture"));
+    }
+
+    private static ReparacionRequest fixtureRequest(long equipment, String problem) {
+        return new ReparacionRequest(equipment, problem, null, null, null, LocalDate.now(), null, null,
+                null, null, null, null, null, false, false, false, false, null, false, null, null, null,
+                null, null);
     }
 
     private static String orderNumber(int year, int sequence) {
