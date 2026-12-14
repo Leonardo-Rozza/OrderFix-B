@@ -82,16 +82,21 @@ Vite dev on 5173, synthetic workshop "Taller T6", API calls plus the built-in br
 
 ## Advisories (non-blocking, follow-ups)
 
-- A1 (review R3-001, also seen by hand) ADICIONAL approvals add to `precioEstimado` with no upper bound; past
-  `numeric(10,2)` the approval fails with an unclear error. Fix: check the sum against 99.999.999,99 and
-  answer a clean 400.
+- A1 (review R3-001, also seen by hand) FIXED. ADICIONAL approvals added to `precioEstimado` with no upper
+  bound; past `numeric(10,2)` the approval answered a misleading 400 "Uno de los textos es demasiado largo"
+  (observed RED). Now the new estimate is computed before any change and over 99.999.999,99 answers 400
+  "Con este adicional el precio estimado supera el máximo permitido." from both answer paths; budget, estimate
+  and repair state stay untouched.
 - A2 (review R3-002) Concurrent double approval adding the ADICIONAL twice: refuted. Both answer paths lock
   the repair row (`findByIdAndTallerIdForUpdate`) before reading the budget, so approvals serialize and the
   second one sees APROBADO.
 - A3 (review R3-003) Creating an ADICIONAL while the ORIGINAL is still pending makes the ORIGINAL
   unanswerable (it becomes "Reemplazado"); creation does not require an approved ORIGINAL. Product question:
   block ADICIONAL until an ORIGINAL is approved?
-- A4 (review R3-004) The bound tests assert only the 400 status, not the new constraint messages.
+- A4 (review R3-004) FIXED. The bound tests now assert the constraint messages (they already held).
+- A1/A4 checks: `PresupuestoRevisionTests` 15/0, `PresupuestoFlowTests` 12/0; `./mvnw clean verify -Pit-fast`
+  BUILD SUCCESS, 2042 unit and 747 IT, 0 failures, 10 skipped. Frontend unchanged: its toast already shows
+  the backend message.
 - A5 The workshop list orders by `createdAt` only; "latest" uses `createdAt DESC, id DESC`. A timestamp tie
   could make the UI's first row differ from the backend's latest.
 
@@ -102,5 +107,5 @@ Backend `./mvnw clean verify -Pit-fast` (JDK 21). Frontend `tsc -b`, `eslint src
 
 ## Next step
 
-Owner go-ahead to push `review/presupuestos` in both repos (backend first); then A1/A4/A5 as a small
-follow-up and the owner's answer on A3. Next module after Presupuestos: Cobros.
+Push `review/presupuestos` in both repos (backend first; owner go-ahead 2026-12-14 after A1). Open: A3
+(owner question), A5. Next module after Presupuestos: Cobros.
