@@ -149,7 +149,7 @@ class OrdenCerradaRepuestosPresupuestosTests extends IntegrationTestBase {
         long orden = ir.at("/reparacion/id").asLong();
         String codigo = ir.at("/reparacion/codigoSeguimiento").asText();
         long pendiente = idOf(authPost("/api/reparaciones/" + orden + "/presupuestos", t, json(ITEMS)).andExpect(status().isCreated()));
-        authPatch("/api/reparaciones/" + orden + "/estado", t, json(Map.of("estado", "CANCELADO"))).andExpect(status().isOk());
+        authPatch("/api/reparaciones/" + orden + "/estado", t, json(Map.of("estado", "CANCELADO", "precioFinal", 0))).andExpect(status().isOk());
 
         var r = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .post("/api/seguimiento/" + codigo + "/presupuesto/aprobar")

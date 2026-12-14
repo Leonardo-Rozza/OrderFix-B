@@ -68,7 +68,9 @@ class EstadoTransicionTests extends IntegrationTestBase {
         String t = registrar("Taller Tr4", "tr-term@test.com");
         long id = nuevaReparacion(t, "117004");
 
-        patchEstado(t, id, "CANCELADO", 200);   // INGRESADO → CANCELADO es legal
+        // INGRESADO → CANCELADO es legal, pero exige el cargo por revisión
+        authPatch("/api/reparaciones/" + id + "/estado", t, json(Map.of("estado", "CANCELADO", "precioFinal", 0)))
+                .andExpect(status().isOk());
         patchEstado(t, id, "EN_PROCESO", 409);  // CANCELADO es terminal
     }
 }

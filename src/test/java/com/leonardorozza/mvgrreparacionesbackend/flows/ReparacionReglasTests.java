@@ -46,6 +46,12 @@ class ReparacionReglasTests extends IntegrationTestBase {
                 .andExpect(status().isOk());
     }
 
+    /** Cancelling requires stating the revision charge; 0 keeps these fixtures neutral. */
+    private void cancelar(String t, long id) throws Exception {
+        authPatch("/api/reparaciones/" + id + "/estado", t, json(Map.of("estado", "CANCELADO", "precioFinal", 0)))
+                .andExpect(status().isOk());
+    }
+
     private void avanzar(String t, long id, String... estados) throws Exception {
         for (String e : estados) {
             estado(t, id, e);
@@ -96,7 +102,7 @@ class ReparacionReglasTests extends IntegrationTestBase {
     void canceladaYAbandonadaTampocoSeEditan() throws Exception {
         String t = registrar("Taller Cerrada2", "cerrada2@test.com");
         long cancelada = orden(t, "1155500002");
-        estado(t, cancelada, "CANCELADO");
+        cancelar(t, cancelada);
         long abandonada = orden(t, "1155500003");
         fijarPrecioFinal(t, abandonada, 0);
         avanzar(t, abandonada, "EN_PROCESO", "COMPLETADO", "ABANDONADO");
@@ -186,11 +192,11 @@ class ReparacionReglasTests extends IntegrationTestBase {
         assertThat(detalle(t, abierta).get("precioFinal").decimalValue()).isEqualByComparingTo("700");
 
         long cerrada = orden(t, "1155500056");
-        authPatch("/api/reparaciones/" + cerrada + "/estado", t, json(Map.of("estado", "CANCELADO")))
+        authPatch("/api/reparaciones/" + cerrada + "/estado", t, json(Map.of("estado", "CANCELADO", "precioFinal", 0)))
                 .andExpect(status().isOk());
         assertError(authPatch("/api/reparaciones/" + cerrada + "/estado", t,
                 json(Map.of("estado", "CANCELADO", "precioFinal", 10))), 409, "REPARACION_CERRADA");
-        assertThat(detalle(t, cerrada).get("precioFinal").isNull()).isTrue();
+        assertThat(detalle(t, cerrada).get("precioFinal").decimalValue()).isEqualByComparingTo("0");
     }
 
     @Test
@@ -346,7 +352,7 @@ class ReparacionReglasTests extends IntegrationTestBase {
         String t = registrar("Taller Term", "term@test.com");
         long id = orden(t, "1155500016");
         JsonNode cancelada = node(authPatch("/api/reparaciones/" + id + "/estado", t,
-                json(Map.of("estado", "CANCELADO"))).andExpect(status().isOk()));
+                json(Map.of("estado", "CANCELADO", "precioFinal", 0))).andExpect(status().isOk()));
         assertThat(cancelada.get("editable").asBoolean()).isFalse();
         assertThat(cancelada.get("eliminable").asBoolean()).isFalse();
         assertThat(cancelada.get("transicionesPermitidas")).isEmpty();
@@ -361,7 +367,7 @@ class ReparacionReglasTests extends IntegrationTestBase {
         authPost("/api/reparaciones/" + conCobro + "/cobros", t, json(Map.of("monto", 500, "metodo", "EFECTIVO")))
                 .andExpect(status().isCreated());
         long cancelada = orden(t, "1155500019");
-        estado(t, cancelada, "CANCELADO");
+        cancelar(t, cancelada);
 
         Map<Long, JsonNode> porId = new HashMap<>();
         for (JsonNode r : node(authGet("/api/reparaciones?size=50", t).andExpect(status().isOk())).get("content")) {
