@@ -217,13 +217,16 @@ public class PresupuestoService {
 
     private List<ItemPresupuesto> mapItems(List<ItemPresupuestoDTO> items) {
         return items.stream()
-                .map(i -> ItemPresupuesto.builder()
-                        .descripcion(i.descripcion())
-                        .cantidad(i.cantidad())
-                        .precioUnitario(i.precioUnitario())
-                        .tipoItem(i.tipoItem() != null ? i.tipoItem() : TipoItemPresupuesto.MANO_DE_OBRA)
-                        .calidad(i.calidad())
-                        .build())
+                .map(i -> {
+                    TipoItemPresupuesto tipoItem = i.tipoItem() != null ? i.tipoItem() : TipoItemPresupuesto.MANO_DE_OBRA;
+                    return ItemPresupuesto.builder()
+                            .descripcion(i.descripcion())
+                            .cantidad(i.cantidad())
+                            .precioUnitario(i.precioUnitario())
+                            .tipoItem(tipoItem)
+                            .calidad(tipoItem == TipoItemPresupuesto.REPUESTO ? i.calidad() : null)
+                            .build();
+                })
                 .toList();
     }
 

@@ -205,4 +205,21 @@ class PresupuestoRevisionTests extends IntegrationTestBase {
         crearRaw(f, Map.of("items", List.of(item(1, 99999999), item(1, 99999999))))
                 .andExpect(status().isBadRequest());
     }
+
+    // ===== F4 =====
+
+    @Test
+    void qualityIsKeptOnlyOnSpareParts() throws Exception {
+        Fx f = fixture();
+        JsonNode created = node(crearRaw(f, Map.of("items", List.of(
+                Map.of("descripcion", "Mano de obra", "cantidad", 1, "precioUnitario", 100,
+                        "tipoItem", "MANO_DE_OBRA", "calidad", "ALTERNATIVO"),
+                Map.of("descripcion", "Sin tipo", "cantidad", 1, "precioUnitario", 100, "calidad", "ORIGINAL"),
+                Map.of("descripcion", "Pantalla", "cantidad", 1, "precioUnitario", 100,
+                        "tipoItem", "REPUESTO", "calidad", "ALTERNATIVO"))))
+                .andExpect(status().isCreated()));
+        assertThat(created.get("items").get(0).path("calidad").isNull()).isTrue();
+        assertThat(created.get("items").get(1).path("calidad").isNull()).isTrue();
+        assertThat(created.get("items").get(2).get("calidad").asText()).isEqualTo("ALTERNATIVO");
+    }
 }
