@@ -181,4 +181,27 @@ class CancelacionCargoRevisionTests extends IntegrationTestBase {
         JsonNode r = node(patch(f, Map.of("estado", "ABANDONADO", "precioFinal", 4000)).andExpect(status().isOk()));
         assertThat(r.get("total").decimalValue()).isEqualByComparingTo("19000");
     }
+
+    @Test
+    void fullEditWithoutChargeAsksForTheChargeEvenWhenMoreWasCollectedThanTheEstimate() throws Exception {
+        Fx f = fixture(20000, null);
+        repuesto(f, 15000);
+        cobro(f, 25000, 201);
+        assertMissingCharge(put(f, Map.of("estado", "CANCELADO")));
+        assertThat(detail(f).get("estado").asText()).isEqualTo("INGRESADO");
+    }
+
+    @Test
+    void digitalSummaryOfACancelledOrderShowsOnlyTheRevisionCharge() throws Exception {
+        Fx f = fixture(20000, 5000);
+        repuesto(f, 15000);
+        patch(f, Map.of("estado", "CANCELADO", "precioFinal", 5000)).andExpect(status().isOk());
+        JsonNode resumen = node(authGet("/api/reparaciones/" + f.repairId() + "/resumen-digital", f.token())
+                .andExpect(status().isOk()));
+        assertThat(resumen.at("/detalle/items").size()).isZero();
+        assertThat(resumen.at("/detalle/manoDeObra").decimalValue()).isEqualByComparingTo("5000");
+        assertThat(resumen.at("/detalle/totalRepuestos").decimalValue()).isEqualByComparingTo("0");
+        assertThat(resumen.at("/importes/total").decimalValue()).isEqualByComparingTo("5000");
+        assertThat(resumen.at("/importes/saldo").decimalValue()).isEqualByComparingTo("0");
+    }
 }

@@ -70,6 +70,14 @@ public class ReparacionEdicionService {
                 ? campos.resolverTecnico(request.tecnicoIdOrNull(), reparacion.getTecnico(), tallerId)
                 : reparacion.getTecnico();
 
+        // Las reglas del estado van antes que el chequeo de importes: sin cargo por revisión, el
+        // error útil es PRECIO_FINAL_REQUERIDO y no un total proyectado sin sentido.
+        if (request.estado() != null) {
+            TransicionesEstado.validar(previousState, request.estado());
+            requirePrecioFinalParaEntregar(previousState, request.estado(), request.precioFinal());
+            requirePrecioFinalExplicitoParaCerrar(previousState, request.estado(), request.precioFinal());
+        }
+
         BigDecimal manoDeObraPropuesta = request.precioFinal() != null
                 ? request.precioFinal()
                 : (request.precioEstimado() != null ? request.precioEstimado() : BigDecimal.ZERO);
@@ -84,12 +92,9 @@ public class ReparacionEdicionService {
 
         reparacion.setEquipo(equipo);
         reparacion.setDescripcionProblema(request.descripcionProblema());
-        // No pisamos el estado con null: si el request no trae estado, conservamos el actual.
-        // Si trae un estado distinto, debe ser una transición válida desde el actual.
+        // No pisamos el estado con null: si el request no trae estado, conservamos el actual
+        // (la transición ya se validó arriba).
         if (request.estado() != null) {
-            TransicionesEstado.validar(reparacion.getEstado(), request.estado());
-            requirePrecioFinalParaEntregar(previousState, request.estado(), request.precioFinal());
-            requirePrecioFinalExplicitoParaCerrar(previousState, request.estado(), request.precioFinal());
             reparacion.setEstado(request.estado());
         }
         reparacion.setPrecioEstimado(request.precioEstimado());
