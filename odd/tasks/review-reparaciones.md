@@ -111,7 +111,10 @@ Clientes and Equipos pages, photos, warranty claim, WhatsApp message.
   (review-30e9074c5899401a). Advisories for later: SQL translate() folds only Spanish accents while Java
   strips every combining mark (e.g. "ç" input won't match stored "ç"); no HTTP test for the WhatsApp text
   with the workshop name.
-- [ ] T7 Full verification in both repos, then hand off for push.
+- [x] T7 Full verification in both repos and push (2026-12-14, pushed by Claude with the owner's go-ahead).
+  Backend `95915fb..0f60ef6` (CI run 49282982910 green), frontend `fb78052..c678320` (CI run 49282994003
+  green). Both deployed: Railway deployment for `0f60ef6` succeeded, `/actuator/health` UP; the site serves
+  the new bundle. Not checked in production: screens behind login.
 
 ## Checks
 
@@ -144,4 +147,4 @@ build, `scripts/e2e-docker.sh`).
 
 ## Next step
 
-T3 backend feature packages and T5 frontend features folders, each on its own branch; then T6.
+Module review closed. Next module: Presupuestos (`odd/tasks/review-presupuestos.md`).
