@@ -74,13 +74,8 @@ public class ReparacionConsultaService {
         String tel = cliente.getTelefono() == null ? "" : cliente.getTelefono().replaceAll("[^0-9]", "");
         String track = publicUrl + "/seguimiento/" + r.getCodigoSeguimiento();
 
-        String estadoTxt = switch (r.getEstado()) {
-            case COMPLETADO -> "lista para retirar";
-            case ENTREGADO -> "entregada";
-            default -> "en estado " + r.getEstado();
-        };
-        String mensaje = "Hola " + cliente.getNombre() + "! Tu " + r.getEquipo().getMarca() + " "
-                + r.getEquipo().getModelo() + " está " + estadoTxt + ". Seguí el estado acá: " + track;
+        String mensaje = MensajeWhatsapp.armar(cliente.getNombre(), r.getTaller().getNombre(),
+                r.getEquipo().getMarca(), r.getEquipo().getModelo(), r.getEstado(), track);
 
         String url = "https://wa.me/" + tel + "?text=" + URLEncoder.encode(mensaje, StandardCharsets.UTF_8);
         return new WhatsappLinkResponse(url, tel, mensaje, track);
