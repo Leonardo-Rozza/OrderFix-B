@@ -86,8 +86,24 @@ Clientes and Equipos pages, photos, warranty claim, WhatsApp message.
   Native review: 4 slices approved and acknowledged. Then `5ad4adf` (allowed-state preselection, legacy
   phones editable on clients, server field errors always shown, closed-order guard tests).
 - [ ] T5 Frontend structure: `src/features/{reparaciones,clientes,equipos}`, split giant files (F13).
-- [ ] T6 Rest of the hands-on pass: board drag and drop, list, search and filters, mobile, Clientes and
-  Equipos pages, photos, warranty claim, WhatsApp message (still shows the raw enum name).
+- [x] T6 Rest of the hands-on pass (2026-12-14, branch `fix/t6-hands-on` in both repos). Local stack: backend
+  on the branch against Postgres 18 (`ordenfix-review-db`), Vite on 5173, a synthetic workshop (`Taller T6`,
+  six orders) created through `/api/auth/register` and verified in the local DB. Walked: board, list, search,
+  detail, complete, deliver (pending-balance confirmation), warranty, Clientes, Equipos, mobile 375px.
+  The board has no drag and drop by design (Avanzar / Cambiar estado buttons). Photos not exercised (private
+  photo storage is not configured locally).
+  Findings and fixes:
+  - WhatsApp notice printed the enum ("en estado EN_PROCESO"): plain sentence per state with the workshop
+    name (`MensajeWhatsapp`, backend bc99cc6).
+  - Search was accent-sensitive in reparaciones, clientes and equipos ("perez" missed "Pérez") and ignored
+    order numbers; `%`/`_` acted as wildcards. Fixed with `shared/TextoBusqueda` + `translate()` in the
+    queries, H2 and Postgres ITs (backend f70a778). Rechecked by curl against the local Postgres.
+  - Frontend (c0095da..4a67e04): top bar "+" icon-only (wrapped at 1280px); toasts below the bars;
+    "Sin precio" instead of "$ 0"; pending-balance chip on one line; delivery prefills the final price with
+    the estimate (parts are added separately, so the API total would double-count them); Equipos names wrap
+    to two lines; Clientes last-visit date on one line; mobile detail badges under the title.
+  Open product question for the owner: show "Pendiente de cobro" from intake (estimate only) or only once
+  the order is finished.
 - [ ] T7 Full verification in both repos, then hand off for push.
 
 ## Checks
@@ -107,6 +123,17 @@ build, `scripts/e2e-docker.sh`).
 - Known follow-ups: the form's general server-error banner is not cleared when the modal reopens; warranty
   claim date not covered by an HTTP test; DashboardService month start uses the JVM zone; bootstrap workshop trial expires after
   14 days; WhatsApp message uses raw state names; login fields check in the Auth review.
+
+## T6 checks (2026-12-14)
+
+- Backend `clean verify -Pit-fast` at f70a778: 2027 unit, 747 integration, 0 failures (10 skipped,
+  pre-existing). New: `TextoBusquedaTest`, `MensajeWhatsappTest`, `BusquedaSinAcentosTests` (H2),
+  `BusquedaSinAcentosPostgresIT` (Postgres 18).
+- Frontend at 4a67e04: 1559 unit, typecheck, `eslint src`, build OK. Full Docker e2e at c33cab4: 166 passed,
+  3 failed, 4 WebKit flaky; the two `pulido-inicio-clientes` failures came from the new inline price span
+  (fixed in 4a67e04) and `navigation-mobile` was WebKit; rerun of the affected specs: 22 passed.
+- Native review: both slices assessed medium and under the 400-line budget (backend 394, frontend 328),
+  so no review was due.
 
 ## Next step
 
