@@ -104,8 +104,10 @@ class ReparacionReglasTests extends IntegrationTestBase {
         long cancelada = orden(t, "1155500002");
         cancelar(t, cancelada);
         long abandonada = orden(t, "1155500003");
-        fijarPrecioFinal(t, abandonada, 0);
-        avanzar(t, abandonada, "EN_PROCESO", "COMPLETADO", "ABANDONADO");
+        avanzar(t, abandonada, "EN_PROCESO", "COMPLETADO");
+        // Abandoning requires confirming the final price in the same request; 0 keeps this fixture neutral.
+        authPatch("/api/reparaciones/" + abandonada + "/estado", t,
+                json(Map.of("estado", "ABANDONADO", "precioFinal", 0))).andExpect(status().isOk());
 
         for (long id : List.of(cancelada, abandonada)) {
             JsonNode actual = detalle(t, id);

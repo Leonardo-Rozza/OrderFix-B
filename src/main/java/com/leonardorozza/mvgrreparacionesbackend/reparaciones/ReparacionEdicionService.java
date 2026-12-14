@@ -86,7 +86,7 @@ public class ReparacionEdicionService {
         if (request.estado() != null) {
             TransicionesEstado.validar(reparacion.getEstado(), request.estado());
             requirePrecioFinalParaEntregar(previousState, request.estado(), request.precioFinal());
-            requireCargoRevisionParaCancelar(previousState, request.estado(), request.precioFinal());
+            requirePrecioFinalExplicitoParaCerrar(previousState, request.estado(), request.precioFinal());
             reparacion.setEstado(request.estado());
         }
         reparacion.setPrecioEstimado(request.precioEstimado());
@@ -156,8 +156,8 @@ public class ReparacionEdicionService {
             reparacion.setPrecioFinal(precioFinal);
         }
         requirePrecioFinalParaEntregar(previousState, nuevoEstado, reparacion.getPrecioFinal());
-        // Cancelar exige el cargo explícito de este paso: un precio final guardado antes no alcanza.
-        requireCargoRevisionParaCancelar(previousState, nuevoEstado, precioFinal);
+        // Cancelar y abandonar exigen el precio explícito de este paso: uno guardado antes no alcanza.
+        requirePrecioFinalExplicitoParaCerrar(previousState, nuevoEstado, precioFinal);
         reparacion.setEstado(nuevoEstado);
         procesarEntrega(reparacion);
 
@@ -195,15 +195,22 @@ public class ReparacionEdicionService {
     }
 
     /**
-     * Cancelar exige el cargo por revisión (precio final) en el mismo pedido; 0 es válido.
-     * Sin él, el presupuesto estimado quedaría como deuda de una orden cerrada que ya no se edita.
+     * Cancelar y abandonar exigen un precio final explícito en el mismo pedido; 0 es válido.
+     * Un precio guardado antes no alcanza: sin confirmarlo, el presupuesto estimado quedaría como deuda
+     * de una orden cerrada que ya no se edita. Repetir el estado (X → X) no pide nada.
      */
-    private static void requireCargoRevisionParaCancelar(
+    private static void requirePrecioFinalExplicitoParaCerrar(
             EstadoReparacion desde, EstadoReparacion hacia, BigDecimal precioFinal) {
-        if (hacia == EstadoReparacion.CANCELADO && desde != EstadoReparacion.CANCELADO && precioFinal == null) {
-            throw new ConflictException(
-                    "PRECIO_FINAL_REQUERIDO",
-                    "Para cancelar la orden indicá cuánto le cobrás por la revisión (puede ser 0).");
+        if (desde == hacia || precioFinal != null) {
+            return;
+        }
+        String mensaje = switch (hacia) {
+            case CANCELADO -> "Para cancelar la orden indicá cuánto le cobrás por la revisión (puede ser 0).";
+            case ABANDONADO -> "Para marcar la orden como abandonada confirmá el precio final (puede ser 0).";
+            default -> null;
+        };
+        if (mensaje != null) {
+            throw new ConflictException("PRECIO_FINAL_REQUERIDO", mensaje);
         }
     }
 
