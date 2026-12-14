@@ -136,6 +136,13 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
   close must confirm it (409 PRECIO_FINAL_REQUERIDO). The test passes, and a deliberate mutant that falls
   back to the stored price fails it (1 of 9).
 
+- **Review of 97c7df5** (lineage review-1d09cc148a1a8bfb, approved and acknowledged) suggested
+  R3-v50-parts-formula-parity. Checked and no change needed.
+  - `repuestos.precio` is NOT NULL (V1), and `cantidad` is NOT NULL DEFAULT 1 (V9).
+  - `GREATEST(1, cantidad)` equals Java's `Math.max(1, cantidad)` for every integer, including legacy 0 or
+    negative rows that predate the NOT VALID check from V21. The SQL and Java parts totals therefore
+    cannot diverge.
+
 ## Checked and correct
 
 - A cobro on an order with no price gets 409 `COBRO_SUPERA_SALDO`. A deposit on an order with an
