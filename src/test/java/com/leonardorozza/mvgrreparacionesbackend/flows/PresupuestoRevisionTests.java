@@ -86,6 +86,22 @@ class PresupuestoRevisionTests extends IntegrationTestBase {
     }
 
     @Test
+    void listPutsFirstTheBudgetThatCanBeAnsweredEvenOnATimestampTie() throws Exception {
+        Fx f = fixture();
+        long first = crear(f, items(1000));
+        long second = crear(f, items(2000));
+        long third = crear(f, items(3000));
+        jdbc.update("UPDATE presupuestos SET created_at = (SELECT created_at FROM presupuestos WHERE id = ?) WHERE id IN (?, ?)",
+                first, second, third);
+
+        JsonNode list = node(authGet(root(f), f.token()).andExpect(status().isOk()));
+        assertThat(list.get(0).get("id").asLong()).isEqualTo(third);
+        assertThat(list.get(1).get("id").asLong()).isEqualTo(second);
+        assertThat(list.get(2).get("id").asLong()).isEqualTo(first);
+        authPost(root(f) + "/" + list.get(0).get("id").asLong() + "/aprobar", f.token()).andExpect(status().isOk());
+    }
+
+    @Test
     void budgetOfAnotherRepairStaysNotFoundForTheWorkshop() throws Exception {
         Fx a = fixture();
         Fx b = fixture();

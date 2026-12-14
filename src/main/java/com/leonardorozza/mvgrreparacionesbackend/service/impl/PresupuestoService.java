@@ -101,7 +101,7 @@ public class PresupuestoService {
         if (!reparacionRepository.existsByIdAndTallerId(reparacionId, tallerId)) {
             throw new ResourceNotFoundException("Reparación no encontrada con ID: " + reparacionId);
         }
-        return presupuestoRepository.findByReparacionIdAndTallerIdOrderByCreatedAtDesc(reparacionId, tallerId)
+        return presupuestoRepository.findByReparacionIdAndTallerIdOrderByCreatedAtDescIdDesc(reparacionId, tallerId)
                 .stream().map(this::toDTO).toList();
     }
 

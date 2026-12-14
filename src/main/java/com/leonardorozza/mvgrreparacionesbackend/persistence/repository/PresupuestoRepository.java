@@ -12,7 +12,8 @@ import java.util.Optional;
 @Repository
 public interface PresupuestoRepository extends JpaRepository<Presupuesto, Long> {
 
-    List<Presupuesto> findByReparacionIdAndTallerIdOrderByCreatedAtDesc(Long reparacionId, Long tallerId);
+    /** Same order as findFirstByReparacionIdOrderByCreatedAtDescIdDesc: the first row is the answerable one. */
+    List<Presupuesto> findByReparacionIdAndTallerIdOrderByCreatedAtDescIdDesc(Long reparacionId, Long tallerId);
 
     Optional<Presupuesto> findByIdAndReparacionIdAndTallerId(Long id, Long reparacionId, Long tallerId);
 
