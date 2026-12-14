@@ -112,6 +112,15 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
   special-order parts leave the invoice
   (https://help.repairdesk.co/forums/284887-general/suggestions/41575681-when-a-special-part-is-rma-or-removed-from-a-job).
 
+- **Review of b09a229** (lineage review-b43a5567db0fff0f, approved and acknowledged) left two advisories,
+  both fixed in a75e2d8:
+  - R3-put-cancel-error-order: a PUT to CANCELADO without a charge answered TOTAL_MENOR_QUE_COBRADO when
+    more had been collected than the estimate. The state rules now run before the projected-total
+    check. RED, then GREEN.
+  - R3-resumen-cancelado-untested: a new test pins the resumen digital of a cancelled order (no items,
+    manoDeObra = charge, totalRepuestos 0).
+  - `./mvnw clean verify -Pit-fast` BUILD SUCCESS: 2065 unit and 748 IT, 0 failures, 10 skipped.
+
 ## Checked and correct
 
 - A cobro on an order with no price gets 409 `COBRO_SUPERA_SALDO`. A deposit on an order with an
