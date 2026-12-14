@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.clientes;
 
+import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
@@ -108,7 +109,7 @@ public class ClienteService {
 
     @Transactional(readOnly = true)
     public Page<ClienteResponse> listar(String q, Pageable pageable) {
-        Page<Cliente> page = clienteRepository.search(tenantService.currentTallerId(), q, pageable);
+        Page<Cliente> page = clienteRepository.search(tenantService.currentTallerId(), TextoBusqueda.patron(q), pageable);
 
         List<Long> ids = page.getContent().stream().map(Cliente::getId).toList();
 

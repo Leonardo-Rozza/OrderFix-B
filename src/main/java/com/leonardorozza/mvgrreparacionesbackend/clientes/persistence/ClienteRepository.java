@@ -27,10 +27,10 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
     @Query("""
             SELECT c FROM Cliente c
             WHERE c.taller.id = :tallerId
-              AND (:q IS NULL OR :q = ''
-                   OR LOWER(c.nombre) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.apellido) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR c.telefono LIKE CONCAT('%', :q, '%'))
+              AND (:patron IS NULL
+                   OR LOWER(function('translate', c.nombre, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', c.apellido, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR c.telefono LIKE :patron ESCAPE '!')
             """)
-    Page<Cliente> search(@Param("tallerId") Long tallerId, @Param("q") String q, Pageable pageable);
+    Page<Cliente> search(@Param("tallerId") Long tallerId, @Param("patron") String patron, Pageable pageable);
 }

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.equipos;
 
+import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
@@ -95,7 +96,8 @@ public class EquipoService {
 
     @Transactional(readOnly = true)
     public Page<EquipoResponse> listar(String q, EquipoTipo tipo, Pageable pageable) {
-        Page<Equipo> page = equipoRepository.search(tenantService.currentTallerId(), q, tipo, pageable);
+        Page<Equipo> page = equipoRepository.search(
+                tenantService.currentTallerId(), TextoBusqueda.patron(q), tipo, pageable);
 
         java.util.List<Long> ids = page.getContent().stream().map(Equipo::getId).toList();
         java.util.Map<Long, Long> conteos = ids.isEmpty()

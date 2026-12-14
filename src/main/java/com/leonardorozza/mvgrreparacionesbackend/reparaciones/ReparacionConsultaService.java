@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.reparaciones;
 
+import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoService;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionDetalleResponse;
@@ -48,7 +49,8 @@ public class ReparacionConsultaService {
     }
 
     public Page<ReparacionResponse> listar(String q, EstadoReparacion estado, Pageable pageable) {
-        Page<Reparacion> page = reparacionRepository.search(tenantService.currentTallerId(), q, estado, pageable);
+        Page<Reparacion> page = reparacionRepository.search(
+                tenantService.currentTallerId(), TextoBusqueda.patron(q), estado, pageable);
         return new PageImpl<>(assembler.responder(page.getContent()), pageable, page.getTotalElements());
     }
 

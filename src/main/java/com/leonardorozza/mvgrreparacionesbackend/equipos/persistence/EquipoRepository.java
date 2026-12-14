@@ -33,25 +33,25 @@ public interface EquipoRepository extends JpaRepository<Equipo, Long> {
             JOIN FETCH e.cliente c
             WHERE e.taller.id = :tallerId
               AND (:tipo IS NULL OR e.tipo = :tipo)
-              AND (:q IS NULL OR :q = ''
-                   OR LOWER(e.marca) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(e.modelo) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(e.imei) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.nombre) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.apellido) LIKE LOWER(CONCAT('%', :q, '%')))
+              AND (:patron IS NULL
+                   OR LOWER(function('translate', e.marca, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', e.modelo, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', e.imei, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', c.nombre, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', c.apellido, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!')
             """,
             countQuery = """
             SELECT COUNT(e) FROM Equipo e JOIN e.cliente c
             WHERE e.taller.id = :tallerId
               AND (:tipo IS NULL OR e.tipo = :tipo)
-              AND (:q IS NULL OR :q = ''
-                   OR LOWER(e.marca) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(e.modelo) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(e.imei) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.nombre) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.apellido) LIKE LOWER(CONCAT('%', :q, '%')))
+              AND (:patron IS NULL
+                   OR LOWER(function('translate', e.marca, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', e.modelo, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', e.imei, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', c.nombre, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', c.apellido, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!')
             """)
-    Page<Equipo> search(@Param("tallerId") Long tallerId, @Param("q") String q,
+    Page<Equipo> search(@Param("tallerId") Long tallerId, @Param("patron") String patron,
                        @Param("tipo") EquipoTipo tipo, Pageable pageable);
 
     @Query("SELECT e.cliente.id, COUNT(e) FROM Equipo e WHERE e.cliente.id IN :clienteIds GROUP BY e.cliente.id")

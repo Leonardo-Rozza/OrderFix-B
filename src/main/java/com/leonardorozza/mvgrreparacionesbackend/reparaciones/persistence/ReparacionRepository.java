@@ -59,29 +59,31 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
             LEFT JOIN FETCH r.tecnico
             WHERE r.taller.id = :tallerId
               AND (:estado IS NULL OR r.estado = :estado)
-              AND (:q IS NULL OR :q = ''
-                   OR LOWER(r.descripcionProblema) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.nombre) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.apellido) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR c.telefono LIKE CONCAT('%', :q, '%')
-                   OR LOWER(e.marca) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(e.modelo) LIKE LOWER(CONCAT('%', :q, '%')))
+              AND (:patron IS NULL
+                   OR LOWER(r.numeroOrden) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', r.descripcionProblema, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', c.nombre, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', c.apellido, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR c.telefono LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', e.marca, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', e.modelo, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!')
             """,
             countQuery = """
             SELECT COUNT(r) FROM Reparacion r
             JOIN r.equipo e JOIN e.cliente c
             WHERE r.taller.id = :tallerId
               AND (:estado IS NULL OR r.estado = :estado)
-              AND (:q IS NULL OR :q = ''
-                   OR LOWER(r.descripcionProblema) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.nombre) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.apellido) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR c.telefono LIKE CONCAT('%', :q, '%')
-                   OR LOWER(e.marca) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(e.modelo) LIKE LOWER(CONCAT('%', :q, '%')))
+              AND (:patron IS NULL
+                   OR LOWER(r.numeroOrden) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', r.descripcionProblema, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', c.nombre, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', c.apellido, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR c.telefono LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', e.marca, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', e.modelo, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!')
             """)
     Page<Reparacion> search(@Param("tallerId") Long tallerId,
-                            @Param("q") String q,
+                            @Param("patron") String patron,
                             @Param("estado") EstadoReparacion estado,
                             Pageable pageable);
 
