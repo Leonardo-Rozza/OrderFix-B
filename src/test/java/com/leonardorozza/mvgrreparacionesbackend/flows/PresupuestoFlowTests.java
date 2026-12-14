@@ -134,8 +134,8 @@ class PresupuestoFlowTests extends IntegrationTestBase {
         answer(viewed, action, replacement).andExpect(status().isBadRequest());
         answer(viewed, action, viewed.budgetId()).andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("SELECT estado FROM presupuestos WHERE id = ?", String.class, viewed.budgetId())).isEqualTo("PENDIENTE");
-        // The workshop may still answer an explicitly selected historical proposal.
-        authPost(root + "/" + viewed.budgetId() + "/" + action, token).andExpect(status().isOk());
+        // The workshop path follows the same latest-only rule.
+        authPost(root + "/" + viewed.budgetId() + "/" + action, token).andExpect(status().isConflict());
     }
 
     @Test

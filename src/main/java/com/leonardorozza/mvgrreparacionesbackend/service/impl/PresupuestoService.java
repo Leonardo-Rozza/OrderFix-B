@@ -109,6 +109,14 @@ public class PresupuestoService {
         Presupuesto presupuesto = presupuestoRepository
                 .findByIdAndReparacionIdAndTallerId(presupuestoId, reparacionId, tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Presupuesto no encontrado con ID: " + presupuestoId));
+        boolean esElUltimo = presupuestoRepository
+                .findFirstByReparacionIdOrderByCreatedAtDescIdDesc(reparacionId)
+                .filter(ultimo -> ultimo.getId().equals(presupuesto.getId()))
+                .isPresent();
+        if (!esElUltimo) {
+            throw new ConflictException("PRESUPUESTO_DESACTUALIZADO",
+                    "Este presupuesto fue reemplazado por uno más nuevo. Respondé el último.");
+        }
         return responderInterno(presupuesto, aprobar);
     }
 
