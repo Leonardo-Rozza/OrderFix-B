@@ -90,22 +90,34 @@ Vite dev on 5173, synthetic workshop "Taller T6", API calls plus the built-in br
 - A2 (review R3-002) Concurrent double approval adding the ADICIONAL twice: refuted. Both answer paths lock
   the repair row (`findByIdAndTallerIdForUpdate`) before reading the budget, so approvals serialize and the
   second one sees APROBADO.
-- A3 (review R3-003) Creating an ADICIONAL while the ORIGINAL is still pending makes the ORIGINAL
-  unanswerable (it becomes "Reemplazado"); creation does not require an approved ORIGINAL. Product question:
-  block ADICIONAL until an ORIGINAL is approved?
+- A3 (review R3-003) DECIDED, kept as is (owner, 2026-12-14). Creating an ADICIONAL while the ORIGINAL is
+  still pending replaces it ("Reemplazado"). The owner wants this: the workshop may send a budget, notice
+  something was missing or find more work, and send another one that supersedes the first.
 - A4 (review R3-004) FIXED. The bound tests now assert the constraint messages (they already held).
 - A1/A4 checks: `PresupuestoRevisionTests` 15/0, `PresupuestoFlowTests` 12/0; `./mvnw clean verify -Pit-fast`
   BUILD SUCCESS, 2042 unit and 747 IT, 0 failures, 10 skipped. Frontend unchanged: its toast already shows
   the backend message.
-- A5 The workshop list orders by `createdAt` only; "latest" uses `createdAt DESC, id DESC`. A timestamp tie
-  could make the UI's first row differ from the backend's latest.
+- A5 FIXED (owner go-ahead 2026-12-14). The workshop list ordered by `createdAt` only, while "latest" used
+  `createdAt DESC, id DESC`; on a timestamp tie the UI's first row was the oldest (observed RED). The list
+  now uses the same order, so the first row is always the answerable one. Test
+  `listPutsFirstTheBudgetThatCanBeAnsweredEvenOnATimestampTie`; `./mvnw clean verify -Pit-fast` BUILD
+  SUCCESS, 2043 unit and 747 IT, 0 failures, 10 skipped. Not pushed yet (pushes go in batches).
 
 ## Checks
 
 Backend `./mvnw clean verify -Pit-fast` (JDK 21). Frontend `tsc -b`, `eslint src`, unit, build,
 `scripts/e2e-docker.sh`. TDD on: RED before each fix.
 
+## Delivery
+
+- 2026-12-14, pushed by Claude with the owner's go-ahead: backend `0f60ef6..1ad9728` (CI run 49343759673
+  green), frontend `c678320..90ce422` (CI run 49343811924 green on attempt 2; attempt 1 failed on a flaky
+  `RouteError.test.tsx`, unrelated to this branch). Railway and Vercel deployments succeeded; production
+  `/actuator/health` UP. Not checked in production: screens behind login. E2E not re-run after 90ce422.
+- Flaky test fixed on frontend branch `fix/route-error-flaky-test` (e69fcd7, test only: wait for the
+  error screen's effect). Not pushed; goes with the next batch.
+
 ## Next step
 
-Push `review/presupuestos` in both repos (backend first; owner go-ahead 2026-12-14 after A1). Open: A3
-(owner question), A5. Next module after Presupuestos: Cobros.
+Push with the next batch: backend A5 fix (this branch) and the frontend RouteError test fix. Next module:
+Cobros.
