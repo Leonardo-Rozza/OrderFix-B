@@ -63,9 +63,37 @@ Vite dev on 5173, synthetic workshop "Taller T6", API calls plus the built-in br
   `./mvnw clean verify -Pit-fast`: BUILD SUCCESS, 747 IT, 0 failures, 10 skipped. Tests in
   `flows/PresupuestoRevisionTests`; `PresupuestoFlowTests` updated (workshop now 409 on a replaced budget).
   Note: the clone endpoint still requires `items` in the body (`@NotEmpty`), so a body with only `validezDias` is a 400.
-- [ ] T3 Frontend: confirm step with the consequence on the tracking page (F5); state hint in the form (F6);
-  hide answer buttons on superseded budgets; price display from T1.
-- [ ] T4 Full checks in both repos, native review where due, hand off for push.
+- [x] T3 Frontend (commits 92472df, 40a9cbe, 2e20230, 3478a0a, 90ce422): superseded pending budgets show
+  "Reemplazado" without answer buttons, and a workshop 409 shows a toast and refetches (F1); the approve hint
+  says what happens to the estimate (D1); the tracking page asks for confirmation and states the consequence
+  (F5); the form explains the state change and warns when it replaces a pending budget, with zod bounds
+  matching the backend (F6, F3). 90ce422: a budget change also refreshes the charges summary (it showed the
+  old total until reload). Observed: RED then GREEN on the cache test; tsc 0, eslint 0, vitest 153 files /
+  1586 passed, build OK; Docker e2e at 3478a0a 171 passed, 0 failed, 2 flaky (mobile-webkit kanban and
+  navigation, unrelated); e2e not re-run after 90ce422 (cache invalidation and copy only).
+  Browser at 1280px: "Reemplazado" row, approve hint, estimate updates to $52.000 on approval, tracking
+  reject dialog copy, form hints.
+- [x] T4 Checks done (above). Backend API re-check against local Postgres: old budget 409, latest approval
+  sets the estimate to 35000, ADICIONAL 8000 brings it to 43000, `cantidad` 1e6 and total overflow give clean
+  400s, `calidad` on MANO_DE_OBRA stored as null. Native review: backend slice (0f60ef6..34d1e3c, medium,
+  364 lines) granted by the owner, one reliability lens, approved and acknowledged (lineage
+  review-0c8e34f6c6ec52e1). Frontend slice assessed medium, under budget (374 lines), no review due.
+  Push: pending the owner's go-ahead.
+
+## Advisories (non-blocking, follow-ups)
+
+- A1 (review R3-001, also seen by hand) ADICIONAL approvals add to `precioEstimado` with no upper bound; past
+  `numeric(10,2)` the approval fails with an unclear error. Fix: check the sum against 99.999.999,99 and
+  answer a clean 400.
+- A2 (review R3-002) Concurrent double approval adding the ADICIONAL twice: refuted. Both answer paths lock
+  the repair row (`findByIdAndTallerIdForUpdate`) before reading the budget, so approvals serialize and the
+  second one sees APROBADO.
+- A3 (review R3-003) Creating an ADICIONAL while the ORIGINAL is still pending makes the ORIGINAL
+  unanswerable (it becomes "Reemplazado"); creation does not require an approved ORIGINAL. Product question:
+  block ADICIONAL until an ORIGINAL is approved?
+- A4 (review R3-004) The bound tests assert only the 400 status, not the new constraint messages.
+- A5 The workshop list orders by `createdAt` only; "latest" uses `createdAt DESC, id DESC`. A timestamp tie
+  could make the UI's first row differ from the backend's latest.
 
 ## Checks
 
@@ -74,4 +102,5 @@ Backend `./mvnw clean verify -Pit-fast` (JDK 21). Frontend `tsc -b`, `eslint src
 
 ## Next step
 
-T2 (backend) and T3 (frontend) on branch `review/presupuestos` in each repo.
+Owner go-ahead to push `review/presupuestos` in both repos (backend first); then A1/A4/A5 as a small
+follow-up and the owner's answer on A3. Next module after Presupuestos: Cobros.
