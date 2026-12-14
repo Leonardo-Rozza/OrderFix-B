@@ -135,4 +135,50 @@ class CancelacionCargoRevisionTests extends IntegrationTestBase {
         assertThat(r.get("estado").asText()).isEqualTo("CANCELADO");
         assertThat(r.get("precioFinal").decimalValue()).isEqualByComparingTo("5000");
     }
+
+    private void repuesto(Fx f, int precio) throws Exception {
+        authPost("/api/repuestos", f.token(), json(Map.of(
+                "nombre", "Modulo", "precio", precio, "reparacionId", f.repairId())))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void cancelledOrderOwesOnlyTheRevisionChargeNotTheParts() throws Exception {
+        Fx f = fixture(20000, 5000);
+        repuesto(f, 15000);
+        JsonNode r = node(patch(f, Map.of("estado", "CANCELADO", "precioFinal", 5000)).andExpect(status().isOk()));
+        assertThat(r.get("total").decimalValue()).isEqualByComparingTo("5000");
+        assertThat(r.get("saldo").decimalValue()).isEqualByComparingTo("0");
+        assertThat(r.get("excedente").decimalValue()).isEqualByComparingTo("0");
+        assertError(authPost("/api/reparaciones/" + f.repairId() + "/cobros", f.token(),
+                json(Map.of("monto", 1000, "metodo", "EFECTIVO"))), 409, "COBRO_SUPERA_SALDO");
+    }
+
+    @Test
+    void partsDoNotCountWhenCheckingTheChargeAgainstWhatWasCollected() throws Exception {
+        Fx f = fixture(20000, 5000);
+        repuesto(f, 15000);
+        assertError(patch(f, Map.of("estado", "CANCELADO", "precioFinal", 0)), 409, "TOTAL_MENOR_QUE_COBRADO");
+        assertError(put(f, Map.of("estado", "CANCELADO", "precioFinal", 0)), 409, "TOTAL_MENOR_QUE_COBRADO");
+        assertThat(detail(f).get("estado").asText()).isEqualTo("INGRESADO");
+    }
+
+    @Test
+    void cancelledTotalExcludesThePartsEvenWithAHigherCharge() throws Exception {
+        Fx f = fixture(20000, 5000);
+        repuesto(f, 15000);
+        JsonNode r = node(patch(f, Map.of("estado", "CANCELADO", "precioFinal", 20000)).andExpect(status().isOk()));
+        assertThat(r.get("total").decimalValue()).isEqualByComparingTo("20000");
+        assertThat(r.get("saldo").decimalValue()).isEqualByComparingTo("15000");
+    }
+
+    @Test
+    void abandonedOrderStillAddsThePartsToTheTotal() throws Exception {
+        Fx f = fixture(20000, null);
+        repuesto(f, 15000);
+        patch(f, Map.of("estado", "EN_PROCESO")).andExpect(status().isOk());
+        patch(f, Map.of("estado", "COMPLETADO")).andExpect(status().isOk());
+        JsonNode r = node(patch(f, Map.of("estado", "ABANDONADO", "precioFinal", 4000)).andExpect(status().isOk()));
+        assertThat(r.get("total").decimalValue()).isEqualByComparingTo("19000");
+    }
 }

@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** V50 sets the revision charge of cancelled orders to what was charged, so they stop showing a pending amount. */
+/** V50 sets the revision charge of cancelled orders to the active cobros, so they stop showing a pending amount. */
 @Testcontainers
 class CargoRevisionCanceladasBackfillMigrationIT {
     @Container
@@ -54,11 +54,21 @@ class CargoRevisionCanceladasBackfillMigrationIT {
 
         assertThat(finalPrice(db, deposit)).isEqualByComparingTo("5000");
         assertThat(finalPrice(db, noCharges)).isEqualByComparingTo("0");
-        // 5000 charged - (1000 x 3 + 500 x 1) = 1500
-        assertThat(finalPrice(db, withParts)).isEqualByComparingTo("1500");
-        assertThat(finalPrice(db, partsAboveCharges)).isEqualByComparingTo("0");
+        // Parts do not reduce or add to the charge: precio_final is exactly the active cobros.
+        assertThat(finalPrice(db, withParts)).isEqualByComparingTo("5000");
+        assertThat(finalPrice(db, partsAboveCharges)).isEqualByComparingTo("100");
         assertThat(finalPrice(db, alreadyPriced)).isEqualByComparingTo("300");
         assertThat(finalPrice(db, open)).isNull();
+
+        // Saldo semantics under the cancelled rule (total = precio_final, parts excluded): nothing is left pending.
+        for (long id : new long[] {deposit, noCharges, withParts, partsAboveCharges}) {
+            assertThat(finalPrice(db, id)).isEqualByComparingTo(activeCharges(db, id));
+        }
+    }
+
+    private static BigDecimal activeCharges(JdbcTemplate db, long id) {
+        return db.queryForObject(
+                "SELECT COALESCE(SUM(monto),0) FROM cobros WHERE reparacion_id=? AND anulado_at IS NULL", BigDecimal.class, id);
     }
 
     private static BigDecimal finalPrice(JdbcTemplate db, long id) {

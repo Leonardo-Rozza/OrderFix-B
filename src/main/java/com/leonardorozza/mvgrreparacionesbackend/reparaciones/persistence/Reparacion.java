@@ -219,9 +219,16 @@ public class Reparacion {
         return garantiaFin != null && !LocalDate.now().isAfter(garantiaFin);
     }
 
-    /** Total a cobrar: mano de obra (precioFinal ?? precioEstimado ?? 0) + repuestos. */
+    /**
+     * Total a cobrar. Una orden CANCELADA debe solo el cargo por revisión ({@code precioFinal}, 0 si falta):
+     * los repuestos no se suman. El resto de los estados (incluido ABANDONADO) suma la mano de obra
+     * (precioFinal ?? precioEstimado ?? 0) más los repuestos.
+     */
     @Transient
     public BigDecimal calcularTotal() {
+        if (estado == EstadoReparacion.CANCELADO) {
+            return precioFinal != null ? precioFinal : BigDecimal.ZERO;
+        }
         BigDecimal manoDeObra = precioFinal != null ? precioFinal
                 : (precioEstimado != null ? precioEstimado : BigDecimal.ZERO);
         return manoDeObra.add(calcularTotalRepuestos());

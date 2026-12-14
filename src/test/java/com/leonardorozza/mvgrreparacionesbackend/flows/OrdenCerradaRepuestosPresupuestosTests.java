@@ -70,8 +70,9 @@ class OrdenCerradaRepuestosPresupuestosTests extends IntegrationTestBase {
         long repuesto = repuesto(t, orden, art, 3);
         long libre = repuesto(t, otra, art, 1);
         assertThat(stock(t, art)).isEqualTo(6);
-        var antes = total(t, orden);
         cerrar(orden, cierre);
+        // Se mide ya cerrada: al cancelar el total pasa a ser solo el cargo por revisión (sin repuestos).
+        var antes = total(t, orden);
 
         // Alta, edición, reasignación (desde y hacia la orden cerrada) y baja: todo 409 y sin tocar el stock.
         assertCerrada(authPost("/api/repuestos", t, json(Map.of("nombre", "Nuevo", "precio", 5000,
