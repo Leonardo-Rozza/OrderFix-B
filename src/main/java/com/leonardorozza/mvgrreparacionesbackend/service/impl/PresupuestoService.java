@@ -41,6 +41,9 @@ public class PresupuestoService {
     private final WorkshopClosureGate closureGate;
     private final EntityManager entityManager;
 
+    /** Límite de la columna total numeric(10,2). */
+    private static final BigDecimal TOTAL_MAXIMO = new BigDecimal("99999999.99");
+
     @Value("${presupuesto.validez-dias-default:7}")
     private int validezDiasDefault;
 
@@ -195,13 +198,17 @@ public class PresupuestoService {
 
     private Presupuesto construir(Reparacion reparacion, List<ItemPresupuesto> items, TipoPresupuesto tipo,
                                   int validezDias, String observaciones) {
+        BigDecimal total = calcularTotal(items);
+        if (total.compareTo(TOTAL_MAXIMO) > 0) {
+            throw new BadRequestException("El total del presupuesto supera el máximo permitido.");
+        }
         return Presupuesto.builder()
                 .reparacion(reparacion)
                 .taller(tenantService.currentTallerRef())
                 .estado(EstadoPresupuesto.PENDIENTE)
                 .tipo(tipo)
                 .items(new ArrayList<>(items))
-                .total(calcularTotal(items))
+                .total(total)
                 .validezDias(validezDias)
                 .validoHasta(LocalDateTime.now().plusDays(validezDias))
                 .observaciones(observaciones)

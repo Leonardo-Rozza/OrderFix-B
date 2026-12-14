@@ -149,4 +149,60 @@ class PresupuestoRevisionTests extends IntegrationTestBase {
         publico(f, "aprobar", id).andExpect(status().isOk());
         assertThat(repair(f).get("precioEstimado").decimalValue()).isEqualByComparingTo("42000");
     }
+
+    // ===== F3 =====
+
+    private ResultActions crearRaw(Fx f, Map<String, Object> body) throws Exception {
+        return authPost(root(f), f.token(), json(body));
+    }
+
+    private Map<String, Object> item(int cantidad, Object precio) {
+        return Map.of("descripcion", "X", "cantidad", cantidad, "precioUnitario", precio);
+    }
+
+    @Test
+    void quantityAboveTheLimitIs400() throws Exception {
+        Fx f = fixture();
+        JsonNode err = node(crearRaw(f, Map.of("items", List.of(item(10000, 1))))
+                .andExpect(status().isBadRequest()));
+        assertThat(err.path("code").asText()).isNotEqualTo("DATOS_INVALIDOS");
+        crearRaw(f, Map.of("items", List.of(item(9999, 1)))).andExpect(status().isCreated());
+    }
+
+    @Test
+    void validityAboveTheLimitIs400() throws Exception {
+        Fx f = fixture();
+        crearRaw(f, Map.of("validezDias", 366, "items", List.of(item(1, 1)))).andExpect(status().isBadRequest());
+        crearRaw(f, Map.of("validezDias", 2000000000, "items", List.of(item(1, 1)))).andExpect(status().isBadRequest());
+        crearRaw(f, Map.of("validezDias", 365, "items", List.of(item(1, 1)))).andExpect(status().isCreated());
+    }
+
+    @Test
+    void cloneValidityIsBoundedToo() throws Exception {
+        Fx f = fixture();
+        long id = crear(f, items(1000));
+        authPost(root(f) + "/" + id + "/represupuestar", f.token(), json(Map.of("validezDias", 2000000000,
+                        "items", List.of(item(1, 1)))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void moreThanFiftyItemsIs400() throws Exception {
+        Fx f = fixture();
+        List<Map<String, Object>> many = new ArrayList<>();
+        for (int i = 0; i < 51; i++) many.add(item(1, 1));
+        crearRaw(f, Map.of("items", many)).andExpect(status().isBadRequest());
+        crearRaw(f, Map.of("items", many.subList(0, 50))).andExpect(status().isCreated());
+    }
+
+    @Test
+    void totalAboveTheColumnLimitIs400WithAClearMessage() throws Exception {
+        Fx f = fixture();
+        JsonNode err = node(crearRaw(f, Map.of("items", List.of(item(9999, 99999999))))
+                .andExpect(status().isBadRequest()));
+        assertThat(err.path("message").asText()).isEqualTo("El total del presupuesto supera el máximo permitido.");
+        // several items that individually fit but add up past the limit
+        crearRaw(f, Map.of("items", List.of(item(1, 99999999), item(1, 99999999))))
+                .andExpect(status().isBadRequest());
+    }
 }

@@ -2,6 +2,7 @@ package com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoPresupuesto;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
@@ -13,6 +14,7 @@ import java.util.List;
 public class PresupuestoRequestDTO {
 
     @NotEmpty
+    @Size(max = 50, message = "Un presupuesto admite hasta 50 ítems.")
     @Valid
     private List<ItemPresupuestoDTO> items;
 
@@ -24,5 +26,6 @@ public class PresupuestoRequestDTO {
 
     /** Días de validez (null = default del backend, 7). */
     @Min(1)
+    @Max(value = 365, message = "La validez máxima es de 365 días.")
     private Integer validezDias;
 }

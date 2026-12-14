@@ -3,6 +3,7 @@ package com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.CalidadRepuesto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoItemPresupuesto;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -13,7 +14,7 @@ import java.math.BigDecimal;
 
 public record ItemPresupuestoDTO(
         @NotBlank @Size(max = 255) String descripcion,
-        @Min(1) int cantidad,
+        @Min(1) @Max(value = 9999, message = "La cantidad máxima por ítem es 9999.") int cantidad,
         @NotNull @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal precioUnitario,
         /** MANO_DE_OBRA | REPUESTO (null = MANO_DE_OBRA). */
         TipoItemPresupuesto tipoItem,
