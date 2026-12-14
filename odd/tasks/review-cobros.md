@@ -121,6 +121,16 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
     manoDeObra = charge, totalRepuestos 0).
   - `./mvnw clean verify -Pit-fast` BUILD SUCCESS: 2065 unit and 748 IT, 0 failures, 10 skipped.
 
+- **Review of a75e2d8** (lineage review-823a37e9730df1ab, approved and acknowledged) left
+  R3-cancelled-priced-parts-excedente, fixed in 93fc825.
+  - Problem: cancelled orders that already had a precio_final and repuestos would lose the parts from
+    their total and show a phantom excedente.
+  - Fix: V50 now also sets their charge to GREATEST(precio_final, LEAST(active cobros, precio_final +
+    repuestos)). Paid parts move into the charge, unpaid parts are forgiven, and a real overpayment
+    keeps its size.
+  - Evidence: the IT went RED, then GREEN. `./mvnw clean verify -Pit-fast` BUILD SUCCESS, 2065 unit and
+    748 IT, 0 failures, 10 skipped.
+
 ## Checked and correct
 
 - A cobro on an order with no price gets 409 `COBRO_SUPERA_SALDO`. A deposit on an order with an
