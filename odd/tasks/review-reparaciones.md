@@ -102,8 +102,15 @@ Clientes and Equipos pages, photos, warranty claim, WhatsApp message.
     "Sin precio" instead of "$ 0"; pending-balance chip on one line; delivery prefills the final price with
     the estimate (parts are added separately, so the API total would double-count them); Equipos names wrap
     to two lines; Clientes last-visit date on one line; mobile detail badges under the title.
-  Open product question for the owner: show "Pendiente de cobro" from intake (estimate only) or only once
-  the order is finished.
+  Owner decision 2026-12-14: "Pendiente de cobro" shows only once the order is finished (COMPLETADO,
+  LISTO_SIN_REPARAR or ENTREGADO); an estimate on an open order is not a debt. Excess and "Cobro completo
+  registrado" chips still show in any state. Frontend c678320 (full e2e 169 passed before the fixture update;
+  the 4 `pulido-inicio-clientes` failures were the expected rule change, fixed by moving its fixture to a
+  finished order; rerun of chip specs 60 passed).
+  Native review: backend slice 95915fb..d0808d9 granted by the owner, approved and acknowledged
+  (review-30e9074c5899401a). Advisories for later: SQL translate() folds only Spanish accents while Java
+  strips every combining mark (e.g. "ç" input won't match stored "ç"); no HTTP test for the WhatsApp text
+  with the workshop name.
 - [ ] T7 Full verification in both repos, then hand off for push.
 
 ## Checks
