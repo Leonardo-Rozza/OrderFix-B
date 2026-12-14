@@ -131,6 +131,11 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
   - Evidence: the IT went RED, then GREEN. `./mvnw clean verify -Pit-fast` BUILD SUCCESS, 2065 unit and
     748 IT, 0 failures, 10 skipped.
 
+- **Review of 93fc825** (lineage review-7c2df9494f429878, approved and acknowledged) suggested
+  R3-stored-price-not-enough-untested. Covered in 97c7df5: a stored precioFinal does not close an order; the
+  close must confirm it (409 PRECIO_FINAL_REQUERIDO). The test passes, and a deliberate mutant that falls
+  back to the stored price fails it (1 of 9).
+
 ## Checked and correct
 
 - A cobro on an order with no price gets 409 `COBRO_SUPERA_SALDO`. A deposit on an order with an
