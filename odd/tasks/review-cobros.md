@@ -62,6 +62,29 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
 - **C4 (low).** Stale Javadoc on `ReparacionResponse.cobrado` says it is "0 en planes FREE", but the
   assembler does not gate it. `DashboardService` holds an unused `CobroRepository`.
 
+## Decisions
+
+- **D1 (owner, 2026-12-14): C1 stays allowed and is explained.**
+  - Approving a budget below what was already charged is not blocked; the order shows the excedente
+    for the workshop to resolve.
+  - This matches the market: Syncro turns an overpayment into customer credit and refunds the rest,
+    ServiceTitan refunds down payments on estimates, and Oracle Order Management refunds the
+    difference. Blocking would also fail the customer's own approval from the tracking page.
+  - The alert now says what happened and what to do: "Se cobraron $X más que el total actual.
+    Devolvé la diferencia al cliente, anulá el cobro y registrá de nuevo el importe correcto." A
+    non-admin is told to ask an administrator, because only an ADMIN can annul a cobro.
+
+- **D2 (owner, 2026-12-14): C2 asks for a revision charge when the order is cancelled.**
+  - When an order moves to CANCELADO, the app asks "¿Cuánto le cobrás por la revisión?". The amount
+    becomes `precioFinal`; it can be 0 and is prefilled so the total equals what was already charged.
+  - The pending amount is then 0, or whatever remains of the revision charge, and the old estimate
+    stops being owed.
+  - This matches the market's diagnostic or bench fee (RepairShopr, RepairDesk).
+  - Scope note: ABANDONADO only follows COMPLETADO or LISTO_SIN_REPARAR, so the work was done and the
+    debt is real. It is kept as is, pending the owner's confirmation.
+  - Existing cancelled orders with no `precioFinal` are backfilled by a migration to "what was
+    charged" (total = cobrado), so they stop showing a pending amount.
+
 ## Checked and correct
 
 - A cobro on an order with no price gets 409 `COBRO_SUPERA_SALDO`. A deposit on an order with an
@@ -77,7 +100,31 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
 
 ## Tasks
 
-- [ ] T1 Owner decisions on C1 and C2.
+- [x] T1 Owner decisions: C1 (D1) and C2 (D2).
+- [x] T2a Backend D2 (db5b486, delegated writer: service, migration and tests).
+  - PATCH `/estado` and PUT to CANCELADO require `precioFinal` in the request; without it they answer
+    409 `PRECIO_FINAL_REQUERIDO` "Para cancelar la orden indicá cuánto le cobrás por la revisión (puede
+    ser 0).". `TOTAL_MENOR_QUE_COBRADO` still applies, and CANCELADO→CANCELADO stays a no-op.
+  - No other code path sets CANCELADO.
+  - V50 backfills cancelled orders with no `precio_final` to GREATEST(active cobros − repuestos, 0).
+  - Observed: RED 2 of 8 new flow tests failed (the other 6 described rules that already held), then
+    GREEN 8/0; backfill IT 1/0; `./mvnw clean verify -Pit-fast` BUILD SUCCESS, 2051 unit and 748 IT,
+    0 failures, 10 skipped.
+  - Locally, V50 turned repair 12 from "Pendiente $ 12.000" into total $ 8.000 (equal to cobrado),
+    saldo 0, and repair 11 into precioFinal 0, saldo 0.
+- [x] T3b Frontend D2 (aa8df77, delegated writer plus one inline tweak).
+  - `CambioEstadoModal` shows the required "Cargo por revisión" field only for Cancelado. It is
+    prefilled with max(0, cobrado − repuestos) and adds "Ya cobraste $ X." when something was charged.
+    The submit button reads "Cancelar orden" and the close button "Volver".
+  - The detail page's "Cancelar orden" opens that modal; the old confirm dialog is gone. Board and list
+    use the same modal. The edit form no longer offers Cancelado.
+  - The `PRECIO_FINAL_REQUERIDO` text now covers both delivering and cancelling.
+  - Observed: RED 16 failed, then GREEN; tsc 0, eslint 0, vitest 153 files / 1606 passed, build OK.
+  - Browser, repair 13 (estimate 20000, deposit 5000): the field prefilled $ 5.000; cancelling with
+    $ 8.000 left total 8000, cobrado 5000, pending 3000, with "Registrar cobro" enabled.
+- [x] T3a Frontend C1 copy (frontend `review/cobros` 2582277, inline: one component plus its page test).
+  Observed: RED 2 failed, then GREEN 26/26; tsc 0, eslint 0, vitest 153 files / 1587 passed, build OK.
+  Seen in the browser on repair 5. Assessed medium, under budget (40 lines), no review due.
 - [ ] T2 Backend fixes per the decisions, plus C3 and C4.
 - [ ] T3 Frontend follow-ups per the decisions.
 - [ ] T4 Full checks in both repos, native review where due, batch push.
@@ -89,4 +136,5 @@ Backend `./mvnw clean verify -Pit-fast` (JDK 21). Frontend `tsc -b`, `eslint src
 
 ## Next step
 
-Owner decision on C1, then C2.
+Owner answer on ABANDONADO (kept as is for now), then C3 (cash summary time zone) and C4. E2E before
+the batch push.
