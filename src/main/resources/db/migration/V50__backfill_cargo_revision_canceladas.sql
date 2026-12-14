@@ -9,3 +9,18 @@ SET precio_final = COALESCE((SELECT SUM(c.monto) FROM cobros c
                              WHERE c.reparacion_id = r.id AND c.anulado_at IS NULL), 0)
 WHERE r.estado = 'CANCELADO'
   AND r.precio_final IS NULL;
+
+-- Cancelled orders that already had a precio_final used to owe precio_final + repuestos. Now that repuestos no
+-- longer count, move what was actually paid for them into the charge, never past the old total:
+--   precio_final = GREATEST(precio_final, LEAST(active cobros, precio_final + repuestos))
+-- Paid parts stay paid (no phantom excedente), unpaid parts are forgiven like on any cancellation, and a real
+-- overpayment keeps exactly its old size.
+UPDATE reparaciones r
+SET precio_final = GREATEST(r.precio_final, LEAST(
+        COALESCE((SELECT SUM(c.monto) FROM cobros c
+                  WHERE c.reparacion_id = r.id AND c.anulado_at IS NULL), 0),
+        r.precio_final + (SELECT SUM(rp.precio * GREATEST(1, rp.cantidad)) FROM repuestos rp
+                          WHERE rp.reparacion_id = r.id)))
+WHERE r.estado = 'CANCELADO'
+  AND r.precio_final IS NOT NULL
+  AND EXISTS (SELECT 1 FROM repuestos rp WHERE rp.reparacion_id = r.id);

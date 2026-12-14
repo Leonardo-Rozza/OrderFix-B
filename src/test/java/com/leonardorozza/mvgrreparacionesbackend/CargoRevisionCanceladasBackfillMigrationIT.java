@@ -47,6 +47,15 @@ class CargoRevisionCanceladasBackfillMigrationIT {
 
         long alreadyPriced = repair(db, equipment, workshop, "CANCELADO", "20000", "300");
         charge(db, alreadyPriced, workshop, "5000", null);
+        // Priced cancelled orders with parts: under the old rule they owed precio_final + parts.
+        long pricedPartlyPaidParts = repair(db, equipment, workshop, "CANCELADO", "20000", "300");
+        part(db, pricedPartlyPaidParts, workshop, "5000", 1);
+        charge(db, pricedPartlyPaidParts, workshop, "5000", null);
+        long pricedUnpaidParts = repair(db, equipment, workshop, "CANCELADO", "20000", "300");
+        part(db, pricedUnpaidParts, workshop, "5000", 1);
+        long pricedRealExcedente = repair(db, equipment, workshop, "CANCELADO", "20000", "300");
+        part(db, pricedRealExcedente, workshop, "1000", 1);
+        charge(db, pricedRealExcedente, workshop, "2000", null);
         long open = repair(db, equipment, workshop, "EN_PROCESO", "20000", null);
         charge(db, open, workshop, "5000", null);
 
@@ -59,6 +68,12 @@ class CargoRevisionCanceladasBackfillMigrationIT {
         assertThat(finalPrice(db, partsAboveCharges)).isEqualByComparingTo("100");
         assertThat(finalPrice(db, alreadyPriced)).isEqualByComparingTo("300");
         assertThat(finalPrice(db, open)).isNull();
+        // Paid parts move into the charge (no phantom excedente once parts stop counting) ...
+        assertThat(finalPrice(db, pricedPartlyPaidParts)).isEqualByComparingTo("5000");
+        // ... unpaid parts are forgiven, as for any cancelled order ...
+        assertThat(finalPrice(db, pricedUnpaidParts)).isEqualByComparingTo("300");
+        // ... and a real overpayment keeps its size: old total 1300, charged 2000, excedente 700.
+        assertThat(finalPrice(db, pricedRealExcedente)).isEqualByComparingTo("1300");
 
         // Saldo semantics under the cancelled rule (total = precio_final, parts excluded): nothing is left pending.
         for (long id : new long[] {deposit, noCharges, withParts, partsAboveCharges}) {
