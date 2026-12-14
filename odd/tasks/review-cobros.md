@@ -102,6 +102,16 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
   - Existing abandoned orders are not backfilled: their origin is not stored, and from COMPLETADO the
     debt is real.
 
+- **D4 (owner, 2026-12-14): a cancelled order owes only the revision charge.** Its total is precioFinal
+  (the revision charge), and repuestos are not added. Owner: "al cancelar solo se cuenta el cargo por
+  revisión". To charge a special-order part, the shop adds it into the revision charge. The cancel prefill
+  becomes what was already charged, and V50 (not deployed yet) is rewritten to precio_final = active
+  cobros. This resolves R3-backfill-parts-saldo. Stock return on cancel is left for the Inventario review.
+  Evidence: Samsung AR charges a flat, non-refundable diagnosis fee without parts
+  (https://www.samsung.com/ar/offer/repair-service-legals). RepairDesk users ask that cancelled or removed
+  special-order parts leave the invoice
+  (https://help.repairdesk.co/forums/284887-general/suggestions/41575681-when-a-special-part-is-rma-or-removed-from-a-job).
+
 ## Checked and correct
 
 - A cobro on an order with no price gets 409 `COBRO_SUPERA_SALDO`. A deposit on an order with an
@@ -129,6 +139,24 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
     0 failures, 10 skipped.
   - Locally, V50 turned repair 12 from "Pendiente $ 12.000" into total $ 8.000 (equal to cobrado),
     saldo 0, and repair 11 into precioFinal 0, saldo 0.
+- [x] T2c Backend D4 (b09a229, delegated writer).
+  - `Reparacion.calcularTotal()`: a CANCELADO order's total is precioFinal only.
+  - The projected-total check when cancelling uses the charge alone.
+  - The resumen digital of a cancelled order lists no repuestos; manoDeObra is the charge.
+  - V50 rewritten in place (never deployed): precio_final = active cobros. Its IT asserts total = cobrado.
+  - 4 new flow tests (RED 3 failed, then GREEN). One existing test that measured the total before
+    closing was adjusted.
+  - `./mvnw clean verify -Pit-fast` BUILD SUCCESS: 2063 unit and 748 IT, 0 failures, 10 skipped.
+- [x] T3d Frontend D4 (4dd686f, delegated writer plus one inline tweak).
+  - The cancel prefill is now cobrado, with the help text "Si encargaste un repuesto y lo cobrás,
+    sumalo acá.".
+  - The detail page notes "No se cobran: la orden se canceló." under the repuestos.
+  - The resumen digital labels the charge "Cargo por revisión" instead of "Mano de obra" (RED, then
+    GREEN).
+  - tsc 0, eslint 0, vitest 154 files / 1621 passed, build OK.
+  - Browser: repair 10 had a repuesto of 15000 and a deposit of 5000. The cancel prefill was $ 5.000.
+    After cancelling: total 5000, cobrado 5000, pendiente 0, the note shown, and the resumen
+    consistent.
 - [x] T2b Backend D3 (4f4c987, delegated writer).
   - `requirePrecioFinalExplicitoParaCerrar` covers CANCELADO and ABANDONADO, each with its own message.
     ENTREGADO is unchanged.
