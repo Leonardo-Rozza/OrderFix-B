@@ -93,4 +93,60 @@ class PresupuestoRevisionTests extends IntegrationTestBase {
         crear(a, items(500));
         authPost(root(a) + "/" + foreign + "/aprobar", a.token()).andExpect(status().isNotFound());
     }
+
+    // ===== F2 / D1 =====
+
+    @Test
+    void approvingOriginalReplacesTheEstimate() throws Exception {
+        Fx f = fixture();
+        jdbc.update("UPDATE reparaciones SET precio_estimado = 35000 WHERE id = ?", f.repairId());
+        long id = crear(f, items(30000));
+        authPost(root(f) + "/" + id + "/aprobar", f.token()).andExpect(status().isOk());
+        JsonNode r = repair(f);
+        assertThat(r.get("precioEstimado").decimalValue()).isEqualByComparingTo("30000");
+        assertThat(r.path("precioFinal").isNull()).isTrue();
+    }
+
+    @Test
+    void approvingOriginalSetsTheEstimateWhenThereWasNone() throws Exception {
+        Fx f = fixture();
+        long id = crear(f, items(100000));
+        authPost(root(f) + "/" + id + "/aprobar", f.token()).andExpect(status().isOk());
+        assertThat(repair(f).get("precioEstimado").decimalValue()).isEqualByComparingTo("100000");
+    }
+
+    @Test
+    void approvingAdicionalAddsToTheEstimate() throws Exception {
+        Fx f = fixture();
+        long original = crear(f, items(10000));
+        authPost(root(f) + "/" + original + "/aprobar", f.token()).andExpect(status().isOk());
+        long extra = crear(f, itemsTipo(2500, "ADICIONAL"));
+        authPost(root(f) + "/" + extra + "/aprobar", f.token()).andExpect(status().isOk());
+        assertThat(repair(f).get("precioEstimado").decimalValue()).isEqualByComparingTo("12500");
+    }
+
+    @Test
+    void approvingAdicionalWithoutEstimateCountsNullAsZero() throws Exception {
+        Fx f = fixture();
+        long extra = crear(f, itemsTipo(2500, "ADICIONAL"));
+        authPost(root(f) + "/" + extra + "/aprobar", f.token()).andExpect(status().isOk());
+        assertThat(repair(f).get("precioEstimado").decimalValue()).isEqualByComparingTo("2500");
+    }
+
+    @Test
+    void rejectingLeavesTheEstimate() throws Exception {
+        Fx f = fixture();
+        jdbc.update("UPDATE reparaciones SET precio_estimado = 35000 WHERE id = ?", f.repairId());
+        long id = crear(f, items(30000));
+        authPost(root(f) + "/" + id + "/rechazar", f.token()).andExpect(status().isOk());
+        assertThat(repair(f).get("precioEstimado").decimalValue()).isEqualByComparingTo("35000");
+    }
+
+    @Test
+    void publicApprovalAlsoSetsTheEstimate() throws Exception {
+        Fx f = fixture();
+        long id = crear(f, items(42000));
+        publico(f, "aprobar", id).andExpect(status().isOk());
+        assertThat(repair(f).get("precioEstimado").decimalValue()).isEqualByComparingTo("42000");
+    }
 }

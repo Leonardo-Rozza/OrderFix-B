@@ -178,8 +178,19 @@ public class PresupuestoService {
         presupuesto.setFechaRespuesta(LocalDateTime.now());
         Presupuesto guardado = presupuestoRepository.save(presupuesto);
 
+        if (aprobar) {
+            aplicarPrecioAprobado(presupuesto.getReparacion(), presupuesto);
+        }
         moverEstadoAlResponder(presupuesto.getReparacion(), presupuesto.getTipo(), aprobar);
         return toDTO(guardado);
+    }
+
+    /** Aprobado: ORIGINAL fija el precio estimado; ADICIONAL se suma al actual (null cuenta como 0). */
+    private void aplicarPrecioAprobado(Reparacion reparacion, Presupuesto presupuesto) {
+        BigDecimal base = presupuesto.getTipo() == TipoPresupuesto.ADICIONAL && reparacion.getPrecioEstimado() != null
+                ? reparacion.getPrecioEstimado() : BigDecimal.ZERO;
+        reparacion.setPrecioEstimado(base.add(presupuesto.getTotal()));
+        reparacionRepository.save(reparacion);
     }
 
     private Presupuesto construir(Reparacion reparacion, List<ItemPresupuesto> items, TipoPresupuesto tipo,
