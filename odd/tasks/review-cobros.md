@@ -85,6 +85,23 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
   - Existing cancelled orders with no `precioFinal` are backfilled by a migration to "what was
     charged" (total = cobrado), so they stop showing a pending amount.
 
+- **Review of db5b486** (lineage review-e432f13907c94155, approved and acknowledged) left one advisory,
+  R3-backfill-parts-saldo. When repuestos exceed the active cobros, a cancelled order still shows a
+  pending amount: precio_final is clamped to 0 and total = repuestos > cobrado. The same holds for a new
+  cancellation with charge 0. The V50 comment ("pending amount is 0") is wrong in that case, and the
+  IT only asserts precio_final. Product question for the owner: are repuestos charged on a cancelled
+  order?
+
+- **D3 (owner, 2026-12-14): every closing confirms the final price.** Delivering already does this and
+  cancelling does since D2. Marking an order ABANDONADO now also requires `precioFinal` in the request.
+  The UI prefills it from the order's origin:
+  - From COMPLETADO (repaired, never picked up): the repair price, precioFinal ?? precioEstimado. The
+    debt is real, and the workshop may keep the device until paid (right of retention).
+  - From LISTO_SIN_REPARAR (not repaired, never picked up): max(0, cobrado − repuestos), the same as a
+    cancellation.
+  - Existing abandoned orders are not backfilled: their origin is not stored, and from COMPLETADO the
+    debt is real.
+
 ## Checked and correct
 
 - A cobro on an order with no price gets 409 `COBRO_SUPERA_SALDO`. A deposit on an order with an
@@ -112,6 +129,19 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
     0 failures, 10 skipped.
   - Locally, V50 turned repair 12 from "Pendiente $ 12.000" into total $ 8.000 (equal to cobrado),
     saldo 0, and repair 11 into precioFinal 0, saldo 0.
+- [x] T2b Backend D3 (4f4c987, delegated writer).
+  - `requirePrecioFinalExplicitoParaCerrar` covers CANCELADO and ABANDONADO, each with its own message.
+    ENTREGADO is unchanged.
+  - New `AbandonoPrecioFinalTests`: RED 3 of 8 failed, then GREEN 8/0.
+  - `./mvnw clean verify -Pit-fast` BUILD SUCCESS, 2059 unit and 748 IT, 0 failures, 10 skipped.
+- [x] T3c Frontend D3 (913f137, delegated writer).
+  - From COMPLETADO the modal asks "Precio final", prefilled with precioFinal ?? precioEstimado and
+    helped by "Lo que el cliente debe por la reparación. Si vuelve, se lo cobrás.".
+  - From LISTO_SIN_REPARAR it asks "Cargo por revisión", as when cancelling.
+  - Buttons: "Marcar como abandonada" and "Volver". The edit form no longer offers Abandonado.
+  - RED 13 failed, then GREEN; tsc 0, eslint 0, vitest 153 files / 1616 passed, build OK.
+  - Browser: repair 9 (COMPLETADO, 43000 charged) prefilled $ 43.000 and became ABANDONADO with saldo
+    0. Repair 6 (LISTO_SIN_REPARAR) showed "Cargo por revisión" $ 0; it was not confirmed.
 - [x] T3b Frontend D2 (aa8df77, delegated writer plus one inline tweak).
   - `CambioEstadoModal` shows the required "Cargo por revisión" field only for Cancelado. It is
     prefilled with max(0, cobrado − repuestos) and adds "Ya cobraste $ X." when something was charged.
