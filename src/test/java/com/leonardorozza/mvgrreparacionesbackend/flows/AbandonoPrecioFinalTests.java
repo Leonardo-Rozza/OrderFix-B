@@ -145,4 +145,12 @@ class AbandonoPrecioFinalTests extends IntegrationTestBase {
         assertThat(r.get("estado").asText()).isEqualTo("ABANDONADO");
         assertThat(r.get("precioFinal").decimalValue()).isEqualByComparingTo("30000");
     }
+
+    @Test
+    void aStoredPriceIsNotEnoughTheCloseMustConfirmIt() throws Exception {
+        Fx f = completed(30000, null);
+        put(f, Map.of("precioFinal", 30000)).andExpect(status().isOk());
+        assertMissingPrice(patch(f, Map.of("estado", "ABANDONADO")));
+        assertThat(detail(f).get("estado").asText()).isEqualTo("COMPLETADO");
+    }
 }
