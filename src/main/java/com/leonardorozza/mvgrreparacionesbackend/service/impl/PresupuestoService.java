@@ -41,7 +41,7 @@ public class PresupuestoService {
     private final WorkshopClosureGate closureGate;
     private final EntityManager entityManager;
 
-    /** Límite de la columna total numeric(10,2). */
+    /** Límite de las columnas numeric(10,2) (total del presupuesto y precio estimado). */
     private static final BigDecimal TOTAL_MAXIMO = new BigDecimal("99999999.99");
 
     @Value("${presupuesto.validez-dias-default:7}")
@@ -177,23 +177,33 @@ public class PresupuestoService {
             throw new BadRequestException("El presupuesto está vencido; generá uno nuevo (re-presupuestar).");
         }
 
+        // Computed before any change so an out-of-range estimate leaves everything untouched.
+        BigDecimal precioAprobado = aprobar ? precioTrasAprobar(presupuesto.getReparacion(), presupuesto) : null;
+
         presupuesto.setEstado(aprobar ? EstadoPresupuesto.APROBADO : EstadoPresupuesto.RECHAZADO);
         presupuesto.setFechaRespuesta(LocalDateTime.now());
         Presupuesto guardado = presupuestoRepository.save(presupuesto);
 
         if (aprobar) {
-            aplicarPrecioAprobado(presupuesto.getReparacion(), presupuesto);
+            presupuesto.getReparacion().setPrecioEstimado(precioAprobado);
+            reparacionRepository.save(presupuesto.getReparacion());
         }
         moverEstadoAlResponder(presupuesto.getReparacion(), presupuesto.getTipo(), aprobar);
         return toDTO(guardado);
     }
 
-    /** Aprobado: ORIGINAL fija el precio estimado; ADICIONAL se suma al actual (null cuenta como 0). */
-    private void aplicarPrecioAprobado(Reparacion reparacion, Presupuesto presupuesto) {
+    /**
+     * Aprobado: ORIGINAL fija el precio estimado; ADICIONAL se suma al actual (null cuenta como 0).
+     * The estimate shares the numeric(10,2) limit of the budget total.
+     */
+    private BigDecimal precioTrasAprobar(Reparacion reparacion, Presupuesto presupuesto) {
         BigDecimal base = presupuesto.getTipo() == TipoPresupuesto.ADICIONAL && reparacion.getPrecioEstimado() != null
                 ? reparacion.getPrecioEstimado() : BigDecimal.ZERO;
-        reparacion.setPrecioEstimado(base.add(presupuesto.getTotal()));
-        reparacionRepository.save(reparacion);
+        BigDecimal nuevo = base.add(presupuesto.getTotal());
+        if (nuevo.compareTo(TOTAL_MAXIMO) > 0) {
+            throw new BadRequestException("Con este adicional el precio estimado supera el máximo permitido.");
+        }
+        return nuevo;
     }
 
     private Presupuesto construir(Reparacion reparacion, List<ItemPresupuesto> items, TipoPresupuesto tipo,

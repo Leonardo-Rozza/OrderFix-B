@@ -150,6 +150,31 @@ class PresupuestoRevisionTests extends IntegrationTestBase {
         assertThat(repair(f).get("precioEstimado").decimalValue()).isEqualByComparingTo("42000");
     }
 
+    @Test
+    void approvingAdicionalPastTheEstimateLimitIs400AndChangesNothing() throws Exception {
+        Fx f = fixture();
+        jdbc.update("UPDATE reparaciones SET precio_estimado = 99999000 WHERE id = ?", f.repairId());
+        long extra = crear(f, itemsTipo(1000, "ADICIONAL"));
+        String estadoRep = repair(f).get("estado").asText();
+
+        for (ResultActions answer : List.of(
+                authPost(root(f) + "/" + extra + "/aprobar", f.token()),
+                publico(f, "aprobar", extra))) {
+            JsonNode err = node(answer.andExpect(status().isBadRequest()));
+            assertThat(err.path("message").asText())
+                    .isEqualTo("Con este adicional el precio estimado supera el máximo permitido.");
+        }
+        JsonNode r = repair(f);
+        assertThat(r.get("precioEstimado").decimalValue()).isEqualByComparingTo("99999000");
+        assertThat(r.get("estado").asText()).isEqualTo(estadoRep);
+        assertThat(jdbc.queryForObject("SELECT estado FROM presupuestos WHERE id = ?", String.class, extra))
+                .isEqualTo("PENDIENTE");
+
+        long fits = crear(f, itemsTipo(999, "ADICIONAL"));
+        authPost(root(f) + "/" + fits + "/aprobar", f.token()).andExpect(status().isOk());
+        assertThat(repair(f).get("precioEstimado").decimalValue()).isEqualByComparingTo("99999999");
+    }
+
     // ===== F3 =====
 
     private ResultActions crearRaw(Fx f, Map<String, Object> body) throws Exception {
@@ -166,14 +191,18 @@ class PresupuestoRevisionTests extends IntegrationTestBase {
         JsonNode err = node(crearRaw(f, Map.of("items", List.of(item(10000, 1))))
                 .andExpect(status().isBadRequest()));
         assertThat(err.path("code").asText()).isNotEqualTo("DATOS_INVALIDOS");
+        assertThat(err.path("message").asText()).contains("La cantidad máxima por ítem es 9999.");
         crearRaw(f, Map.of("items", List.of(item(9999, 1)))).andExpect(status().isCreated());
     }
 
     @Test
     void validityAboveTheLimitIs400() throws Exception {
         Fx f = fixture();
-        crearRaw(f, Map.of("validezDias", 366, "items", List.of(item(1, 1)))).andExpect(status().isBadRequest());
-        crearRaw(f, Map.of("validezDias", 2000000000, "items", List.of(item(1, 1)))).andExpect(status().isBadRequest());
+        for (int dias : List.of(366, 2000000000)) {
+            JsonNode err = node(crearRaw(f, Map.of("validezDias", dias, "items", List.of(item(1, 1))))
+                    .andExpect(status().isBadRequest()));
+            assertThat(err.path("message").asText()).contains("La validez máxima es de 365 días.");
+        }
         crearRaw(f, Map.of("validezDias", 365, "items", List.of(item(1, 1)))).andExpect(status().isCreated());
     }
 
@@ -181,9 +210,10 @@ class PresupuestoRevisionTests extends IntegrationTestBase {
     void cloneValidityIsBoundedToo() throws Exception {
         Fx f = fixture();
         long id = crear(f, items(1000));
-        authPost(root(f) + "/" + id + "/represupuestar", f.token(), json(Map.of("validezDias", 2000000000,
+        JsonNode err = node(authPost(root(f) + "/" + id + "/represupuestar", f.token(), json(Map.of("validezDias", 2000000000,
                         "items", List.of(item(1, 1)))))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest()));
+        assertThat(err.path("message").asText()).contains("La validez máxima es de 365 días.");
     }
 
     @Test
@@ -191,7 +221,8 @@ class PresupuestoRevisionTests extends IntegrationTestBase {
         Fx f = fixture();
         List<Map<String, Object>> many = new ArrayList<>();
         for (int i = 0; i < 51; i++) many.add(item(1, 1));
-        crearRaw(f, Map.of("items", many)).andExpect(status().isBadRequest());
+        JsonNode err = node(crearRaw(f, Map.of("items", many)).andExpect(status().isBadRequest()));
+        assertThat(err.path("message").asText()).contains("Un presupuesto admite hasta 50 ítems.");
         crearRaw(f, Map.of("items", many.subList(0, 50))).andExpect(status().isCreated());
     }
 
