@@ -56,9 +56,13 @@ Vite dev on 5173, synthetic workshop "Taller T6", API calls plus the built-in br
 ## Tasks
 
 - [x] T1 Owner decision on F2 (D1).
-- [ ] T2 Backend: only the latest budget can be answered from the workshop too; re-presupuestar supersedes the
-  previous pending one (F1). Bounds and clean 400s (F3). Drop `calidad` on non-repuesto items (F4).
-  Price rule from T1 (F2).
+- [x] T2 Backend (commits c24e500, f5e9f37, 02c55f4, e33c0a2): only the latest budget can be answered from the
+  workshop too, 409 `PRESUPUESTO_DESACTUALIZADO` (F1); approved budget sets `precioEstimado` per D1 (F2);
+  bounds `cantidad` <= 9999, `validezDias` <= 365, items <= 50, total <= 99.999.999,99, all clean 400 (F3);
+  `calidad` kept only on REPUESTO items (F4). Observed: RED on 11 of 14 new tests, then GREEN;
+  `./mvnw clean verify -Pit-fast`: BUILD SUCCESS, 747 IT, 0 failures, 10 skipped. Tests in
+  `flows/PresupuestoRevisionTests`; `PresupuestoFlowTests` updated (workshop now 409 on a replaced budget).
+  Note: the clone endpoint still requires `items` in the body (`@NotEmpty`), so a body with only `validezDias` is a 400.
 - [ ] T3 Frontend: confirm step with the consequence on the tracking page (F5); state hint in the form (F6);
   hide answer buttons on superseded budgets; price display from T1.
 - [ ] T4 Full checks in both repos, native review where due, hand off for push.
