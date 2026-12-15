@@ -24,10 +24,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 @Service
@@ -179,6 +183,48 @@ public class RepuestoServiceImpl implements RepuestoService {
         Articulo articulo = resolverArticuloForUpdate(vinculo.getArticuloId(), tallerId);
         ajustarStock(articulo, cantidad, null, 0);
         repuestoRepository.delete(repuesto);
+    }
+
+    // =====================================================
+    // DEVOLVER STOCK AL CANCELAR LA ORDEN
+    // =====================================================
+    @Override
+    public void devolverStockPorCancelacion(Long reparacionId, Collection<Long> sinDevolver) {
+        Long tallerId = tenantService.currentTallerId();
+        // The caller already holds the order lock; lock order stays reparaciones -> repuestos -> artículos by id.
+        List<Repuesto> repuestos = repuestoRepository
+                .findByReparacionIdAndTallerIdForUpdateOrderByIdAsc(reparacionId, tallerId);
+        Set<Long> excluidos = sinDevolver == null ? Set.of() : new TreeSet<>(sinDevolver);
+
+        Set<Long> delInventario = new TreeSet<>();
+        Map<Long, List<Repuesto>> aDevolver = new TreeMap<>();
+        for (Repuesto repuesto : repuestos) {
+            if (repuesto.getArticulo() == null) {
+                continue;
+            }
+            delInventario.add(repuesto.getId());
+            if (!excluidos.contains(repuesto.getId()) && !repuesto.isStockDevuelto()) {
+                aDevolver.computeIfAbsent(repuesto.getArticulo().getId(), k -> new ArrayList<>())
+                        .add(repuesto);
+            }
+        }
+        if (!delInventario.containsAll(excluidos)) {
+            throw new BadRequestException(
+                    "REPUESTO_SIN_DEVOLVER_INVALIDO",
+                    "Los repuestos a dejar sin devolver deben ser repuestos de esta orden que salieron del inventario.");
+        }
+
+        for (Map.Entry<Long, List<Repuesto>> entry : aDevolver.entrySet()) {
+            Articulo articulo = resolverArticuloForUpdate(entry.getKey(), tallerId);
+            long stock = articulo.getStock();
+            for (Repuesto repuesto : entry.getValue()) {
+                stock += cantidadLegacy(repuesto.getCantidad());
+                repuesto.setStockDevuelto(true);
+            }
+            articulo.setStock(stockSeguro(stock));
+            articuloRepository.save(articulo);
+            repuestoRepository.saveAll(entry.getValue());
+        }
     }
 
     private Map<Long, Reparacion> bloquearReparaciones(

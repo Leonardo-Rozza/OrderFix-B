@@ -3,6 +3,7 @@ package com.leonardorozza.mvgrreparacionesbackend.reparaciones;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoService;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
+import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
@@ -10,6 +11,7 @@ import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionReq
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionResponse;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
+import com.leonardorozza.mvgrreparacionesbackend.service.RepuestoService;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.CobroInvariantPolicy;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.EstadoCuentaOrden;
 import com.leonardorozza.mvgrreparacionesbackend.service.notification.RepairReadyEmailEnqueuer;
@@ -46,6 +48,7 @@ public class ReparacionEdicionService {
     private final RepairReadyEmailEnqueuer readyEmailEnqueuer;
     private final ReparacionCampos campos;
     private final ReparacionAssembler assembler;
+    private final RepuestoService repuestoService;
     private final Clock clock;
 
     @Value("${garantia.dias-default:90}")
@@ -93,6 +96,7 @@ public class ReparacionEdicionService {
         // No pisamos el estado con null: si el request no trae estado, conservamos el actual
         // (la transición ya se validó arriba).
         if (request.estado() != null) {
+            devolverStockSiSeCancela(reparacion, request.estado(), null);
             reparacion.setEstado(request.estado());
         }
         reparacion.setPrecioEstimado(request.precioEstimado());
@@ -143,7 +147,8 @@ public class ReparacionEdicionService {
         return assembler.responder(saved);
     }
 
-    public ReparacionResponse cambiarEstado(Long id, EstadoReparacion nuevoEstado, BigDecimal precioFinal) {
+    public ReparacionResponse cambiarEstado(
+            Long id, EstadoReparacion nuevoEstado, BigDecimal precioFinal, List<Long> repuestosSinDevolver) {
         Reparacion reparacion = reparacionRepository.findByIdAndTallerIdForUpdate(id, tenantService.currentTallerId())
                 .orElseThrow(() -> reparacionNoEncontrada(id));
 
@@ -153,6 +158,11 @@ public class ReparacionEdicionService {
             throw ordenCerrada(previousState);
         }
         TransicionesEstado.validar(reparacion.getEstado(), nuevoEstado);
+        if (repuestosSinDevolver != null && !repuestosSinDevolver.isEmpty() && nuevoEstado != EstadoReparacion.CANCELADO) {
+            throw new BadRequestException(
+                    "REPUESTO_SIN_DEVOLVER_INVALIDO",
+                    "Solo al cancelar la orden podés indicar repuestos que no vuelven al stock.");
+        }
         if (precioFinal != null) {
             // Misma regla que la edición completa: el nuevo total no puede quedar por debajo de lo cobrado.
             EstadoCuentaOrden estadoActual = EstadoCuentaOrden.de(
@@ -165,6 +175,7 @@ public class ReparacionEdicionService {
         requirePrecioFinalParaEntregar(previousState, nuevoEstado, reparacion.getPrecioFinal());
         // Cancelar y abandonar exigen el precio explícito de este paso: uno guardado antes no alcanza.
         requirePrecioFinalExplicitoParaCerrar(previousState, nuevoEstado, precioFinal);
+        devolverStockSiSeCancela(reparacion, nuevoEstado, repuestosSinDevolver);
         reparacion.setEstado(nuevoEstado);
         procesarEntrega(reparacion);
 
@@ -189,6 +200,17 @@ public class ReparacionEdicionService {
         }
 
         reparacionRepository.delete(reparacion);
+    }
+
+    /**
+     * Cancelling returns the stock of the order's inventory parts (decision D1), except the ids the client keeps
+     * out. Runs after every validation, in the transaction of the state change, so a failed cancel returns nothing.
+     */
+    private void devolverStockSiSeCancela(
+            Reparacion reparacion, EstadoReparacion destino, List<Long> sinDevolver) {
+        if (destino == EstadoReparacion.CANCELADO && reparacion.getEstado() != EstadoReparacion.CANCELADO) {
+            repuestoService.devolverStockPorCancelacion(reparacion.getId(), sinDevolver);
+        }
     }
 
     /** Entregar exige precio final; 0 es válido (garantía, sin cargo). El saldo pendiente no bloquea. */

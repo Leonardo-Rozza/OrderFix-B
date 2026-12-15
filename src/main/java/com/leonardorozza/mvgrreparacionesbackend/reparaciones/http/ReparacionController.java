@@ -114,7 +114,7 @@ public class ReparacionController {
             @PathVariable Long id,
             @Valid @RequestBody CambiarEstadoRequest body) {
 
-        return ResponseEntity.ok(edicion.cambiarEstado(id, body.estado(), body.precioFinal()));
+        return ResponseEntity.ok(edicion.cambiarEstado(id, body.estado(), body.precioFinal(), body.repuestosSinDevolver()));
     }
 
     // =====================================================

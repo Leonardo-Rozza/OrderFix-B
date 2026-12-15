@@ -15,5 +15,7 @@ public class RepuestoResponseDTO {
     private String reparacionEquipo; // label "Marca Modelo" de la reparación asociada (o null)
     private Long articuloId;
     private int cantidad;
+    /** true when the order was cancelled and this part's stock went back to the article. */
+    private boolean stockDevuelto;
 
 }

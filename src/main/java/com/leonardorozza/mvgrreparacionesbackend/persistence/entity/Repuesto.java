@@ -40,6 +40,11 @@ public class Repuesto {
     @JoinColumn(name = "articulo_id")
     private Articulo articulo;
 
+    /** true once the stock of this part went back to its article (order cancelled); never returned twice. */
+    @Column(name = "stock_devuelto", nullable = false)
+    @Builder.Default
+    private boolean stockDevuelto = false;
+
     @ManyToOne
     @JoinColumn(name = "reparacion_id")
     private Reparacion reparacion;
