@@ -17,6 +17,6 @@ import java.util.List;
 public record CambiarEstadoRequest(
         @NotNull EstadoReparacion estado,
         @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal precioFinal,
-        List<Long> repuestosSinDevolver
+        List<@NotNull Long> repuestosSinDevolver
 ) {
 }

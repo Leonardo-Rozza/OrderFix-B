@@ -12,6 +12,8 @@ public record ArticuloResponseDTO(
         int stock,
         int stockMinimo,
         boolean activo,
-        boolean stockBajo
+        boolean stockBajo,
+        /** true when at least one repuesto references the article (it cannot be deleted). */
+        boolean enUso
 ) {
 }

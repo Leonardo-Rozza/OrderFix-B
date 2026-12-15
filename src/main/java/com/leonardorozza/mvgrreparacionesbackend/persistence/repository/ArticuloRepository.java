@@ -26,22 +26,22 @@ public interface ArticuloRepository extends JpaRepository<Articulo, Long> {
     @Query("""
             SELECT a FROM Articulo a
             WHERE a.taller.id = :tallerId
-              AND (:q IS NULL OR :q = ''
-                   OR LOWER(a.nombre) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(a.sku) LIKE LOWER(CONCAT('%', :q, '%')))
+              AND (:patron IS NULL
+                   OR LOWER(function('translate', a.nombre, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', a.sku, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!')
             """)
-    Page<Articulo> search(@Param("tallerId") Long tallerId, @Param("q") String q, Pageable pageable);
+    Page<Articulo> search(@Param("tallerId") Long tallerId, @Param("patron") String patron, Pageable pageable);
 
     @Query("""
             SELECT a FROM Articulo a
-            WHERE a.taller.id = :tallerId AND a.activo = true AND a.stock <= a.stockMinimo
+            WHERE a.taller.id = :tallerId AND a.activo = true AND a.stockMinimo > 0 AND a.stock <= a.stockMinimo
             ORDER BY a.stock ASC
             """)
     List<Articulo> findStockBajo(@Param("tallerId") Long tallerId);
 
     @Query("""
             SELECT COUNT(a) FROM Articulo a
-            WHERE a.taller.id = :tallerId AND a.activo = true AND a.stock <= a.stockMinimo
+            WHERE a.taller.id = :tallerId AND a.activo = true AND a.stockMinimo > 0 AND a.stock <= a.stockMinimo
             """)
     long countStockBajo(@Param("tallerId") Long tallerId);
 }

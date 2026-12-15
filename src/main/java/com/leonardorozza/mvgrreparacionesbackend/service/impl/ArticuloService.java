@@ -11,6 +11,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.Repuesto
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.AjusteStockRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -19,7 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -45,7 +48,7 @@ public class ArticuloService {
                 .stockMinimo(request.getStockMinimo() != null ? request.getStockMinimo() : 0)
                 .activo(true)
                 .build();
-        return toDTO(articuloRepository.save(articulo));
+        return toDTO(articuloRepository.save(articulo), false);
     }
 
     public ArticuloResponseDTO actualizar(Long id, ArticuloRequestDTO request) {
@@ -56,30 +59,35 @@ public class ArticuloService {
         a.setSku(request.getSku());
         a.setPrecio(request.getPrecio() != null ? request.getPrecio() : BigDecimal.ZERO);
         a.setCosto(request.getCosto());
-        if (request.getStockMinimo() != null) {
-            a.setStockMinimo(request.getStockMinimo());
-        }
+        // PUT replaces the whole article: a cleared minimum means "no minimum" (0), not "keep the old one".
+        a.setStockMinimo(request.getStockMinimo() != null ? request.getStockMinimo() : 0);
         // El stock NO se cambia acá: se ajusta con /ajuste para dejar trazabilidad.
-        return toDTO(articuloRepository.save(a));
+        return toDTO(articuloRepository.save(a), enUso(a.getId()));
     }
 
     @Transactional(readOnly = true)
     public ArticuloResponseDTO obtener(Long id) {
         planFeatureService.requerir(PlanFeature.INVENTARIO);
-        return toDTO(obtenerEntidad(id));
+        Articulo a = obtenerEntidad(id);
+        return toDTO(a, enUso(a.getId()));
     }
 
     @Transactional(readOnly = true)
     public Page<ArticuloResponseDTO> listar(String q, Pageable pageable) {
         planFeatureService.requerir(PlanFeature.INVENTARIO);
-        return articuloRepository.search(tenantService.currentTallerId(), q, pageable).map(this::toDTO);
+        Long tallerId = tenantService.currentTallerId();
+        Page<Articulo> page = articuloRepository.search(tallerId, TextoBusqueda.patron(q), pageable);
+        Set<Long> enUso = idsEnUso(page.getContent(), tallerId);
+        return page.map(a -> toDTO(a, enUso.contains(a.getId())));
     }
 
     @Transactional(readOnly = true)
     public List<ArticuloResponseDTO> stockBajo() {
         planFeatureService.requerir(PlanFeature.INVENTARIO);
-        return articuloRepository.findStockBajo(tenantService.currentTallerId())
-                .stream().map(this::toDTO).toList();
+        Long tallerId = tenantService.currentTallerId();
+        List<Articulo> articulos = articuloRepository.findStockBajo(tallerId);
+        Set<Long> enUso = idsEnUso(articulos, tallerId);
+        return articulos.stream().map(a -> toDTO(a, enUso.contains(a.getId()))).toList();
     }
 
     public ArticuloResponseDTO ajustarStock(Long id, AjusteStockRequestDTO request) {
@@ -94,7 +102,7 @@ public class ArticuloService {
         }
         a.setStock((int) nuevo);
         log.info("Ajuste de stock articulo {}: delta={} -> {} ({})", id, request.getDelta(), nuevo, request.getMotivo());
-        return toDTO(articuloRepository.save(a));
+        return toDTO(articuloRepository.save(a), enUso(a.getId()));
     }
 
     public void eliminar(Long id) {
@@ -119,10 +127,22 @@ public class ArticuloService {
                 .orElseThrow(() -> new ResourceNotFoundException("Artículo no encontrado con ID: " + id));
     }
 
-    private ArticuloResponseDTO toDTO(Articulo a) {
+    private boolean enUso(Long articuloId) {
+        return repuestoRepository.existsByArticuloIdAndTallerId(articuloId, tenantService.currentTallerId());
+    }
+
+    private Set<Long> idsEnUso(List<Articulo> articulos, Long tallerId) {
+        if (articulos.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(repuestoRepository.idsArticulosEnUso(
+                articulos.stream().map(Articulo::getId).toList(), tallerId));
+    }
+
+    private ArticuloResponseDTO toDTO(Articulo a, boolean enUso) {
         return new ArticuloResponseDTO(
                 a.getId(), a.getNombre(), a.getDescripcion(), a.getSku(),
                 a.getPrecio(), a.getCosto(), a.getStock(), a.getStockMinimo(),
-                a.isActivo(), a.getStock() <= a.getStockMinimo());
+                a.isActivo(), a.getStockMinimo() > 0 && a.getStock() <= a.getStockMinimo(), enUso);
     }
 }

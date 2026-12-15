@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,6 +52,10 @@ public interface RepuestoRepository extends JpaRepository<Repuesto, Long> {
             @Param("reparacionId") Long reparacionId, @Param("tallerId") Long tallerId);
 
     boolean existsByArticuloIdAndTallerId(Long articuloId, Long tallerId);
+
+    /** IDs of the given articles that at least one repuesto references: one query for a whole page. */
+    @Query("SELECT DISTINCT r.articulo.id FROM Repuesto r WHERE r.articulo.id IN :ids AND r.taller.id = :tallerId")
+    List<Long> idsArticulosEnUso(@Param("ids") Collection<Long> ids, @Param("tallerId") Long tallerId);
 
     List<Repuesto> findByReparacionId(Long reparacionId);
 

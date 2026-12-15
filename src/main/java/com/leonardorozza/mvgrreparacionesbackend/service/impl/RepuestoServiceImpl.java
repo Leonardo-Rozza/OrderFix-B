@@ -5,6 +5,7 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Articulo;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanFeature;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Repuesto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ArticuloRepository;
@@ -46,6 +47,7 @@ public class RepuestoServiceImpl implements RepuestoService {
     private final RepuestoMapper repuestoMapper;
     private final TenantService tenantService;
     private final CobroInvariantPolicy cobroInvariantPolicy;
+    private final PlanFeatureService planFeatureService;
 
     // =====================================================
     // CREAR
@@ -54,6 +56,9 @@ public class RepuestoServiceImpl implements RepuestoService {
     public RepuestoResponseDTO crear(RepuestoRequestDTO request) {
         Long tallerId = tenantService.currentTallerId();
         int cantidad = cantidadDe(request);
+        if (request.getArticuloId() != null) {
+            planFeatureService.requerir(PlanFeature.INVENTARIO);
+        }
 
         // Orden global de locks: reparaciones -> repuesto -> artículos.
         Reparacion reparacion = resolverReparacionForUpdate(request.getReparacionId(), tallerId);
@@ -100,6 +105,12 @@ public class RepuestoServiceImpl implements RepuestoService {
         validarCambioDeTotal(repuesto, request, reparaciones, cantidadAnterior, cantidadNueva);
 
         Long articuloNuevoId = request.hasArticuloId() ? request.getArticuloId() : vinculo.getArticuloId();
+        // Only an edit that moves inventory stock needs the feature: relinking or changing the quantity of a
+        // linked part. Name/price edits, unlinking and free-text parts stay available on any plan.
+        if (articuloNuevoId != null
+                && (!Objects.equals(articuloNuevoId, vinculo.getArticuloId()) || cantidadNueva != cantidadAnterior)) {
+            planFeatureService.requerir(PlanFeature.INVENTARIO);
+        }
         Map<Long, Articulo> articulos = bloquearArticulos(
                 vinculo.getArticuloId(), articuloNuevoId, tallerId);
         Articulo articuloAnterior = articulos.get(vinculo.getArticuloId());
@@ -194,7 +205,10 @@ public class RepuestoServiceImpl implements RepuestoService {
         // The caller already holds the order lock; lock order stays reparaciones -> repuestos -> artículos by id.
         List<Repuesto> repuestos = repuestoRepository
                 .findByReparacionIdAndTallerIdForUpdateOrderByIdAsc(reparacionId, tallerId);
-        Set<Long> excluidos = sinDevolver == null ? Set.of() : new TreeSet<>(sinDevolver);
+        Set<Long> excluidos = new TreeSet<>();
+        if (sinDevolver != null) {
+            sinDevolver.stream().filter(Objects::nonNull).forEach(excluidos::add);
+        }
 
         Set<Long> delInventario = new TreeSet<>();
         Map<Long, List<Repuesto>> aDevolver = new TreeMap<>();

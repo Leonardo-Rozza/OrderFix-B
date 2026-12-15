@@ -173,4 +173,49 @@ class CancelacionDevuelveStockTests extends IntegrationTestBase {
         assertThat(stock(f, f.articleB())).isEqualTo(6);
         assertThat(part(f, f.partA()).get("stockDevuelto").asBoolean()).isFalse();
     }
+
+    @Test
+    void aNullElementInTheKeepOutListIsA400AndNothingChanges() throws Exception {
+        Fx f = fixture();
+
+        for (List<Long> lista : List.of(java.util.Collections.singletonList((Long) null),
+                java.util.Arrays.asList(f.partA(), null))) {
+            Map<String, Object> body = new HashMap<>();
+            body.put("estado", "CANCELADO");
+            body.put("precioFinal", 0);
+            body.put("repuestosSinDevolver", lista);
+            patch(f, body).andExpect(status().isBadRequest());
+        }
+
+        assertThat(state(f)).isEqualTo("INGRESADO");
+        assertThat(stock(f, f.articleA())).isEqualTo(7);
+        assertThat(stock(f, f.articleB())).isEqualTo(6);
+        assertThat(part(f, f.partA()).get("stockDevuelto").asBoolean()).isFalse();
+        assertThat(part(f, f.partB()).get("stockDevuelto").asBoolean()).isFalse();
+    }
+
+    /**
+     * In {@code actualizar} nothing that can fail runs after the stock return (the later steps only set fields and
+     * save), and the whole method is one transaction. So this covers the closest failing PUT cancel: the explicit
+     * final price is missing (409), which is checked before the return. Stock and flags must stay as they were.
+     */
+    @Test
+    void aFailedFullEditCancelDoesNotReturnStock() throws Exception {
+        Fx f = fixture();
+        JsonNode actual = node(authGet("/api/reparaciones/" + f.repairId(), f.token()).andExpect(status().isOk()));
+        Map<String, Object> body = new HashMap<>();
+        body.put("equipoId", actual.get("equipoId").asLong());
+        body.put("descripcionProblema", actual.get("descripcionProblema").asText());
+        body.put("estado", "CANCELADO");
+
+        JsonNode error = node(authPut("/api/reparaciones/" + f.repairId(), f.token(), json(body))
+                .andExpect(status().isConflict()));
+
+        assertThat(error.get("code").asText()).isEqualTo("PRECIO_FINAL_REQUERIDO");
+        assertThat(state(f)).isEqualTo("INGRESADO");
+        assertThat(stock(f, f.articleA())).isEqualTo(7);
+        assertThat(stock(f, f.articleB())).isEqualTo(6);
+        assertThat(part(f, f.partA()).get("stockDevuelto").asBoolean()).isFalse();
+        assertThat(part(f, f.partB()).get("stockDevuelto").asBoolean()).isFalse();
+    }
 }
