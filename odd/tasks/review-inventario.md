@@ -196,6 +196,18 @@ e2e through `scripts/e2e-docker.sh`.
       kanban.spec and list-url-state.spec passed 12/12 when run alone.
     - The full e2e runs again in T4.
 - [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
+  - Final checks (2026-12-15, machine idle):
+    - Backend `./mvnw clean verify -Pit-fast`: 2110 unit and 748 IT, 0 failures, 10 skipped, BUILD
+      SUCCESS.
+    - Frontend full e2e via Docker: exit 0, 175 passed, no failures, no flaky.
+  - Push order: backend first, then frontend.
+    - The new frontend calls endpoints and fields only the new backend has (`/archivo`,
+      `/movimientos`, `enUso`, `stockDevuelto`).
+    - The old frontend works against the new backend: a cancel without the new list returns all the
+      stock, and unknown fields are ignored.
+  - V51–V53 are fix-forward. After they run, do not roll the backend back past this release.
+  - Review of the whole branch up to 657f511 (lineage review-7515989a20303605): approved with no findings,
+    acknowledged.
 
 ## Next step
 
