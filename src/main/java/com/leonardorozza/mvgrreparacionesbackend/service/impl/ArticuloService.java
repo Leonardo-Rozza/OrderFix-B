@@ -6,15 +6,19 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Articulo;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanFeature;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoMovimientoStock;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ArticuloRepository;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.MovimientoStockRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.RepuestoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.AjusteStockRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.MovimientoStockResponseDTO;
 import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +38,8 @@ public class ArticuloService {
     private final RepuestoRepository repuestoRepository;
     private final TenantService tenantService;
     private final PlanFeatureService planFeatureService;
+    private final MovimientoStockRecorder movimientoRecorder;
+    private final MovimientoStockRepository movimientoRepository;
 
     public ArticuloResponseDTO crear(ArticuloRequestDTO request) {
         planFeatureService.requerir(PlanFeature.INVENTARIO);
@@ -48,7 +54,9 @@ public class ArticuloService {
                 .stockMinimo(request.getStockMinimo() != null ? request.getStockMinimo() : 0)
                 .activo(true)
                 .build();
-        return toDTO(articuloRepository.save(articulo), false);
+        Articulo guardado = articuloRepository.save(articulo);
+        movimientoRecorder.registrar(guardado, TipoMovimientoStock.STOCK_INICIAL, guardado.getStock(), null, null);
+        return toDTO(guardado, false);
     }
 
     public ArticuloResponseDTO actualizar(Long id, ArticuloRequestDTO request) {
@@ -101,8 +109,18 @@ public class ArticuloService {
             throw new BadRequestException("El ajuste excede el stock máximo permitido.");
         }
         a.setStock((int) nuevo);
+        movimientoRecorder.registrar(a, TipoMovimientoStock.AJUSTE, request.getDelta(), request.getMotivo(), null);
         log.info("Ajuste de stock articulo {}: delta={} -> {} ({})", id, request.getDelta(), nuevo, request.getMotivo());
         return toDTO(articuloRepository.save(a), enUso(a.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<MovimientoStockResponseDTO> movimientos(Long id, Pageable pageable) {
+        planFeatureService.requerir(PlanFeature.INVENTARIO);
+        Articulo a = obtenerEntidad(id);
+        // The query fixes the order (newest first); ignore any client sort.
+        return movimientoRepository.historial(
+                tenantService.currentTallerId(), a.getId(), PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
     }
 
     public void eliminar(Long id) {

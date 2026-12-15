@@ -3,6 +3,7 @@ package com.leonardorozza.mvgrreparacionesbackend.controller;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.AjusteStockRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.MovimientoStockResponseDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.ArticuloService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -65,6 +66,13 @@ public class ArticuloController {
     public ResponseEntity<ArticuloResponseDTO> ajustar(
             @PathVariable Long id, @Valid @RequestBody AjusteStockRequestDTO request) {
         return ResponseEntity.ok(articuloService.ajustarStock(id, request));
+    }
+
+    @Operation(summary = "Historial de movimientos de stock del artículo (más nuevo primero, paginado)")
+    @GetMapping("/{id}/movimientos")
+    public ResponseEntity<Page<MovimientoStockResponseDTO>> movimientos(
+            @PathVariable Long id, @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(articuloService.movimientos(id, pageable));
     }
 
     @Operation(summary = "Eliminar un artículo (solo ADMIN)")

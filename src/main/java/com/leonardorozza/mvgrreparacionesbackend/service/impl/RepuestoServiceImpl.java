@@ -6,6 +6,7 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Articulo;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanFeature;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoMovimientoStock;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Repuesto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ArticuloRepository;
@@ -48,6 +49,7 @@ public class RepuestoServiceImpl implements RepuestoService {
     private final TenantService tenantService;
     private final CobroInvariantPolicy cobroInvariantPolicy;
     private final PlanFeatureService planFeatureService;
+    private final MovimientoStockRecorder movimientoRecorder;
 
     // =====================================================
     // CREAR
@@ -70,7 +72,7 @@ public class RepuestoServiceImpl implements RepuestoService {
         }
 
         Articulo articulo = resolverArticuloForUpdate(request.getArticuloId(), tallerId);
-        ajustarStock(null, 0, articulo, cantidad);
+        ajustarStock(null, 0, articulo, cantidad, TipoMovimientoStock.REPUESTO_AGREGADO, reparacion);
 
         Repuesto repuesto = repuestoMapper.toEntity(request);
         repuesto.setReparacion(reparacion);
@@ -115,7 +117,8 @@ public class RepuestoServiceImpl implements RepuestoService {
                 vinculo.getArticuloId(), articuloNuevoId, tallerId);
         Articulo articuloAnterior = articulos.get(vinculo.getArticuloId());
         Articulo articuloNuevo = articulos.get(articuloNuevoId);
-        ajustarStock(articuloAnterior, cantidadAnterior, articuloNuevo, cantidadNueva);
+        ajustarStock(articuloAnterior, cantidadAnterior, articuloNuevo, cantidadNueva,
+                TipoMovimientoStock.REPUESTO_MODIFICADO, reparaciones.get(request.getReparacionId()));
 
         repuesto.setNombre(request.getNombre());
         repuesto.setDescripcion(request.getDescripcion());
@@ -192,7 +195,7 @@ public class RepuestoServiceImpl implements RepuestoService {
         }
 
         Articulo articulo = resolverArticuloForUpdate(vinculo.getArticuloId(), tallerId);
-        ajustarStock(articulo, cantidad, null, 0);
+        ajustarStock(articulo, cantidad, null, 0, TipoMovimientoStock.REPUESTO_QUITADO, reparacion);
         repuestoRepository.delete(repuesto);
     }
 
@@ -230,12 +233,13 @@ public class RepuestoServiceImpl implements RepuestoService {
 
         for (Map.Entry<Long, List<Repuesto>> entry : aDevolver.entrySet()) {
             Articulo articulo = resolverArticuloForUpdate(entry.getKey(), tallerId);
-            long stock = articulo.getStock();
             for (Repuesto repuesto : entry.getValue()) {
-                stock += cantidadLegacy(repuesto.getCantidad());
+                int cantidad = cantidadLegacy(repuesto.getCantidad());
+                articulo.setStock(stockSeguro((long) articulo.getStock() + cantidad));
                 repuesto.setStockDevuelto(true);
+                movimientoRecorder.registrar(
+                        articulo, TipoMovimientoStock.DEVUELTO_AL_CANCELAR, cantidad, null, repuesto.getReparacion());
             }
-            articulo.setStock(stockSeguro(stock));
             articuloRepository.save(articulo);
             repuestoRepository.saveAll(entry.getValue());
         }
@@ -322,7 +326,9 @@ public class RepuestoServiceImpl implements RepuestoService {
             Articulo articuloAnterior,
             int cantidadAnterior,
             Articulo articuloNuevo,
-            int cantidadNueva) {
+            int cantidadNueva,
+            TipoMovimientoStock tipo,
+            Reparacion reparacion) {
         if (articuloAnterior == null && articuloNuevo == null) {
             return;
         }
@@ -335,6 +341,8 @@ public class RepuestoServiceImpl implements RepuestoService {
                     articuloAnterior, stockProyectado, stockDisponible, cantidadNueva);
             articuloAnterior.setStock(stockSeguro(stockProyectado));
             articuloRepository.save(articuloAnterior);
+            movimientoRecorder.registrar(
+                    articuloAnterior, tipo, cantidadAnterior - cantidadNueva, null, reparacion);
             return;
         }
 
@@ -349,10 +357,12 @@ public class RepuestoServiceImpl implements RepuestoService {
         if (articuloAnterior != null) {
             articuloAnterior.setStock(stockSeguro((long) articuloAnterior.getStock() + cantidadAnterior));
             articuloRepository.save(articuloAnterior);
+            movimientoRecorder.registrar(articuloAnterior, tipo, cantidadAnterior, null, reparacion);
         }
         if (articuloNuevo != null) {
             articuloNuevo.setStock(stockSeguro(stockNuevo));
             articuloRepository.save(articuloNuevo);
+            movimientoRecorder.registrar(articuloNuevo, tipo, -cantidadNueva, null, reparacion);
         }
     }
 
