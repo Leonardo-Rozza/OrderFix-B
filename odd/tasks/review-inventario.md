@@ -1,0 +1,91 @@
+# Module review: Inventario
+
+## Objective
+
+Leave inventory (articulos, stock adjustments and the stock that repair parts consume) correct,
+self-explanatory and consistent in the UI with the modules already reviewed (Reparaciones,
+Presupuestos, Cobros). Fourth module of the module-by-module review.
+
+Branches: `review/inventario` in both repos, cut from main after the Cobros deploy (backend 2ffeb38,
+frontend 0a6f7ef).
+
+TDD: on (project practice: RED, then GREEN). Runners: backend `./mvnw` (JDK 21), frontend `npx vitest`,
+e2e through `scripts/e2e-docker.sh`.
+
+## Module map
+
+- **Endpoints** under `/api/inventario` (`ArticuloController`):
+  - `POST /`, `PUT /{id}`, `GET /{id}`, `GET /?q=&page=` (size 20, by nombre), `GET /stock-bajo`,
+    `POST /{id}/ajuste`, `DELETE /{id}` (ADMIN only).
+  - Every `ArticuloService` method requires `PlanFeature.INVENTARIO` (402 for FREE).
+- **Articulo** (V9, checks in V21): nombre 120, descripcion 255, sku 60 (not unique), precio
+  numeric(10,2), costo, stock, stock_minimo (all >= 0), activo (never written).
+- **Rules:**
+  - Stock changes only through `/ajuste` (no negative result) or through repair parts.
+  - `PUT` never changes stock; a null `stockMinimo` keeps the old value, and a null precio becomes 0.
+  - `DELETE` is hard and answers 409 `ARTICULO_EN_USO` when a repuesto references the article.
+  - `stockBajo` = stock <= stockMinimo.
+- **Repair parts** (`RepuestoServiceImpl`):
+  - Create, edit and delete move stock under pessimistic locks; `STOCK_INSUFICIENTE` with details.
+  - The price and name are copied from the article when it is picked; later article edits do not
+    touch existing parts.
+  - All three are blocked on a closed order (`exigirAbierta`).
+- **Frontend:** `pages/InventarioPage.tsx`, `components/ArticuloFormModal.tsx`,
+  `components/AjusteStockModal.tsx`, `api/queries/inventario.queries.ts`,
+  `api/mutations/inventario.mutations.ts`; on the repair side `components/RepuestoFormModal.tsx` and
+  `features/reparaciones/components/RepuestosSection.tsx`.
+
+## Findings (from reading; to confirm hands-on)
+
+- **I1 (high).** Cancelling an order does not return the stock its parts consumed. Afterwards the parts
+  are locked, so the stock can only be fixed with a manual adjustment that has no link to the order.
+  - CANCELADO is reachable from INGRESADO, EN_DIAGNOSTICO, PRESUPUESTADO and ESPERANDO_REPUESTO.
+  - Since Cobros D4 those parts are not charged either, so they are lost.
+  - Needs an owner decision.
+- **I2 (high).** `RepuestoServiceImpl` has no INVENTARIO plan check. A FREE workshop (or an expired
+  PRO) can still post a repair part with `articuloId` and consume stock.
+- **I3 (high).** `repuestos.nombre` is VARCHAR(80) and `RepuestoRequestDTO.nombre` has no size limit,
+  while an article name can be 120 characters and is copied into the part. A long name ends in a
+  database error.
+- **I4 (medium).** The adjustment `motivo` is only logged, never stored. There is no history of who
+  changed stock, when or why.
+- **I5 (medium).** Articles cannot be retired: delete is blocked once used and `activo` is dead code.
+- **I6 (medium).** Frontend bounds do not match the backend (name, sku, descripcion and motivo lengths,
+  price digits, integer stock and cantidad).
+- **I7 (medium).** Clearing "Stock mínimo" on edit silently keeps the old value.
+- **I8 (low).** stock 0 with no minimum counts as "stock bajo" on the list and the dashboard.
+- **I9 (low).** `formatMoney` drops cents; article prices can carry cents.
+- **I10 (UI).** Rules are not visible before the error:
+  - Delete of an article in use is offered and only fails afterwards; the dialog stays open
+    (unhandled rejection in `InventarioPage.tsx`).
+  - A non-admin sees no delete and no reason.
+  - An article with 0 stock is selectable in the repair part form, with no "disponible" helper.
+  - On FREE the inventory picker disappears without explanation.
+  - The confirm text for deleting a part does not say that its stock returns.
+- **I11 (UI consistency).** Compared with the reviewed modules:
+  - No sort selector and no "solo stock bajo" filter (the endpoint exists).
+  - The low stock reason is only in a `title` tooltip, which does not work on touch.
+  - "Ajustar stock" uses the same "+" icon as "add".
+  - `RepuestosSection` shows the unit price only, and its fallback sum ignores cantidad.
+
+## Decisions
+
+- **D1 (2026-12-15, I1).** Cancelling returns the stock by default, and the user can keep some parts
+  out. The cancel dialog lists the parts that came from inventory, each with a "Devolver al stock"
+  checkbox ticked by default. The owner: "que tengan la opción pero la lógica sería que vuelva".
+  - API: the cancel request may name the parts that do NOT go back; everything else from inventory
+    returns. A client that sends nothing returns everything.
+  - A returned part stays on the order as a record and is marked as returned, so it is never returned
+    twice.
+  - ABANDONADO and ENTREGADO keep consuming stock (the work was done and the parts are charged).
+
+## Tasks
+
+- [ ] T1 Confirm the findings hands-on in the local stack.
+- [ ] T2 Backend fixes (TDD).
+- [ ] T3 Frontend fixes and UI consistency (TDD).
+- [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
+
+## Next step
+
+T1 (hands-on), then T2 starting with D1.
