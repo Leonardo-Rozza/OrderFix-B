@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionAssembler;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
@@ -9,7 +10,6 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.Estado
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ArticuloRepository;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.DashboardResponseDto;
@@ -21,7 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -33,9 +32,9 @@ public class DashboardService {
     private final ReparacionRepository reparacionRepository;
     private final SuscripcionRepository suscripcionRepository;
     private final ArticuloRepository articuloRepository;
-    private final CobroRepository cobroRepository;
     private final TenantService tenantService;
     private final ReparacionAssembler assembler;
+    private final BusinessCalendar businessCalendar;
 
     @Value("${plan.free.max-reparaciones-mes:25}")
     private int freeMaxReparacionesMes;
@@ -51,7 +50,8 @@ public class DashboardService {
 
         long total = reparacionRepository.countByTallerId(tallerId);
 
-        LocalDateTime inicioMes = LocalDate.now().withDayOfMonth(1).atStartOfDay();
+        // Mes del negocio (Argentina), no del reloj del servidor.
+        LocalDateTime inicioMes = businessCalendar.inicioDelDia(businessCalendar.hoy().withDayOfMonth(1));
         long esteMes = reparacionRepository.countByTallerIdAndCreatedAtAfter(tallerId, inicioMes);
 
         long listos = porEstado.getOrDefault(EstadoReparacion.COMPLETADO, 0L);

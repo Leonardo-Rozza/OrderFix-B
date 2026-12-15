@@ -213,10 +213,10 @@ public class Reparacion {
                 && !clienteConoceCredenciales;
     }
 
-    /** ¿La garantía sigue vigente hoy? (hay fin de garantía y aún no pasó). */
+    /** ¿La garantía sigue vigente en {@code hoy} (el día del negocio)? Hay fin de garantía y aún no pasó. */
     @Transient
-    public boolean isGarantiaVigente() {
-        return garantiaFin != null && !LocalDate.now().isAfter(garantiaFin);
+    public boolean isGarantiaVigente(LocalDate hoy) {
+        return garantiaFin != null && !hoy.isAfter(garantiaFin);
     }
 
     /**

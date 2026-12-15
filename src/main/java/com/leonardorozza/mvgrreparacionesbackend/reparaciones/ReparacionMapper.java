@@ -11,6 +11,7 @@ import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Repara
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.EstadoCuentaOrden;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 public final class ReparacionMapper {
@@ -49,7 +50,7 @@ public final class ReparacionMapper {
      * Arma la respuesta con los datos de la orden, el estado de pago derivado de lo {@code cobrado}
      * y las reglas de UI. Requiere equipo y cliente cargados (fetch join o transacción abierta).
      */
-    public static ReparacionResponse toResponse(Reparacion r, BigDecimal cobrado, ReglasOrden reglas) {
+    public static ReparacionResponse toResponse(Reparacion r, BigDecimal cobrado, ReglasOrden reglas, LocalDate hoy) {
         Equipo equipo = r.getEquipo();
         var cliente = equipo.getCliente();
         var tecnico = r.getTecnico();
@@ -92,7 +93,7 @@ public final class ReparacionMapper {
                 r.getGarantiaInicio(),
                 r.getGarantiaFin(),
                 r.getGarantiaCondiciones(),
-                r.isGarantiaVigente(),
+                r.isGarantiaVigente(hoy),
                 r.isEsGarantia(),
                 r.getReparacionOrigenId(),
                 r.calcularTotalRepuestos(),

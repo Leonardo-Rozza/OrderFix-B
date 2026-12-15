@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,5 +39,18 @@ class BusinessCalendarTest {
     @Test
     void anInvalidZoneFailsAtStartup() {
         assertThatThrownBy(() -> at("2026-12-13T02:30:00Z", "Mars/Olympus")).isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void theBusinessDayStartsAtLocalMidnightExpressedInTheStorageZone() {
+        // Timestamps are written in the JVM zone. On a UTC server the Argentine day starts at 03:00.
+        BusinessCalendar utcServer = new BusinessCalendar(
+                Clock.fixed(Instant.parse("2026-12-13T02:30:00Z"), ZoneOffset.UTC), "America/Argentina/Buenos_Aires", ZoneOffset.UTC);
+        assertThat(utcServer.inicioDelDia(LocalDate.of(2026, 12, 14))).isEqualTo(LocalDateTime.of(2026, 12, 14, 3, 0));
+
+        BusinessCalendar argentineServer = new BusinessCalendar(
+                Clock.fixed(Instant.parse("2026-12-13T02:30:00Z"), ZoneOffset.UTC), "America/Argentina/Buenos_Aires",
+                ZoneId.of("America/Argentina/Buenos_Aires"));
+        assertThat(argentineServer.inicioDelDia(LocalDate.of(2026, 12, 14))).isEqualTo(LocalDateTime.of(2026, 12, 14, 0, 0));
     }
 }

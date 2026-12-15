@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
@@ -53,6 +54,7 @@ public class CobroService {
     private final TenantService tenantService;
     private final PlanFeatureService planFeatureService;
     private final CobroInvariantPolicy cobroInvariantPolicy;
+    private final BusinessCalendar businessCalendar;
 
     public CobroResponseDTO registrar(Long reparacionId, CobroRequestDTO request) {
         planFeatureService.requerir(PlanFeature.COBROS);
@@ -151,11 +153,12 @@ public class CobroService {
     public CajaResumenDTO caja(LocalDate desde, LocalDate hasta) {
         planFeatureService.requerir(PlanFeature.COBROS);
         Long tallerId = tenantService.currentTallerId();
-        LocalDate d = desde != null ? desde : LocalDate.now();
-        LocalDate h = hasta != null ? hasta : LocalDate.now();
+        // Días del negocio (Argentina), no del reloj del servidor: un cobro a las 22:30 es del día en curso.
+        LocalDate d = desde != null ? desde : businessCalendar.hoy();
+        LocalDate h = hasta != null ? hasta : businessCalendar.hoy();
 
         List<Cobro> cobros = cobroRepository.findByTallerIdAndAnuladoAtIsNullAndCreatedAtBetween(
-                tallerId, d.atStartOfDay(), h.plusDays(1).atStartOfDay());
+                tallerId, businessCalendar.inicioDelDia(d), businessCalendar.inicioDelDia(h.plusDays(1)));
 
         Map<MetodoPago, BigDecimal> porMetodo = new LinkedHashMap<>();
         for (MetodoPago m : MetodoPago.values()) {

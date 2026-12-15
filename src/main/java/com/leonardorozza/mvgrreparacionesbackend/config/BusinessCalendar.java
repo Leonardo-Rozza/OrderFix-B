@@ -1,10 +1,12 @@
 package com.leonardorozza.mvgrreparacionesbackend.config;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 /**
@@ -17,15 +19,31 @@ public class BusinessCalendar {
 
     private final Clock clock;
     private final ZoneId zone;
+    /** Zona en la que se escriben los LocalDateTime de auditoría (createdAt): la del JVM. */
+    private final ZoneId storageZone;
 
+    @Autowired
     public BusinessCalendar(Clock clock,
                             @Value("${app.business-zone:America/Argentina/Buenos_Aires}") String zone) {
+        this(clock, zone, ZoneId.systemDefault());
+    }
+
+    public BusinessCalendar(Clock clock, String zone, ZoneId storageZone) {
         this.clock = clock;
         this.zone = ZoneId.of(zone);
+        this.storageZone = storageZone;
     }
 
     public LocalDate hoy() {
         return LocalDate.now(clock.withZone(zone));
+    }
+
+    /**
+     * Comienzo del día del negocio expresado como los LocalDateTime guardados: en un servidor UTC, el
+     * día argentino empieza a las 03:00. Sirve para filtrar por día timestamps escritos en la zona del JVM.
+     */
+    public LocalDateTime inicioDelDia(LocalDate dia) {
+        return dia.atStartOfDay(zone).withZoneSameInstant(storageZone).toLocalDateTime();
     }
 
     public ZoneId zone() {

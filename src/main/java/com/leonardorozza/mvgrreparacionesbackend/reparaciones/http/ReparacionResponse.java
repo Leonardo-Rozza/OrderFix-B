@@ -63,10 +63,10 @@ public record ReparacionResponse(
         Long reparacionOrigenId,
         /** Suma de los precios de los repuestos asociados. */
         BigDecimal totalRepuestos,
-        /** Total a cobrar: mano de obra (precioFinal ?? precioEstimado ?? 0) + repuestos. */
+        /** Total a cobrar: mano de obra (precioFinal ?? precioEstimado ?? 0) + repuestos; en CANCELADO, solo el cargo por revisión. */
         BigDecimal total,
         // ----- Estado de pago (dimensión independiente del estado de reparación) -----
-        /** Suma de los cobros registrados (0 en planes FREE: cobros es PRO). */
+        /** Suma de los cobros activos registrados (los anulados no cuentan). */
         BigDecimal cobrado,
         /** Saldo pendiente = max(0, total - cobrado). */
         BigDecimal saldo,

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.reparaciones;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionReglas.ReglasOrden;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionDetalleResponse;
@@ -10,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,12 +27,14 @@ public class ReparacionAssembler {
     private final CobroRepository cobroRepository;
     private final ReparacionReglas reglas;
     private final DeviceCredentialCipher deviceCredentialCipher;
+    private final BusinessCalendar businessCalendar;
 
     public ReparacionResponse responder(Reparacion reparacion) {
         return ReparacionMapper.toResponse(
                 reparacion,
                 cobroRepository.sumByReparacionId(reparacion.getId()),
-                reglas.evaluar(reparacion));
+                reglas.evaluar(reparacion),
+                businessCalendar.hoy());
     }
 
     public List<ReparacionResponse> responder(List<Reparacion> reparaciones) {
@@ -43,8 +47,10 @@ public class ReparacionAssembler {
             cobrados.put((Long) row[0], toBigDecimal(row[1]));
         }
         Map<Long, ReglasOrden> reglasPorOrden = reglas.evaluar(reparaciones);
+        LocalDate hoy = businessCalendar.hoy();
         return reparaciones.stream()
-                .map(r -> ReparacionMapper.toResponse(r, cobrados.getOrDefault(r.getId(), BigDecimal.ZERO), reglasPorOrden.get(r.getId())))
+                .map(r -> ReparacionMapper.toResponse(
+                        r, cobrados.getOrDefault(r.getId(), BigDecimal.ZERO), reglasPorOrden.get(r.getId()), hoy))
                 .toList();
     }
 

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.controller;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.http.ExportHttpRequests;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.http.ProtectedExcelExportService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ApiError;
@@ -9,7 +10,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @RestController
@@ -19,7 +19,10 @@ import java.time.LocalDateTime;
 public class ExportController {
     private static final MediaType XLSX=MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     private final ProtectedExcelExportService service;
-    public ExportController(ProtectedExcelExportService service) { this.service=service; }
+    private final BusinessCalendar businessCalendar;
+    public ExportController(ProtectedExcelExportService service, BusinessCalendar businessCalendar) {
+        this.service=service; this.businessCalendar=businessCalendar;
+    }
 
     @Operation(summary="Ruta retirada: confirmar contraseña y usar POST para descargar el reporte operativo")
     @GetMapping("/excel")
@@ -36,7 +39,7 @@ public class ExportController {
     public ResponseEntity<byte[]> excel(HttpServletRequest request) {
         ExportHttpRequests.require(request,ExportHttpRequests.Operation.DOWNLOAD); ExportHttpRequests.emptyBody(request);
         byte[] bytes=service.download(ExportHttpRequests.accessToken(request),ExportHttpRequests.proof(request));
-        String name="ordenfix-export-"+LocalDate.now()+".xlsx";
+        String name="ordenfix-export-"+businessCalendar.hoy()+".xlsx";
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL,"private, no-store").header("X-Content-Type-Options","nosniff")
                 .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\""+name+"\"")
                 .contentType(XLSX).contentLength(bytes.length).body(bytes);
