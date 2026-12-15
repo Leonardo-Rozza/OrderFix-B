@@ -95,11 +95,45 @@ Checked and fine:
 
 ## Decisions
 
-- D1 (pending): how phones identify a customer (C3).
+- D1 (owner, 2026-12-15: "1 si mismos dígitos"). Two phones with the same digits are the same customer.
+  - Creating or editing a customer with a number already in use, in any format, is refused.
+  - Quick intake reuses the existing customer.
+  - The phone is still stored as typed.
 
 ## Tasks
 
 - [x] T0 Map both repos (two delegated read-only mappers) and probe hands-on.
-- [ ] T1 Backend fixes (TDD).
-- [ ] T2 Frontend fixes and UI consistency (TDD).
+- [x] T1 Backend fixes (TDD; route: one delegated writer, 2+ non-trivial files). Commit 6840358.
+  - V54 adds a non-unique expression index on `(taller_id, regexp_replace(telefono,'[^0-9]','','g'))`
+    instead of a stored column, so raw-SQL test fixtures keep working and existing digit-duplicates in
+    production do not block the migration.
+  - Sort errors are handled globally: an unknown property answers 400 `ORDEN_INVALIDO` only when a
+    `sort` param is present.
+  - Hands-on: an existing phone in another format gave 409 `CLIENTE_TELEFONO_DUPLICADO`, and
+    `sort=foo` gave 400 `ORDEN_INVALIDO`.
+  - Known limit: a whitespace-padded email gets 400 from `@Email` before trimming. The UI trims it.
+  - C3/D1: match phones by digits.
+  - C4: an unknown sort answers 400 `ORDEN_INVALIDO`.
+  - C5: 409 `CLIENTE_TELEFONO_DUPLICADO` and `CLIENTE_EMAIL_DUPLICADO`; emails compare case-insensitively;
+    blank optional fields become null.
+  - C10: order the Excel Clientes sheet.
+- [x] T2 Frontend fixes and UI consistency (TDD; route: one delegated writer, in parallel with T1 in the
+  other repo). Commits bde53b1, and cd35382 for the e2e.
+  - New `config/clientesReglas.ts` and the shared `components/BotonConMotivo.tsx`.
+  - The voseo sweep also fixed "sólo" and "puedes" outside these modules (toast, Caja, cobros forms).
+  - Hands-on: Ana Pérez's Eliminar is disabled, and pressing it shows the reason. The new-customer form
+    shows "Ya hay un cliente con ese teléfono (aunque esté escrito distinto)".
+  - C1/C9: a refused delete closes the dialog and refreshes the list.
+  - C2/C8: disable delete with a visible reason, admin-only reason, and a delete text that states the rule.
+  - C6/C7: noValidate, mobile toolbar and header, no abbreviations, voseo copy, the reason for
+    "+ Agregar equipo".
+  - New error codes.
 - [ ] T3 Full checks, e2e, review, push with the owner's go-ahead.
+  - Backend `./mvnw clean verify -Pit-fast`: 2119 unit and 757 IT, 0 failures, 10 skipped, BUILD SUCCESS.
+  - Frontend:
+    - vitest: 162 files, 1742 tests; tsc, eslint and build OK.
+    - Full e2e: 171 passed, 2 failed, 2 flaky.
+    - Both failures were `pulido-inicio-clientes` expecting no Eliminar for a non-admin. That was the
+      intended change, so the spec now expects it visible and disabled with its reason (6/6 passed).
+    - The flaky ones were mobile-webkit kanban and navigation, outside these modules.
+  - Push order: backend first (new codes and the 409 for a duplicate phone), then frontend.
