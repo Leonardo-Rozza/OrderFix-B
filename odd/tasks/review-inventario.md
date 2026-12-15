@@ -167,7 +167,34 @@ e2e through `scripts/e2e-docker.sh`.
     returned part answers 409 and the stock stays put (CancelacionDevuelveStockTests 10/10).
   - R3-cancel-lock-after-load: no change. `Repuesto.articulo` is LAZY, and the cancel path only reads
     the article id from the proxy before the `FOR UPDATE` query loads it, so the stock is fresh.
-- [ ] T3 Frontend fixes and UI consistency (TDD).
+- [x] T3 Frontend fixes and UI consistency (TDD; route: two delegated writers, then inline fixes).
+  - af5f6a6, repair side:
+    - The cancel dialog lists the inventory parts with "Devolver al stock" ticked and sends the
+      unticked ones.
+    - RepuestosSection shows the quantity, whether a part came from inventory, and whether its stock
+      was returned.
+    - RepuestoFormModal shows "Disponible: N", disables articles without stock, explains the PRO
+      gate, and matches the backend bounds.
+    - The part delete dialog says the stock goes back. `formatMoney` shows cents.
+  - 7db9965, Inventario page:
+    - Activos / Stock bajo / Archivados view and a sort selector.
+    - Visible badges, and actions that say why they are disabled.
+    - Archive and reactivate, and a movement history modal.
+    - Form bounds match the backend. The delete error path is fixed.
+  - c94022f, after a hands-on check in the browser:
+    - Fixed column widths, so long names no longer misalign the price and stock.
+    - The disabled-action reason shows under the row instead of squeezing it.
+    - A cancelled order's parts total reads "Repuestos usados (no se cobran)".
+  - Hands-on (local stack, branch code):
+    - The history of an article shows its order movements with links.
+    - The disabled delete shows its reason.
+    - Cancelling order 17 with one part unticked returned only the ticked one ("Devuelto al stock" /
+      "No volvió al stock").
+  - Checks:
+    - tsc, eslint and build OK; vitest 159 files / 1712 tests.
+    - Full e2e: 172 passed, 2 failed and 1 flaky. Both failures ran while vitest loaded the machine;
+      kanban.spec and list-url-state.spec passed 12/12 when run alone.
+    - The full e2e runs again in T4.
 - [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
 
 ## Next step
