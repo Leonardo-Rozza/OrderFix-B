@@ -63,7 +63,7 @@ class ExportServiceTest {
     @Test
     void textCellsStartingWithFormulaTriggersAreQuotePrefixedWithoutChangingTheValue() throws Exception {
         configurarDatosSinteticos();
-        var primera = clientes.findAllByTallerId(TALLER_ID).get(1);
+        var primera = clientes.findAllByTallerIdOrderByApellidoAscNombreAscIdAsc(TALLER_ID).get(1);
         primera.setApellido("\tTabulado");
         primera.setEmail("\rRetorno");
         primera.setDireccion("-Menos 12");
@@ -96,7 +96,7 @@ class ExportServiceTest {
     @Test
     void tallerVacioConservaCuatroHojasEncabezadosYFiltrosSinFilasArtificiales() throws Exception {
         when(tenant.currentTallerId()).thenReturn(TALLER_ID);
-        when(clientes.findAllByTallerId(TALLER_ID)).thenReturn(List.of());
+        when(clientes.findAllByTallerIdOrderByApellidoAscNombreAscIdAsc(TALLER_ID)).thenReturn(List.of());
         when(reparaciones.findAllByTallerId(TALLER_ID)).thenReturn(List.of());
         when(cobros.findAllByTallerIdOrderByIdAsc(TALLER_ID)).thenReturn(List.of());
         when(presupuestos.findAllByTallerIdOrderByIdAsc(TALLER_ID)).thenReturn(List.of());
@@ -244,7 +244,7 @@ class ExportServiceTest {
                 .total(new BigDecimal("80250.75")).createdAt(REGISTRO.minusDays(1))
                 .validoHasta(REGISTRO.plusDays(7)).fechaRespuesta(REGISTRO.minusHours(1)).build();
         Presupuesto pendiente = Presupuesto.builder().id(402L).reparacion(tercera).total(BigDecimal.ZERO).build();
-        when(clientes.findAllByTallerId(TALLER_ID)).thenReturn(List.of(ana, bruno, carla));
+        when(clientes.findAllByTallerIdOrderByApellidoAscNombreAscIdAsc(TALLER_ID)).thenReturn(List.of(ana, bruno, carla));
         when(reparaciones.findAllByTallerId(TALLER_ID)).thenReturn(List.of(primera, segunda, tercera));
         when(cobros.findAllByTallerIdOrderByIdAsc(TALLER_ID)).thenReturn(List.of(activo, anulado));
         when(presupuestos.findAllByTallerIdOrderByIdAsc(TALLER_ID)).thenReturn(List.of(aprobado, pendiente));
@@ -307,7 +307,7 @@ class ExportServiceTest {
     }
 
     private void verificarConsultasDelTaller() {
-        verify(clientes).findAllByTallerId(TALLER_ID);
+        verify(clientes).findAllByTallerIdOrderByApellidoAscNombreAscIdAsc(TALLER_ID);
         verify(reparaciones).findAllByTallerId(TALLER_ID);
         verify(cobros).findAllByTallerIdOrderByIdAsc(TALLER_ID);
         verify(presupuestos).findAllByTallerIdOrderByIdAsc(TALLER_ID);

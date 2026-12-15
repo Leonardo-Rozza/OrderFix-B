@@ -79,7 +79,7 @@ class ErroresConCodigoTests extends IntegrationTestBase {
         String t = registrar("Taller Dup", "dup@test.com");
         Map<String, Object> cliente = Map.of("nombre", "A", "apellido", "B", "telefono", "1155500304");
         authPost("/api/clientes", t, json(cliente)).andExpect(status().isOk());
-        error(authPost("/api/clientes", t, json(cliente)), 400, "CLIENTE_TELEFONO_DUPLICADO");
+        error(authPost("/api/clientes", t, json(cliente)), 409, "CLIENTE_TELEFONO_DUPLICADO");
     }
 
     @Test
@@ -90,9 +90,9 @@ class ErroresConCodigoTests extends IntegrationTestBase {
         long otro = idOf(authPost("/api/clientes", t, json(Map.of("nombre", "C", "apellido", "D",
                 "telefono", "1155500306"))).andExpect(status().isOk()));
 
-        // La unicidad la valida la base al hacer flush: el handler la reconoce por SQLState.
+        // Emails are compared ignoring case by the service, before the unique index is reached.
         error(authPut("/api/clientes/" + otro, t, json(Map.of("nombre", "C", "apellido", "D",
-                "telefono", "1155500306", "email", "mismo@test.com"))), 409, "DATO_DUPLICADO");
+                "telefono", "1155500306", "email", "MISMO@test.com"))), 409, "CLIENTE_EMAIL_DUPLICADO");
     }
 
     @Test

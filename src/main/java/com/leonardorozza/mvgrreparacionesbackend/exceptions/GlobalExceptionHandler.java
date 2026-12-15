@@ -481,6 +481,33 @@ public class GlobalExceptionHandler {
     }
 
     // ================================
+    // 400 - Orden pedido por un campo que no existe (?sort=foo,asc)
+    // ================================
+    @ExceptionHandler(org.springframework.dao.InvalidDataAccessApiUsageException.class)
+    public ResponseEntity<ApiError> handleInvalidDataAccess(
+            org.springframework.dao.InvalidDataAccessApiUsageException ex, HttpServletRequest request) {
+        if (request.getParameter("sort") != null && isUnknownSortProperty(ex)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiError(
+                    LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(), "Parámetro inválido",
+                    "No se puede ordenar por ese campo.", request.getRequestURI(),
+                    "ORDEN_INVALIDO", null));
+        }
+        return handleGeneralError(ex, request);
+    }
+
+    /** Spring Data wraps Hibernate's unresolved sort path (or its own PropertyReferenceException). */
+    private static boolean isUnknownSortProperty(Throwable failure) {
+        var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Throwable, Boolean>());
+        for (Throwable current = failure; current != null && seen.add(current); current = current.getCause()) {
+            if (current instanceof org.springframework.data.core.PropertyReferenceException
+                    || current instanceof org.hibernate.query.sqm.UnknownPathException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ================================
     // 500 - Excepciones no controladas
     // ================================
     @ExceptionHandler(Exception.class)

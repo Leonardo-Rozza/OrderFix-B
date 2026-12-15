@@ -63,7 +63,7 @@ public class ExportService {
             wb.getProperties().getCoreProperties().setTitle("OrdenFix — reporte operativo");
             wb.getProperties().getCoreProperties().setDescription(ALCANCE);
 
-            hojaClientes(wb, estilos, clienteRepository.findAllByTallerId(tallerId));
+            hojaClientes(wb, estilos, clienteRepository.findAllByTallerIdOrderByApellidoAscNombreAscIdAsc(tallerId));
             hojaOrdenes(wb, estilos, reparacionRepository.findAllByTallerId(tallerId));
             hojaCobros(wb, estilos, cobroRepository.findAllByTallerIdOrderByIdAsc(tallerId));
             hojaPresupuestos(wb, estilos, presupuestoRepository.findAllByTallerIdOrderByIdAsc(tallerId));

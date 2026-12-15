@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.clientes;
 
 import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
+import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
@@ -37,36 +38,40 @@ public class ClienteService {
     public ClienteResponse crear(ClienteRequest request) {
         Long tallerId = tenantService.currentTallerId();
 
-        if (clienteRepository.existsByTelefonoAndTallerId(request.telefono(), tallerId)) {
-            throw new BadRequestException(
-                    "CLIENTE_TELEFONO_DUPLICADO", "Ya existe un cliente con ese teléfono.");
-        }
+        ClienteRequest datos = normalizar(request);
+        exigirTelefonoLibre(tallerId, datos.telefono(), null);
+        exigirEmailLibre(tallerId, datos.email(), null);
 
-        Cliente cliente = ClienteMapper.toEntity(request);
+        Cliente cliente = ClienteMapper.toEntity(datos);
         cliente.setTaller(tenantService.currentTallerRef());
         clienteRepository.save(cliente);
         return ClienteMapper.toResponse(cliente);
     }
 
     public ClienteResponse actualizar(Long id, ClienteRequest request) {
-        Cliente cliente = clienteRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
+        Long tallerId = tenantService.currentTallerId();
+        Cliente cliente = clienteRepository.findByIdAndTallerId(id, tallerId)
                 .orElseThrow(() -> clienteNoEncontrado(id));
+        ClienteRequest datos = normalizar(request);
 
         // Un teléfono legado que no cumple la regla actual se puede conservar; solo se exige el
         // formato cuando el valor cambia.
-        if (!Objects.equals(cliente.getTelefono(), request.telefono())
-                && request.telefono() != null
-                && !request.telefono().matches(TelefonoValido.REGEX)) {
+        if (!Objects.equals(cliente.getTelefono(), datos.telefono())
+                && datos.telefono() != null
+                && !datos.telefono().matches(TelefonoValido.REGEX)) {
             throw new BadRequestException("VALIDACION_FALLIDA",
                     "telefono: " + TelefonoValido.MENSAJE,
                     Map.of("campos", Map.of("telefono", TelefonoValido.MENSAJE)));
         }
 
-        cliente.setNombre(request.nombre());
-        cliente.setApellido(request.apellido());
-        cliente.setTelefono(request.telefono());
-        cliente.setEmail(request.email());
-        cliente.setDireccion(request.direccion());
+        exigirTelefonoLibre(tallerId, datos.telefono(), id);
+        exigirEmailLibre(tallerId, datos.email(), id);
+
+        cliente.setNombre(datos.nombre());
+        cliente.setApellido(datos.apellido());
+        cliente.setTelefono(datos.telefono());
+        cliente.setEmail(datos.email());
+        cliente.setDireccion(datos.direccion());
 
         return ClienteMapper.toResponse(cliente);
     }
@@ -88,7 +93,10 @@ public class ClienteService {
      */
     public ClienteIngreso obtenerOCrearPorTelefono(String nombre, String apellido, String telefono) {
         Long tallerId = tenantService.currentTallerId();
-        Cliente existente = clienteRepository.findByTelefonoAndTallerId(telefono, tallerId).orElse(null);
+        String digitos = Textos.soloDigitos(telefono);
+        // Legacy data may hold several customers with the same digits: reuse the oldest, always.
+        Cliente existente = digitos.isEmpty() ? null
+                : clienteRepository.findByTelefonoDigitos(tallerId, digitos).stream().findFirst().orElse(null);
         if (existente != null) {
             return new ClienteIngreso(existente, false);
         }
@@ -144,6 +152,37 @@ public class ClienteService {
         }
 
         clienteRepository.delete(cliente);
+    }
+
+    private static ClienteRequest normalizar(ClienteRequest request) {
+        return new ClienteRequest(
+                Textos.limpiar(request.nombre()),
+                Textos.limpiar(request.apellido()),
+                Textos.limpiar(request.telefono()),
+                Textos.limpiarOpcional(request.email()),
+                Textos.limpiarOpcional(request.direccion()));
+    }
+
+    /** Two phones with the same digits are the same customer, whatever their formatting. */
+    private void exigirTelefonoLibre(Long tallerId, String telefono, Long propioId) {
+        String digitos = Textos.soloDigitos(telefono);
+        if (digitos.isEmpty()) return;
+        boolean ocupado = clienteRepository.findByTelefonoDigitos(tallerId, digitos).stream()
+                .anyMatch(c -> !Objects.equals(c.getId(), propioId));
+        if (ocupado) {
+            throw new ConflictException(
+                    "CLIENTE_TELEFONO_DUPLICADO", "Ya existe un cliente con ese teléfono.");
+        }
+    }
+
+    private void exigirEmailLibre(Long tallerId, String email, Long propioId) {
+        if (email == null) return;
+        boolean ocupado = clienteRepository.findIdsByEmailIgnoreCase(tallerId, email).stream()
+                .anyMatch(otro -> !Objects.equals(otro, propioId));
+        if (ocupado) {
+            throw new ConflictException(
+                    "CLIENTE_EMAIL_DUPLICADO", "Ya existe un cliente con ese email.");
+        }
     }
 
     private static ResourceNotFoundException clienteNoEncontrado(Long id) {

@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.equipos;
 
 import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
+import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
@@ -49,12 +50,12 @@ public class EquipoService {
 
         Cliente cliente = clienteService.obtenerEntidad(request.clienteId());
 
-        equipo.setMarca(request.marca());
-        equipo.setModelo(request.modelo());
+        equipo.setMarca(Textos.limpiar(request.marca()));
+        equipo.setModelo(Textos.limpiar(request.modelo()));
         if (request.tipo() != null) equipo.setTipo(request.tipo());
-        equipo.setImei(request.imei());
-        equipo.setColor(request.color());
-        equipo.setDescripcion(request.descripcion());
+        equipo.setImei(Textos.limpiarOpcional(request.imei()));
+        equipo.setColor(Textos.limpiarOpcional(request.color()));
+        equipo.setDescripcion(Textos.limpiarOpcional(request.descripcion()));
         equipo.setCliente(cliente);
 
         return EquipoMapper.toResponse(equipoRepository.save(equipo));

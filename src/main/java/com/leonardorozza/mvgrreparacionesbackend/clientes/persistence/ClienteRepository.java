@@ -14,15 +14,30 @@ import java.util.Optional;
 @Repository
 public interface ClienteRepository extends JpaRepository<Cliente, Long> {
 
-    List<Cliente> findAllByTallerId(Long tallerId);
+    List<Cliente> findAllByTallerIdOrderByApellidoAscNombreAscIdAsc(Long tallerId);
 
     Optional<Cliente> findByIdAndTallerId(Long id, Long tallerId);
 
     boolean existsByIdAndTallerId(Long id, Long tallerId);
 
-    boolean existsByTelefonoAndTallerId(String telefono, Long tallerId);
+    /**
+     * Customers of the taller whose phone has exactly these digits, whatever the formatting
+     * (spaces, dashes, parentheses, plus), lowest id first. Backed by the expression index of V54.
+     */
+    @Query("""
+            SELECT c FROM Cliente c
+            WHERE c.taller.id = :tallerId
+              AND function('regexp_replace', c.telefono, '[^0-9]', '', 'g') = :digitos
+            ORDER BY c.id
+            """)
+    List<Cliente> findByTelefonoDigitos(@Param("tallerId") Long tallerId, @Param("digitos") String digitos);
 
-    Optional<Cliente> findByTelefonoAndTallerId(String telefono, Long tallerId);
+    /** Ids of the taller's customers using this email, compared ignoring case. */
+    @Query("""
+            SELECT c.id FROM Cliente c
+            WHERE c.taller.id = :tallerId AND LOWER(c.email) = LOWER(:email)
+            """)
+    List<Long> findIdsByEmailIgnoreCase(@Param("tallerId") Long tallerId, @Param("email") String email);
 
     @Query("""
             SELECT c FROM Cliente c

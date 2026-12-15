@@ -172,6 +172,31 @@ class ExportTests extends IntegrationTestBase {
         authGet("/api/export/excel", emp).andExpect(status().isForbidden());
     }
 
+    @Test
+    void clientesSheetIsOrderedByApellidoNombreAndId() throws Exception {
+        String t = registrar("Taller Export Orden", "exp-orden@test.com");
+        String[][] clientes = {
+                {"Zoe", "Zapata", "1160000001"}, {"Bruno", "Alvarez", "1160000002"},
+                {"Ana", "Alvarez", "1160000003"}, {"Ana", "Alvarez", "1160000004"}};
+        for (String[] c : clientes) {
+            authPost("/api/clientes", t, json(Map.of("nombre", c[0], "apellido", c[1], "telefono", c[2])))
+                    .andExpect(status().isOk());
+        }
+        byte[] xlsx;
+        TenantContext.setTallerId(jdbcTemplate.queryForObject("SELECT taller_id FROM users WHERE email=?", Long.class, "exp-orden@test.com"));
+        try { xlsx = exportService.exportarExcel(); }
+        finally { TenantContext.clear(); }
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            Sheet hoja = wb.getSheet("Clientes");
+            StringJoiner orden = new StringJoiner(",");
+            for (int i = 1; i <= hoja.getLastRowNum(); i++) {
+                orden.add(valor(hoja.getRow(i), 2) + " " + valor(hoja.getRow(i), 1) + " " + valor(hoja.getRow(i), 3));
+            }
+            assertThat(orden.toString()).isEqualTo(
+                    "Alvarez Ana 1160000003,Alvarez Ana 1160000004,Alvarez Bruno 1160000002,Zapata Zoe 1160000001");
+        }
+    }
+
     /** Todo el contenido de una hoja como un solo string, para asserts simples. */
     private String textoDe(Sheet hoja) {
         DataFormatter fmt = new DataFormatter();

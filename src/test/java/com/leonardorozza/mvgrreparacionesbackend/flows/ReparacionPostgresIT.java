@@ -112,7 +112,7 @@ class ReparacionPostgresIT extends ReparacionReglasTests {
     }
 
     @Test
-    void elEmailDuplicadoPorHttpEsUn409DuplicadoEnPostgres() throws Exception {
+    void elEmailDuplicadoPorHttpEsUn409ConSuCodigoEnPostgres() throws Exception {
         String t = registrar("Taller PG Email", "pg-email@test.com");
         authPost("/api/clientes", t, json(Map.of("nombre", "A", "apellido", "B", "telefono", "1155500404",
                 "email", "mismo@test.com"))).andExpect(status().isOk());
@@ -121,6 +121,6 @@ class ReparacionPostgresIT extends ReparacionReglasTests {
 
         var body = node(authPut("/api/clientes/" + otro, t, json(Map.of("nombre", "C", "apellido", "D",
                 "telefono", "1155500405", "email", "mismo@test.com"))).andExpect(status().isConflict()));
-        assertThat(body.get("code").asText()).isEqualTo("DATO_DUPLICADO");
+        assertThat(body.get("code").asText()).isEqualTo("CLIENTE_EMAIL_DUPLICADO");
     }
 }

@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.equipos;
 
 import com.leonardorozza.mvgrreparacionesbackend.equipos.http.EquipoRequest;
+import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.http.EquipoResponse;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
 
@@ -12,12 +13,12 @@ public final class EquipoMapper {
     /** El cliente y el taller los completa el servicio. */
     public static Equipo toEntity(EquipoRequest request) {
         return Equipo.builder()
-                .marca(request.marca())
-                .modelo(request.modelo())
+                .marca(Textos.limpiar(request.marca()))
+                .modelo(Textos.limpiar(request.modelo()))
                 .tipo(request.tipo() != null ? request.tipo() : EquipoTipo.OTRO)
-                .imei(request.imei())
-                .color(request.color())
-                .descripcion(request.descripcion())
+                .imei(Textos.limpiarOpcional(request.imei()))
+                .color(Textos.limpiarOpcional(request.color()))
+                .descripcion(Textos.limpiarOpcional(request.descripcion()))
                 .build();
     }
 
