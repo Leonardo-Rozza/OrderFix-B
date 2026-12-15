@@ -47,12 +47,13 @@ public class ArticuloController {
         return ResponseEntity.ok(articuloService.obtener(id));
     }
 
-    @Operation(summary = "Listar artículos (paginado). Búsqueda por nombre/SKU con ?q=")
+    @Operation(summary = "Listar artículos (paginado). Búsqueda por nombre/SKU con ?q=; ?archivados=true lista solo los archivados")
     @GetMapping
     public ResponseEntity<Page<ArticuloResponseDTO>> listar(
             @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "false") boolean archivados,
             @PageableDefault(size = 20, sort = "nombre", direction = Sort.Direction.ASC) Pageable pageable) {
-        return ResponseEntity.ok(articuloService.listar(q, pageable));
+        return ResponseEntity.ok(articuloService.listar(q, archivados, pageable));
     }
 
     @Operation(summary = "Listar artículos con stock bajo (stock <= mínimo)")
@@ -81,5 +82,19 @@ public class ArticuloController {
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         articuloService.eliminar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Archivar un artículo (solo ADMIN, idempotente)")
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/{id}/archivo")
+    public ResponseEntity<ArticuloResponseDTO> archivar(@PathVariable Long id) {
+        return ResponseEntity.ok(articuloService.cambiarArchivo(id, false));
+    }
+
+    @Operation(summary = "Reactivar un artículo archivado (solo ADMIN, idempotente)")
+    @PreAuthorize("hasRole('ADMIN')")
+    @DeleteMapping("/{id}/archivo")
+    public ResponseEntity<ArticuloResponseDTO> reactivar(@PathVariable Long id) {
+        return ResponseEntity.ok(articuloService.cambiarArchivo(id, true));
     }
 }

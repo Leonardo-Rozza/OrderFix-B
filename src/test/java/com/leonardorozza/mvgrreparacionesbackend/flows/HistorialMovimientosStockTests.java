@@ -264,4 +264,97 @@ class HistorialMovimientosStockTests extends IntegrationTestBase {
         assertThat(rows.get(0).get("stockResultante").asInt()).isEqualTo(10);
         assertThat(stock(t, a)).isEqualTo(10);
     }
+
+    // ---------- review of D2: attribution of a relink across orders, and order-less parts ----------
+
+    @Test
+    void movingAPartToAnotherOrderWithTheSameArticleRecordsOneRowBackOnEachOrder() throws Exception {
+        String t = taller();
+        long a = article(t, "Pin", 10);
+        long orderA = order(t, "119001");
+        long orderB = order(t, "119002");
+        long p = part(t, orderA, a, 2);
+
+        putPart(t, p, orderB, a, 2);
+
+        // Net stock does not change, but the history explains the move: stock back on A, out on B.
+        assertThat(stock(t, a)).isEqualTo(8);
+        JsonNode rows = history(t, a);
+        assertThat(rows).hasSize(4);
+        assertThat(rows.get(0).get("tipo").asText()).isEqualTo("REPUESTO_MODIFICADO");
+        assertThat(rows.get(0).get("delta").asInt()).isEqualTo(-2);
+        assertThat(rows.get(0).get("stockResultante").asInt()).isEqualTo(8);
+        assertThat(rows.get(0).get("reparacionId").asLong()).isEqualTo(orderB);
+        assertThat(rows.get(0).get("numeroOrden").asText()).isEqualTo(orderNumber(t, orderB));
+        assertThat(rows.get(1).get("tipo").asText()).isEqualTo("REPUESTO_MODIFICADO");
+        assertThat(rows.get(1).get("delta").asInt()).isEqualTo(2);
+        assertThat(rows.get(1).get("stockResultante").asInt()).isEqualTo(10);
+        assertThat(rows.get(1).get("reparacionId").asLong()).isEqualTo(orderA);
+        assertThat(rows.get(1).get("numeroOrden").asText()).isEqualTo(orderNumber(t, orderA));
+    }
+
+    @Test
+    void movingAPartToAnotherOrderAndArticleAttributesEachSideToItsOwnOrder() throws Exception {
+        String t = taller();
+        long a1 = article(t, "Pin", 10);
+        long a2 = article(t, "Flex", 10);
+        long orderA = order(t, "119003");
+        long orderB = order(t, "119004");
+        long p = part(t, orderA, a1, 2);
+
+        putPart(t, p, orderB, a2, 3);
+
+        assertThat(stock(t, a1)).isEqualTo(10);
+        assertThat(stock(t, a2)).isEqualTo(7);
+        JsonNode back = history(t, a1).get(0);
+        assertThat(back.get("delta").asInt()).isEqualTo(2);
+        assertThat(back.get("reparacionId").asLong()).isEqualTo(orderA);
+        JsonNode out = history(t, a2).get(0);
+        assertThat(out.get("delta").asInt()).isEqualTo(-3);
+        assertThat(out.get("reparacionId").asLong()).isEqualTo(orderB);
+        assertThat(out.get("numeroOrden").asText()).isEqualTo(orderNumber(t, orderB));
+    }
+
+    @Test
+    void movingAPartAndChangingTheQuantityOnTheSameArticleKeepsTheOrdersApart() throws Exception {
+        String t = taller();
+        long a = article(t, "Pin", 10);
+        long orderA = order(t, "119005");
+        long orderB = order(t, "119006");
+        long p = part(t, orderA, a, 2);
+
+        putPart(t, p, orderB, a, 5);
+
+        assertThat(stock(t, a)).isEqualTo(5);
+        JsonNode rows = history(t, a);
+        assertThat(rows.get(0).get("delta").asInt()).isEqualTo(-5);
+        assertThat(rows.get(0).get("reparacionId").asLong()).isEqualTo(orderB);
+        assertThat(rows.get(1).get("delta").asInt()).isEqualTo(2);
+        assertThat(rows.get(1).get("reparacionId").asLong()).isEqualTo(orderA);
+    }
+
+    @Test
+    void editingTheQuantityOfAnOrderlessPartRecordsAModificationWithoutOrder() throws Exception {
+        String t = taller();
+        long a = article(t, "Pin", 10);
+        long p = idOf(authPost("/api/repuestos", t, json(Map.of(
+                "nombre", "Parte", "precio", 1000, "articuloId", a, "cantidad", 2)))
+                .andExpect(status().isCreated()));
+        assertThat(stock(t, a)).isEqualTo(8);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("nombre", "Parte");
+        body.put("precio", 1000);
+        body.put("articuloId", a);
+        body.put("cantidad", 5);
+        authPut("/api/repuestos/" + p, t, json(body)).andExpect(status().isOk());
+
+        assertThat(stock(t, a)).isEqualTo(5);
+        JsonNode last = history(t, a).get(0);
+        assertThat(last.get("tipo").asText()).isEqualTo("REPUESTO_MODIFICADO");
+        assertThat(last.get("delta").asInt()).isEqualTo(-3);
+        assertThat(last.get("stockResultante").asInt()).isEqualTo(5);
+        assertThat(last.get("reparacionId").isNull()).isTrue();
+        assertThat(last.get("numeroOrden").isNull()).isTrue();
+    }
 }

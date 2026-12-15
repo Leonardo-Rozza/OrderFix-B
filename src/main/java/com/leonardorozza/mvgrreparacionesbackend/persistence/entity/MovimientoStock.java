@@ -3,6 +3,8 @@ package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoMovimientoStock;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import jakarta.persistence.*;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -31,6 +33,7 @@ public class MovimientoStock {
     private Taller taller;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     @JoinColumn(name = "articulo_id", nullable = false)
     private Articulo articulo;
 

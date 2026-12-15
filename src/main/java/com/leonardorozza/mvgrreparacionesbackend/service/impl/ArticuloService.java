@@ -81,10 +81,10 @@ public class ArticuloService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ArticuloResponseDTO> listar(String q, Pageable pageable) {
+    public Page<ArticuloResponseDTO> listar(String q, boolean archivados, Pageable pageable) {
         planFeatureService.requerir(PlanFeature.INVENTARIO);
         Long tallerId = tenantService.currentTallerId();
-        Page<Articulo> page = articuloRepository.search(tallerId, TextoBusqueda.patron(q), pageable);
+        Page<Articulo> page = articuloRepository.search(tallerId, !archivados, TextoBusqueda.patron(q), pageable);
         Set<Long> enUso = idsEnUso(page.getContent(), tallerId);
         return page.map(a -> toDTO(a, enUso.contains(a.getId())));
     }
@@ -112,6 +112,16 @@ public class ArticuloService {
         movimientoRecorder.registrar(a, TipoMovimientoStock.AJUSTE, request.getDelta(), request.getMotivo(), null);
         log.info("Ajuste de stock articulo {}: delta={} -> {} ({})", id, request.getDelta(), nuevo, request.getMotivo());
         return toDTO(articuloRepository.save(a), enUso(a.getId()));
+    }
+
+    public ArticuloResponseDTO cambiarArchivo(Long id, boolean activo) {
+        planFeatureService.requerir(PlanFeature.INVENTARIO);
+        Articulo a = obtenerEntidadForUpdate(id);
+        if (a.isActivo() != activo) {
+            a.setActivo(activo);
+            a = articuloRepository.save(a);
+        }
+        return toDTO(a, enUso(a.getId()));
     }
 
     @Transactional(readOnly = true)

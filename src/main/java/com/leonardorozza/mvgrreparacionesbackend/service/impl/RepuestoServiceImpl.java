@@ -72,7 +72,8 @@ public class RepuestoServiceImpl implements RepuestoService {
         }
 
         Articulo articulo = resolverArticuloForUpdate(request.getArticuloId(), tallerId);
-        ajustarStock(null, 0, articulo, cantidad, TipoMovimientoStock.REPUESTO_AGREGADO, reparacion);
+        exigirActivo(articulo);
+        ajustarStock(null, 0, null, articulo, cantidad, reparacion, TipoMovimientoStock.REPUESTO_AGREGADO);
 
         Repuesto repuesto = repuestoMapper.toEntity(request);
         repuesto.setReparacion(reparacion);
@@ -117,8 +118,14 @@ public class RepuestoServiceImpl implements RepuestoService {
                 vinculo.getArticuloId(), articuloNuevoId, tallerId);
         Articulo articuloAnterior = articulos.get(vinculo.getArticuloId());
         Articulo articuloNuevo = articulos.get(articuloNuevoId);
-        ajustarStock(articuloAnterior, cantidadAnterior, articuloNuevo, cantidadNueva,
-                TipoMovimientoStock.REPUESTO_MODIFICADO, reparaciones.get(request.getReparacionId()));
+        // A part already on an archived article keeps working; only a new link is refused.
+        if (!Objects.equals(articuloNuevoId, vinculo.getArticuloId())) {
+            exigirActivo(articuloNuevo);
+        }
+        // Each side of the movement belongs to its own order: the stock left the old one and goes to the new one.
+        ajustarStock(articuloAnterior, cantidadAnterior, reparaciones.get(vinculo.getReparacionId()),
+                articuloNuevo, cantidadNueva, reparaciones.get(request.getReparacionId()),
+                TipoMovimientoStock.REPUESTO_MODIFICADO);
 
         repuesto.setNombre(request.getNombre());
         repuesto.setDescripcion(request.getDescripcion());
@@ -195,7 +202,11 @@ public class RepuestoServiceImpl implements RepuestoService {
         }
 
         Articulo articulo = resolverArticuloForUpdate(vinculo.getArticuloId(), tallerId);
-        ajustarStock(articulo, cantidad, null, 0, TipoMovimientoStock.REPUESTO_QUITADO, reparacion);
+        ajustarStock(articulo, cantidad, reparacion, null, 0, null, TipoMovimientoStock.REPUESTO_QUITADO);
+        if (reparacion != null) {
+            // Reparacion.repuestos cascades ALL: a part still in the loaded collection would be re-persisted on flush.
+            reparacion.getRepuestos().remove(repuesto);
+        }
         repuestoRepository.delete(repuesto);
     }
 
@@ -325,10 +336,11 @@ public class RepuestoServiceImpl implements RepuestoService {
     private void ajustarStock(
             Articulo articuloAnterior,
             int cantidadAnterior,
+            Reparacion reparacionAnterior,
             Articulo articuloNuevo,
             int cantidadNueva,
-            TipoMovimientoStock tipo,
-            Reparacion reparacion) {
+            Reparacion reparacionNueva,
+            TipoMovimientoStock tipo) {
         if (articuloAnterior == null && articuloNuevo == null) {
             return;
         }
@@ -339,10 +351,19 @@ public class RepuestoServiceImpl implements RepuestoService {
             long stockProyectado = stockDisponible - cantidadNueva;
             validarStockDisponible(
                     articuloAnterior, stockProyectado, stockDisponible, cantidadNueva);
+            if (Objects.equals(idDe(reparacionAnterior), idDe(reparacionNueva))) {
+                articuloAnterior.setStock(stockSeguro(stockProyectado));
+                articuloRepository.save(articuloAnterior);
+                movimientoRecorder.registrar(
+                        articuloAnterior, tipo, cantidadAnterior - cantidadNueva, null, reparacionNueva);
+                return;
+            }
+            // The part moved to another order: two rows so each order's history is accurate, even if they net out.
+            articuloAnterior.setStock(stockSeguro(stockDisponible));
+            movimientoRecorder.registrar(articuloAnterior, tipo, cantidadAnterior, null, reparacionAnterior);
             articuloAnterior.setStock(stockSeguro(stockProyectado));
             articuloRepository.save(articuloAnterior);
-            movimientoRecorder.registrar(
-                    articuloAnterior, tipo, cantidadAnterior - cantidadNueva, null, reparacion);
+            movimientoRecorder.registrar(articuloAnterior, tipo, -cantidadNueva, null, reparacionNueva);
             return;
         }
 
@@ -357,12 +378,12 @@ public class RepuestoServiceImpl implements RepuestoService {
         if (articuloAnterior != null) {
             articuloAnterior.setStock(stockSeguro((long) articuloAnterior.getStock() + cantidadAnterior));
             articuloRepository.save(articuloAnterior);
-            movimientoRecorder.registrar(articuloAnterior, tipo, cantidadAnterior, null, reparacion);
+            movimientoRecorder.registrar(articuloAnterior, tipo, cantidadAnterior, null, reparacionAnterior);
         }
         if (articuloNuevo != null) {
             articuloNuevo.setStock(stockSeguro(stockNuevo));
             articuloRepository.save(articuloNuevo);
-            movimientoRecorder.registrar(articuloNuevo, tipo, -cantidadNueva, null, reparacion);
+            movimientoRecorder.registrar(articuloNuevo, tipo, -cantidadNueva, null, reparacionNueva);
         }
     }
 
@@ -420,6 +441,14 @@ public class RepuestoServiceImpl implements RepuestoService {
         return reparacionRepository.findByIdAndTallerIdForUpdate(reparacionId, tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Reparación no encontrada con ID: " + reparacionId));
+    }
+
+    private void exigirActivo(Articulo articulo) {
+        if (articulo != null && !articulo.isActivo()) {
+            throw new ConflictException(
+                    "ARTICULO_ARCHIVADO",
+                    "El artículo está archivado. Reactivalo para usarlo en una orden.");
+        }
     }
 
     private Articulo resolverArticuloForUpdate(Long articuloId, Long tallerId) {
