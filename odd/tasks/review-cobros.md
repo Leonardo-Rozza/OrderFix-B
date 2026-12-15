@@ -151,6 +151,19 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
   - R2-resumen-cancelled-indirection: fixed with the same helpers (an empty list, and an explicit
     mano de obra).
   - R2-stale-next-step: fixed.
+- **Review of 3454de6** (lineage review-f414061551e3553d, four lenses, approved and acknowledged) left two
+  style suggestions, accepted without change:
+  - R2-projected-labor-rule-not-shared: the projected labor on PUT is precioFinal ?? precioEstimado. It
+    is correct for CANCELADO because the explicit-price guard runs first, and
+    `fullEditWithoutChargeAsksForTheChargeEvenWhenMoreWasCollectedThanTheEstimate` pins that order.
+  - R2-resumen-parts-predicate-repeated: cosmetic.
+- **T4 checks (2026-12-14)**
+  - Backend: `./mvnw clean verify -Pit-fast` BUILD SUCCESS, 2072 unit and 748 IT, 0 failures.
+  - Frontend: tsc, eslint, vitest (154 files / 1621 passed) and build all OK.
+  - First e2e run: 4 failures, all the excedente test still expecting the old "excedente histórico"
+    copy (changed by C1). Fixed in frontend 0a6f7ef.
+  - Full e2e rerun: exit 0, 170 passed, 3 flaky on mobile-webkit (they passed on retry; kanban,
+    list-url-state and navigation-mobile, unrelated to Cobros).
 
 ## Checked and correct
 
