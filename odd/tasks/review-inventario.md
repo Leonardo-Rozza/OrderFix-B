@@ -91,6 +91,13 @@ e2e through `scripts/e2e-docker.sh`.
   - I2 needs a FREE workshop. It is covered by a RED test in T2 instead.
   - The edit form already leaves out CANCELADO, so the UI only cancels through `PATCH /estado`.
 - [ ] T2 Backend fixes (TDD).
+  - [x] D1 in 249e0c6 (route: delegated writer, 2+ non-trivial files).
+    - V51 adds `repuestos.stock_devuelto`; the response of `/api/repuestos` exposes `stockDevuelto`.
+    - `PATCH /estado` takes an optional `repuestosSinDevolver`. The PUT to CANCELADO returns
+      everything. A bad id, or a list sent for another target state, answers 400
+      `REPUESTO_SIN_DEVOLVER_INVALIDO`.
+    - RED: `CancelacionDevuelveStockTests` failed 7 of 7 before the change. GREEN: 7 of 7.
+    - Full verify: 2079 unit and 748 IT, 0 failures, 10 skipped.
 - [ ] T3 Frontend fixes and UI consistency (TDD).
 - [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
 
