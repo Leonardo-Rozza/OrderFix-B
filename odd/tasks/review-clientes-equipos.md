@@ -137,3 +137,14 @@ Checked and fine:
       intended change, so the spec now expects it visible and disabled with its reason (6/6 passed).
     - The flaky ones were mobile-webkit kanban and navigation, outside these modules.
   - Push order: backend first (new codes and the 409 for a duplicate phone), then frontend.
+  - Review of the backend branch up to f1d2307 (lineage review-712d5c2d0bc9dd69): approved and acknowledged.
+    - R3-legacy-dup-update-blocked (warning): fixed in a follow-up commit.
+      - Customers saved before the digits rule and the case-insensitive email rule could not be edited
+        at all.
+      - The update now checks only a changed phone (by digits) or a changed email (ignoring case).
+      - Test `legacyDuplicateCanStillBeEditedWhenItsPhoneAndEmailStayTheSame`: RED 409, then GREEN.
+    - R3-digits-check-race (suggestion): accepted, no change.
+      - Two simultaneous creates with the same digits can both pass, because no DB constraint backs
+        the rule.
+      - A unique index would fail on existing production duplicates.
+      - Quick intake reuses the lowest id, so a race leaves a duplicate record, not a broken one.
