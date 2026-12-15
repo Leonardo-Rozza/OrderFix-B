@@ -82,6 +82,9 @@ e2e through `scripts/e2e-docker.sh`.
   (motivo, who, when) and each movement caused by an order (part added, edited or deleted, stock
   returned on cancel), with the order number. The owner: "es una buena implementación". Volume is low:
   an order moves only a few parts, so each order adds only a few rows.
+- **D3 (2026-12-15, I5).** Articles can be archived. An archived article leaves the list and the part
+  picker but stays on its orders and in its history. A "Archivados" filter shows them, and they can be
+  reactivated. This uses the existing `activo` column.
 
 ## Tasks
 
@@ -117,7 +120,11 @@ e2e through `scripts/e2e-docker.sh`.
     - RED: `InventarioRevisionTests` 7 failures and 1 error out of 8, and the two null-element tests
       answered 500. GREEN: all pass.
     - Full verify: 2089 unit and 748 IT, 0 failures, 10 skipped.
+- **Review of 4e91ea9** (lineage review-97b1519ddb76b315, approved and acknowledged):
+  R3-fixed-identities-in-it, a suggestion to use UUID-suffixed workshop identities in
+  `InventarioRevisionTests`, is queued after D2.
 - [ ] T2c D2 stock movement history (backend, then its screen in T3).
+- [ ] T2d D3 archive articles (backend).
 - [ ] T3 Frontend fixes and UI consistency (TDD).
 - [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
 
