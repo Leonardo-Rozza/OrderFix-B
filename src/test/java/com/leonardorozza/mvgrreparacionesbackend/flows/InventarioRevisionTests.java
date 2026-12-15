@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,7 +43,7 @@ class InventarioRevisionTests extends IntegrationTestBase {
 
     @Test
     void repuestoQueMueveStockExigeInventarioPeroElRestoSigueLibre() throws Exception {
-        String t = registrar("Taller Gate", "gate-rep@test.com");
+        String t = registrar("Taller Gate", "gate-rep-" + UUID.randomUUID() + "@test.com");
         activarPro(t);
         long a1 = articulo(t, "Pantalla", 10, 0);
         long a2 = articulo(t, "Bateria", 10, 0);
@@ -88,7 +89,7 @@ class InventarioRevisionTests extends IntegrationTestBase {
 
     @Test
     void nombreDeRepuestoAdmite120YRechazaMasConErrorDeCampo() throws Exception {
-        String t = registrar("Taller Nombre", "nombre-rep@test.com");
+        String t = registrar("Taller Nombre", "nombre-rep-" + UUID.randomUUID() + "@test.com");
         activarPro(t);
         long ord = orden(t, "117102");
 
@@ -105,7 +106,7 @@ class InventarioRevisionTests extends IntegrationTestBase {
 
     @Test
     void descripcionDeRepuestoRechazaMasDe255ConErrorDeCampo() throws Exception {
-        String t = registrar("Taller Desc", "desc-rep@test.com");
+        String t = registrar("Taller Desc", "desc-rep-" + UUID.randomUUID() + "@test.com");
         activarPro(t);
         JsonNode error = node(authPost("/api/repuestos", t, json(Map.of(
                 "nombre", "x", "precio", 10, "descripcion", "d".repeat(256))))
@@ -117,7 +118,7 @@ class InventarioRevisionTests extends IntegrationTestBase {
 
     @Test
     void actualizarSinStockMinimoLoDejaEnCero() throws Exception {
-        String t = registrar("Taller Min", "min@test.com");
+        String t = registrar("Taller Min", "min-" + UUID.randomUUID() + "@test.com");
         activarPro(t);
         long id = articulo(t, "Flex", 3, 5);
 
@@ -131,7 +132,7 @@ class InventarioRevisionTests extends IntegrationTestBase {
 
     @Test
     void sinMinimoNoHayStockBajoNiEnListaNiEnEndpointNiEnDashboard() throws Exception {
-        String t = registrar("Taller Bajo", "bajo@test.com");
+        String t = registrar("Taller Bajo", "bajo-" + UUID.randomUUID() + "@test.com");
         activarPro(t);
         articulo(t, "Sin minimo", 0, 0);
         articulo(t, "En el limite", 5, 5);
@@ -157,7 +158,7 @@ class InventarioRevisionTests extends IntegrationTestBase {
 
     @Test
     void ajusteConDeltaCeroEsErrorDeCampo() throws Exception {
-        String t = registrar("Taller Cero", "cero@test.com");
+        String t = registrar("Taller Cero", "cero-" + UUID.randomUUID() + "@test.com");
         activarPro(t);
         long id = articulo(t, "Pin", 4, 0);
 
@@ -172,7 +173,7 @@ class InventarioRevisionTests extends IntegrationTestBase {
 
     @Test
     void articuloExponeEnUsoEnListaYEnDetalle() throws Exception {
-        String t = registrar("Taller Uso", "uso@test.com");
+        String t = registrar("Taller Uso", "uso-" + UUID.randomUUID() + "@test.com");
         activarPro(t);
         long usado = articulo(t, "Usado", 5, 0);
         long libre = articulo(t, "Libre", 5, 0);
@@ -197,7 +198,7 @@ class InventarioRevisionTests extends IntegrationTestBase {
 
     @Test
     void busquedaTrataPorcentajeYGuionBajoComoTextoLiteral() throws Exception {
-        String t = registrar("Taller Busca", "busca@test.com");
+        String t = registrar("Taller Busca", "busca-" + UUID.randomUUID() + "@test.com");
         activarPro(t);
         articulo(t, "Cable_USB", 1, 0);
         articulo(t, "CableXUSB", 1, 0);
