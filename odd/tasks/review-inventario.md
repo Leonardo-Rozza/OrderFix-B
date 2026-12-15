@@ -123,7 +123,19 @@ e2e through `scripts/e2e-docker.sh`.
 - **Review of 4e91ea9** (lineage review-97b1519ddb76b315, approved and acknowledged):
   R3-fixed-identities-in-it, a suggestion to use UUID-suffixed workshop identities in
   `InventarioRevisionTests`, is queued after D2.
-- [ ] T2c D2 stock movement history (backend, then its screen in T3).
+- [x] T2c D2 stock movement history, backend (fbc25fc; route: delegated writer).
+  - V53 `movimientos_stock`: type, signed delta, resulting stock, motivo, order, user with a name
+    snapshot, timestamp.
+  - `MovimientoStockRecorder` (`Propagation.MANDATORY`) is the only writer, so a failed operation
+    leaves no row. Every `setStock(` call records a movement.
+  - `GET /api/inventario/{id}/movimientos` returns a page, newest first, gated by INVENTARIO.
+    Item fields: id, tipo, delta, stockResultante, motivo, reparacionId, numeroOrden, usuario, fecha.
+  - Types: STOCK_INICIAL, AJUSTE, REPUESTO_AGREGADO, REPUESTO_MODIFICADO, REPUESTO_QUITADO,
+    DEVUELTO_AL_CANCELAR.
+  - RED: `HistorialMovimientosStockTests` failed 9 of 9. GREEN: 9 of 9.
+  - Full verify: 2098 unit and 748 IT, 0 failures, 10 skipped.
+  - 0d3ddbb: the new table is listed in the account closure inventory (`WorkshopClosureDeletionInventoryIT`
+    16/16). `InventarioRevisionTests` now uses UUID emails (review R3-fixed-identities-in-it).
 - [ ] T2d D3 archive articles (backend).
 - [ ] T3 Frontend fixes and UI consistency (TDD).
 - [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
