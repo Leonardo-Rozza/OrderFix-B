@@ -148,3 +148,13 @@ Checked and fine:
         the rule.
       - A unique index would fail on existing production duplicates.
       - Quick intake reuses the lowest id, so a race leaves a duplicate record, not a broken one.
+  - Review of the branch with the fix, up to 15db359 (lineage review-c18c7c9ae18ea62f): approved and
+    acknowledged. Three suggestions, no change:
+    - R3-quick-intake-legacy-dup-untested: picking the lowest id among legacy duplicates has no test.
+      The query orders by id.
+    - R3-digits-index-use-unproven: whether Postgres uses the V54 index for the JPQL lookup is
+      unproven. Correctness is unaffected, and customers per workshop are few.
+    - R3-raw-property-reference-not-mapped: an unwrapped `PropertyReferenceException` would still be
+      a 500. No endpoint uses Specification or Criteria sorting today; checked with rg.
+  - After the fix, only the focused tests ran: ClientesEquiposDatosTests 9/9, ErroresConCodigoTests
+    10/10, IngresoRapidoDetallesTests 23/23. Run the full verify again before the push.
