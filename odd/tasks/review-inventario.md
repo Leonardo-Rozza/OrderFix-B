@@ -102,6 +102,21 @@ e2e through `scripts/e2e-docker.sh`.
       `REPUESTO_SIN_DEVOLVER_INVALIDO`.
     - RED: `CancelacionDevuelveStockTests` failed 7 of 7 before the change. GREEN: 7 of 7.
     - Full verify: 2079 unit and 748 IT, 0 failures, 10 skipped.
+  - [x] Rule fixes in 4e91ea9 (route: delegated writer).
+    - I2: a FREE workshop gets 402 when a part would move stock (create with an article, relink, or a
+      quantity change). Free-text parts, name or price edits, and deletes stay open.
+    - I3: V52 widens `repuestos.nombre` to 120; `@Size` on the part's name (120) and descripcion (255).
+    - I7: a PUT without `stockMinimo` stores 0.
+    - I8: low stock only when `stockMinimo > 0` (list flag, `/stock-bajo`, dashboard).
+    - An adjustment of 0 answers 400 `VALIDACION_FALLIDA`.
+    - `enUso` on every article response, computed in one query per page.
+    - Search: `_` and `%` were wildcards (verified). It now uses `TextoBusqueda.patron`, which also
+      ignores accents.
+    - Review R3-null-element-npe fixed: a null id answers 400. R3-put-failed-cancel-untested: nothing
+      can fail after the stock return in `actualizar`; the closest failing PUT cancel is tested.
+    - RED: `InventarioRevisionTests` 7 failures and 1 error out of 8, and the two null-element tests
+      answered 500. GREEN: all pass.
+    - Full verify: 2089 unit and 748 IT, 0 failures, 10 skipped.
 - [ ] T2c D2 stock movement history (backend, then its screen in T3).
 - [ ] T3 Frontend fixes and UI consistency (TDD).
 - [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
