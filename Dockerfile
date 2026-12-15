@@ -46,6 +46,11 @@ USER appuser
 
 EXPOSE 8080
 
+# Zona del negocio: los timestamps de auditoría (createdAt, fechas de cobro) son LocalDateTime en la
+# zona del JVM. Sin esto la imagen corre en UTC y un cobro de las 21:41 en Argentina queda con fecha
+# del día siguiente. user.timezone usa la base de zonas de la propia JVM (no depende de tzdata del SO).
+ENV TZ=America/Argentina/Buenos_Aires
+
 # MaxRAMPercentage=75: en una instancia de 512 MB el default de la JVM (25%)
 # deja un heap de ~128 MB, demasiado chico para Spring Boot.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-Duser.timezone=America/Argentina/Buenos_Aires", "-jar", "app.jar"]

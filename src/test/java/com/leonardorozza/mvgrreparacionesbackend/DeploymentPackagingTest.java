@@ -26,6 +26,13 @@ class DeploymentPackagingTest {
                 .doesNotContain("COPY --from=build /app/target/*.jar");
     }
 
+    /** Audit timestamps are LocalDateTime in the JVM zone: production must run in the business zone, not UTC. */
+    @Test void runsTheJvmInTheBusinessTimeZone() throws Exception {
+        assertThat(Files.readString(Path.of("Dockerfile")))
+                .contains("\"-Duser.timezone=America/Argentina/Buenos_Aires\"")
+                .contains("ENV TZ=America/Argentina/Buenos_Aires");
+    }
+
     @Test void acceptsAllCleanArtifactsIncludingNamesWithSpaces() throws Exception {
         cleanArtifacts();
         archive("extra artifact.jar", "safe.txt");
