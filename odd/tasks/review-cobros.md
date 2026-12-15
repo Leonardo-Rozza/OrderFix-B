@@ -224,8 +224,15 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
     and a new `BusinessCalendarTest` case. RED was a compile failure; GREEN after the change.
   - C4: stale Javadoc fixed, and the unused `CobroRepository` dropped from `DashboardService`.
   - Still open, outside Cobros:
-    - Timestamps (cobro `createdAt` and the like) are LocalDateTime in the JVM zone. If production runs
-      in UTC, the UI shows hours 3h ahead. Pending: confirm the production clock with the owner.
+    - Production confirmed in UTC (owner, 2026-12-14): a cobro at 21:41 on 14 Dec showed "15 de dic".
+      Fixed in 7c581b1: the Dockerfile sets `ENV TZ` and `-Duser.timezone=America/Argentina/Buenos_Aires`,
+      the same zone local dev runs in.
+      - Checked in the eclipse-temurin:21-jre image: user.timezone is Buenos Aires and `date` reports -03.
+      - `DeploymentPackagingTest.runsTheJvmInTheBusinessTimeZone`: RED without the change, then GREEN.
+      - The owner says production data is test data, so stored UTC timestamps are not migrated.
+    - Review of 902dd1c (lineage review-26e526a50809040e, approved and acknowledged) suggested
+      R3-export-filename-business-day-untested. Accepted without a test: the file name is cosmetic, and
+      with the JVM in the business zone it matches the business day anyway.
     - `PlanLimitService` and `SuscripcionService` key the FREE monthly quota with
       `YearMonth.now(Clock.systemUTC())`, so the month rolls at 21:00 in Argentina. Deferred to the
       plans module review.
