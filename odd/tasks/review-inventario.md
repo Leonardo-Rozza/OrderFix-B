@@ -148,11 +148,17 @@ e2e through `scripts/e2e-docker.sh`.
   - `GET /api/inventario?archivados=true` lists archived articles; the default lists active ones only.
   - Linking an archived article to a part answers 409 `ARTICULO_ARCHIVADO`. Existing parts keep
     working.
-  - The writer found that deleting a part on an order did not delete the row: the order's loaded
-    `repuestos` collection (cascade ALL) re-persisted it, and its stock could then be returned twice
-    on cancel. Main does not have the bug: on the local backend (pre-branch code), deleting a part
-    answered 204 then 404 and returned its stock. So it came in on this branch, and it is fixed
-    before any push.
+  - The writer found that deleting a part on an order did not delete the row. The order's loaded
+    `repuestos` collection (cascade ALL, loaded by `reparacion.calcularTotal()` in `eliminar`)
+    re-persisted the part on flush. For an inventory part, the stock was returned anyway, so each
+    delete inflated the stock and left the part on the order.
+    - **This bug is on main and in production.** It has been there since a451fc5 (2026-08-23,
+      "protege totales ya cobrados").
+    - Proved with a throwaway probe test on a temporary worktree of main. Deleting a free-text part
+      and an inventory part both answered 204, then GET answered 200 instead of 404.
+    - An earlier local check had suggested main was fine. It was wrong: the local backend runs with
+      devtools and had already hot-reloaded the branch classes.
+    - The fix ships with this branch.
   - H2 needed `@OnDelete(CASCADE)` on `MovimientoStock.articulo` to match V53.
   - RED: `ArchivoArticulosTests` failed 7 of 7, and three history tests failed. GREEN: all pass.
   - Full verify: 2109 unit and 748 IT, 0 failures, 10 skipped.
