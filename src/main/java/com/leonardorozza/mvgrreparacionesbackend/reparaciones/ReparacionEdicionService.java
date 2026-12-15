@@ -81,10 +81,8 @@ public class ReparacionEdicionService {
         BigDecimal manoDeObraPropuesta = request.precioFinal() != null
                 ? request.precioFinal()
                 : (request.precioEstimado() != null ? request.precioEstimado() : BigDecimal.ZERO);
-        // Al pasar a CANCELADO solo se debe el cargo por revisión: los repuestos no cuentan.
-        BigDecimal totalPropuesto = request.estado() == EstadoReparacion.CANCELADO
-                ? manoDeObraPropuesta
-                : manoDeObraPropuesta.add(reparacion.calcularTotalRepuestos());
+        EstadoReparacion estadoDestino = request.estado() != null ? request.estado() : previousState;
+        BigDecimal totalPropuesto = reparacion.calcularTotalEn(estadoDestino, manoDeObraPropuesta);
         EstadoCuentaOrden estadoActual = EstadoCuentaOrden.de(
                 reparacion.calcularTotal(),
                 cobroRepository.sumByReparacionId(reparacion.getId()));
@@ -161,9 +159,7 @@ public class ReparacionEdicionService {
                     reparacion.calcularTotal(), cobroRepository.sumByReparacionId(reparacion.getId()));
             cobroInvariantPolicy.validarTotalProyectado(
                     reparacion.getId(), estadoActual,
-                    nuevoEstado == EstadoReparacion.CANCELADO
-                            ? precioFinal
-                            : precioFinal.add(reparacion.calcularTotalRepuestos()));
+                    reparacion.calcularTotalEn(nuevoEstado, precioFinal));
             reparacion.setPrecioFinal(precioFinal);
         }
         requirePrecioFinalParaEntregar(previousState, nuevoEstado, reparacion.getPrecioFinal());

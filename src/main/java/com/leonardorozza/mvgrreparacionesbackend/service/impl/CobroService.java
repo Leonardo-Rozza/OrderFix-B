@@ -1,7 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
-import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
@@ -184,10 +183,9 @@ public class CobroService {
         Taller taller = r.getTaller();
         Cliente cliente = r.getEquipo().getCliente();
 
-        // Una orden cancelada solo debe el cargo por revisión: el comprobante no lista repuestos como cobrados.
-        boolean cancelada = r.getEstado() == EstadoReparacion.CANCELADO;
-        List<ResumenDigitalOrdenDTO.RepuestoDTO> items = r.getRepuestos().stream()
-                .filter(rep -> !cancelada)
+        // Si en este estado los repuestos no se cobran (orden cancelada), el comprobante no los lista.
+        List<ResumenDigitalOrdenDTO.RepuestoDTO> items = !Reparacion.cobraRepuestos(r.getEstado()) ? List.of()
+                : r.getRepuestos().stream()
                 .sorted(Comparator.comparing(
                         Repuesto::getId, Comparator.nullsLast(Long::compareTo)))
                 .map(rep -> {
@@ -198,9 +196,7 @@ public class CobroService {
                 })
                 .toList();
 
-        BigDecimal manoDeObra = cancelada ? r.calcularTotal()
-                : r.getPrecioFinal() != null ? r.getPrecioFinal()
-                : (r.getPrecioEstimado() != null ? r.getPrecioEstimado() : BigDecimal.ZERO);
+        BigDecimal manoDeObra = r.calcularManoDeObra();
         List<Cobro> cobrosActivos = cobroRepository
                 .findByReparacionIdAndTallerIdAndAnuladoAtIsNullOrderByCreatedAtAscIdAsc(
                         reparacionId, tallerId);
@@ -221,7 +217,7 @@ public class CobroService {
         var resumenEquipo = new ResumenDigitalOrdenDTO.EquipoDTO(
                 r.getEquipo().getMarca(), r.getEquipo().getModelo(), r.getDescripcionProblema());
         var detalle = new ResumenDigitalOrdenDTO.DetalleDTO(
-                items, manoDeObra, cancelada ? BigDecimal.ZERO : r.calcularTotalRepuestos());
+                items, manoDeObra, Reparacion.cobraRepuestos(r.getEstado()) ? r.calcularTotalRepuestos() : BigDecimal.ZERO);
         var importes = new ResumenDigitalOrdenDTO.ImportesDTO(
                 estadoCuenta.total(), estadoCuenta.cobrado(), estadoCuenta.saldo(),
                 estadoCuenta.excedente(), estadoCuenta.requiereRevision(), estadoCuenta.pagado());

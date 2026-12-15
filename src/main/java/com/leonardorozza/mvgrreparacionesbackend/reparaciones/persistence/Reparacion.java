@@ -220,17 +220,35 @@ public class Reparacion {
     }
 
     /**
-     * Total a cobrar. Una orden CANCELADA debe solo el cargo por revisión ({@code precioFinal}, 0 si falta):
-     * los repuestos no se suman. El resto de los estados (incluido ABANDONADO) suma la mano de obra
-     * (precioFinal ?? precioEstimado ?? 0) más los repuestos.
+     * ¿Los repuestos se cobran en este estado? No en CANCELADO: una orden cancelada debe solo el cargo
+     * por revisión. Única fuente de esta regla (total, total proyectado y resumen digital).
+     */
+    public static boolean cobraRepuestos(EstadoReparacion estado) {
+        return estado != EstadoReparacion.CANCELADO;
+    }
+
+    /**
+     * Mano de obra que se cobra hoy: en CANCELADO, el cargo por revisión ({@code precioFinal}, 0 si falta);
+     * en el resto, precioFinal ?? precioEstimado ?? 0.
      */
     @Transient
-    public BigDecimal calcularTotal() {
+    public BigDecimal calcularManoDeObra() {
         if (estado == EstadoReparacion.CANCELADO) {
             return precioFinal != null ? precioFinal : BigDecimal.ZERO;
         }
-        BigDecimal manoDeObra = precioFinal != null ? precioFinal
+        return precioFinal != null ? precioFinal
                 : (precioEstimado != null ? precioEstimado : BigDecimal.ZERO);
-        return manoDeObra.add(calcularTotalRepuestos());
+    }
+
+    /** Total que debería la orden en {@code estado} con esta mano de obra (repuestos solo si se cobran ahí). */
+    @Transient
+    public BigDecimal calcularTotalEn(EstadoReparacion estado, BigDecimal manoDeObra) {
+        return cobraRepuestos(estado) ? manoDeObra.add(calcularTotalRepuestos()) : manoDeObra;
+    }
+
+    /** Total a cobrar hoy: mano de obra más los repuestos, si en este estado se cobran. */
+    @Transient
+    public BigDecimal calcularTotal() {
+        return calcularTotalEn(estado, calcularManoDeObra());
     }
 }
