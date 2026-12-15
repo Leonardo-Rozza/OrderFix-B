@@ -136,7 +136,26 @@ e2e through `scripts/e2e-docker.sh`.
   - Full verify: 2098 unit and 748 IT, 0 failures, 10 skipped.
   - 0d3ddbb: the new table is listed in the account closure inventory (`WorkshopClosureDeletionInventoryIT`
     16/16). `InventarioRevisionTests` now uses UUID emails (review R3-fixed-identities-in-it).
-- [ ] T2d D3 archive articles (backend).
+- **Review of fbc25fc** (lineage review-379139a44e95e940, approved and acknowledged): both suggestions
+  were fixed in 0703b28.
+  - R3-relink-across-orders-attribution: when a part moves to another order, two rows are written, one
+    back on the old order and one out on the new order.
+  - R3-edit-orderless-part-movement-untested: a test was added. No code change was needed;
+    `bloquearReparaciones` returns a LinkedHashMap.
+- [x] T2d D3 archive articles, backend (0703b28; route: delegated writer).
+  - `POST` / `DELETE /api/inventario/{id}/archivo` archive and reactivate. ADMIN only, idempotent,
+    INVENTARIO gate.
+  - `GET /api/inventario?archivados=true` lists archived articles; the default lists active ones only.
+  - Linking an archived article to a part answers 409 `ARTICULO_ARCHIVADO`. Existing parts keep
+    working.
+  - The writer found that deleting a part on an order did not delete the row: the order's loaded
+    `repuestos` collection (cascade ALL) re-persisted it, and its stock could then be returned twice
+    on cancel. Main does not have the bug: on the local backend (pre-branch code), deleting a part
+    answered 204 then 404 and returned its stock. So it came in on this branch, and it is fixed
+    before any push.
+  - H2 needed `@OnDelete(CASCADE)` on `MovimientoStock.articulo` to match V53.
+  - RED: `ArchivoArticulosTests` failed 7 of 7, and three history tests failed. GREEN: all pass.
+  - Full verify: 2109 unit and 748 IT, 0 failures, 10 skipped.
 - [ ] T3 Frontend fixes and UI consistency (TDD).
 - [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
 
