@@ -156,6 +156,11 @@ e2e through `scripts/e2e-docker.sh`.
   - H2 needed `@OnDelete(CASCADE)` on `MovimientoStock.articulo` to match V53.
   - RED: `ArchivoArticulosTests` failed 7 of 7, and three history tests failed. GREEN: all pass.
   - Full verify: 2109 unit and 748 IT, 0 failures, 10 skipped.
+- **Review of 0703b28** (lineage review-3612a35865ee9984, approved and acknowledged):
+  - R3-returned-part-delete-unguarded: pinned by a test in 702ac65. After a cancel, deleting or editing a
+    returned part answers 409 and the stock stays put (CancelacionDevuelveStockTests 10/10).
+  - R3-cancel-lock-after-load: no change. `Repuesto.articulo` is LAZY, and the cancel path only reads
+    the article id from the proxy before the `FOR UPDATE` query loads it, so the stock is fresh.
 - [ ] T3 Frontend fixes and UI consistency (TDD).
 - [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
 
