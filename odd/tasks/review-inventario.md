@@ -81,7 +81,15 @@ e2e through `scripts/e2e-docker.sh`.
 
 ## Tasks
 
-- [ ] T1 Confirm the findings hands-on in the local stack.
+- [x] T1 Confirm the findings hands-on in the local stack (2026-12-15, local backend, synthetic
+  workshop "Taller T6", PRO).
+  - I1 confirmed. Article stock 10, a part of 3 on new order 14 left 7. Cancelling the order (charge 0)
+    answered 200 and the stock stayed at 7. Deleting the part then answered 409 `REPARACION_CERRADA`.
+  - I3 confirmed, milder than read. A 114-character article name copied into a part answers 400
+    `VALOR_DEMASIADO_LARGO` ("Uno de los textos es demasiado largo"), so the user cannot tell which
+    field. Not a 500.
+  - I2 needs a FREE workshop. It is covered by a RED test in T2 instead.
+  - The edit form already leaves out CANCELADO, so the UI only cancels through `PATCH /estado`.
 - [ ] T2 Backend fixes (TDD).
 - [ ] T3 Frontend fixes and UI consistency (TDD).
 - [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
