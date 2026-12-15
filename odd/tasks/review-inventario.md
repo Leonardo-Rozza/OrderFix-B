@@ -78,6 +78,10 @@ e2e through `scripts/e2e-docker.sh`.
   - A returned part stays on the order as a record and is marked as returned, so it is never returned
     twice.
   - ABANDONADO and ENTREGADO keep consuming stock (the work was done and the parts are charged).
+- **D2 (2026-12-15, I4).** Add a stock movement history per article. It records each adjustment
+  (motivo, who, when) and each movement caused by an order (part added, edited or deleted, stock
+  returned on cancel), with the order number. The owner: "es una buena implementación". Volume is low:
+  an order moves only a few parts, so each order adds only a few rows.
 
 ## Tasks
 
@@ -98,6 +102,7 @@ e2e through `scripts/e2e-docker.sh`.
       `REPUESTO_SIN_DEVOLVER_INVALIDO`.
     - RED: `CancelacionDevuelveStockTests` failed 7 of 7 before the change. GREEN: 7 of 7.
     - Full verify: 2079 unit and 748 IT, 0 failures, 10 skipped.
+- [ ] T2c D2 stock movement history (backend, then its screen in T3).
 - [ ] T3 Frontend fixes and UI consistency (TDD).
 - [ ] T4 Full checks, e2e, review, batch push with the owner's go-ahead.
 
