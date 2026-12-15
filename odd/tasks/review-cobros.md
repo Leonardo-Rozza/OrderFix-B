@@ -214,7 +214,21 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
 - [x] T3a Frontend C1 copy (frontend `review/cobros` 2582277, inline: one component plus its page test).
   Observed: RED 2 failed, then GREEN 26/26; tsc 0, eslint 0, vitest 153 files / 1587 passed, build OK.
   Seen in the browser on repair 5. Assessed medium, under budget (40 lines), no review due.
-- [ ] T2 Backend fixes per the decisions, plus C3 and C4.
+- [x] T2 Backend fixes per the decisions, plus C3 and C4 (902dd1c, inline). Full verify BUILD SUCCESS: 2071 unit and 748 IT, 0 failures, 10 skipped.
+  - C3: `BusinessCalendar.inicioDelDia` gives the business day start in the zone the audit timestamps
+    are written in (JVM default).
+  - C3 call sites now on business days instead of `LocalDate.now()`: the cash summary (default dates
+    and window), the dashboard "este mes", warranty in force (`isGarantiaVigente(hoy)` via the
+    assembler) and the export file name.
+  - Tests: `CobroServiceCajaTests`, `DashboardServiceMesTests`, `GarantiaVigenteSegunCalendarioTests`
+    and a new `BusinessCalendarTest` case. RED was a compile failure; GREEN after the change.
+  - C4: stale Javadoc fixed, and the unused `CobroRepository` dropped from `DashboardService`.
+  - Still open, outside Cobros:
+    - Timestamps (cobro `createdAt` and the like) are LocalDateTime in the JVM zone. If production runs
+      in UTC, the UI shows hours 3h ahead. Pending: confirm the production clock with the owner.
+    - `PlanLimitService` and `SuscripcionService` key the FREE monthly quota with
+      `YearMonth.now(Clock.systemUTC())`, so the month rolls at 21:00 in Argentina. Deferred to the
+      plans module review.
 - [ ] T3 Frontend follow-ups per the decisions.
 - [ ] T4 Full checks in both repos, native review where due, batch push.
 
