@@ -64,8 +64,14 @@ public class ClienteService {
                     Map.of("campos", Map.of("telefono", TelefonoValido.MENSAJE)));
         }
 
-        exigirTelefonoLibre(tallerId, datos.telefono(), id);
-        exigirEmailLibre(tallerId, datos.email(), id);
+        // Only a changed number or email is checked: customers saved before these rules may already
+        // share digits or an email differing in case, and must stay editable.
+        if (!Textos.soloDigitos(cliente.getTelefono()).equals(Textos.soloDigitos(datos.telefono()))) {
+            exigirTelefonoLibre(tallerId, datos.telefono(), id);
+        }
+        if (!mismoEmail(cliente.getEmail(), datos.email())) {
+            exigirEmailLibre(tallerId, datos.email(), id);
+        }
 
         cliente.setNombre(datos.nombre());
         cliente.setApellido(datos.apellido());
@@ -173,6 +179,10 @@ public class ClienteService {
             throw new ConflictException(
                     "CLIENTE_TELEFONO_DUPLICADO", "Ya existe un cliente con ese teléfono.");
         }
+    }
+
+    private static boolean mismoEmail(String actual, String nuevo) {
+        return actual == null ? nuevo == null : actual.trim().equalsIgnoreCase(nuevo == null ? "" : nuevo);
     }
 
     private void exigirEmailLibre(Long tallerId, String email, Long propioId) {

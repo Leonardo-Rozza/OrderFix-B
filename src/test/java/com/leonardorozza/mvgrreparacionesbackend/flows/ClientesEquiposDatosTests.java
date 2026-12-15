@@ -3,6 +3,8 @@ package com.leonardorozza.mvgrreparacionesbackend.flows;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.leonardorozza.mvgrreparacionesbackend.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.HashMap;
@@ -13,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Clientes and Equipos review: phones match by digits, emails by case, bad sorts answer 400. */
 class ClientesEquiposDatosTests extends IntegrationTestBase {
+
+    @Autowired private JdbcTemplate jdbc;
 
     private Map<String, Object> cliente(String nombre, String telefono, String email) {
         Map<String, Object> body = new HashMap<>();
@@ -66,6 +70,25 @@ class ClientesEquiposDatosTests extends IntegrationTestBase {
         JsonNode ok = node(authPut("/api/clientes/" + otro, t, json(cliente("B", "11 4000-5555", null)))
                 .andExpect(status().isOk()));
         assertThat(ok.get("telefono").asText()).isEqualTo("11 4000-5555");
+    }
+
+    @Test
+    void legacyDuplicateCanStillBeEditedWhenItsPhoneAndEmailStayTheSame() throws Exception {
+        String t = registrar("Taller Dig Legacy", "dig-legacy@test.com");
+        authPost("/api/clientes", t, json(cliente("A", "1140006666", "legacy@x.com"))).andExpect(status().isOk());
+        long legado = idOf(authPost("/api/clientes", t, json(cliente("B", "1140007777", null)))
+                .andExpect(status().isOk()));
+        // Data saved before the digits and case-insensitive rules: same digits, email differing only in case.
+        jdbc.update("UPDATE clientes SET telefono = ?, email = ? WHERE id = ?", "11 4000-6666", "LEGACY@x.com", legado);
+
+        Map<String, Object> soloNombre = cliente("B renombrado", "11 4000-6666", "LEGACY@x.com");
+        JsonNode ok = node(authPut("/api/clientes/" + legado, t, json(soloNombre)).andExpect(status().isOk()));
+        assertThat(ok.get("nombre").asText()).isEqualTo("B renombrado");
+
+        // Changing to a number another customer already uses is still refused.
+        authPost("/api/clientes", t, json(cliente("C", "1140008888", null))).andExpect(status().isOk());
+        error(authPut("/api/clientes/" + legado, t, json(cliente("B", "11 4000-8888", "LEGACY@x.com"))),
+                409, "CLIENTE_TELEFONO_DUPLICADO");
     }
 
     @Test
