@@ -81,7 +81,7 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
     stops being owed.
   - This matches the market's diagnostic or bench fee (RepairShopr, RepairDesk).
   - Scope note: ABANDONADO only follows COMPLETADO or LISTO_SIN_REPARAR, so the work was done and the
-    debt is real. It is kept as is, pending the owner's confirmation.
+    debt is real. Superseded by D3 (the close confirms the final price).
   - Existing cancelled orders with no `precioFinal` are backfilled by a migration to "what was
     charged" (total = cobrado), so they stop showing a pending amount.
 
@@ -142,6 +142,15 @@ Tested through API calls and the built-in browser. Repairs used: 5, 9, 11 and 12
   - `GREATEST(1, cantidad)` equals Java's `Math.max(1, cantidad)` for every integer, including legacy 0 or
     negative rows that predate the NOT VALID check from V21. The SQL and Java parts totals therefore
     cannot diverge.
+
+- **Review of 7c581b1** (lineage review-f6088fb9946f715d, four lenses, approved and acknowledged):
+  - R4-close-contract-deploy-window: handled in the push order (see Next step).
+  - R2-cancelled-total-rule-duplicated: fixed in 3454de6 (full verify: 2072 unit and 748 IT, 0 failures). `Reparacion.cobraRepuestos(estado)`,
+    `calcularManoDeObra()` and `calcularTotalEn(estado, manoDeObra)` are the single source of the rule,
+    used by the total, both projected-total checks and the resumen digital.
+  - R2-resumen-cancelled-indirection: fixed with the same helpers (an empty list, and an explicit
+    mano de obra).
+  - R2-stale-next-step: fixed.
 
 ## Checked and correct
 
@@ -246,5 +255,8 @@ Backend `./mvnw clean verify -Pit-fast` (JDK 21). Frontend `tsc -b`, `eslint src
 
 ## Next step
 
-Owner answer on ABANDONADO (kept as is for now), then C3 (cash summary time zone) and C4. E2E before
-the batch push.
+T4: full checks in both repos and the e2e suite via Docker, then the batch push with the owner's
+go-ahead. Push order matters (review R4-close-contract-deploy-window):
+1. Frontend first. The new UI always sends precioFinal on cancel and abandon, and the old backend
+   accepts it.
+2. Then the backend. The old UI cannot satisfy the new PRECIO_FINAL_REQUERIDO rule.
