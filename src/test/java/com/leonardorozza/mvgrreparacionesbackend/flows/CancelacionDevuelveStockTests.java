@@ -218,4 +218,20 @@ class CancelacionDevuelveStockTests extends IntegrationTestBase {
         assertThat(part(f, f.partA()).get("stockDevuelto").asBoolean()).isFalse();
         assertThat(part(f, f.partB()).get("stockDevuelto").asBoolean()).isFalse();
     }
+
+    /** Review R3-returned-part-delete-unguarded: a returned part can never give its stock back a second time. */
+    @Test
+    void aReturnedPartCannotBeDeletedOrEditedSoItsStockIsNeverReturnedTwice() throws Exception {
+        Fx f = fixture();
+        patch(f, Map.of("estado", "CANCELADO", "precioFinal", 0)).andExpect(status().isOk());
+        assertThat(stock(f, f.articleA())).isEqualTo(10);
+
+        authDelete("/api/repuestos/" + f.partA(), f.token()).andExpect(status().isConflict());
+        authPut("/api/repuestos/" + f.partA(), f.token(), json(Map.of(
+                "nombre", "Parte", "precio", 1000, "reparacionId", f.repairId(), "articuloId", f.articleA(),
+                "cantidad", 1))).andExpect(status().isConflict());
+
+        assertThat(stock(f, f.articleA())).isEqualTo(10);
+        assertThat(part(f, f.partA()).get("stockDevuelto").asBoolean()).isTrue();
+    }
 }
