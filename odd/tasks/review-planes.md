@@ -62,13 +62,43 @@ Frontend:
 
 ## Decisions
 
-- D1 (pending): what a workshop keeps when it goes back to FREE.
+- D1 (owner, 2026-12-17: "1"). Back on FREE the workshop keeps read-only access to its inventory and
+  cobros history: it can see them but not create or edit until it goes back to PRO.
+- D2 (owner, 2026-12-17: "1"). Back on FREE only the workshop owner (titular) can sign in. Other
+  users are kept, not deleted, and see "Tu taller volvió al plan gratis. Pedile al titular que active
+  PRO."; they get back in as soon as the workshop has PRO again.
 
 ## Tasks
 
 - [x] T0 Map both repos (two delegated read-only mappers).
-- [ ] T1 Backend (TDD): Argentine dates for quota, trial and paid term (PL1–PL4, PL9); error codes
-  for gating (PL6); one capabilities source (PL7); downgrade per D1 (PL5).
-- [ ] T2 Frontend (TDD): trial end date and days left, role-aware locked screens, 402 by code,
-  clear cancel wording, local dates, quota warning, copy (PF1–PF12).
+- [x] T1 Backend (TDD). Route: delegated writer. Commit `6aa0f41`.
+  - `BusinessCalendar` for the quota month (PlanLimitService, SuscripcionService, DashboardService),
+    trial dates, the trial cron and the shown `proximoCobro`. A trial past `fechaFinTrial` (Argentine
+    date) resolves to FREE at once, without waiting for the 03:00 cron.
+  - 402 codes `FUNCION_PRO` and `EMPLEADOS_PLAN_FREE`; one capabilities source.
+  - D1: inventory and cobros reads allowed on FREE, writes 402 `FUNCION_PRO`.
+  - D2: `TitularAccessGuard` returns 403 `PLAN_FREE_SOLO_TITULAR` at login, refresh and on every
+    authenticated request for non-ADMIN users without PRO access. The titular is the ADMIN (V26
+    allows one ADMIN per workshop and the role cannot change), so no new column. Leaving the
+    workshop (`/api/cuenta/baja-acceso`) stays allowed.
+  - `/api/suscripcion` adds `diasRestantesPrueba` and `soloLectura`. Both repair creation paths are
+    transactional, so a failed creation does not consume quota.
+  - RED observed for PlanSoloLecturaTests, PlanSoloTitularTests, PlanTrialYSuscripcionTests; unit
+    tests for the month boundary and the scheduler were written after the code (no RED).
+- [x] T2 Frontend (TDD). Route: delegated writers. Commits `712a6f1`, `a5ebd9c`, `241bbef`.
+  - Inventory, Caja and order Cobros read-only with a banner and disabled actions with a short
+    reason; 403 titular notice on the login page; 402 handled per code with role-aware CTAs.
+  - PlanesPage: trial days and end date, the free card shows the free plan as it stays after the
+    trial, "Cancelar renovación", local dates, "$ 24.900 por mes", disabled contract button with
+    one reason, https or same-origin checkout link only, payment-return guidance.
+  - Quota warning in the repair form at 5 or fewer, disabled create at 0 (warranty claims excluded).
+  - The free limit shown during the trial is the constant 25 (`LIMITE_REPARACIONES_FREE`), because
+    the API sends no limit during the trial. If the backend limit changes, change both.
 - [ ] T3 Full checks, e2e, review, deploy with the owner's go-ahead.
+  - Backend `./mvnw clean verify -Pit-fast`: 2156 unit / 762 IT, 0 failures, 10 skipped.
+  - Frontend: vitest 168 files / 1861 tests, tsc, eslint, build OK.
+  - Full e2e: 171 passed, 2 failed (spec issues, fixed in `a5ebd9c`), 2 flaky on mobile-webkit.
+    After the fixes: gating, planes, auth and inventario specs 13/13.
+  - Hands-on (local stack): employee blocked at login and with an open session after the trial ends,
+    with the message; titular sees inventory read-only; trial view shows days left and end date.
+  - Gentle AI review pending: its reviewer needs `claude auth login` on the owner's machine.
