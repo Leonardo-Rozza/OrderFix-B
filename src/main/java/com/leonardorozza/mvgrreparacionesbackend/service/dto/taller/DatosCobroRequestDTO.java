@@ -14,8 +14,15 @@ public record DatosCobroRequestDTO(
         String entidad,
 
         @NotNull
-        Boolean mostrarEnResumen
+        Boolean mostrarEnResumen,
+
+        /** Optional: absent (null) keeps the current value. */
+        Boolean empleadosVenCajaDelDia
 ) {
+    public DatosCobroRequestDTO(String alias, String titular, String entidad, Boolean mostrarEnResumen) {
+        this(alias, titular, entidad, mostrarEnResumen, null);
+    }
+
     public DatosCobroRequestDTO {
         alias = normalizar(alias);
         titular = normalizar(titular);

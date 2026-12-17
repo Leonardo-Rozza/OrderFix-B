@@ -50,6 +50,12 @@ public class Taller {
     @Builder.Default
     private boolean mostrarEnResumen = true;
 
+    /** When on, employees (USER) can see today's caja. Only an ADMIN changes it. */
+    @Column(name = "empleados_ven_caja_del_dia", nullable = false)
+    @ColumnDefault("false")
+    @Builder.Default
+    private boolean empleadosVenCajaDelDia = false;
+
     @Column(nullable = false)
     @Builder.Default
     private Boolean activo = true;

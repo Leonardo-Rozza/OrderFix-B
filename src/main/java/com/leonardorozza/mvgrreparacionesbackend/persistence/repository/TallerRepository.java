@@ -20,4 +20,8 @@ public interface TallerRepository extends JpaRepository<Taller, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Taller t WHERE t.id = :id")
     Optional<Taller> findByIdForUpdate(@Param("id") Long id);
+
+    /** Workshop switch: employees may see today's caja. */
+    @Query("SELECT t.empleadosVenCajaDelDia FROM Taller t WHERE t.id = :id")
+    Optional<Boolean> findEmpleadosVenCajaDelDiaById(@Param("id") Long id);
 }

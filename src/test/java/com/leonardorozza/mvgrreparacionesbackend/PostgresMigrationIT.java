@@ -101,9 +101,9 @@ class PostgresMigrationIT {
                 .map(MigrationInfo::getVersion)
                 .filter(version -> version != null)
                 .map(Object::toString))
-                .contains("17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54");
+                .contains("17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55");
 
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("54");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("55");
 
         Integer migracionV28Exitosa = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
@@ -226,6 +226,19 @@ class PostgresMigrationIT {
                 RETURNING mostrar_en_resumen
                 """, Boolean.class);
         assertThat(mostrarEnResumenNuevoTaller).isTrue();
+
+        // V55: the caja switch is NOT NULL and off by default, also for rows inserted without it.
+        String cajaNullable = jdbcTemplate.queryForObject("""
+                SELECT is_nullable FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'talleres'
+                  AND column_name = 'empleados_ven_caja_del_dia'
+                """, String.class);
+        Boolean cajaNuevoTaller = jdbcTemplate.queryForObject("""
+                INSERT INTO talleres (nombre) VALUES ('Taller migración V55')
+                RETURNING empleados_ven_caja_del_dia
+                """, Boolean.class);
+        assertThat(cajaNullable).isEqualTo("NO");
+        assertThat(cajaNuevoTaller).isFalse();
 
         Integer largoReferencia = jdbcTemplate.queryForObject("""
                 SELECT character_maximum_length

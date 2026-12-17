@@ -12,7 +12,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,6 +54,102 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
     long countByTallerId(Long tallerId);
 
     long countByTallerIdAndEstado(Long tallerId, EstadoReparacion estado);
+
+    /** Orders per state in one GROUP BY (states with no orders are absent). */
+    @Query("SELECT r.estado, COUNT(r) FROM Reparacion r WHERE r.taller.id = :tallerId GROUP BY r.estado")
+    List<Object[]> contarPorEstado(@Param("tallerId") Long tallerId);
+
+    /** Still in the workshop (given states) and promised before {@code hoy}. */
+    @Query("""
+            SELECT COUNT(r) FROM Reparacion r
+            WHERE r.taller.id = :tallerId AND r.estado IN :estados
+              AND r.fechaEstimadaEntrega IS NOT NULL AND r.fechaEstimadaEntrega < :hoy
+            """)
+    long contarAtrasadas(@Param("tallerId") Long tallerId,
+                         @Param("estados") Collection<EstadoReparacion> estados,
+                         @Param("hoy") LocalDate hoy);
+
+    /** Ready orders whose last change (the best proxy for "became ready": no state history exists) is older than the cutoff. */
+    long countByTallerIdAndEstadoInAndUpdatedAtBefore(
+            Long tallerId, Collection<EstadoReparacion> estados, LocalDateTime corte);
+
+    /** Orders awaiting the customer: a still-valid PENDIENTE budget on an order waiting for the answer. */
+    @Query("""
+            SELECT COUNT(DISTINCT r.id) FROM Presupuesto p JOIN p.reparacion r
+            WHERE p.taller.id = :tallerId AND p.estado = com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoPresupuesto.PENDIENTE
+              AND (p.validoHasta IS NULL OR p.validoHasta > :ahora)
+              AND r.estado IN :estados
+            """)
+    long contarEsperandoRespuesta(@Param("tallerId") Long tallerId,
+                                  @Param("estados") Collection<EstadoReparacion> estados,
+                                  @Param("ahora") LocalDateTime ahora);
+
+    /** Ingreso/entrega dates of the orders delivered since {@code desde}. */
+    @Query("""
+            SELECT r.fechaIngreso, r.fechaEntrega FROM Reparacion r
+            WHERE r.taller.id = :tallerId AND r.estado = com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion.ENTREGADO
+              AND r.fechaEntrega >= :desde AND r.fechaIngreso IS NOT NULL
+            """)
+    List<Object[]> fechasDeEntregadasDesde(@Param("tallerId") Long tallerId, @Param("desde") LocalDate desde);
+
+    /**
+     * Total of each order delivered in [desde, hasta): labour (precioFinal, else estimate) plus the parts, the
+     * same sum {@code Reparacion.calcularTotal()} gives outside CANCELADO.
+     */
+    @Query("""
+            SELECT COALESCE(r.precioFinal, r.precioEstimado, 0)
+                   + COALESCE((SELECT SUM(rep.precio * (CASE WHEN rep.cantidad < 1 THEN 1 ELSE rep.cantidad END))
+                               FROM Repuesto rep WHERE rep.reparacion = r), 0)
+            FROM Reparacion r
+            WHERE r.taller.id = :tallerId
+              AND r.estado = com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion.ENTREGADO
+              AND r.fechaEntrega >= :desde AND r.fechaEntrega < :hasta
+            """)
+    List<BigDecimal> totalesDeEntregadas(@Param("tallerId") Long tallerId,
+                                         @Param("desde") LocalDate desde,
+                                         @Param("hasta") LocalDate hasta);
+
+    /** [total, cobrado] of the orders in the given states that still owe money (active cobros only). */
+    @Query("""
+            SELECT COALESCE(r.precioFinal, r.precioEstimado, 0)
+                   + COALESCE((SELECT SUM(rep.precio * (CASE WHEN rep.cantidad < 1 THEN 1 ELSE rep.cantidad END))
+                               FROM Repuesto rep WHERE rep.reparacion = r), 0),
+                   COALESCE((SELECT SUM(c.monto) FROM Cobro c WHERE c.reparacion = r AND c.anuladoAt IS NULL), 0)
+            FROM Reparacion r
+            WHERE r.taller.id = :tallerId AND r.estado IN :estados
+              AND COALESCE(r.precioFinal, r.precioEstimado, 0)
+                   + COALESCE((SELECT SUM(rep.precio * (CASE WHEN rep.cantidad < 1 THEN 1 ELSE rep.cantidad END))
+                               FROM Repuesto rep WHERE rep.reparacion = r), 0)
+                  > COALESCE((SELECT SUM(c.monto) FROM Cobro c WHERE c.reparacion = r AND c.anuladoAt IS NULL), 0)
+            """)
+    List<Object[]> totalesConSaldo(@Param("tallerId") Long tallerId,
+                                   @Param("estados") Collection<EstadoReparacion> estados);
+
+    /** Open orders per technician (null key = unassigned). */
+    @Query("""
+            SELECT r.tecnico.id, COUNT(r) FROM Reparacion r
+            WHERE r.taller.id = :tallerId AND r.estado NOT IN :cerrados
+            GROUP BY r.tecnico.id
+            """)
+    List<Object[]> activasPorTecnico(@Param("tallerId") Long tallerId,
+                                     @Param("cerrados") Collection<EstadoReparacion> cerrados);
+
+    /**
+     * Orders finished per technician since {@code desde}: delivered ones by delivery date, ready ones by
+     * their last change (no state history exists).
+     */
+    @Query("""
+            SELECT r.tecnico.id, COUNT(r) FROM Reparacion r
+            WHERE r.taller.id = :tallerId
+              AND ((r.estado = com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion.ENTREGADO
+                    AND r.fechaEntrega >= :desdeFecha)
+                   OR (r.estado IN :listos AND r.updatedAt >= :desdeHora))
+            GROUP BY r.tecnico.id
+            """)
+    List<Object[]> terminadasPorTecnico(@Param("tallerId") Long tallerId,
+                                        @Param("listos") Collection<EstadoReparacion> listos,
+                                        @Param("desdeFecha") LocalDate desdeFecha,
+                                        @Param("desdeHora") LocalDateTime desdeHora);
 
     @Query(value = """
             SELECT r FROM Reparacion r

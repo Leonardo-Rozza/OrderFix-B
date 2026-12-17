@@ -5,6 +5,9 @@ import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUs
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
+import com.leonardorozza.mvgrreparacionesbackend.exceptions.ForbiddenException;
+import com.leonardorozza.mvgrreparacionesbackend.config.security.RolActual;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerRepository;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.UnauthorizedException;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
@@ -54,6 +57,7 @@ public class CobroService {
     private final PlanFeatureService planFeatureService;
     private final CobroInvariantPolicy cobroInvariantPolicy;
     private final BusinessCalendar businessCalendar;
+    private final TallerRepository tallerRepository;
 
     public CobroResponseDTO registrar(Long reparacionId, CobroRequestDTO request) {
         planFeatureService.requerir(PlanFeature.COBROS);
@@ -155,6 +159,7 @@ public class CobroService {
         // Días del negocio (Argentina), no del reloj del servidor: un cobro a las 22:30 es del día en curso.
         LocalDate d = desde != null ? desde : businessCalendar.hoy();
         LocalDate h = hasta != null ? hasta : businessCalendar.hoy();
+        exigirAccesoACaja(tallerId, d, h);
 
         List<Cobro> cobros = cobroRepository.findByTallerIdAndAnuladoAtIsNullAndCreatedAtBetween(
                 tallerId, businessCalendar.inicioDelDia(d), businessCalendar.inicioDelDia(h.plusDays(1)));
@@ -171,6 +176,24 @@ public class CobroService {
 
         List<CobroResponseDTO> dtos = cobros.stream().map(this::toDTO).toList();
         return new CajaResumenDTO(d, h, total, cobros.size(), porMetodo, dtos);
+    }
+
+    /**
+     * The caja is workshop-wide money. ADMIN sees any range; an employee only sees today's, and only when
+     * the workshop turned the switch on. The cobros of a single order stay open to employees elsewhere.
+     */
+    private void exigirAccesoACaja(Long tallerId, LocalDate desde, LocalDate hasta) {
+        if (RolActual.esAdmin()) {
+            return;
+        }
+        boolean interruptor = tallerRepository.findEmpleadosVenCajaDelDiaById(tallerId).orElse(false);
+        if (!interruptor) {
+            throw new ForbiddenException("CAJA_SOLO_ADMIN", "La caja la ve solo un administrador.");
+        }
+        LocalDate hoy = businessCalendar.hoy();
+        if (!hoy.equals(desde) || !hoy.equals(hasta)) {
+            throw new ForbiddenException("CAJA_SOLO_DEL_DIA", "Solo podés ver la caja de hoy.");
+        }
     }
 
     @Transactional(readOnly = true)

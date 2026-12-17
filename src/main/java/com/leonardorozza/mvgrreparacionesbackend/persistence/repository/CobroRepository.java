@@ -68,6 +68,16 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
     List<Cobro> findByTallerIdAndAnuladoAtIsNullAndCreatedAtBetween(
             Long tallerId, LocalDateTime desde, LocalDateTime hasta);
 
+    /** Active cash taken in [desde, hasta) (storage-zone timestamps); 0 when none. */
+    @Query("""
+            SELECT COALESCE(SUM(c.monto), 0) FROM Cobro c
+            WHERE c.taller.id = :tallerId AND c.anuladoAt IS NULL
+              AND c.createdAt >= :desde AND c.createdAt < :hasta
+            """)
+    BigDecimal sumActivosEntre(@Param("tallerId") Long tallerId,
+                               @Param("desde") LocalDateTime desde,
+                               @Param("hasta") LocalDateTime hasta);
+
     @EntityGraph(attributePaths = {"reparacion", "anuladoPor"})
     List<Cobro> findAllByTallerIdOrderByIdAsc(Long tallerId);
 }

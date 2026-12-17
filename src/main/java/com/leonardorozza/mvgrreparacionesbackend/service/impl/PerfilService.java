@@ -48,7 +48,8 @@ public class PerfilService {
         return new PerfilResponseDTO(
                 new PerfilUsuarioDTO(user.getId(), user.getUsername(), user.getEmail(), user.getRole(),
                         Boolean.TRUE.equals(user.getEmailVerificado())),
-                new PerfilTallerDTO(taller.getId(), taller.getNombre(), taller.getTelefono()),
+                new PerfilTallerDTO(taller.getId(), taller.getNombre(), taller.getTelefono(),
+                        taller.isEmpleadosVenCajaDelDia()),
                 accessMode
         );
     }

@@ -48,6 +48,10 @@ public class DatosCobroTallerService {
         taller.setTitularCobro(request.titular());
         taller.setEntidadCobro(request.entidad());
         taller.setMostrarEnResumen(request.mostrarEnResumen());
+        // Optional switch: only changes when the request carries it.
+        if (request.empleadosVenCajaDelDia() != null) {
+            taller.setEmpleadosVenCajaDelDia(request.empleadosVenCajaDelDia());
+        }
 
         return toDTO(tallerRepository.save(taller));
     }
@@ -117,7 +121,8 @@ public class DatosCobroTallerService {
                 taller.getEntidadCobro(),
                 taller.isMostrarEnResumen(),
                 qrVersion != null,
-                qrVersion);
+                qrVersion,
+                taller.isEmpleadosVenCajaDelDia());
     }
 
     private ResourceNotFoundException qrNoConfigurado() {

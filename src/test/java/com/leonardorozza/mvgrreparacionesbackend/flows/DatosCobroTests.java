@@ -21,7 +21,7 @@ class DatosCobroTests extends IntegrationTestBase {
         JsonNode datos = node(authGet("/api/taller/datos-cobro", token)
                 .andExpect(status().isOk()));
 
-        assertThat(datos.size()).isEqualTo(6);
+        assertThat(datos.size()).isEqualTo(7);
         assertThat(datos.get("alias").isNull()).isTrue();
         assertThat(datos.get("titular").isNull()).isTrue();
         assertThat(datos.get("entidad").isNull()).isTrue();

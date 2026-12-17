@@ -4,13 +4,19 @@ import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerQrCobroRepository;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.CobroInvariantPolicy;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -36,6 +42,18 @@ class CobroServiceCajaTests {
     @Mock private TenantService tenantService;
     @Mock private PlanFeatureService planFeatureService;
     @Mock private CobroInvariantPolicy cobroInvariantPolicy;
+    @Mock private TallerRepository tallerRepository;
+
+    @BeforeEach
+    void actAsAdmin() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "admin", "n/a", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
 
     /** 22:30 in Argentina on 14 Dec is 01:30 UTC on 15 Dec; timestamps are stored in UTC. */
     private CobroService serviceOnAUtcServerAtNight() {
@@ -43,7 +61,7 @@ class CobroServiceCajaTests {
                 Clock.fixed(Instant.parse("2026-12-15T01:30:00Z"), ZoneOffset.UTC),
                 "America/Argentina/Buenos_Aires", ZoneOffset.UTC);
         return new CobroService(cobroRepository, reparacionRepository, tallerQrCobroRepository, userRepository,
-                tenantService, planFeatureService, cobroInvariantPolicy, calendar);
+                tenantService, planFeatureService, cobroInvariantPolicy, calendar, tallerRepository);
     }
 
     @Test

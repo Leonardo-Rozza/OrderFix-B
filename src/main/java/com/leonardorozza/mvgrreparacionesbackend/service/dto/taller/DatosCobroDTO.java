@@ -6,6 +6,7 @@ public record DatosCobroDTO(
         String entidad,
         boolean mostrarEnResumen,
         boolean qrDisponible,
-        String qrVersion
+        String qrVersion,
+        boolean empleadosVenCajaDelDia
 ) {
 }
