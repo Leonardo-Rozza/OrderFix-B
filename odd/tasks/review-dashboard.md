@@ -81,13 +81,48 @@ e2e through `scripts/e2e-docker.sh`.
 
 - D1 (owner, 2026-12-17: "Sisi todo lo anterior"). Inicio covers money, orders and times, and
   technicians, shown "clara, concisa y valiosa".
-- D2 (owner, 2026-12-17). "Los del taller no pueden ver tema de pagos cobros etc, hay que
-  restringirlo." Exact scope pending: whether a technician may still register a payment, and whether
-  they see order prices.
+- D2 (owner, 2026-12-17: "2 puede registrar pagos pero no ver la caja total aunque debería no? La del día?
+  De última dejémoslo como una config tipo switch").
+  - Employees (USER) can register a payment and see the price, the saldo and the cobros of the order
+    they are charging.
+  - They never see workshop-wide money: the money KPIs on Inicio, the caja of other days or ranges,
+    the Excel export.
+  - A workshop switch, "Los empleados pueden ver la caja del día", lets them see today's caja only.
+    It is off by default and only an ADMIN can change it.
 
 ## Tasks
 
 - [x] T0 Map both repos (two delegated read-only mappers).
-- [ ] T1 Backend: role-restricted money, new KPIs, fixes DB2–DB6 (TDD).
-- [ ] T2 Frontend: new Inicio layout per role, fixes (TDD).
+- [x] T1 Backend: role-restricted money, new KPIs, fixes DB2–DB6 (TDD). Route: delegated writer
+  (2+ non-trivial files). Commit `19b4921`.
+  - V55 `talleres.empleados_ven_caja_del_dia` (default false), exposed in datos-cobro and perfil; only
+    an ADMIN can change it.
+  - `GET /api/caja`: USER gets 403 `CAJA_SOLO_ADMIN` with the switch off, and only today with it on
+    (403 `CAJA_SOLO_DEL_DIA` for other ranges). Per-order cobros stay open to USER. Excel export was
+    already ADMIN-only; a test now covers it.
+  - Dashboard: one GROUP BY for the states; ready = COMPLETADO + LISTO_SIN_REPARAR; plan and limit
+    from the entitlement (trial shows no limit) plus `cupoUsadoMes`; new `dinero` (null for USER),
+    `taller` and `tecnicos`.
+  - No state-history table exists, so `listosDemorados` and the ready part of `terminadasMes` use
+    `updated_at`; an edit to a ready order resets its clock. `presupuestosEsperando` counts orders
+    with a valid PENDIENTE presupuesto (expired ones excluded).
+  - RED: `CajaAccesoTests` 3 failures + 1 error, `DashboardKpiTests` 4/4 failing. GREEN: 7/7 and 4/4,
+    `DashboardKpiPostgresIT` 4/4, `PostgresMigrationIT` 8/8.
+- [x] T2 Frontend: new Inicio layout per role, fixes (TDD). Route: delegated writer. Commits
+  `c618b26`, `26d5df5` (frontend repo).
+  - Inicio: Plata (admin only), Taller, Técnicos; every number names its period. USER sees no money
+    on Inicio (recent orders drop price and payment chip).
+  - Caja: hidden for USER with the switch off (direct URL shows the reason); today only with it on,
+    no date picker. Admin switch in the datos de cobro form.
+  - Hands-on polish (`26d5df5`): two KPI columns on phones; "Menos de 1 día" instead of "0 días";
+    the caja scope note says "hoy" in today-only mode. RED 2 failing, GREEN 53/53.
+  - Known gap: no "atrasadas" filter in the order list yet; the link opens the list view.
 - [ ] T3 Full checks, e2e, review, deploy with the owner's go-ahead.
+  - Backend `./mvnw clean verify -Pit-fast`: 2131 unit / 762 IT, 0 failures, 10 skipped.
+  - Frontend: vitest 162 files / 1767 tests, tsc, eslint, build OK.
+  - Full e2e: 172 passed, 1 failed + 2 flaky, all mobile-webkit; the failed
+    `navigation-mobile.spec.ts` passes 3/3 alone (machine load). After the polish: dashboard-compact,
+    mobile and pulido-inicio-clientes 60/60.
+  - Hands-on (local stack): admin sees Plata, Taller and Técnicos with real numbers; a USER sees no
+    money, no Cobros entry and gets the reason on `/caja`; with the switch on the USER sees only
+    today's caja.
