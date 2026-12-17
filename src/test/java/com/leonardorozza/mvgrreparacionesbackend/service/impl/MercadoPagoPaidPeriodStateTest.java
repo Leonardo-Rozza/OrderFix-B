@@ -43,7 +43,7 @@ class MercadoPagoPaidPeriodStateTest {
         properties.setCollectorId(1L); properties.setApplicationId(2L);
         var validator = new MercadoPagoResponseValidator(properties);
         evidence = new MercadoPagoApprovedPaymentEvidenceClient(properties, null, validator, clock);
-        state = new MercadoPagoSubscriptionStateService(links, payments, subscriptions, validator, clock, closure);
+        state = new MercadoPagoSubscriptionStateService(links, payments, subscriptions, validator, clock, closure, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
         subscription = Suscripcion.builder().id(5L).taller(Taller.builder().id(7L).build())
                 .plan(PlanType.FREE).estado(EstadoSuscripcion.ACTIVA)
                 .mpPreapprovalId("pre-1").mpExternalReference("ref-1").mpStatus("authorized").build();

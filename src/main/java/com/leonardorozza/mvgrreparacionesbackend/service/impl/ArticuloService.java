@@ -75,14 +75,12 @@ public class ArticuloService {
 
     @Transactional(readOnly = true)
     public ArticuloResponseDTO obtener(Long id) {
-        planFeatureService.requerir(PlanFeature.INVENTARIO);
         Articulo a = obtenerEntidad(id);
         return toDTO(a, enUso(a.getId()));
     }
 
     @Transactional(readOnly = true)
     public Page<ArticuloResponseDTO> listar(String q, boolean archivados, Pageable pageable) {
-        planFeatureService.requerir(PlanFeature.INVENTARIO);
         Long tallerId = tenantService.currentTallerId();
         Page<Articulo> page = articuloRepository.search(tallerId, !archivados, TextoBusqueda.patron(q), pageable);
         Set<Long> enUso = idsEnUso(page.getContent(), tallerId);
@@ -91,7 +89,6 @@ public class ArticuloService {
 
     @Transactional(readOnly = true)
     public List<ArticuloResponseDTO> stockBajo() {
-        planFeatureService.requerir(PlanFeature.INVENTARIO);
         Long tallerId = tenantService.currentTallerId();
         List<Articulo> articulos = articuloRepository.findStockBajo(tallerId);
         Set<Long> enUso = idsEnUso(articulos, tallerId);
@@ -126,7 +123,6 @@ public class ArticuloService {
 
     @Transactional(readOnly = true)
     public Page<MovimientoStockResponseDTO> movimientos(Long id, Pageable pageable) {
-        planFeatureService.requerir(PlanFeature.INVENTARIO);
         Articulo a = obtenerEntidad(id);
         // The query fixes the order (newest first); ignore any client sort.
         return movimientoRepository.historial(

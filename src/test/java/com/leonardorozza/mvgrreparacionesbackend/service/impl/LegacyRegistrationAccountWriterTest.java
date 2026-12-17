@@ -128,11 +128,26 @@ class LegacyRegistrationAccountWriterTest {
         assertThat(subscription.getValue().getFechaFinTrial()).isEqualTo(LocalDate.of(2026, 9, 8).plusDays(days));
     }
 
+    @Test void theTrialDatesAreTheArgentineOnesEvenWhenUtcAlreadyIsTheNextDay() {
+        // 22:30 in Buenos Aires on 2026-09-08 is 2026-09-09 01:30 UTC.
+        var night = Clock.fixed(Instant.parse("2026-09-09T01:30:00Z"), java.time.ZoneOffset.UTC);
+        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, mock(ConsentService.class),
+                new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(
+                        night, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), 14);
+        prepareSuccessfulWrites();
+
+        writer.create(request(null), ClientEvidence.NONE);
+
+        var subscription = ArgumentCaptor.forClass(Suscripcion.class); verify(subscriptions).save(subscription.capture());
+        assertThat(subscription.getValue().getFechaInicio()).isEqualTo(LocalDate.of(2026, 9, 8));
+        assertThat(subscription.getValue().getFechaFinTrial()).isEqualTo(LocalDate.of(2026, 9, 22));
+    }
+
     @Test void anExistingExactEmailRejectsBeforeAnyWriteClockOrEncoding() {
         RegisterRequestDto request = request(null);
         when(users.existsByEmail(request.email())).thenReturn(true);
         Clock unusedClock = org.mockito.Mockito.mock(Clock.class);
-        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, mock(ConsentService.class), unusedClock, 14);
+        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, mock(ConsentService.class), new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(unusedClock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), 14);
 
         assertThatThrownBy(() -> writer.create(request, ClientEvidence.NONE)).isExactlyInstanceOf(BadRequestException.class)
                 .hasMessage("Ya existe una cuenta con ese email.").hasNoCause()
@@ -198,7 +213,7 @@ class LegacyRegistrationAccountWriterTest {
         var documents = java.util.Set.of(4L, 9L);
         var request = new RegisterRequestDto("Taller", null, "Admin", "owner@example.com", PASSWORD, java.util.List.of(9L, 4L));
         when(consent.requiredAtRegistration(request.documentosAceptados())).thenReturn(documents);
-        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, consent, CLOCK, 14);
+        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, consent, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(CLOCK, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), 14);
         prepareSuccessfulWrites();
         var evidence = ClientEvidence.of("203.0.113.1", "agent");
 
@@ -214,7 +229,7 @@ class LegacyRegistrationAccountWriterTest {
         var consent = mock(ConsentService.class);
         var failure = new com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException(ConsentService.OUTDATED, "stale");
         when(consent.requiredAtRegistration(java.util.List.of())).thenThrow(failure);
-        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, consent, CLOCK, 14);
+        writer = new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, consent, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(CLOCK, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), 14);
 
         assertThatThrownBy(() -> writer.create(request(null), ClientEvidence.NONE)).isSameAs(failure);
 
@@ -231,7 +246,7 @@ class LegacyRegistrationAccountWriterTest {
         when(encoder.encode(PASSWORD)).thenReturn(ENCODED);
     }
     private LegacyRegistrationAccountWriter writer(int days) {
-        return new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, mock(ConsentService.class), CLOCK, days);
+        return new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, mock(ConsentService.class), new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(CLOCK, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), days);
     }
     private static RegisterRequestDto request(String phone) {
         return new RegisterRequestDto(" Taller e\u0301 ", phone, " Admin 😀 ", "CaseSensitive@Example.COM", PASSWORD);

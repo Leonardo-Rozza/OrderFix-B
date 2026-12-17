@@ -16,12 +16,14 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final AccountSessionPolicy accountSessionPolicy;
     private final LoginAttemptLimiter loginAttemptLimiter;
+    private final TitularAccessGuard titularAccess;
 
     public AuthService(AuthenticationManager authenticationManager, AccountSessionPolicy accountSessionPolicy,
-                       LoginAttemptLimiter loginAttemptLimiter) {
+                       LoginAttemptLimiter loginAttemptLimiter, TitularAccessGuard titularAccess) {
         this.authenticationManager = authenticationManager;
         this.accountSessionPolicy = accountSessionPolicy;
         this.loginAttemptLimiter = loginAttemptLimiter;
+        this.titularAccess = titularAccess;
     }
 
     public AuthResponseDto login(String email, String password, String clientAddress) {
@@ -47,6 +49,7 @@ public class AuthService {
 
     /** Renews the caller's session while it is active and inside its absolute lifetime. */
     public AuthResponseDto refresh(AuthenticatedUserPrincipal principal, String accessToken) {
+        titularAccess.requireAccess(principal);
         return accountSessionPolicy.refreshSession(principal.getUserId(), principal.getTallerId(), accessToken);
     }
 
@@ -58,6 +61,10 @@ public class AuthService {
                 || !(authentication.getPrincipal() instanceof AuthenticatedUserPrincipal principal)) {
             throw new BadCredentialsException("Usuario o contraseña incorrectos");
         }
+
+        // Without PRO access only the titular enters. Checked after the password, so nothing is revealed
+        // to someone who does not hold valid credentials.
+        titularAccess.requireAccess(principal);
 
         // El provider puede borrar las credenciales de su resultado. Revalidamos el argumento
         // original contra una lectura actual, sin combinar datos de dos versiones de la cuenta.

@@ -144,7 +144,8 @@ class JwtEmailVerificationAccessTest {
     private JwtFilter filter() {
         var users = mock(UserRepository.class);
         when(users.findByEmail(actor.getEmail())).thenReturn(Optional.of(actor));
-        return new JwtFilter(jwt, new UserDetailsServiceImpl(users, Clock.fixed(now, ZoneOffset.UTC)));
+        return new JwtFilter(jwt, new UserDetailsServiceImpl(users, Clock.fixed(now, ZoneOffset.UTC)),
+                org.mockito.Mockito.mock(com.leonardorozza.mvgrreparacionesbackend.service.impl.TitularAccessGuard.class));
     }
 
     private MockHttpServletRequest request(String method, String path, String context) {

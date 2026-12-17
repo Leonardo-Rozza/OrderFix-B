@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.PlanLimitException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoSuscripcion;
@@ -10,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.YearMonth;
-import java.time.Clock;
 
 /**
  * Hace cumplir los límites del plan del taller (freemium).
@@ -18,7 +18,7 @@ import java.time.Clock;
  * Suscripción VENCIDA/CANCELADA: bloquea la escritura.
  *
  * El consumo se lleva con un contador mensual en la suscripción ({@code consumoMes}/{@code reparacionesMes})
- * que NO baja al borrar reparaciones (no se puede esquivar el límite) y se reinicia al cambiar de mes.
+ * que NO baja al borrar reparaciones (no se puede esquivar el límite) y se reinicia al cambiar de mes (del negocio, en hora argentina).
  */
 @Service
 @RequiredArgsConstructor
@@ -26,7 +26,7 @@ public class PlanLimitService {
 
     private final SuscripcionRepository suscripcionRepository;
     private final SubscriptionEntitlementService entitlementService;
-    private final Clock clock;
+    private final BusinessCalendar calendar;
 
     @Value("${plan.free.max-reparaciones-mes:25}")
     private int freeMaxReparacionesMes;
@@ -49,7 +49,7 @@ public class PlanLimitService {
         }
 
         // Reinicio del contador al cambiar de mes
-        String mesActual = YearMonth.now(clock).toString(); // "2026-06"
+        String mesActual = YearMonth.from(calendar.hoy()).toString(); // "2026-06", Argentine month
         if (!mesActual.equals(suscripcion.getConsumoMes())) {
             suscripcion.setConsumoMes(mesActual);
             suscripcion.setReparacionesMes(0);

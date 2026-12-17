@@ -97,11 +97,12 @@ class DatosCobroTests extends IntegrationTestBase {
     }
 
     @Test
-    void ambosEndpointsRequierenLaFeatureCobros() throws Exception {
+    void laEscrituraRequiereLaFeatureCobrosPeroLaLecturaNo() throws Exception {
         String token = registrar("Taller Datos Free", "datos-free@test.com");
         configurarSuscripcion(token, PlanType.FREE, EstadoSuscripcion.ACTIVA);
 
-        authGet("/api/taller/datos-cobro", token).andExpect(status().is(402));
+        // Reading stays open without the plan; only writing needs it.
+        authGet("/api/taller/datos-cobro", token).andExpect(status().isOk());
         authPut("/api/taller/datos-cobro", token, json(Map.of(
                 "alias", "free.mp",
                 "mostrarEnResumen", true)))

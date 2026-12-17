@@ -97,7 +97,6 @@ public class CobroService {
 
     @Transactional(readOnly = true)
     public CobrosReparacionDTO listarPorReparacion(Long reparacionId) {
-        planFeatureService.requerir(PlanFeature.COBROS);
         Long tallerId = tenantService.currentTallerId();
         Reparacion reparacion = reparacionRepository.findByIdAndTallerId(reparacionId, tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reparación no encontrada con ID: " + reparacionId));
@@ -154,7 +153,6 @@ public class CobroService {
 
     @Transactional(readOnly = true)
     public CajaResumenDTO caja(LocalDate desde, LocalDate hasta) {
-        planFeatureService.requerir(PlanFeature.COBROS);
         Long tallerId = tenantService.currentTallerId();
         // Días del negocio (Argentina), no del reloj del servidor: un cobro a las 22:30 es del día en curso.
         LocalDate d = desde != null ? desde : businessCalendar.hoy();
@@ -198,7 +196,6 @@ public class CobroService {
 
     @Transactional(readOnly = true)
     public ResumenDigitalOrdenDTO resumenDigital(Long reparacionId) {
-        planFeatureService.requerir(PlanFeature.COBROS);
         Long tallerId = tenantService.currentTallerId();
         Reparacion r = reparacionRepository.findByIdAndTallerId(reparacionId, tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reparación no encontrada con ID: " + reparacionId));

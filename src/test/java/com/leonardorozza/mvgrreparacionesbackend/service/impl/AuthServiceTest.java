@@ -39,7 +39,7 @@ class AuthServiceTest {
     @BeforeEach void prepare() {
         manager = mock(AuthenticationManager.class);
         policy = mock(AccountSessionPolicy.class);
-        service = new AuthService(manager, policy, limiter());
+        service = new AuthService(manager, policy, limiter(), mock(TitularAccessGuard.class));
     }
 
     @Test void theManagerReceivesTheExactCredentialsAndThePolicyReceivesOnlyDurableIdsAndOriginalPassword() {
@@ -125,7 +125,7 @@ class AuthServiceTest {
         var encoder = mock(PasswordEncoder.class);
         var jwt = mock(JwtUtils.class);
         var sharedPolicy = new AccountSessionPolicy(repository, encoder, jwt);
-        service = new AuthService(manager, sharedPolicy, limiter());
+        service = new AuthService(manager, sharedPolicy, limiter(), mock(TitularAccessGuard.class));
         when(manager.authenticate(any())).thenAnswer(invocation -> {
             persisted.set(current);
             var authenticated = authenticated(authenticatedPrincipal); authenticated.eraseCredentials(); return authenticated;
@@ -154,7 +154,7 @@ class AuthServiceTest {
         User current = user(); current.cambiarPassword("changed-password-hash");
         var persisted = new AtomicReference<>(old);
         var repository = mock(UserRepository.class); var encoder = mock(PasswordEncoder.class); var jwt = mock(JwtUtils.class);
-        service = new AuthService(manager, new AccountSessionPolicy(repository, encoder, jwt), limiter());
+        service = new AuthService(manager, new AccountSessionPolicy(repository, encoder, jwt), limiter(), mock(TitularAccessGuard.class));
         when(manager.authenticate(any())).thenAnswer(invocation -> {
             persisted.set(current); return authenticated(authenticatedPrincipal);
         });
@@ -169,7 +169,7 @@ class AuthServiceTest {
 
     @Test void infrastructureFailuresDoNotCountTowardLockoutButCredentialFailuresDo() {
         var shared = limiter();
-        service = new AuthService(manager, policy, shared);
+        service = new AuthService(manager, policy, shared, mock(TitularAccessGuard.class));
         var outage = new org.springframework.security.authentication.InternalAuthenticationServiceException("db down");
         when(manager.authenticate(any())).thenThrow(outage)
                 .thenThrow(new IllegalStateException("boom"));
@@ -188,7 +188,7 @@ class AuthServiceTest {
 
     @Test void unknownUserAndAccountStatusFailuresStillCount() {
         var shared = limiter();
-        service = new AuthService(manager, policy, shared);
+        service = new AuthService(manager, policy, shared, mock(TitularAccessGuard.class));
         when(manager.authenticate(any()))
                 .thenThrow(new org.springframework.security.core.userdetails.UsernameNotFoundException("x"))
                 .thenThrow(new org.springframework.security.authentication.DisabledException("x"))

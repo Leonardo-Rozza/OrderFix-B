@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.config;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
@@ -18,7 +19,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
 import java.time.LocalDate;
 
 @Component
@@ -30,7 +30,7 @@ public class DataLoader implements CommandLineRunner {
     private final TallerRepository tallerRepository;
     private final SuscripcionRepository suscripcionRepository;
     private final PasswordEncoder passwordEncoder;
-    private final Clock clock;
+    private final BusinessCalendar calendar;
 
     /** Mismo período de prueba que recibe un taller al registrarse por su cuenta. */
     @Value("${plan.trial-dias:14}")
@@ -65,7 +65,7 @@ public class DataLoader implements CommandLineRunner {
         // Suscripción igual a la del autoregistro (FREE en período de prueba). Un PRO/ACTIVA sin
         // período pagado verificado la política de acceso lo trata como vencido y no deja crear
         // reparaciones; el acceso PRO solo lo otorga un cobro confirmado.
-        LocalDate hoy = LocalDate.now(clock);
+        LocalDate hoy = calendar.hoy();
         suscripcionRepository.save(
                 Suscripcion.builder()
                         .taller(taller)

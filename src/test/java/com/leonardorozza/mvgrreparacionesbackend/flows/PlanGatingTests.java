@@ -38,18 +38,19 @@ class PlanGatingTests extends IntegrationTestBase {
                 .andExpect(status().isCreated())).at("/reparacion/id").asLong();
         configurarSuscripcion(t, PlanType.FREE, EstadoSuscripcion.ACTIVA);
 
-        authGet("/api/inventario", t).andExpect(status().is(402));
-        authGet("/api/caja", t).andExpect(status().is(402));
-        JsonNode resumenError = node(authGet(
-                "/api/reparaciones/" + reparacionId + "/resumen-digital", t)
+        // Reads stay open without the plan; writes are 402 FUNCION_PRO.
+        authGet("/api/inventario", t).andExpect(status().isOk());
+        authGet("/api/caja", t).andExpect(status().isOk());
+        authGet("/api/reparaciones/" + reparacionId + "/resumen-digital", t).andExpect(status().isOk());
+        authGet("/api/reparaciones/" + reparacionId + "/recibo", t).andExpect(status().isOk());
+        authPost("/api/inventario", t, json(Map.of("nombre", "A", "precio", 1))).andExpect(status().is(402));
+        JsonNode cobroError = node(authPost("/api/reparaciones/" + reparacionId + "/cobros", t, json(Map.of(
+                "monto", 10, "metodo", "EFECTIVO")))
                 .andExpect(status().is(402)));
-        JsonNode aliasError = node(authGet(
-                "/api/reparaciones/" + reparacionId + "/recibo", t)
-                .andExpect(status().is(402)));
-        assertThat(resumenError.get("message").asText())
+        assertThat(cobroError.get("code").asText()).isEqualTo("FUNCION_PRO");
+        assertThat(cobroError.get("message").asText())
                 .contains("cobros manuales", "resumen digital")
                 .doesNotContain("caja", "recibo");
-        assertThat(aliasError.get("message").asText()).isEqualTo(resumenError.get("message").asText());
 
         // El dashboard es FREE
         authGet("/api/dashboard", t).andExpect(status().isOk());
@@ -120,7 +121,8 @@ class PlanGatingTests extends IntegrationTestBase {
         var subscription = configurePaidProTerm(token,
                 fixtureClock.instant().atZone(ZoneOffset.UTC).minusMonths(2).toInstant());
         var deadline = subscription.getProPaidThrough();
-        authGet("/api/inventario", token).andExpect(status().is(402));
+        authGet("/api/inventario", token).andExpect(status().isOk());
+        authPost("/api/inventario", token, json(Map.of("nombre", "A", "precio", 1))).andExpect(status().is(402));
         JsonNode dto = node(authGet("/api/suscripcion", token).andExpect(status().isOk()));
         assertThat(dto.get("plan").asText()).isEqualTo("FREE");
         assertThat(dto.get("estado").asText()).isEqualTo("ACTIVA");
@@ -134,8 +136,8 @@ class PlanGatingTests extends IntegrationTestBase {
         String t = registrar("Taller Pro Vencido", "gating-pro-vencido@test.com");
         configurarSuscripcion(t, PlanType.PRO, EstadoSuscripcion.VENCIDA);
 
-        authGet("/api/inventario", t).andExpect(status().is(402));
-        authGet("/api/caja", t).andExpect(status().is(402));
+        authPost("/api/inventario", t, json(Map.of("nombre", "A", "precio", 1))).andExpect(status().is(402));
+        authGet("/api/caja", t).andExpect(status().isOk());
 
         JsonNode funciones = node(authGet("/api/suscripcion", t).andExpect(status().isOk())).get("funciones");
         assertThat(funciones.get("inventario").asBoolean()).isFalse();
@@ -148,8 +150,8 @@ class PlanGatingTests extends IntegrationTestBase {
         String t = registrar("Taller Pro Cancelado", "gating-pro-cancelado@test.com");
         configurarSuscripcion(t, PlanType.PRO, EstadoSuscripcion.CANCELADA);
 
-        authGet("/api/inventario", t).andExpect(status().is(402));
-        authGet("/api/caja", t).andExpect(status().is(402));
+        authPost("/api/inventario", t, json(Map.of("nombre", "A", "precio", 1))).andExpect(status().is(402));
+        authGet("/api/caja", t).andExpect(status().isOk());
 
         JsonNode funciones = node(authGet("/api/suscripcion", t).andExpect(status().isOk())).get("funciones");
         assertThat(funciones.get("inventario").asBoolean()).isFalse();

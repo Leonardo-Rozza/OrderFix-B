@@ -35,7 +35,7 @@ class SubscriptionEntitlementServiceTest {
     private final TenantService tenant = mock(TenantService.class);
     private final MutableClock clock = new MutableClock(EXPIRY.minusNanos(1));
     private final SubscriptionEntitlementService entitlements = new SubscriptionEntitlementService(
-            links, new SubscriptionEntitlementPolicy(), effects, clock);
+            links, new SubscriptionEntitlementPolicy(), effects, clock, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
     private Suscripcion subscription;
     private SubscriptionProviderLink link;
 
@@ -77,8 +77,8 @@ class SubscriptionEntitlementServiceTest {
 
     @Test void featureGateDtoAndRepairLimitUseTheSameDeadline() {
         var features = new PlanFeatureService(subscriptions, tenant, entitlements);
-        var dtoService = new SuscripcionService(subscriptions, tenant, entitlements, clock, new MercadoPagoProperties());
-        var limits = new PlanLimitService(subscriptions, entitlements, clock);
+        var dtoService = new SuscripcionService(subscriptions, tenant, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), new MercadoPagoProperties());
+        var limits = new PlanLimitService(subscriptions, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
         ReflectionTestUtils.setField(dtoService, "freeMaxReparacionesMes", 1);
         ReflectionTestUtils.setField(limits, "freeMaxReparacionesMes", 1);
         assertThat(features.esPro(7L)).isTrue();
@@ -97,7 +97,7 @@ class SubscriptionEntitlementServiceTest {
 
     @Test void expiredCancellationAllowsOrdinaryFreeRepairsBelowTheCap() {
         clock.now = EXPIRY; subscription.setReparacionesMes(0);
-        var limits = new PlanLimitService(subscriptions, entitlements, clock);
+        var limits = new PlanLimitService(subscriptions, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
         ReflectionTestUtils.setField(limits, "freeMaxReparacionesMes", 1);
         limits.registrarUsoReparacion(7L);
         assertThat(subscription.getReparacionesMes()).isEqualTo(1);

@@ -19,6 +19,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PlanFeatureService {
 
+    /** Stable code of every 402 raised because a write needs PRO access. */
+    public static final String CODIGO_FUNCION_PRO = "FUNCION_PRO";
+
     private final SuscripcionRepository suscripcionRepository;
     private final TenantService tenantService;
     private final SubscriptionEntitlementService entitlementService;
@@ -31,20 +34,27 @@ public class PlanFeatureService {
                 .orElse(false);
     }
 
-    /** Lanza 402 si la función pedida no está disponible en el plan del taller actual. */
+    /**
+     * Lanza 402 {@code FUNCION_PRO} si la función pedida no está disponible en el plan del taller actual.
+     * Solo se exige para ESCRIBIR: sin PRO el inventario y los cobros se pueden leer (solo lectura).
+     */
     public void requerir(PlanFeature feature) {
         if (!esPro(tenantService.currentTallerId())) {
-            throw new PlanLimitException(mensaje(feature));
+            throw new PlanLimitException(CODIGO_FUNCION_PRO, mensaje(feature));
         }
     }
 
     /** Mapa { funcion -> disponible } para que el frontend habilite/deshabilite la UI. */
     @Transactional(readOnly = true)
     public Map<String, Boolean> capacidades() {
-        boolean pro = esPro(tenantService.currentTallerId());
+        return capacidades(esPro(tenantService.currentTallerId()));
+    }
+
+    /** The one place that maps access to the capabilities map; {@code /api/suscripcion} uses it too. */
+    public static Map<String, Boolean> capacidades(boolean accesoPro) {
         Map<String, Boolean> caps = new LinkedHashMap<>();
         for (PlanFeature f : PlanFeature.values()) {
-            caps.put(f.getKey(), pro);
+            caps.put(f.getKey(), accesoPro);
         }
         return caps;
     }
@@ -55,6 +65,7 @@ public class PlanFeatureService {
             case COBROS -> "La función de cobros manuales y resumen digital";
             case EMPLEADOS_MULTIPLES -> "Agregar más empleados";
         };
-        return que + " requiere una suscripción con acceso PRO vigente. Activá o reactivá PRO para habilitarla.";
+        return que + " requiere una suscripción con acceso PRO vigente. Sin PRO podés ver tus datos, pero no modificarlos."
+                + " Activá o reactivá PRO para habilitarla.";
     }
 }

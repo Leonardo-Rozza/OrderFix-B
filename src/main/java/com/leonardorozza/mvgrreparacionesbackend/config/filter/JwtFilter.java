@@ -4,6 +4,7 @@ import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantContext;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.TitularAccessGuard;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.UserDetailsServiceImpl;
 import com.leonardorozza.mvgrreparacionesbackend.utils.jwt.JwtUtils;
 import jakarta.servlet.FilterChain;
@@ -27,10 +28,12 @@ public class JwtFilter extends OncePerRequestFilter {
 
     private final JwtUtils jwtUtils;
     private final UserDetailsServiceImpl userDetailsService;
+    private final TitularAccessGuard titularAccess;
 
-    public JwtFilter(JwtUtils jwtUtils, UserDetailsServiceImpl userDetailsService) {
+    public JwtFilter(JwtUtils jwtUtils, UserDetailsServiceImpl userDetailsService, TitularAccessGuard titularAccess) {
         this.jwtUtils = jwtUtils;
         this.userDetailsService = userDetailsService;
+        this.titularAccess = titularAccess;
     }
 
     @Override
@@ -61,6 +64,18 @@ public class JwtFilter extends OncePerRequestFilter {
                 response.setContentType("application/json");
                 response.setCharacterEncoding("UTF-8");
                 response.getWriter().write("{\"status\":423,\"code\":\"CUENTA_EN_CIERRE\",\"message\":\"El taller está en cierre. Esta operación no está disponible en la cuenta restringida.\"}");
+                return;
+            }
+            if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUserPrincipal principal
+                    && !isPersonalAccessExit(request) && titularAccess.blocks(principal)) {
+                // Without PRO access only the workshop owner works; open sessions of the others stop too.
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setHeader("Cache-Control", "private, no-store");
+                response.setHeader("X-Content-Type-Options", "nosniff");
+                response.setContentType("application/json");
+                response.setCharacterEncoding("UTF-8");
+                response.getWriter().write("{\"status\":403,\"code\":\"" + TitularAccessGuard.CODE
+                        + "\",\"message\":\"" + TitularAccessGuard.MESSAGE + "\"}");
                 return;
             }
             if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUserPrincipal principal
@@ -119,6 +134,11 @@ public class JwtFilter extends OncePerRequestFilter {
                 || ("POST".equals(request.getMethod()) && (path.equals("/api/auth/refresh")
                         || path.equals("/api/cuenta/baja-acceso")
                         || path.equals("/api/legales/aceptaciones")));
+    }
+
+    /** Leaving the workshop is always possible, also for a user kept out by the plan. */
+    private static boolean isPersonalAccessExit(HttpServletRequest request) {
+        return "POST".equals(request.getMethod()) && "/api/cuenta/baja-acceso".equals(pathWithinApplication(request));
     }
 
     /** Public legal documents: exact list and detail routes, GET only. */

@@ -167,7 +167,7 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
         assertThat(active.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
         assertThat(active.getMpNextPaymentAt()).isEqualTo(nextPayment.toInstant());
         assertThat(active.getProximoCobro()).isEqualTo(nextPayment.toInstant()
-                .atZone(java.time.ZoneOffset.UTC).toLocalDate());
+                .atZone(java.time.ZoneId.of("America/Argentina/Buenos_Aires")).toLocalDate());
 
         subscriptionStateService.applyPreapproval("pre-states", new MercadoPagoPreapprovalResponse(
                 "pre-states", "provider_unknown", null, preparation.externalReference(), "payer-1",

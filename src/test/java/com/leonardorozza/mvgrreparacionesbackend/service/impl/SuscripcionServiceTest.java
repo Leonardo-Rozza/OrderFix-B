@@ -40,7 +40,7 @@ class SuscripcionServiceTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-09-12T12:00:00Z"),
             ZoneId.of("America/Argentina/Buenos_Aires"));
     private final SuscripcionService servicio = new SuscripcionService(
-            suscripciones, tenant, funciones, clock, mercadoPago);
+            suscripciones, tenant, funciones, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), mercadoPago);
     private Suscripcion suscripcion;
 
     @BeforeEach
@@ -154,5 +154,31 @@ class SuscripcionServiceTest {
     private void verificarLecturaDelTaller() {
         verify(suscripciones).findByTallerId(TALLER_ID);
         verifyNoMoreInteractions(suscripciones);
+    }
+
+    @Test
+    void trialDaysLeftCountFromTheArgentineToday() {
+        // 2026-09-12 12:00 UTC is 2026-09-12 09:00 in Buenos Aires.
+        suscripcion.setEstado(EstadoSuscripcion.TRIAL);
+        suscripcion.setFechaFinTrial(LocalDate.of(2026, 9, 12));
+        assertThat(servicio.miSuscripcion().diasRestantesPrueba()).isZero();
+        suscripcion.setFechaFinTrial(LocalDate.of(2026, 9, 13));
+        assertThat(servicio.miSuscripcion().diasRestantesPrueba()).isEqualTo(1);
+        assertThat(servicio.miSuscripcion().soloLectura()).isFalse();
+    }
+
+    @Test
+    void outsideTheTrialThereAreNoDaysLeftAndFreeIsReadOnly() {
+        var respuesta = servicio.miSuscripcion();
+        assertThat(respuesta.diasRestantesPrueba()).isNull();
+        assertThat(respuesta.soloLectura()).isTrue();
+    }
+
+    @Test
+    void theChargeDateIsTheArgentineDayOfTheInstantMercadoPagoReported() {
+        // 2026-10-01 01:00 UTC is still 2026-09-30 in Buenos Aires.
+        suscripcion.setMpNextPaymentAt(Instant.parse("2026-10-01T01:00:00Z"));
+        suscripcion.setProximoCobro(LocalDate.of(2026, 10, 1));
+        assertThat(servicio.miSuscripcion().proximoCobro()).isEqualTo(LocalDate.of(2026, 9, 30));
     }
 }

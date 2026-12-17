@@ -103,6 +103,10 @@ class SecurityHeadersTest {
             return new RateLimitProperties();
         }
 
+        @Bean com.leonardorozza.mvgrreparacionesbackend.service.impl.TitularAccessGuard titularAccessGuard() {
+            return mock(com.leonardorozza.mvgrreparacionesbackend.service.impl.TitularAccessGuard.class);
+        }
+
         @Bean JwtUtils jwtUtils() {
             return mock(JwtUtils.class);
         }

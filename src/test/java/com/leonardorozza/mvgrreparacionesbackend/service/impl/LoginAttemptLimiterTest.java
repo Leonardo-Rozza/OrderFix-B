@@ -217,7 +217,7 @@ class LoginAttemptLimiterTest {
     void authServiceBlocksWithoutCallingTheManagerAndCountsUnknownEmails() {
         AuthenticationManager manager = mock(AuthenticationManager.class);
         when(manager.authenticate(any())).thenThrow(new BadCredentialsException("nope"));
-        AuthService service = new AuthService(manager, mock(AccountSessionPolicy.class), limiter);
+        AuthService service = new AuthService(manager, mock(AccountSessionPolicy.class), limiter, mock(TitularAccessGuard.class));
         for (int i = 0; i < 5; i++) {
             assertThatThrownBy(() -> service.login("ghost@x.com", "pw", IP)).isInstanceOf(BadCredentialsException.class);
         }

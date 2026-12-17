@@ -212,7 +212,7 @@ class SuscripcionRestrictedWriteIT {
         @Bean Clock clock() { return Clock.fixed(NOW, ZoneOffset.UTC); }
         @Bean LegacyRegistrationAccountWriter writer(TallerRepository workshops, SuscripcionRepository subscriptions,
                 UserRepository users, PasswordEncoder encoder, Clock clock) {
-            return new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, org.mockito.Mockito.mock(ConsentService.class), clock, 14);
+            return new LegacyRegistrationAccountWriter(workshops, subscriptions, users, encoder, org.mockito.Mockito.mock(ConsentService.class), new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), 14);
         }
     }
 }

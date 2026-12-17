@@ -54,6 +54,11 @@ class PersonalAccessExitTests extends IntegrationTestBase {
         authPatch("/api/usuarios/" + account.employeeId(), account.admin(), json(Map.of("active", true)))
                 .andExpect(status().isOk());
         authGet("/api/perfil", account.employee()).andExpect(status().isForbidden());
+        // The plan is still expired: the reactivated employee is kept out (D2) until PRO is back.
+        mvc.perform(post("/api/auth/login").contentType(APPLICATION_JSON)
+                        .content(json(Map.of("email", account.email(), "password", "secret123"))))
+                .andExpect(status().isForbidden());
+        activarPro(account.admin());
         authGet("/api/perfil", login(account.email(), "secret123")).andExpect(status().isOk());
     }
 

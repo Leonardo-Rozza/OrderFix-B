@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.PagoException;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureEffects;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
@@ -42,6 +43,7 @@ public class MercadoPagoSubscriptionStateService {
     private final MercadoPagoResponseValidator responseValidator;
     private final Clock clock;
     private final WorkshopClosureEffects closureEffects;
+    private final BusinessCalendar calendar;
 
     @Transactional
     public void applyPreapproval(String dataId, MercadoPagoPreapprovalResponse response) {
@@ -83,7 +85,7 @@ public class MercadoPagoSubscriptionStateService {
         if (!isCanceledStatus(status) && response.nextPaymentDate() != null) {
             Instant nextPayment = response.nextPaymentDate().toInstant();
             suscripcion.setMpNextPaymentAt(nextPayment);
-            suscripcion.setProximoCobro(nextPayment.atZone(ZoneOffset.UTC).toLocalDate());
+            suscripcion.setProximoCobro(nextPayment.atZone(calendar.zone()).toLocalDate());
         }
 
         // New metadata is never mutated after restriction or on a closure-retired link.
@@ -373,7 +375,7 @@ public class MercadoPagoSubscriptionStateService {
         suscripcion.setPlan(PlanType.PRO);
         suscripcion.setEstado(EstadoSuscripcion.ACTIVA);
         if (suscripcion.getFechaInicio() == null) {
-            suscripcion.setFechaInicio(clock.instant().atZone(ZoneOffset.UTC).toLocalDate());
+            suscripcion.setFechaInicio(calendar.hoy());
         }
     }
 

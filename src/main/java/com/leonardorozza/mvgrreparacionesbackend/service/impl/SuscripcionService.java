@@ -1,10 +1,11 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
-import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanFeature;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoSuscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.OfertaProResponseDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.SuscripcionResponseDto;
@@ -14,11 +15,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Clock;
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -27,7 +27,7 @@ public class SuscripcionService {
     private final SuscripcionRepository suscripcionRepository;
     private final TenantService tenantService;
     private final SubscriptionEntitlementService entitlementService;
-    private final Clock clock;
+    private final BusinessCalendar calendar;
     private final MercadoPagoProperties mercadoPagoProperties;
 
     @Value("${plan.free.max-reparaciones-mes:25}")
@@ -41,33 +41,38 @@ public class SuscripcionService {
                 .orElseThrow(() -> new ResourceNotFoundException("El taller no tiene una suscripción asociada."));
 
         // Consumo del mes desde el contador (0 si cambió el mes y todavía no se cargó nada)
-        String mesActual = YearMonth.now(clock).toString();
+        LocalDate hoy = calendar.hoy();
+        String mesActual = YearMonth.from(hoy).toString();
         long usadasEsteMes = mesActual.equals(suscripcion.getConsumoMes()) ? suscripcion.getReparacionesMes() : 0;
 
         var entitlement = entitlementService.resolve(suscripcion);
         Integer limite = entitlement.tieneAccesoPro() ? null : freeMaxReparacionesMes;
+        Integer diasRestantesPrueba = entitlement.estado() == EstadoSuscripcion.TRIAL
+                && suscripcion.getFechaFinTrial() != null
+                ? (int) ChronoUnit.DAYS.between(hoy, suscripcion.getFechaFinTrial()) : null;
 
         return new SuscripcionResponseDto(
                 entitlement.plan(),
                 entitlement.estado(),
                 suscripcion.getFechaInicio(),
                 suscripcion.getFechaFinTrial(),
-                suscripcion.getProximoCobro(),
+                proximoCobro(suscripcion),
                 usadasEsteMes,
                 limite,
-                capabilities(entitlement.tieneAccesoPro()),
+                PlanFeatureService.capacidades(entitlement.tieneAccesoPro()),
                 ofertaPro(),
                 entitlement.accesoProHasta(),
-                entitlement.renovacionCancelada()
+                entitlement.renovacionCancelada(),
+                diasRestantesPrueba,
+                !entitlement.tieneAccesoPro()
         );
     }
 
-    private Map<String, Boolean> capabilities(boolean hasProAccess) {
-        Map<String, Boolean> capabilities = new LinkedHashMap<>();
-        for (PlanFeature feature : PlanFeature.values()) {
-            capabilities.put(feature.getKey(), hasProAccess);
-        }
-        return capabilities;
+    /** The charge date as the workshop lives it (Argentine calendar), derived from the instant MP reported. */
+    private LocalDate proximoCobro(Suscripcion suscripcion) {
+        return suscripcion.getMpNextPaymentAt() != null
+                ? suscripcion.getMpNextPaymentAt().atZone(calendar.zone()).toLocalDate()
+                : suscripcion.getProximoCobro();
     }
 
     private OfertaProResponseDto ofertaPro() {

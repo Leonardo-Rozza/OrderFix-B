@@ -31,7 +31,7 @@ class DataLoaderTest {
     private final SuscripcionRepository suscripciones = mock(SuscripcionRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-12T15:00:00Z"), ZoneOffset.UTC);
-    private final DataLoader loader = new DataLoader(users, talleres, suscripciones, encoder, clock);
+    private final DataLoader loader = new DataLoader(users, talleres, suscripciones, encoder, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
 
     DataLoaderTest() {
         ReflectionTestUtils.setField(loader, "trialDias", 14);
@@ -57,6 +57,27 @@ class DataLoaderTest {
         assertThat(s.getFechaInicio()).isEqualTo(LocalDate.of(2026, 12, 12));
         assertThat(s.getFechaFinTrial()).isEqualTo(LocalDate.of(2026, 12, 26));
         assertThat(s.getTaller()).isNotNull();
+    }
+
+    @Test
+    void laFechaDelTrialEsLaArgentinaAunqueEnUtcYaSeaElDiaSiguiente() {
+        // 22:30 in Buenos Aires on 2026-12-12 is already 2026-12-13 in UTC.
+        var noche = Clock.fixed(Instant.parse("2026-12-13T01:30:00Z"), ZoneOffset.UTC);
+        var cargador = new DataLoader(users, talleres, suscripciones, encoder,
+                new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(
+                        noche, "America/Argentina/Buenos_Aires", ZoneOffset.UTC));
+        ReflectionTestUtils.setField(cargador, "trialDias", 14);
+        ReflectionTestUtils.setField(cargador, "username", "admin");
+        ReflectionTestUtils.setField(cargador, "password", "secret");
+        ReflectionTestUtils.setField(cargador, "email", "admin@test.com");
+        when(users.count()).thenReturn(0L);
+
+        cargador.run();
+
+        ArgumentCaptor<Suscripcion> captor = ArgumentCaptor.forClass(Suscripcion.class);
+        verify(suscripciones).save(captor.capture());
+        assertThat(captor.getValue().getFechaInicio()).isEqualTo(LocalDate.of(2026, 12, 12));
+        assertThat(captor.getValue().getFechaFinTrial()).isEqualTo(LocalDate.of(2026, 12, 26));
     }
 
     @Test

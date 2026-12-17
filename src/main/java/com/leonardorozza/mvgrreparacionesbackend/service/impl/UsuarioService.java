@@ -42,6 +42,7 @@ public class UsuarioService {
         // FREE permite 1 usuario (el dueño). Para sumar empleados hay que ser PRO.
         if (!planFeatureService.esPro(tallerId) && userRepository.countByTallerId(tallerId) >= 1) {
             throw new PlanLimitException(
+                    "EMPLEADOS_PLAN_FREE",
                     "Tu plan FREE permite 1 usuario. Pasá a PRO para agregar empleados.");
         }
         if (userRepository.existsByEmail(request.getEmail())) {

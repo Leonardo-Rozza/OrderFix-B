@@ -231,11 +231,12 @@ class QrCobroTests extends IntegrationTestBase {
     }
 
     @Test
-    void todosLosEndpointsQrRequierenLaFeatureCobros() throws Exception {
+    void laEscrituraDelQrRequiereLaFeatureCobros() throws Exception {
         String token = registrar("Taller QR free", "qr-free@test.com");
         configurarSuscripcion(token, PlanType.FREE, EstadoSuscripcion.ACTIVA);
 
-        authGet(URL, token).andExpect(status().is(402));
+        // Reading is not gated (no QR uploaded here, so it is a plain 404); writing is.
+        authGet(URL, token).andExpect(status().isNotFound());
         putQr(token, archivo("free.png", "image/png", imagen("PNG", 32, 32, false)))
                 .andExpect(status().is(402));
         authDelete(URL, token).andExpect(status().is(402));

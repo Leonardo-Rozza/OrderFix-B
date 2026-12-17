@@ -32,7 +32,6 @@ public class DatosCobroTallerService {
     @Transactional(readOnly = true)
     public DatosCobroDTO obtener(AuthenticatedUserPrincipal principal) {
         Long tallerId = tallerIdActual(principal);
-        planFeatureService.requerir(PlanFeature.COBROS);
         return toDTO(tallerActual(tallerId, false));
     }
 
@@ -59,7 +58,6 @@ public class DatosCobroTallerService {
     @Transactional(readOnly = true)
     public QrCobroContenido obtenerQr(AuthenticatedUserPrincipal principal) {
         Long tallerId = tallerIdActual(principal);
-        planFeatureService.requerir(PlanFeature.COBROS);
         TallerQrCobro qr = tallerQrCobroRepository.findById(tallerId)
                 .orElseThrow(this::qrNoConfigurado);
         return new QrCobroContenido(qr.getPng(), qr.getSha256());

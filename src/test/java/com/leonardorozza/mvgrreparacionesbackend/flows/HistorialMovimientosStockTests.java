@@ -232,15 +232,18 @@ class HistorialMovimientosStockTests extends IntegrationTestBase {
     }
 
     @Test
-    void historyIsTenantScopedAndNeedsThePlan() throws Exception {
+    void historyIsTenantScopedAndStaysReadableWithoutThePlan() throws Exception {
         String t = taller();
         String other = taller();
         long a = article(t, "Pin", 3);
 
         authGet("/api/inventario/" + a + "/movimientos", other).andExpect(status().isNotFound());
 
+        // Read-only on FREE: the history stays readable; writes need the plan.
         configurarSuscripcion(t, PlanType.FREE, EstadoSuscripcion.ACTIVA);
-        authGet("/api/inventario/" + a + "/movimientos", t).andExpect(status().is(402));
+        authGet("/api/inventario/" + a + "/movimientos", t).andExpect(status().isOk());
+        authPost("/api/inventario/" + a + "/ajuste", t, json(Map.of("delta", 1, "motivo", "x")))
+                .andExpect(status().is(402));
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanTy
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Objects;
 
 /** Pure, time-aware projection shared by reads, feature gates, limits and checkout. */
@@ -17,8 +18,12 @@ public class SubscriptionEntitlementPolicy {
         return estado == EstadoSuscripcion.TRIAL;
     }
 
+    /**
+     * @param today the business (Argentine) date: a trial whose last day is before it has ended, even if the
+     *              03:00 job has not persisted that yet.
+     */
     public Entitlement resolve(Suscripcion subscription, SubscriptionProviderLink current,
-                               boolean closureBlocked, Instant now) {
+                               boolean closureBlocked, Instant now, LocalDate today) {
         boolean operational = isOperational(subscription);
         boolean bound = isCurrentBinding(subscription, current);
         Instant paidThrough = bound ? paidThrough(subscription, current) : null;
@@ -29,6 +34,11 @@ public class SubscriptionEntitlementPolicy {
             return new Entitlement(plan, state, paidThrough, renewalCanceled, false, false);
         }
         if (state == EstadoSuscripcion.TRIAL) {
+            LocalDate lastDay = subscription.getFechaFinTrial();
+            if (lastDay != null && lastDay.isBefore(today)) {
+                // Same result the cron leaves behind: ordinary FREE with its monthly quota.
+                return new Entitlement(PlanType.FREE, EstadoSuscripcion.ACTIVA, null, renewalCanceled, false, true);
+            }
             return new Entitlement(plan, state, null, renewalCanceled, true, true);
         }
         if (paidThrough != null && !now.isBefore(paidThrough)) {

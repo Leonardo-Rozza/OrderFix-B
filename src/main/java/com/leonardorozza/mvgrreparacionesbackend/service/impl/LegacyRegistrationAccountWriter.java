@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence;
 import com.leonardorozza.mvgrreparacionesbackend.consent.ConsentService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
@@ -20,7 +21,6 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
 import java.time.LocalDate;
 
 /** Creates the historical account graph; its proxied return precedes notification and session issuance. */
@@ -31,19 +31,19 @@ public class LegacyRegistrationAccountWriter {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final ConsentService consent;
-    private final Clock clock;
+    private final BusinessCalendar calendar;
     private final int trialDias;
 
     public LegacyRegistrationAccountWriter(TallerRepository tallerRepository,
             SuscripcionRepository suscripcionRepository, UserRepository userRepository,
-            PasswordEncoder passwordEncoder, ConsentService consent, Clock clock,
+            PasswordEncoder passwordEncoder, ConsentService consent, BusinessCalendar calendar,
             @Value("${plan.trial-dias:14}") int trialDias) {
         this.tallerRepository = tallerRepository;
         this.suscripcionRepository = suscripcionRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.consent = consent;
-        this.clock = clock;
+        this.calendar = calendar;
         this.trialDias = trialDias;
     }
 
@@ -63,7 +63,7 @@ public class LegacyRegistrationAccountWriter {
                 .activo(true)
                 .build());
 
-        LocalDate hoy = LocalDate.now(clock);
+        LocalDate hoy = calendar.hoy();
         suscripcionRepository.save(Suscripcion.builder()
                 .taller(taller)
                 .plan(PlanType.FREE)

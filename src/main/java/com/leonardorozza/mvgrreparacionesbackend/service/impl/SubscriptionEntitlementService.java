@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureEffects;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SubscriptionProviderLinkRepository;
@@ -17,11 +18,12 @@ public class SubscriptionEntitlementService {
     private final SubscriptionEntitlementPolicy policy;
     private final WorkshopClosureEffects closureEffects;
     private final Clock clock;
+    private final BusinessCalendar calendar;
 
     @Transactional(readOnly = true)
     public SubscriptionEntitlementPolicy.Entitlement resolve(Suscripcion subscription) {
         var link = links.findFirstBySuscripcionIdAndCurrentTrueOrderByIdDesc(subscription.getId()).orElse(null);
         boolean blocked = link != null && closureEffects.blocksRenewal(link.getId());
-        return policy.resolve(subscription, link, blocked, clock.instant());
+        return policy.resolve(subscription, link, blocked, clock.instant(), calendar.hoy());
     }
 }

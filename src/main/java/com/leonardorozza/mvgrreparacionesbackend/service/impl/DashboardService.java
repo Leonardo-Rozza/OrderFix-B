@@ -97,8 +97,8 @@ public class DashboardService {
                 .orElseThrow(() -> new ResourceNotFoundException("El taller no tiene una suscripción asociada."));
         var entitlement = entitlementService.resolve(suscripcion);
         Integer limite = entitlement.tieneAccesoPro() ? null : freeMaxReparacionesMes;
-        // Same counter /api/suscripcion reports (its month is the UTC one; the Planes module owns that).
-        long cupoUsado = YearMonth.now(clock).toString().equals(suscripcion.getConsumoMes())
+        // Same counter and the same (Argentine) month /api/suscripcion reports.
+        long cupoUsado = YearMonth.from(hoy).toString().equals(suscripcion.getConsumoMes())
                 ? suscripcion.getReparacionesMes() : 0;
 
         var ultimas = assembler.responder(reparacionRepository.findTop5ByTallerIdOrderByIdDesc(tallerId));
