@@ -120,12 +120,26 @@ Frontend:
     Two tests (NO_REPARABLE/LISTO_SIN_REPARAR steps, new 409 mutation cases) were added after the code.
   - Open: the workshop cannot edit its phone anywhere (set only at registration), so the missing-phone
     hint cannot say where to load it.
-- [ ] T3b Workshop phone editable from Cuenta (D5): backend endpoint (ADMIN only) + frontend form +
-  hint link (TDD). Route: delegated writer (both repos).
+- [x] T3b Workshop phone editable from Cuenta (D5): backend endpoint (ADMIN only) + frontend form +
+  hint link (TDD). Route: delegated writer (both repos). Backend `52af233` (`PATCH /api/taller/telefono`,
+  ADMIN, `@TelefonoValido`, required, 423 while closing), frontend `1fefb21`. Evidence:
+  `TallerTelefonoTests` RED 4/6 → GREEN 6/6 (parent re-run 6/6); frontend new tests RED → GREEN; verify
+  and full vitest green (writer).
 - Hands-on finding H1 (2026-12-18): wa.me links use the phone digits as typed. A local number such as
   "11 4555-0199" gives `wa.me/1145550199`, which WhatsApp cannot resolve (needs 54 9 …). Same for the
   existing "Avisar al cliente" (backend `ReparacionConsultaService.linkWhatsapp`) and the client card;
   the code comment says the user must type the country code, but no form says so. Pending owner decision.
-- [ ] T3c WhatsApp number completion (D6) in backend and frontend + preview under phone fields (TDD).
-  Route: delegated writer (both repos).
+- [x] T3c WhatsApp number completion (D6) in backend and frontend + preview under phone fields (TDD).
+  Route: delegated writer (both repos). Backend `aa3035a` (`TelefonoWhatsapp.normalizar`, used by
+  `linkWhatsapp`), frontend `54bfffe` (`whatsappNumber`, `TelefonoWhatsappAyuda` under the workshop,
+  client and quick-intake phone fields). Shared 13-case table in both suites; RED → GREEN; `verify` BUILD
+  SUCCESS, vitest 180 files / 2001 tests (writer).
+- Hands-on 2026-12-18 (local stack, fresh DB `ordenfix_seguimiento`, mobile 375px): missing-phone hint →
+  "Cargalo en Cuenta" → invalid phone error → saved; public page shows WhatsApp (`wa.me/549…`) + Llamar,
+  robots noindex, referrer no-referrer, `Cache-Control: no-store`, lower-case code works, no internal ids;
+  "Avisar al cliente" link `wa.me/5491155550101`; preview "+54 9 1145550199" and the area-code hint;
+  customer approval → persistent "Presupuesto aprobado el 18/12 a las 14:58" and repair EN_PROCESO;
+  workshop shows "El cliente aprobó el presupuesto el 18/12 a las 14:58"; same answer 200, opposite 409
+  `PRESUPUESTO_YA_RESPONDIDO`; repair closed 40 days ago → "Esta reparación ya terminó" + contact, POST 404.
+  E2E runs: 177/177 after T3; 175 + 2 flaky (kanban.mobile, navigation-mobile on webkit) after T3b.
 - [ ] T4 Full checks, e2e, hands-on, deploy with the owner's go-ahead.
