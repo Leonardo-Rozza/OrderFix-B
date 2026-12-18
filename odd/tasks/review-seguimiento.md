@@ -88,8 +88,20 @@ Frontend:
 
 - [x] T0 Map both repos (two delegated read-only mappers); check S1, S3, S6 in code.
 - [x] T1 Owner decisions D1–D4 (2026-12-18).
-- [ ] T2 Backend fixes (TDD): workshop phone in the public DTO (D1), post-close minimal response after
+- [x] T2 Backend fixes (TDD): workshop phone in the public DTO (D1), post-close minimal response after
   30 days (D2), customer-answer record + titular email + fields for the workshop mark (D3), S1 public
-  budget DTO, S3, S6, S7, S8. Route: delegated writer (2+ non-trivial files).
+  budget DTO, S3, S6, S7, S8. Route: delegated writer (2+ non-trivial files). Commit `ad25599`.
+  - V57: `reparaciones.cerrada_en` (stamped on the first move to a terminal state; terminal states have
+    no exit) with backfill `COALESCE(fecha_entrega, updated_at, created_at)`; `presupuestos.respondido_por`
+    (CLIENTE/TALLER, NULL for older answers).
+  - Public GET: `tallerTelefono`, `finalizada`; budget is `PresupuestoPublicoDTO` without `reparacionId`
+    and `createdAt`. Expired link → `{codigo, finalizada:true, taller, tallerTelefono}`; POST on it → 404.
+  - New 409 codes `PRESUPUESTO_YA_RESPONDIDO`, `PRESUPUESTO_NO_RESPONDIBLE` (public path only; the
+    workshop-side silent skip is unchanged). `REPARACION_CERRADA` kept for a closed repair. Same answer → 200.
+  - Owner email `PresupuestoRespondidoNotifier` after commit; workshop DTO gets `respondidoPor`.
+  - Evidence: `SeguimientoPublicoTests` RED (5 failures, 8 errors) → GREEN 14/14 (S8 was already sent by
+    Spring Security defaults, made explicit). `./mvnw clean verify -Pit-fast`: 2229 unit / 764 IT, 0
+    failures (writer). Parent spot check `SeguimientoPublicoTests,PresupuestoFlowTests,
+    PresupuestoRespondidoNotifierTest`: pass.
 - [ ] T3 Frontend fixes (TDD).
 - [ ] T4 Full checks, e2e, hands-on, deploy with the owner's go-ahead.
