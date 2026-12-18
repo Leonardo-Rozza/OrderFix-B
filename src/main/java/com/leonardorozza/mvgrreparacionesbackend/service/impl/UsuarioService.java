@@ -6,7 +6,9 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.PlanLimitException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoAuthToken;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.AuthTokenRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.usuario.ActualizarUsuarioRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.usuario.CrearUsuarioRequestDTO;
@@ -18,6 +20,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +40,8 @@ public class UsuarioService {
     private final PlanFeatureService planFeatureService;
     private final UserSecurityStateLock securityState;
     private final CuentaService cuentaService;
+    private final InvitacionService invitacionService;
+    private final AuthTokenRepository authTokenRepository;
 
     public UsuarioResponseDTO crear(CrearUsuarioRequestDTO request) {
         validarRolDeEmpleado(request.getRole());
@@ -51,10 +57,13 @@ public class UsuarioService {
             throw new BadRequestException("EMAIL_EN_USO", "Ya existe una cuenta con ese email.");
         }
 
+        // Without a password the employee is invited and chooses their own; the stored hash is of a
+        // random value nobody knows, so the pending row cannot sign in until the invitation is accepted.
+        boolean invitar = request.getPassword() == null || request.getPassword().isBlank();
         User user = User.builder()
-                .username(request.getUsername())
+                .username(request.getUsername().trim())
                 .email(email)
-                .password(passwordEncoder.encode(request.getPassword()))
+                .password(passwordEncoder.encode(invitar ? contrasenaInutilizable() : request.getPassword()))
                 .role(UserRole.USER)
                 .active(true)
                 .emailVerificado(false)
@@ -63,8 +72,26 @@ public class UsuarioService {
 
         User saved = userRepository.save(user);
         // Reuse the registration flow: issue and deliver only after this employee commits.
-        cuentaService.enviarVerificacion(saved);
+        if (invitar) {
+            invitacionService.enviar(saved);
+        } else {
+            cuentaService.enviarVerificacion(saved);
+        }
         return toDTO(saved);
+    }
+
+    /** Sends the invitation again (ADMIN, same workshop, pending and active employees only). */
+    public void reenviarInvitacion(Long id) {
+        User user = userRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + id));
+        securityState.refreshAndLock(user);
+        exigirPendiente(user, "USUARIO_NO_PENDIENTE");
+        if (!Boolean.TRUE.equals(user.getActive())) {
+            throw new BadRequestException("USUARIO_INACTIVO",
+                    "Activá al empleado antes de reenviarle la invitación.");
+        }
+        // The issuer replaces any earlier invitation token of this user.
+        invitacionService.enviar(user);
     }
 
     @Transactional(readOnly = true)
@@ -105,6 +132,25 @@ public class UsuarioService {
             throw new BadRequestException("No podés desactivar tu propia cuenta.");
         }
 
+        if (request.getUsername() != null) {
+            user.setUsername(request.getUsername().trim());
+        }
+
+        boolean emailCorregido = false;
+        if (request.getEmail() != null && !request.getEmail().equals(user.getEmail())) {
+            if (esMiPropiaCuenta) {
+                throw new BadRequestException("EMAIL_NO_EDITABLE", "No podés cambiar el email de tu propia cuenta.");
+            }
+            exigirPendiente(user, "EMAIL_NO_EDITABLE");
+            if (userRepository.existsByEmail(request.getEmail())) {
+                throw new BadRequestException("EMAIL_EN_USO", "Ya existe una cuenta con ese email.");
+            }
+            user.setEmail(request.getEmail());
+            authTokenRepository.deleteByUserIdAndTipo(user.getId(), TipoAuthToken.INVITACION);
+            authTokenRepository.deleteByUserIdAndTipo(user.getId(), TipoAuthToken.VERIFICACION_EMAIL);
+            emailCorregido = true;
+        }
+
         if (request.getActive() != null) {
             // Ending access also ends sessions: a later reactivation must not revive an old token.
             if (Boolean.TRUE.equals(user.getActive()) && !request.getActive()) {
@@ -113,7 +159,25 @@ public class UsuarioService {
             user.setActive(request.getActive());
         }
 
-        return toDTO(userRepository.save(user));
+        User saved = userRepository.save(user);
+        if (emailCorregido && Boolean.TRUE.equals(saved.getActive())) {
+            invitacionService.enviar(saved);
+        }
+        return toDTO(saved);
+    }
+
+    /** Only an employee who has not confirmed their email yet can be re-invited or have the email fixed. */
+    private void exigirPendiente(User user, String codigo) {
+        if (Boolean.TRUE.equals(user.getEmailVerificado())) {
+            throw new BadRequestException(codigo,
+                    "El empleado ya confirmó su email: la invitación y el cambio de email no aplican.");
+        }
+    }
+
+    private static String contrasenaInutilizable() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private void validarRolDeEmpleado(UserRole roleSolicitado) {

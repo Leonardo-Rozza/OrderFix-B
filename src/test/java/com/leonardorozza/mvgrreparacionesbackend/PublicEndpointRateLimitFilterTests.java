@@ -149,6 +149,18 @@ class PublicEndpointRateLimitFilterTests {
         assertThat(run(target, request("POST", path, "10.0.4.1")).getStatus()).isEqualTo(200);
     }
 
+    @Test
+    void invitationAcceptanceAndPasswordChangeShareTheAccountQuota() throws Exception {
+        RateLimitProperties properties = new RateLimitProperties();
+        properties.setAccountRecovery(new RateLimitProperties.Limit(2, Duration.ofMinutes(1)));
+        var target = new PublicEndpointRateLimitFilter(properties, new MutableClock());
+
+        assertThat(run(target, request("POST", "/api/auth/invitacion/aceptar", "10.0.5.1")).getStatus()).isEqualTo(200);
+        assertThat(run(target, request("POST", "/api/cuenta/password", "10.0.5.1")).getStatus()).isEqualTo(200);
+        assertThat(run(target, request("POST", "/api/auth/invitacion/aceptar", "10.0.5.1")).getStatus()).isEqualTo(429);
+        assertThat(run(target, request("GET", "/api/cuenta/password", "10.0.5.1")).getHeader("X-RateLimit-Limit")).isNull();
+    }
+
     private static MockHttpServletResponse run(PublicEndpointRateLimitFilter target, MockHttpServletRequest request)
             throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();

@@ -84,10 +84,10 @@ final class AccountEmailTokenIssue {
         return user != null && user.userId() != null && user.userId() > 0
                 && user.tallerId() != null && user.tallerId() > 0
                 && Boolean.TRUE.equals(user.active()) && Boolean.TRUE.equals(user.tallerActivo())
-                && (kind != TipoAuthToken.VERIFICACION_EMAIL || !Boolean.TRUE.equals(user.emailVerificado()))
+                && ((kind != TipoAuthToken.VERIFICACION_EMAIL && kind != TipoAuthToken.INVITACION) || !Boolean.TRUE.equals(user.emailVerificado()))
                 && user.email() != null && !user.email().isBlank();
     }
-    private static String sha256(String value) {
+    static String sha256(String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         byte[] hash = null;
         try { hash = MessageDigest.getInstance("SHA-256").digest(bytes); return HexFormat.of().formatHex(hash); }

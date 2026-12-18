@@ -2,6 +2,10 @@ package com.leonardorozza.mvgrreparacionesbackend.service.dto.usuario;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
 import io.swagger.v3.oas.annotations.media.Schema;
+import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
@@ -21,4 +25,18 @@ public class ActualizarUsuarioRequestDTO {
     private UserRole role;
 
     private Boolean active;
+
+    /** Nombre visible; editable en cualquier empleado. */
+    @Size(max = 50)
+    @Pattern(regexp = ".*\\S.*", message = "El nombre no puede estar vacío.")
+    private String username;
+
+    /** Solo mientras el empleado sigue pendiente (sin confirmar el email); reenvía la invitación. */
+    @Email
+    @Size(max = 120)
+    private String email;
+
+    public void setEmail(String email) {
+        this.email = EmailNormalizer.normalize(email);
+    }
 }

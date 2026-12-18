@@ -24,7 +24,12 @@ public class CrearUsuarioRequestDTO {
     @Size(max = 120)
     private String email;
 
-    @NotBlank
+    /**
+     * Legacy: ya no se pide. Sin contraseña el empleado recibe una invitación por email y elige la suya.
+     * Si un cliente anterior todavía la envía, se conserva el alta antigua (contraseña del titular).
+     */
+    @Schema(description = "Campo legacy: omitilo; el empleado elige su contraseña al aceptar la invitación.",
+            deprecated = true)
     @Size(min = 6)
     @PasswordBytes
     private String password;

@@ -99,7 +99,9 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
             return new Policy("register", properties.getRegister());
         }
         if ("POST".equals(method) && (path.startsWith("/api/auth/password/")
-                || path.startsWith("/api/auth/verificar-email"))) {
+                || path.startsWith("/api/auth/verificar-email")
+                || path.equals("/api/auth/invitacion/aceptar")
+                || path.equals("/api/cuenta/password"))) {
             return new Policy("account", properties.getAccountRecovery());
         }
         if (path.startsWith("/api/seguimiento/") && "GET".equals(method)) {

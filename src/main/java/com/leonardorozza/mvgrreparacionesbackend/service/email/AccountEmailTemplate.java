@@ -22,6 +22,14 @@ public final class AccountEmailTemplate {
                 "Si no pediste este cambio, ignorá este correo. Tu contraseña sigue igual.");
     }
 
+    public static Content invitation(String displayName, String link, int validityHours) {
+        return render("Te invitaron a OrdenFix", "Elegí tu contraseña para empezar a trabajar en el taller.",
+                "Elegí tu contraseña", displayName,
+                "Te invitaron a sumarte al equipo de un taller en OrdenFix. Abrí el enlace, elegí tu contraseña y listo: tu email queda confirmado.",
+                "Aceptar la invitación", link, validityHours,
+                "Si no esperabas esta invitación, podés ignorar este correo: no se crea ninguna contraseña hasta que abras el enlace.");
+    }
+
     private static Content render(String subject, String preheader, String title, String displayName,
                                   String introduction, String action, String link, int validityHours, String safety) {
         String expiration = "Este enlace vence en " + validityHours + (validityHours == 1 ? " hora" : " horas")

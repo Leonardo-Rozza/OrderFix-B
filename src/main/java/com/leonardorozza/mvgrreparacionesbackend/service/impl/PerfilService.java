@@ -27,6 +27,18 @@ public class PerfilService {
 
     @Transactional(readOnly = true)
     public PerfilResponseDTO obtener(AuthenticatedUserPrincipal principal) {
+        return toResponse(cargar(principal));
+    }
+
+    /** Cualquier usuario edita su propio nombre visible; email y rol quedan fuera. */
+    @Transactional
+    public PerfilResponseDTO actualizarNombre(AuthenticatedUserPrincipal principal, String username) {
+        User user = cargar(principal);
+        user.setUsername(username.trim());
+        return toResponse(userRepository.save(user));
+    }
+
+    private User cargar(AuthenticatedUserPrincipal principal) {
         if (principal == null || principal.getUserId() == null || principal.getTallerId() == null) {
             throw new UnauthorizedException("No hay un usuario autenticado asociado a la petición.");
         }
@@ -38,13 +50,16 @@ public class PerfilService {
 
         User user = userRepository.findPerfilByIdAndTallerId(principal.getUserId(), tallerId)
                 .orElseThrow(() -> new UnauthorizedException("El usuario autenticado ya no está disponible."));
-        var accessMode = WorkshopClosureAccess.mode(user, clock.instant());
         if (user.getTokenVersion() != principal.getTokenVersion()
-                || accessMode == WorkshopClosureAccess.Mode.DENIED) {
+                || WorkshopClosureAccess.mode(user, clock.instant()) == WorkshopClosureAccess.Mode.DENIED) {
             throw new UnauthorizedException("El usuario autenticado ya no está disponible.");
         }
-        Taller taller = user.getTaller();
+        return user;
+    }
 
+    private PerfilResponseDTO toResponse(User user) {
+        var accessMode = WorkshopClosureAccess.mode(user, clock.instant());
+        Taller taller = user.getTaller();
         return new PerfilResponseDTO(
                 new PerfilUsuarioDTO(user.getId(), user.getUsername(), user.getEmail(), user.getRole(),
                         Boolean.TRUE.equals(user.getEmailVerificado())),

@@ -42,11 +42,18 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.obtener(id));
     }
 
-    @Operation(summary = "Activar o desactivar un empleado; el rol es inmutable")
+    @Operation(summary = "Activar o desactivar un empleado, editar su nombre o corregir el email mientras esté pendiente; el rol es inmutable")
     @PatchMapping("/{id}")
     public ResponseEntity<UsuarioResponseDTO> actualizar(
             @PathVariable Long id,
             @Valid @RequestBody ActualizarUsuarioRequestDTO request) {
         return ResponseEntity.ok(usuarioService.actualizar(id, request));
+    }
+
+    @Operation(summary = "Reenviar la invitación a un empleado pendiente (invalida las anteriores)")
+    @PostMapping("/{id}/invitacion")
+    public ResponseEntity<Void> reenviarInvitacion(@PathVariable Long id) {
+        usuarioService.reenviarInvitacion(id);
+        return ResponseEntity.ok().build();
     }
 }

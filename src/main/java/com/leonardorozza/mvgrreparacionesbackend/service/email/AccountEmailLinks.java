@@ -14,6 +14,10 @@ public final class AccountEmailLinks {
         return build(origin, token, "/verificar-email");
     }
 
+    public static String invitacion(String origin, String token) {
+        return build(origin, token, "/invitacion");
+    }
+
     public static String passwordReset(String origin, String token) {
         return build(origin, token, "/reset-password");
     }
