@@ -42,7 +42,9 @@ scope, and clear UI states. Keep the existing protection (password proof, ADMIN 
 
 ## Decisions
 
-(pending)
+- D1 (owner, "1"): the owner picks the period when downloading: "Este mes" (default), "Mes anterior" or
+  "Todo el historial". Órdenes filter by fecha de ingreso, Cobros and Presupuestos by their date; Clientes always
+  export in full. Months follow the Argentine business calendar.
 
 ## Tasks
 
