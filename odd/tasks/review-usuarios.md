@@ -114,17 +114,34 @@ Frontend:
   `npx vitest run`, e2e `scripts/e2e-docker.sh`.
 - Delivery: as in the previous module reviews, work-unit commits on `review/usuarios` in each repo,
   merged into `main` and pushed only after the owner's go-ahead. The forecast is above 400 lines, so each
-  task below is its own reviewed slice.
+  task below is its own slice.
+- Gentle AI review: off for this module and the next one. The owner decided this on 2026-12-18 because
+  the reviewer login failed; clone-local RDD was disabled in both repos (global stays on). Ordinary
+  checks still run: tests, `verify`, e2e and hands-on.
 
 ## Tasks
 
 - [x] T0 Map both repos (two delegated read-only mappers) and confirm U1–U3 in code.
 - [x] T1 Owner decisions (D1).
-- [ ] T2 Backend fixes (TDD): U1 normalization and V56, U2 72-byte limit, U3 token on deactivation, U7
-  comment, U8 check. Route: delegated writer.
-- [ ] T3 Frontend fixes on the current screens (TDD): UF1–UF8, UF10. Route: delegated writer, in
-  parallel with T2 (different repo).
+- [x] T2 Backend fixes (TDD): U1 normalization and V56, U2 72-byte limit, U3 token on deactivation, U7
+  comment, U8 check. Route: delegated writer. Commit `8fe9007`.
+  - RED observed in `UsuariosIdentidadTests` (10 of 13) and `UsersEmailLowercaseMigrationIT` (2 of 2).
+  - V56 pauses the V33/V38 closure triggers on `users` only around its UPDATE (a closed workshop
+    otherwise refuses it, P0033). This needs the migration role to own `users`, as Flyway does.
+  - U8: no gap. Both reauthentication services call `JwtUtils.validateToken`, which compares
+    `tokenVersion`. Tokens issued before the deploy with a mixed-case email stop matching; those users sign in again.
+  - `./mvnw clean verify -Pit-fast`: 2169 unit / 764 IT, 0 failures, 10 skipped. Parent spot check:
+    `UsuariosIdentidadTests` 13/13.
+  - Gentle AI: medium; declined 2026-12-18 when the owner turned reviews off.
+- [x] T3 Frontend fixes on the current screens (TDD): UF1–UF8, UF10. Route: delegated writer, in
+  parallel with T2 (different repo). Frontend commit `d9293ec`.
+  - RED observed per test (UsuariosPage 13, UsuarioFormModal, errors, password, mutations, Register,
+    ResetPassword, AccountPage, useSessionIdentity).
+  - vitest 171 files / 1885 tests, typecheck, eslint `src e2e`, build OK. Parent spot check: UsuariosPage
+    and UsuarioFormModal 28/28. Playwright not run yet.
+  - Gentle AI: medium, granted 2026-12-18, but the reviewer could not run (expired `claude` login).
+    Left unreviewed when the owner turned reviews off.
 - [ ] T4 Backend invitations, profile name and password change (TDD). Route: delegated writer, after T2.
 - [ ] T5 Frontend invitation flow, accept page, pending state, Cuenta edits (TDD). Route: delegated
   writer, after T3 and T4.
-- [ ] T6 Full checks, e2e, hands-on on the local stack, review, deploy with the owner's go-ahead.
+- [ ] T6 Full checks, e2e, hands-on on the local stack, deploy with the owner's go-ahead.
