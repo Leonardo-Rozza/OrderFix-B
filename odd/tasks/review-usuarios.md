@@ -154,6 +154,15 @@ Frontend:
     pending employee (`USUARIO_NO_PENDIENTE`, `USUARIO_INACTIVO`); email change only on pending others
     (`EMAIL_NO_EDITABLE`). Invitation and password change share the `account` rate-limit quota per IP.
   - Gentle AI: off for this module (owner decision).
-- [ ] T5 Frontend invitation flow, accept page, pending state, Cuenta edits (TDD). Route: delegated
-  writer, after T3 and T4.
+- [x] T5 Frontend invitation flow, accept page, pending state, Cuenta edits (TDD). Route: delegated
+  writer, after T3 and T4. Frontend commits `2b3418c` and `a452989`.
+  - The create form sends only `{username, email}`; pending rows read "Invitación pendiente" and show
+    "Reenviar invitación" (it explains why when the employee is deactivated). An "Editar" modal edits the name and, while
+    pending, the email. Public `/invitacion` page creates the password and sends the user to login.
+  - Cuenta: "Tu nombre" (`PATCH /perfil`) and "Cambiar contraseña" (`POST /cuenta/password`, replaces the
+    stored token). Both are hidden while the workshop is closing, because JwtFilter answers 423
+    `CUENTA_EN_CIERRE` to them (`a452989`).
+  - RED observed (10 files / 29 tests, then 1 for the restricted case). vitest 176 files / 1928 tests,
+    typecheck, eslint `src e2e`, build OK. Parent spot check: AceptarInvitacionPage and UsuariosPage 29/29.
+  - Gap: the e2e suite does not cover invite, resend or edit on Usuarios, because there are no mock handlers for them; hands-on covers them.
 - [ ] T6 Full checks, e2e, hands-on on the local stack, deploy with the owner's go-ahead.
