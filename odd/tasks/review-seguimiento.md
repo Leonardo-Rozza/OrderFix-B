@@ -72,6 +72,8 @@ Frontend:
 - D4 (2026-12-18) `observaciones` stays public; the workshop form labels it "Nota para el cliente
   (la ve en el link)" so nobody writes internal notes there.
 
+- D5 (2026-12-18) The titular can edit the workshop phone from the Cuenta screen (today it is only
+  shown there and set at registration); the missing-phone hint on the workshop side points there.
 - Parent calls (no product impact): S3 — answering a budget whose repair is no longer in a state that
   can take the answer is refused (409 with a clear code) instead of a silent skip; S7 — repeating the
   same answer returns 200 with the current state, a different answer after one returns 409.
@@ -112,4 +114,6 @@ Frontend:
     Two tests (NO_REPARABLE/LISTO_SIN_REPARAR steps, new 409 mutation cases) were added after the code.
   - Open: the workshop cannot edit its phone anywhere (set only at registration), so the missing-phone
     hint cannot say where to load it.
+- [ ] T3b Workshop phone editable from Cuenta (D5): backend endpoint (ADMIN only) + frontend form +
+  hint link (TDD). Route: delegated writer (both repos).
 - [ ] T4 Full checks, e2e, hands-on, deploy with the owner's go-ahead.
