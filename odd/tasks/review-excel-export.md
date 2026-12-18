@@ -68,5 +68,23 @@ Implementation choices (parent, no product impact):
     variant, so the column does not mix genders. RED: ExportServiceTest 2 failures; GREEN: export tests exit 0.
   - Checks: writer RED 68 tests / 9 failures / 12 errors, GREEN focused classes; `./mvnw clean verify -Pit-fast`
     BUILD SUCCESS, unit 2286, IT 766, 0 failures (10 pre-existing skips).
-- [ ] T2 Frontend: button and page states (F10, F11) plus the decisions.
+- [x] T2 Frontend: button and page states (F10, F11) plus the decisions. Route: delegated writer.
+  - Frontend `7d81900` feat(export): radio group "Período del reporte" (Este mes default, Mes anterior, Todo el
+    historial; months in Argentine time), the period is locked when the password modal opens and shown in its title,
+    a visible line on what the report contains, 400/423 messages, Dashboard button disabled with a visible reason
+    when restricted or the email is unverified (normally unreachable: route guards redirect first).
+  - F11: the backend returns one code (`EXPORTACION_NO_PERMITIDA`) for employee and unverified email, so one clearer
+    403 message instead of separate ones.
+  - Checks: writer RED then GREEN per file; full vitest 181 files / 2019 tests, `tsc -b`, eslint, build clean.
+    Parent spot check: the 5 export test files, 60/60.
 - [ ] T3 Full checks, e2e, hands-on on the local stack (open the file), deploy with the owner's go-ahead.
+  - E2E `scripts/e2e-docker.sh`: 176 passed, 1 flaky (`navigation-mobile.spec.ts:84` on mobile-webkit, unrelated and
+    flaky in earlier reviews), exit 0. `npm run test:e2e:export-real` not run: it needs local Playwright browsers.
+  - Hands-on (local stack, DB `ordenfix_seguimiento`): real download with `periodo=MES_ACTUAL` returned 200 and
+    `ordenfix-export-2026-12.xlsx`; contents read back: workshop name, "Generado el 18/12/2026 17:30", "Período:
+    diciembre 2026", Spanish labels, totals rows; `periodo=BOGUS` returned 400 `SOLICITUD_INVALIDA`. After 5 password
+    confirmations in 15 minutes the next ones returned 429, as designed. UI: radio group with "Este mes (diciembre
+    2026)" selected, the explanation line, and the modal title "Descargar reporte Excel · noviembre 2026" after
+    choosing the previous month.
+  - Local note: only `DESCARGAR_EXPORTACION` proofs work locally; `EXPORTAR` (ZIP) answers 503 because
+    `exports.jobs.enabled` is off.
