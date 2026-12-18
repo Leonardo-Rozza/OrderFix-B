@@ -53,10 +53,13 @@ class PresupuestoFlowTests extends IntegrationTestBase {
                 .andExpect(status().isOk()));
         assertThat(aprob.get("estado").asText()).isEqualTo("APROBADO");
 
-        // Ya no hay pendiente → 400
+        // Repetir la misma respuesta es idempotente; la contraria se rechaza
         mvc.perform(post("/api/seguimiento/" + codigo + "/presupuesto/aprobar")
                         .contentType(APPLICATION_JSON).content(json(Map.of("presupuestoId", creado.get("id").asLong()))))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/seguimiento/" + codigo + "/presupuesto/rechazar")
+                        .contentType(APPLICATION_JSON).content(json(Map.of("presupuestoId", creado.get("id").asLong()))))
+                .andExpect(status().isConflict());
     }
 
     @Test
@@ -131,7 +134,7 @@ class PresupuestoFlowTests extends IntegrationTestBase {
             assertThat(jdbc.queryForList("SELECT id, estado, fecha_respuesta FROM presupuestos WHERE reparacion_id = ? ORDER BY id", viewed.repairId())).isEqualTo(before);
         }
         answer(viewed, action, replacement).andExpect(status().isOk());
-        answer(viewed, action, replacement).andExpect(status().isBadRequest());
+        answer(viewed, action, replacement).andExpect(status().isOk());
         answer(viewed, action, viewed.budgetId()).andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("SELECT estado FROM presupuestos WHERE id = ?", String.class, viewed.budgetId())).isEqualTo("PENDIENTE");
         // The workshop path follows the same latest-only rule.

@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.repository;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -45,4 +46,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findPerfilByIdAndTallerId(Long id, Long tallerId);
 
     long countByTallerId(Long tallerId);
+
+    /** The workshop owner (titular): its single active ADMIN. */
+    Optional<User> findFirstByTallerIdAndRoleAndActiveTrueOrderByIdAsc(Long tallerId, UserRole role);
 }

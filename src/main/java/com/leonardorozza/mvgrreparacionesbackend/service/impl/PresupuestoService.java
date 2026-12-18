@@ -10,6 +10,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.ItemPresupue
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Presupuesto;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoPresupuesto;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.RespondidoPor;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoItemPresupuesto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoPresupuesto;
@@ -17,6 +18,7 @@ import com.leonardorozza.mvgrreparacionesbackend.reparaciones.TransicionesEstado
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.PresupuestoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto.ItemPresupuestoDTO;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto.PresupuestoPublicoDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto.PresupuestoRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto.PresupuestoResponseDTO;
 import jakarta.persistence.EntityManager;
@@ -24,6 +26,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -40,6 +44,7 @@ public class PresupuestoService {
     private final TenantService tenantService;
     private final WorkshopClosureGate closureGate;
     private final EntityManager entityManager;
+    private final PresupuestoRespondidoNotifier respondidoNotifier;
 
     /** Límite de las columnas numeric(10,2) (total del presupuesto y precio estimado). */
     private static final BigDecimal TOTAL_MAXIMO = new BigDecimal("99999999.99");
@@ -120,37 +125,68 @@ public class PresupuestoService {
             throw new ConflictException("PRESUPUESTO_DESACTUALIZADO",
                     "Este presupuesto fue reemplazado por uno más nuevo. Respondé el último.");
         }
-        return responderInterno(presupuesto, aprobar);
+        return toDTO(responderInterno(presupuesto, aprobar, RespondidoPor.TALLER, false));
     }
 
     // ===== Lado cliente (público, vía código de seguimiento) =====
 
-    public PresupuestoResponseDTO responderPorCodigo(String codigo, Long presupuestoId, boolean aprobar) {
-        Reparacion reparacion = reparacionRepository.findByCodigoSeguimientoAndTallerActivoTrue(codigo)
+    public PresupuestoPublicoDTO responderPorCodigo(String codigo, Long presupuestoId, boolean aprobar) {
+        Reparacion reparacion = reparacionRepository
+                .findByCodigoSeguimientoAndTallerActivoTrue(CodigoSeguimiento.normalizar(codigo))
                 .orElseThrow(() -> new ResourceNotFoundException("No encontramos una reparación con ese código."));
 
         requirePublicOperational(reparacion);
+        if (reparacion.linkPublicoVencido(LocalDateTime.now())) {
+            // The link no longer shows the repair, so it cannot be answered through either.
+            throw new ResourceNotFoundException("No encontramos una reparación con ese código.");
+        }
         Reparacion bloqueada = bloquearReparacion(reparacion.getId(), reparacion.getTaller().getId());
         // The initial code lookup may have cached repair state before waiting for the lock.
         entityManager.refresh(bloqueada);
-        bloqueada.getEstado().exigirAbierta();
         Presupuesto presupuesto = presupuestoRepository
                 .findFirstByReparacionIdOrderByCreatedAtDescIdDesc(bloqueada.getId())
                 .filter(actual -> actual.getId().equals(presupuestoId))
                 .orElseThrow(() -> new ConflictException("PRESUPUESTO_DESACTUALIZADO",
                         "El presupuesto cambió. Actualiza el seguimiento y revisa la propuesta antes de responder."));
 
-        return responderInterno(presupuesto, aprobar);
+        if (presupuesto.getEstado() != EstadoPresupuesto.PENDIENTE) {
+            // A double tap or a reload re-sends the same answer: report the current state. The opposite
+            // answer must never overwrite a decision.
+            boolean mismaDecision = presupuesto.getEstado() == (aprobar
+                    ? EstadoPresupuesto.APROBADO : EstadoPresupuesto.RECHAZADO);
+            if (mismaDecision) return PresupuestoPublicoDTO.de(toDTO(presupuesto));
+            throw new ConflictException("PRESUPUESTO_YA_RESPONDIDO",
+                    "Este presupuesto ya fue respondido. Si querés cambiar tu respuesta, contactá al taller.");
+        }
+        bloqueada.getEstado().exigirAbierta();
+
+        Presupuesto respondido = responderInterno(presupuesto, aprobar, RespondidoPor.CLIENTE, true);
+        avisarAlTitularTrasCommit(bloqueada, respondido, aprobar);
+        return PresupuestoPublicoDTO.de(toDTO(respondido));
+    }
+
+    private void avisarAlTitularTrasCommit(Reparacion reparacion, Presupuesto presupuesto, boolean aprobar) {
+        var aviso = new PresupuestoRespondidoNotifier.Aviso(
+                reparacion.getTaller().getId(), reparacion.getId(), reparacion.getCodigoSeguimiento(),
+                (reparacion.getEquipo().getMarca() + " " + reparacion.getEquipo().getModelo()).trim(),
+                aprobar, presupuesto.getFechaRespuesta());
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            respondidoNotifier.notificar(aviso);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { respondidoNotifier.notificar(aviso); }
+        });
     }
 
     /** Último presupuesto de la reparación (para mostrar en el seguimiento público). Puede ser null. */
     @Transactional(readOnly = true)
-    public PresupuestoResponseDTO ultimoDeReparacion(Long reparacionId) {
+    public PresupuestoPublicoDTO ultimoDeReparacion(Long reparacionId) {
         Reparacion reparacion = reparacionRepository.findById(reparacionId)
                 .orElseThrow(() -> new ResourceNotFoundException("No encontramos una reparación con ese código."));
         requirePublicOperational(reparacion);
         return presupuestoRepository.findFirstByReparacionIdOrderByCreatedAtDescIdDesc(reparacionId)
-                .map(this::toDTO)
+                .map(p -> PresupuestoPublicoDTO.de(toDTO(p)))
                 .orElse(null);
     }
 
@@ -169,27 +205,41 @@ public class PresupuestoService {
         }
     }
 
-    private PresupuestoResponseDTO responderInterno(Presupuesto presupuesto, boolean aprobar) {
+    /**
+     * @param exigirTransicionLegal public answers refuse (409) when the repair cannot move to the state the
+     *                              answer implies, instead of recording a decision the repair ignores
+     */
+    private Presupuesto responderInterno(Presupuesto presupuesto, boolean aprobar, RespondidoPor autor,
+                                         boolean exigirTransicionLegal) {
         if (presupuesto.getEstado() != EstadoPresupuesto.PENDIENTE) {
             throw new BadRequestException("El presupuesto ya fue respondido.");
         }
         if (presupuesto.isVencido()) {
             throw new BadRequestException("El presupuesto está vencido; generá uno nuevo (re-presupuestar).");
         }
+        Reparacion reparacion = presupuesto.getReparacion();
+        EstadoReparacion destino = estadoTrasResponder(presupuesto.getTipo(), aprobar);
+        if (exigirTransicionLegal && reparacion.getEstado() != destino
+                && !TransicionesEstado.permitida(reparacion.getEstado(), destino)) {
+            throw new ConflictException("PRESUPUESTO_NO_RESPONDIBLE",
+                    "Este presupuesto ya no se puede responder desde el seguimiento porque la reparación "
+                            + "cambió de estado. Contactá al taller.");
+        }
 
         // Computed before any change so an out-of-range estimate leaves everything untouched.
-        BigDecimal precioAprobado = aprobar ? precioTrasAprobar(presupuesto.getReparacion(), presupuesto) : null;
+        BigDecimal precioAprobado = aprobar ? precioTrasAprobar(reparacion, presupuesto) : null;
 
         presupuesto.setEstado(aprobar ? EstadoPresupuesto.APROBADO : EstadoPresupuesto.RECHAZADO);
         presupuesto.setFechaRespuesta(LocalDateTime.now());
+        presupuesto.setRespondidoPor(autor);
         Presupuesto guardado = presupuestoRepository.save(presupuesto);
 
         if (aprobar) {
-            presupuesto.getReparacion().setPrecioEstimado(precioAprobado);
-            reparacionRepository.save(presupuesto.getReparacion());
+            reparacion.setPrecioEstimado(precioAprobado);
+            reparacionRepository.save(reparacion);
         }
-        moverEstadoAlResponder(presupuesto.getReparacion(), presupuesto.getTipo(), aprobar);
-        return toDTO(guardado);
+        intentarTransicion(reparacion, destino);
+        return guardado;
     }
 
     /**
@@ -261,16 +311,13 @@ public class PresupuestoService {
     }
 
     /** Aprobar → EN_PROCESO; rechazar original → LISTO_SIN_REPARAR; rechazar adicional → EN_PROCESO. */
-    private void moverEstadoAlResponder(Reparacion reparacion, TipoPresupuesto tipo, boolean aprobar) {
-        EstadoReparacion destino;
+    private static EstadoReparacion estadoTrasResponder(TipoPresupuesto tipo, boolean aprobar) {
         if (aprobar) {
-            destino = EstadoReparacion.EN_PROCESO;
-        } else {
-            destino = (tipo == TipoPresupuesto.ADICIONAL)
-                    ? EstadoReparacion.EN_PROCESO          // se sigue con lo ya aprobado
-                    : EstadoReparacion.LISTO_SIN_REPARAR;  // rechazó el trabajo
+            return EstadoReparacion.EN_PROCESO;
         }
-        intentarTransicion(reparacion, destino);
+        return (tipo == TipoPresupuesto.ADICIONAL)
+                ? EstadoReparacion.EN_PROCESO          // se sigue con lo ya aprobado
+                : EstadoReparacion.LISTO_SIN_REPARAR;  // rechazó el trabajo
     }
 
     private void intentarTransicion(Reparacion reparacion, EstadoReparacion destino) {
@@ -317,6 +364,7 @@ public class PresupuestoService {
                 p.isVencido(),
                 p.getObservaciones(),
                 p.getFechaRespuesta(),
+                p.getRespondidoPor(),
                 p.getCreatedAt()
         );
     }

@@ -6,10 +6,13 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundExce
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.SeguimientoPublicoDTO;
-import com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto.PresupuestoResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.SeguimientoFinalizadoDTO;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.SeguimientoRespuesta;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 
 /**
  * Consulta pública del estado de una reparación por su código de seguimiento.
@@ -24,8 +27,8 @@ public class SeguimientoService {
     private final WorkshopClosureGate closureGate;
 
     @Transactional(readOnly = true)
-    public SeguimientoPublicoDTO consultar(String codigo) {
-        Reparacion r = reparacionRepository.findByCodigoSeguimientoAndTallerActivoTrue(codigo)
+    public SeguimientoRespuesta consultar(String codigo) {
+        Reparacion r = reparacionRepository.findByCodigoSeguimientoAndTallerActivoTrue(CodigoSeguimiento.normalizar(codigo))
                 .orElseThrow(() -> new ResourceNotFoundException("No encontramos una reparación con ese código."));
 
         try {
@@ -34,14 +37,21 @@ public class SeguimientoService {
             throw new ResourceNotFoundException("No encontramos una reparación con ese código.");
         }
 
+        if (r.linkPublicoVencido(LocalDateTime.now())) {
+            return new SeguimientoFinalizadoDTO(
+                    r.getCodigoSeguimiento(), r.getTaller().getNombre(), r.getTaller().getTelefono());
+        }
+
         return new SeguimientoPublicoDTO(
                 r.getCodigoSeguimiento(),
                 r.getEstado(),
                 r.getEquipo().getMarca(),
                 r.getEquipo().getModelo(),
                 r.getTaller().getNombre(),
+                r.getTaller().getTelefono(),
                 r.getFechaIngreso(),
                 r.getFechaEstimadaEntrega(),
+                false,
                 presupuestoService.ultimoDeReparacion(r.getId())
         );
     }

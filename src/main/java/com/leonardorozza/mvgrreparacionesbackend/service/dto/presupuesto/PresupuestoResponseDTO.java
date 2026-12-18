@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoPresupuesto;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.RespondidoPor;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoPresupuesto;
 
 import java.math.BigDecimal;
@@ -23,6 +24,8 @@ public record PresupuestoResponseDTO(
         boolean vencido,
         String observaciones,
         LocalDateTime fechaRespuesta,
+        /** CLIENTE desde el link público, TALLER desde la app; null si es anterior al registro del autor. */
+        RespondidoPor respondidoPor,
         LocalDateTime createdAt
 ) {
 }

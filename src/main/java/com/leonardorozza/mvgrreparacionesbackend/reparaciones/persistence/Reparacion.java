@@ -57,6 +57,27 @@ public class Reparacion {
 
     private LocalDate fechaEntrega;
 
+    /** Momento exacto en que la orden pasó a un estado cerrado; lo fija {@link #setEstado}. */
+    @Column(name = "cerrada_en")
+    private LocalDateTime cerradaEn;
+
+    /** Sella {@code cerradaEn} la primera vez que la orden queda cerrada. */
+    public void setEstado(EstadoReparacion estado) {
+        this.estado = estado;
+        if (estado != null && estado.esCerrado() && cerradaEn == null) {
+            cerradaEn = LocalDateTime.now();
+        }
+    }
+
+    /** Days after closing during which the public tracking link still shows the repair detail. */
+    public static final int DIAS_VIGENCIA_LINK_TRAS_CIERRE = 30;
+
+    /** True once the repair has been closed for longer than the public link lifetime. */
+    public boolean linkPublicoVencido(LocalDateTime ahora) {
+        return estado != null && estado.esCerrado() && cerradaEn != null
+                && cerradaEn.isBefore(ahora.minusDays(DIAS_VIGENCIA_LINK_TRAS_CIERRE));
+    }
+
     /** Código público para que el cliente consulte el estado sin login. */
     @Column(name = "codigo_seguimiento", unique = true, length = 20)
     private String codigoSeguimiento;

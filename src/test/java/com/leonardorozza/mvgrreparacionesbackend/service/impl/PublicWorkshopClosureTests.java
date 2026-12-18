@@ -25,13 +25,14 @@ class PublicWorkshopClosureTests {
     private final PresupuestoRepository budgets = mock(PresupuestoRepository.class);
     private final TenantService tenant = mock(TenantService.class);
     private final WorkshopClosureGate closure = mock(WorkshopClosureGate.class);
-    private final PresupuestoService service = new PresupuestoService(budgets, repairs, tenant, closure, mock(jakarta.persistence.EntityManager.class));
+    private final PresupuestoService service = new PresupuestoService(budgets, repairs, tenant, closure, mock(jakarta.persistence.EntityManager.class),
+            mock(PresupuestoRespondidoNotifier.class));
     private final PresupuestoService publicBudgets = mock(PresupuestoService.class);
     private final SeguimientoService tracking = new SeguimientoService(repairs, publicBudgets, closure);
 
     @Test
     void closedTrackingRevealsNeitherWorkshopNorBudget() {
-        when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("synthetic-code"))
+        when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("SYNTHETIC-CODE"))
                 .thenReturn(Optional.of(repair()));
         doThrow(new WorkshopClosureBlockedException()).when(closure).requireOperational(7L);
         assertThatThrownBy(() -> tracking.consultar("synthetic-code"))
@@ -42,9 +43,9 @@ class PublicWorkshopClosureTests {
 
     @Test
     void openTrackingGatesBeforeReadingThePublicBudget() {
-        when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("synthetic-code"))
+        when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("SYNTHETIC-CODE"))
                 .thenReturn(Optional.of(repair()));
-        assertThat(tracking.consultar("synthetic-code").taller()).isEqualTo("Taller de prueba");
+        assertThat(((com.leonardorozza.mvgrreparacionesbackend.service.dto.SeguimientoPublicoDTO) tracking.consultar("synthetic-code")).taller()).isEqualTo("Taller de prueba");
         var order = inOrder(closure, publicBudgets);
         order.verify(closure).requireOperational(7L);
         order.verify(publicBudgets).ultimoDeReparacion(21L);
@@ -53,7 +54,7 @@ class PublicWorkshopClosureTests {
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void closedWorkshopRejectsPublicBudgetResponsesBeforeLoadingMutableData(boolean approve) {
-        when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("synthetic-code"))
+        when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("SYNTHETIC-CODE"))
                 .thenReturn(Optional.of(repair()));
         doThrow(new WorkshopClosureBlockedException()).when(closure).requireOperational(7L);
         assertThatThrownBy(() -> service.responderPorCodigo("synthetic-code", 31L, approve))
@@ -83,7 +84,7 @@ class PublicWorkshopClosureTests {
 
     @Test
     void busyGateIsNotDisguisedAsMissingTracking() {
-        when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("synthetic-code"))
+        when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("SYNTHETIC-CODE"))
                 .thenReturn(Optional.of(repair()));
         doThrow(new WorkshopClosureBusyException()).when(closure).requireOperational(7L);
         assertThatThrownBy(() -> tracking.consultar("synthetic-code")).isInstanceOf(WorkshopClosureBusyException.class);
@@ -92,7 +93,7 @@ class PublicWorkshopClosureTests {
 
     @Test
     void busyGateCannotAdmitAPublicBudgetResponse() {
-        when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("synthetic-code"))
+        when(repairs.findByCodigoSeguimientoAndTallerActivoTrue("SYNTHETIC-CODE"))
                 .thenReturn(Optional.of(repair()));
         doThrow(new WorkshopClosureBusyException()).when(closure).requireOperational(7L);
         assertThatThrownBy(() -> service.responderPorCodigo("synthetic-code", 31L, true))

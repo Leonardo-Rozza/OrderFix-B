@@ -3,6 +3,7 @@ package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoPresupuesto;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.RespondidoPor;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoPresupuesto;
 import jakarta.persistence.*;
 import lombok.*;
@@ -74,6 +75,11 @@ public class Presupuesto {
     private String observaciones;
 
     private LocalDateTime fechaRespuesta;
+
+    /** Quién respondió; null en respuestas anteriores a que se registrara el autor. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "respondido_por", length = 10)
+    private RespondidoPor respondidoPor;
 
     @CreatedDate
     @Column(updatable = false)

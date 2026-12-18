@@ -94,9 +94,14 @@ class PresupuestoConcurrencyIT extends IntegrationTestBase {
                 publicFirst ? workshopRejection : publicApproval);
 
         assertThat(results.first().status()).isEqualTo(200);
-        assertThat(results.second().status()).isEqualTo(400);
-        assertThat(om.readTree(results.second().body()).get("message").asText())
-                .contains("ya fue respondido");
+        // The workshop path keeps answering 400; the public path now refuses a different answer with 409.
+        assertThat(results.second().status()).isEqualTo(publicFirst ? 400 : 409);
+        JsonNode refusal = om.readTree(results.second().body());
+        if (publicFirst) {
+            assertThat(refusal.get("message").asText()).contains("ya fue respondido");
+        } else {
+            assertThat(refusal.get("code").asText()).isEqualTo("PRESUPUESTO_YA_RESPONDIDO");
+        }
         var persisted = jdbc.queryForMap("SELECT estado, fecha_respuesta FROM presupuestos WHERE id = ?",
                 fixture.budgetId());
         assertThat(persisted.get("estado")).isEqualTo(publicFirst ? "APROBADO" : "RECHAZADO");
