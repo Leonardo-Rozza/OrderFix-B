@@ -58,12 +58,38 @@ Frontend:
 
 ## Decisions
 
-(pending)
+- D1 (2026-12-18) Workshop contact on the page: a WhatsApp button ("Escribile al taller por
+  WhatsApp", message prefilled with the repair code) and a "Llamar" link, from `Taller.telefono`.
+  No address. When the workshop has no phone, the page explains it and the workshop side asks to
+  load one.
+- D2 (2026-12-18) Link lifetime: for 30 days after the repair closes (ENTREGADO, CANCELADO,
+  ABANDONADO) the page shows everything as today; after that it shows only "Esta reparación ya
+  terminó" with the workshop contact (no device, no budget). Closed date source: the repair's closing
+  timestamp (writer confirms which field holds it).
+- D3 (2026-12-18) Customer answer to a budget: the repair shows "El cliente aprobó/rechazó el
+  presupuesto el DD/MM a las HH:MM", the titular gets a short email (after commit; skipped when mail
+  is off), and the answer is recorded as coming from the customer (not from a workshop user).
+- D4 (2026-12-18) `observaciones` stays public; the workshop form labels it "Nota para el cliente
+  (la ve en el link)" so nobody writes internal notes there.
+
+- Parent calls (no product impact): S3 — answering a budget whose repair is no longer in a state that
+  can take the answer is refused (409 with a clear code) instead of a silent skip; S7 — repeating the
+  same answer returns 200 with the current state, a different answer after one returns 409.
+
+## Working setup
+
+- TDD on (source: the module-review method). Runners: backend `./mvnw` with JDK 21 (Corretto 21),
+  frontend `npx vitest run`, e2e `scripts/e2e-docker.sh`.
+- Delivery: work-unit commits on `review/seguimiento` in each repo, merged into `main` and pushed only
+  after the owner's go-ahead (backend first). Each task is its own slice.
+- Gentle AI review: off (owner decision 2026-12-18). Ordinary checks still run.
 
 ## Tasks
 
 - [x] T0 Map both repos (two delegated read-only mappers); check S1, S3, S6 in code.
-- [ ] T1 Owner decisions.
-- [ ] T2 Backend fixes (TDD).
+- [x] T1 Owner decisions D1–D4 (2026-12-18).
+- [ ] T2 Backend fixes (TDD): workshop phone in the public DTO (D1), post-close minimal response after
+  30 days (D2), customer-answer record + titular email + fields for the workshop mark (D3), S1 public
+  budget DTO, S3, S6, S7, S8. Route: delegated writer (2+ non-trivial files).
 - [ ] T3 Frontend fixes (TDD).
 - [ ] T4 Full checks, e2e, hands-on, deploy with the owner's go-ahead.
