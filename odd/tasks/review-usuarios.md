@@ -166,3 +166,19 @@ Frontend:
     typecheck, eslint `src e2e`, build OK. Parent spot check: AceptarInvitacionPage and UsuariosPage 29/29.
   - Gap: the e2e suite does not cover invite, resend or edit on Usuarios, because there are no mock handlers for them; hands-on covers them.
 - [ ] T6 Full checks, e2e, hands-on on the local stack, deploy with the owner's go-ahead.
+  - Hands-on (local stack on a fresh database, V56 applied, mail off; invitation tokens inserted by
+    hand): inviting with a mixed-case email stores it lower-case; editing the email of a pending
+    employee works; `/invitacion` creates the password and verifies the email; signing in with an
+    upper-case email works; Cuenta name edit works; a wrong current password errors inline without
+    signing out; the right one bumps `token_version` and keeps the session.
+  - Found and fixed: badges overlapping on phones (`2efeb3e`, then `e01a8aa` puts badges on one line
+    and actions on the next); accepting an invitation, or resetting the password, while another
+    session is open left the user inside that session (`6c964d6`, `5af50cd`); the access-exit e2e
+    looked for "Contraseña actual", which Cuenta now has (`4e741ac`).
+  - With mail off, no invitation token is created and the toast still says it was sent; same
+    as the existing verification and reset emails. Production has mail on.
+  - Frontend: vitest 176 files / 1930 tests, typecheck, eslint, build OK. Docker e2e: 175 passed,
+    2 flaky on mobile WebKit (board and navigation timing, unrelated; passed on retry); after
+    `e01a8aa`, `mobile.spec.ts` 48/48.
+  - Backend: `./mvnw clean verify -Pit-fast` green after T4 (2198 unit / 764 IT).
+  - Before deploy: the owner runs the V56 duplicate query in Railway; backend first, then frontend.
