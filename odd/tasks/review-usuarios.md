@@ -74,14 +74,57 @@ Frontend:
 - UF10 Password rules: min 6, max 100 in the forms; must match U2 (max 72 bytes).
 - Accepted: no route-level role guard; `/usuarios` shows "Solo para administradores" to employees.
 
+- U4 accepted: public registration (`LegacyRegistrationAccountWriter:56`) already tells anyone that an
+  email is taken, so hiding it from an authenticated ADMIN gains nothing. It gets a code (`EMAIL_EN_USO`)
+  so the frontend can show a clear message.
+
 ## Decisions
 
-(Asked one at a time.)
+- D1 (owner, 2026-12-18: "1"). Employees join by email invitation: the ADMIN enters name and email, the
+  employee opens a link and chooses their own password, and opening it verifies the email. A wrong email
+  is fixed by correcting it and sending the invitation again.
+
+## Design (Claude's defaults, not owner decisions)
+
+- Invitation reuses `users` and `auth_tokens`: new `TipoAuthToken.INVITACION`, 7 days
+  (`cuenta.invitacion-horas`, default 168), single use, SHA-256 hash like the others. The employee row is
+  created at invite time with an unusable random password hash and `emailVerificado=false`, so it counts
+  as "pending" and cannot sign in.
+- Pending = `emailVerificado=false`. This also covers employees created before invitations; the ADMIN can
+  send them an invitation, which replaces any password the ADMIN chose.
+- `POST /api/auth/invitacion/aceptar {token, nuevaPassword}` (public): sets the password, verifies the
+  email, bumps `tokenVersion`, burns the token. Expired, used or unknown tokens answer one neutral 400
+  `INVITACION_INVALIDA`.
+- ADMIN, only on a pending employee: `POST /api/usuarios/{id}/invitacion` (send again; previous
+  invitation tokens stop working) and email correction in `PATCH /api/usuarios/{id}`. Name is editable
+  for any employee. No delete: an employee with history is deactivated.
+- Signed-in user: `PATCH /api/perfil {username}` and `POST /api/cuenta/password {passwordActual,
+  nuevaPassword}`; the password change bumps `tokenVersion` and returns a fresh session so other sessions
+  end and this one continues.
+- Emails are trimmed and lower-cased at every entry point. Migration V56 aborts with a clear message if
+  two users differ only by case or spaces, lower-cases the rest and adds `CHECK (email = lower(email))`.
+  Before deploying, the owner runs the duplicate query in Railway (it is in the migration header).
+- Passwords: 6 to 72 bytes (UTF-8) everywhere; longer answers 400 `PASSWORD_DEMASIADO_LARGA`, never 500.
+- Deactivation by the ADMIN bumps `tokenVersion`.
+
+## Working setup
+
+- TDD on, as in the previous reviews (source: the module-review method). Runners: backend `./mvnw` with
+  JDK 21 (`JAVA_HOME=~/Library/Java/JavaVirtualMachines/corretto-21.0.10/Contents/Home`), frontend
+  `npx vitest run`, e2e `scripts/e2e-docker.sh`.
+- Delivery: as in the previous module reviews, work-unit commits on `review/usuarios` in each repo,
+  merged into `main` and pushed only after the owner's go-ahead. The forecast is above 400 lines, so each
+  task below is its own reviewed slice.
 
 ## Tasks
 
 - [x] T0 Map both repos (two delegated read-only mappers) and confirm U1–U3 in code.
-- [ ] T1 Owner decisions.
-- [ ] T2 Backend (TDD).
-- [ ] T3 Frontend (TDD).
-- [ ] T4 Full checks, e2e, review, deploy with the owner's go-ahead.
+- [x] T1 Owner decisions (D1).
+- [ ] T2 Backend fixes (TDD): U1 normalization and V56, U2 72-byte limit, U3 token on deactivation, U7
+  comment, U8 check. Route: delegated writer.
+- [ ] T3 Frontend fixes on the current screens (TDD): UF1–UF8, UF10. Route: delegated writer, in
+  parallel with T2 (different repo).
+- [ ] T4 Backend invitations, profile name and password change (TDD). Route: delegated writer, after T2.
+- [ ] T5 Frontend invitation flow, accept page, pending state, Cuenta edits (TDD). Route: delegated
+  writer, after T3 and T4.
+- [ ] T6 Full checks, e2e, hands-on on the local stack, review, deploy with the owner's go-ahead.
