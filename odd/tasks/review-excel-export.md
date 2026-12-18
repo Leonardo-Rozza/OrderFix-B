@@ -45,9 +45,19 @@ scope, and clear UI states. Keep the existing protection (password proof, ADMIN 
 - D1 (owner, "1"): the owner picks the period when downloading: "Este mes" (default), "Mes anterior" or
   "Todo el historial". Órdenes filter by fecha de ingreso, Cobros and Presupuestos by their date; Clientes always
   export in full. Months follow the Argentine business calendar.
+- D2 (owner, "1"): cancelled and abandoned orders stay in the sheet with a readable state ("Cancelada",
+  "Abandonada") but are left out of the totals row.
+
+Implementation choices (parent, no product impact):
+- API: optional query parameter `periodo` = `MES_ACTUAL` | `MES_ANTERIOR` | `TODO` on `POST /api/export/excel`.
+  A missing parameter means `TODO`, so the frontend still in production during the deploy window keeps working.
+- Totals are values computed in Java (not formulas), in a labelled row below the data and outside the autofilter
+  range. Órdenes: Total, Cobrado, Pendiente de cobro, Excedente without CANCELADO/ABANDONADO. Cobros: Monto
+  without annulled cobros. Presupuestos: no totals (a budget is not money received).
+- Workshop header rows above the column header: workshop name, generation date and time, and the period.
 
 ## Tasks
 
-- [ ] T1 Backend: report content fixes (F1-F6, F8, F9, F12) plus the decisions.
+- [ ] T1 Backend: report content fixes (F1-F6, F8, F9, F12) plus the decisions. Route: delegated writer (2+ non-trivial files).
 - [ ] T2 Frontend: button and page states (F10, F11) plus the decisions.
 - [ ] T3 Full checks, e2e, hands-on on the local stack (open the file), deploy with the owner's go-ahead.
