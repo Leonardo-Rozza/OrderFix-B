@@ -80,4 +80,9 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
 
     @EntityGraph(attributePaths = {"reparacion", "anuladoPor"})
     List<Cobro> findAllByTallerIdOrderByIdAsc(Long tallerId);
+
+    /** Export: cobros taken in [desde, hasta) (storage-zone timestamps), annulled included. */
+    @EntityGraph(attributePaths = {"reparacion", "anuladoPor"})
+    List<Cobro> findAllByTallerIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByIdAsc(
+            Long tallerId, LocalDateTime desde, LocalDateTime hasta);
 }

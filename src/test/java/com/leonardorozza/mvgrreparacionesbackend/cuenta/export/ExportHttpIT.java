@@ -29,6 +29,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.time.YearMonth;
 import java.util.*;
 import java.util.zip.ZipInputStream;
 import static org.assertj.core.api.Assertions.*;
@@ -56,6 +57,7 @@ class ExportHttpIT {
     @Autowired UserRepository users;
     @Autowired PasswordEncoder encoder;
     @Autowired JwtUtils jwt;
+    @Autowired com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar calendar;
     @MockitoBean(name="exportJobWorker") ExportJobConfiguration.Worker scheduler;
     private final ObjectMapper json=new ObjectMapper();
     private static final String PASSWORD="export-http-synthetic-password";
@@ -184,6 +186,21 @@ class ExportHttpIT {
             assertThat(values.toString()).contains("HTTP_OWN_CUSTOMER").doesNotContain("HTTP_FOREIGN_CUSTOMER");
         }
         auth(post("/api/export/excel").header("X-Reauth-Token",proof),access).andExpect(status().isBadRequest());
+    }
+    @Test void thePeriodNamesTheFileAndAnInvalidOneNeverSpendsTheProof() throws Exception {
+        String proof=grant(access,"DESCARGAR_EXPORTACION");
+        for(String invalid:List.of("periodo=NADA","periodo=","x=1","periodo=TODO&x=1")) {
+            auth(post("/api/export/excel?"+invalid).header("X-Reauth-Token",proof),access)
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SOLICITUD_INVALIDA"));
+            used(proof,false);
+        }
+        auth(post("/api/export/excel?periodo=MES_ACTUAL").header("X-Reauth-Token",proof),access).andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition","attachment; filename=\"ordenfix-export-"+YearMonth.from(calendar.hoy())+".xlsx\""));
+        used(proof,true);
+        String again=grant(access,"DESCARGAR_EXPORTACION");
+        auth(post("/api/export/excel").header("X-Reauth-Token",again),access).andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition","attachment; filename=\"ordenfix-export-historial-"+calendar.hoy()+".xlsx\""));
+        used(again,true);
     }
     @Test void theSixthConfirmationIsLimitedEvenIfPublicRateLimitingIsDisabled() throws Exception {
         for(int i=0;i<5;i++) grant(access,"DESCARGAR_EXPORTACION");

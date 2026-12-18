@@ -38,6 +38,11 @@ public class BusinessCalendar {
         return LocalDate.now(clock.withZone(zone));
     }
 
+    /** Fecha y hora actuales del negocio (zona del taller), para rotular documentos generados. */
+    public LocalDateTime ahora() {
+        return LocalDateTime.now(clock.withZone(zone));
+    }
+
     /**
      * Comienzo del día del negocio expresado como los LocalDateTime guardados: en un servidor UTC, el
      * día argentino empieza a las 03:00. Sirve para filtrar por día timestamps escritos en la zona del JVM.

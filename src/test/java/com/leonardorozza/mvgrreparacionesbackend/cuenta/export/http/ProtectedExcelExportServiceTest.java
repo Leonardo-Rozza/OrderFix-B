@@ -8,6 +8,8 @@ import com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ExportReauthentic
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.UnauthorizedException;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.ExportService;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.PeriodoExport;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.RangoExport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -18,6 +20,9 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,12 +39,16 @@ import static org.mockito.Mockito.when;
 
 /** TransactionTemplate is real; collaborators are doubles, while HTTP/PostgreSQL tests cover their wiring. */
 class ProtectedExcelExportServiceTest {
+    private static final RangoExport TODO = RangoExport.todo(LocalDate.of(2026, 12, 18));
+    private static final RangoExport DICIEMBRE = new RangoExport(PeriodoExport.MES_ACTUAL, LocalDate.of(2026, 12, 18),
+            LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 1),
+            LocalDateTime.of(2026, 12, 1, 3, 0), LocalDateTime.of(2027, 1, 1, 3, 0));
     @AfterEach void clearTenant() { TenantContext.clear(); }
 
     @Test void commitsOnlyAfterConsumingCheckingCapacityGeneratingAndReauthorizing() {
         var f = new Fixture();
 
-        assertThat(f.service.download("access", "proof")).isSameAs(f.bytes);
+        assertThat(f.service.download("access", "proof", TODO)).isSameAs(f.bytes);
 
         var order = inOrder(f.manager, f.reauth, f.jdbc, f.excel);
         order.verify(f.manager).getTransaction(any());
@@ -47,7 +56,7 @@ class ProtectedExcelExportServiceTest {
         order.verify(f.jdbc).queryForObject(anyString(), eq(Boolean.class), eq(2L));
         order.verify(f.reauth).consume("access", "proof", ExportReauthenticationPurpose.DESCARGAR_EXPORTACION);
         order.verify(f.jdbc, times(10)).queryForObject(anyString(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), any(Object[].class));
-        order.verify(f.excel).exportarExcel();
+        order.verify(f.excel).exportarExcel(any());
         order.verify(f.reauth).authorize("access");
         order.verify(f.manager).commit(f.status);
         verify(f.manager, never()).rollback(any());
@@ -57,6 +66,52 @@ class ProtectedExcelExportServiceTest {
         assertThat(definition.getValue().getIsolationLevel()).isEqualTo(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         assertThat(definition.getValue().isReadOnly()).isFalse();
         assertThat(definition.getValue().getTimeout()).isEqualTo(30);
+    }
+
+    @Test void wholeHistoryPreflightIsUnfilteredAndTheSqlHasNoPeriodPredicate() {
+        var f = new Fixture();
+
+        f.service.download("access", "proof", TODO);
+
+        var sql = ArgumentCaptor.forClass(String.class);
+        verify(f.jdbc, times(10)).queryForObject(sql.capture(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), any(Object[].class));
+        assertThat(sql.getAllValues()).noneMatch(statement -> statement.contains("fecha_ingreso >= ?") || statement.contains("created_at >= ?"));
+    }
+
+    @Test void monthlyPreflightCountsOnlyTheDatedRowsOfThePeriodWithTheirBounds() {
+        var f = new Fixture();
+
+        f.service.download("access", "proof", DICIEMBRE);
+
+        var sql = ArgumentCaptor.forClass(String.class);
+        var arguments = ArgumentCaptor.forClass(Object[].class);
+        verify(f.jdbc, times(10)).queryForObject(sql.capture(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), arguments.capture());
+        var statements = sql.getAllValues();
+        // reparaciones filters by fecha de ingreso (DATE); cobros and presupuestos by creation timestamp.
+        int reparaciones = indexOf(statements, "public.reparaciones q");
+        assertThat(statements.get(reparaciones)).contains("q.fecha_ingreso >= ? AND q.fecha_ingreso < ?");
+        assertThat(withoutLimit(arguments.getAllValues().get(reparaciones))).containsExactly(
+                2L, LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 1));
+        int cobros = indexOf(statements, "public.cobros q");
+        assertThat(statements.get(cobros)).contains("q.created_at >= ? AND q.created_at < ?");
+        assertThat(withoutLimit(arguments.getAllValues().get(cobros))).containsExactly(
+                2L, 2L, LocalDateTime.of(2026, 12, 1, 3, 0), LocalDateTime.of(2027, 1, 1, 3, 0));
+        int presupuestos = indexOf(statements, "public.presupuestos q");
+        assertThat(statements.get(presupuestos)).contains("q.created_at >= ? AND q.created_at < ?");
+        // Clients are exported in full, whatever the period.
+        int clientes = indexOf(statements, "public.clientes q");
+        assertThat(statements.get(clientes)).doesNotContain(">= ?");
+        assertThat(withoutLimit(arguments.getAllValues().get(clientes))).containsExactly(2L);
+    }
+
+    /** The last bind parameter is the remaining row budget, which shrinks as categories are counted. */
+    private static Object[] withoutLimit(Object[] arguments) {
+        return java.util.Arrays.copyOf(arguments, arguments.length - 1);
+    }
+
+    private static int indexOf(List<String> statements, String fragment) {
+        for (int i = 0; i < statements.size(); i++) if (statements.get(i).contains(fragment)) return i;
+        throw new AssertionError(fragment);
     }
 
     @Test void mismatchedTenantRejectsBeforeConsumingOrReadingWorkshopData() {
@@ -86,7 +141,7 @@ class ProtectedExcelExportServiceTest {
         var invalid = new BadRequestException("REAUTENTICACION_INVALIDA", "Prueba inválida");
         doThrow(invalid).when(f.reauth).consume("access", "proof", ExportReauthenticationPurpose.DESCARGAR_EXPORTACION);
 
-        assertThatThrownBy(() -> f.service.download("access", "proof")).isSameAs(invalid);
+        assertThatThrownBy(() -> f.service.download("access", "proof", TODO)).isSameAs(invalid);
 
         verifyNoInteractions(f.excel);
         verify(f.manager).rollback(f.status);
@@ -126,7 +181,7 @@ class ProtectedExcelExportServiceTest {
 
     @Test void generationFailureRollsBackAndDoesNotExposeItsCause() {
         var f = new Fixture();
-        when(f.excel.exportarExcel()).thenThrow(new IllegalStateException("driver secret and private data"));
+        when(f.excel.exportarExcel(any())).thenThrow(new IllegalStateException("driver secret and private data"));
 
         assertCode(f, ExportPackageException.Code.UNAVAILABLE);
 
@@ -139,7 +194,7 @@ class ProtectedExcelExportServiceTest {
         var f = new Fixture();
         when(f.reauth.authorize("access")).thenReturn(f.actor).thenThrow(new UnauthorizedException("Sesión vencida"));
 
-        assertThatThrownBy(() -> f.service.download("access", "proof")).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> f.service.download("access", "proof", TODO)).isInstanceOf(UnauthorizedException.class);
 
         assertThat(f.bytes).containsOnly((byte) 0);
         verify(f.manager).rollback(f.status);
@@ -180,7 +235,7 @@ class ProtectedExcelExportServiceTest {
         var f=new Fixture();
         var denied=new com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureBlockedException();
         when(f.reauth.authorize("access")).thenThrow(denied);
-        assertThatThrownBy(()->f.service.download("access","proof")).isSameAs(denied);
+        assertThatThrownBy(()->f.service.download("access", "proof", TODO)).isSameAs(denied);
         verifyNoInteractions(f.jdbc,f.excel);
         verify(f.reauth,never()).consume(anyString(),anyString(),any());
         verify(f.manager).rollback(f.status);
@@ -190,14 +245,14 @@ class ProtectedExcelExportServiceTest {
         var f=new Fixture();
         var busy=new com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureBusyException();
         when(f.reauth.authorize("access")).thenReturn(f.actor).thenThrow(busy);
-        assertThatThrownBy(()->f.service.download("access","proof")).isSameAs(busy);
+        assertThatThrownBy(()->f.service.download("access", "proof", TODO)).isSameAs(busy);
         assertThat(f.bytes).containsOnly((byte)0);
         verify(f.manager).rollback(f.status);
         verify(f.manager,never()).commit(any());
     }
 
     private static void assertCode(Fixture f, ExportPackageException.Code code) {
-        assertThatThrownBy(() -> f.service.download("access", "proof"))
+        assertThatThrownBy(() -> f.service.download("access", "proof", TODO))
                 .isInstanceOfSatisfying(ExportPackageException.class, error -> {
                     assertThat(error.code()).isEqualTo(code);
                     assertThat(error.getCause()).isNull();
@@ -220,7 +275,7 @@ class ProtectedExcelExportServiceTest {
             TenantContext.setTallerId(2L);
             when(manager.getTransaction(any())).thenReturn(status);
             when(reauth.authorize("access")).thenReturn(actor);
-            when(excel.exportarExcel()).thenReturn(bytes);
+            when(excel.exportarExcel(any())).thenReturn(bytes);
             when(jdbc.queryForObject(anyString(), eq(Boolean.class), eq(2L))).thenReturn(true);
             footprint(new ProtectedExcelExportService.Footprint(1, 20, true));
             service = new ProtectedExcelExportService(reauth, excel, jdbc, manager);

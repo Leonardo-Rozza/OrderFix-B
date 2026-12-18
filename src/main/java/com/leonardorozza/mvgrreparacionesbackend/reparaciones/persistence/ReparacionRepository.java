@@ -25,6 +25,21 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
     @EntityGraph(attributePaths = {"equipo", "equipo.cliente"})
     List<Reparacion> findAllByTallerId(Long tallerId);
 
+    /** Export: everything of the workshop, stable order, one query (repuestos and technician fetched with it). */
+    @EntityGraph(attributePaths = {"equipo", "equipo.cliente", "tecnico", "repuestos"})
+    List<Reparacion> findAllByTallerIdOrderByFechaIngresoAscIdAsc(Long tallerId);
+
+    /** Export: orders whose fecha de ingreso is in [desde, hasta), same order and fetches as the full query. */
+    @EntityGraph(attributePaths = {"equipo", "equipo.cliente", "tecnico", "repuestos"})
+    @Query("""
+            SELECT r FROM Reparacion r
+            WHERE r.taller.id = :tallerId AND r.fechaIngreso >= :desde AND r.fechaIngreso < :hasta
+            ORDER BY r.fechaIngreso ASC, r.id ASC
+            """)
+    List<Reparacion> findExportablesEntre(@Param("tallerId") Long tallerId,
+                                          @Param("desde") LocalDate desde,
+                                          @Param("hasta") LocalDate hasta);
+
     @EntityGraph(attributePaths = {"equipo", "equipo.cliente", "tecnico"})
     Optional<Reparacion> findByIdAndTallerId(Long id, Long tallerId);
 

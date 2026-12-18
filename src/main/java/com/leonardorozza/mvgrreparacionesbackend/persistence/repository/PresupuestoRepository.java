@@ -1,11 +1,13 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.repository;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Presupuesto;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,7 +21,13 @@ public interface PresupuestoRepository extends JpaRepository<Presupuesto, Long> 
 
     Optional<Presupuesto> findFirstByReparacionIdOrderByCreatedAtDescIdDesc(Long reparacionId);
 
+    @EntityGraph(attributePaths = "reparacion")
     List<Presupuesto> findAllByTallerIdOrderByIdAsc(Long tallerId);
+
+    /** Export: presupuestos created in [desde, hasta) (storage-zone timestamps). */
+    @EntityGraph(attributePaths = "reparacion")
+    List<Presupuesto> findAllByTallerIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByIdAsc(
+            Long tallerId, LocalDateTime desde, LocalDateTime hasta);
 
     boolean existsByReparacionIdAndTallerId(Long reparacionId, Long tallerId);
 

@@ -43,6 +43,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ExportReauthenticationPurpose.DESCARGAR_EXPORTACION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
@@ -65,6 +66,8 @@ class ProtectedExcelExportIT {
     @Autowired UserRepository users;
     @Autowired PasswordEncoder encoder;
     @Autowired JwtUtils jwt;
+    private static final com.leonardorozza.mvgrreparacionesbackend.service.impl.RangoExport RANGO =
+            com.leonardorozza.mvgrreparacionesbackend.service.impl.RangoExport.todo(java.time.LocalDate.of(2026, 12, 18));
     private ProtectedExcelExportService service;
     private final AtomicInteger generations = new AtomicInteger();
     private Runnable beforeGeneration;
@@ -93,8 +96,8 @@ class ProtectedExcelExportIT {
         doAnswer(invocation -> {
             generations.incrementAndGet();
             beforeGeneration.run();
-            return actualExcel.exportarExcel();
-        }).when(observed).exportarExcel();
+            return actualExcel.exportarExcel(invocation.getArgument(0));
+        }).when(observed).exportarExcel(any());
         service = new ProtectedExcelExportService(reauth, observed, jdbc, manager);
     }
 
@@ -107,24 +110,53 @@ class ProtectedExcelExportIT {
         used(proof, true);
         try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(ownBytes))) {
             assertThat(sheetNames(workbook)).containsExactly("Clientes", "Órdenes", "Cobros", "Presupuestos");
-            assertThat(workbook.getSheet("Clientes").getLastRowNum()).isEqualTo(1);
-            assertThat(workbook.getSheet("Clientes").getRow(1).getCell(0).getNumericCellValue()).isEqualTo(own.customerId());
-            assertThat(workbook.getSheet("Órdenes").getRow(1).getCell(10).getNumericCellValue()).isEqualTo(120);
-            assertThat(workbook.getSheet("Órdenes").getRow(1).getCell(11).getNumericCellValue()).isEqualTo(25);
-            assertThat(workbook.getSheet("Órdenes").getRow(1).getCell(12).getNumericCellValue()).isEqualTo(95);
-            assertThat(workbook.getSheet("Cobros").getLastRowNum()).isEqualTo(2);
-            assertThat(workbook.getSheet("Presupuestos").getLastRowNum()).isEqualTo(1);
-            assertThat(text(workbook)).contains(own.marker(), "Cobro activo", "Anulado sintético", "ANULADO");
+            assertThat(workbook.getSheet("Clientes").getLastRowNum()).isEqualTo(4);
+            assertThat(workbook.getSheet("Clientes").getRow(4).getCell(0).getNumericCellValue()).isEqualTo(own.customerId());
+            assertThat(workbook.getSheet("Órdenes").getRow(4).getCell(10).getNumericCellValue()).isEqualTo(120);
+            assertThat(workbook.getSheet("Órdenes").getRow(4).getCell(11).getNumericCellValue()).isEqualTo(25);
+            assertThat(workbook.getSheet("Órdenes").getRow(4).getCell(12).getNumericCellValue()).isEqualTo(95);
+            assertThat(workbook.getSheet("Cobros").getLastRowNum()).isEqualTo(7);
+            assertThat(workbook.getSheet("Presupuestos").getLastRowNum()).isEqualTo(4);
+            assertThat(text(workbook)).contains(own.marker(), "Cobro activo", "Anulado sintético", "Anulado");
             assertThat(text(workbook)).doesNotContain(other.marker(), PASSWORD, access, proof);
             assertThat(workbook.getProperties().getCoreProperties().getDescription()).contains("Reporte operativo", "sin validez fiscal");
         }
         String otherAccess = token(other), otherProof = grant(otherAccess);
         try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(download(other, otherAccess, otherProof)))) {
             assertThat(text(workbook)).contains(other.marker()).doesNotContain(own.marker());
-            assertThat(workbook.getSheet("Clientes").getRow(1).getCell(0).getNumericCellValue()).isEqualTo(other.customerId());
+            assertThat(workbook.getSheet("Clientes").getRow(4).getCell(0).getNumericCellValue()).isEqualTo(other.customerId());
         }
         used(otherProof, true);
         assertThat(generations.get()).isEqualTo(2);
+    }
+
+    @Test void periodPreflightRunsOnPostgresAndTheWorkbookHoldsOnlyThatPeriodWithClientsInFull() throws Exception {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        var longAgo = new com.leonardorozza.mvgrreparacionesbackend.service.impl.RangoExport(
+                com.leonardorozza.mvgrreparacionesbackend.service.impl.PeriodoExport.MES_ANTERIOR, today,
+                java.time.LocalDate.of(2000, 1, 1), java.time.LocalDate.of(2000, 2, 1),
+                java.time.LocalDateTime.of(2000, 1, 1, 3, 0), java.time.LocalDateTime.of(2000, 2, 1, 3, 0));
+        String proof = grant(access);
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(download(own, access, proof, longAgo)))) {
+            assertThat(workbook.getSheet("Clientes").getLastRowNum()).isEqualTo(4);
+            // Header, one blank row and the totals row (zeros); no order, payment or budget data.
+            assertThat(workbook.getSheet("Órdenes").getLastRowNum()).isEqualTo(5);
+            assertThat(workbook.getSheet("Cobros").getLastRowNum()).isEqualTo(5);
+            assertThat(workbook.getSheet("Presupuestos").getLastRowNum()).isEqualTo(3);
+            assertThat(workbook.getSheet("Órdenes").getRow(5).getCell(10).getNumericCellValue()).isZero();
+        }
+        used(proof, true);
+
+        var thisMonth = new com.leonardorozza.mvgrreparacionesbackend.service.impl.RangoExport(
+                com.leonardorozza.mvgrreparacionesbackend.service.impl.PeriodoExport.MES_ACTUAL, today,
+                today.withDayOfMonth(1), today.withDayOfMonth(1).plusMonths(1),
+                today.withDayOfMonth(1).atStartOfDay().minusDays(1), today.withDayOfMonth(1).plusMonths(1).atStartOfDay().plusDays(1));
+        String second = grant(access);
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(download(own, access, second, thisMonth)))) {
+            assertThat(workbook.getSheet("Órdenes").getRow(4).getCell(10).getNumericCellValue()).isEqualTo(120);
+            assertThat(workbook.getSheet("Cobros").getLastRowNum()).isEqualTo(7);
+            assertThat(workbook.getSheet("Presupuestos").getLastRowNum()).isEqualTo(4);
+        }
     }
 
     @ParameterizedTest @ValueSource(strings = {"clientes", "presupuesto_items"})
@@ -191,8 +223,8 @@ class ProtectedExcelExportIT {
 
         jdbc.update(table.equals("cobros") ? "DELETE FROM cobros WHERE id=?" : "DELETE FROM repuestos WHERE id=?", corruptedId);
         try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(download(own, access, proof)))) {
-            assertThat(workbook.getSheet("Órdenes").getRow(1).getCell(10).getNumericCellValue()).isEqualTo(120);
-            assertThat(workbook.getSheet("Órdenes").getRow(1).getCell(11).getNumericCellValue()).isEqualTo(25);
+            assertThat(workbook.getSheet("Órdenes").getRow(4).getCell(10).getNumericCellValue()).isEqualTo(120);
+            assertThat(workbook.getSheet("Órdenes").getRow(4).getCell(11).getNumericCellValue()).isEqualTo(25);
             assertThat(text(workbook)).doesNotContain("Foreign reverse fixture", other.marker());
         }
         used(proof, true);
@@ -222,7 +254,7 @@ class ProtectedExcelExportIT {
         };
 
         try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(download(own, access, proof)))) {
-            assertThat(workbook.getSheet("Clientes").getLastRowNum()).isEqualTo(1);
+            assertThat(workbook.getSheet("Clientes").getLastRowNum()).isEqualTo(4);
             assertThat(text(workbook)).contains(own.marker()).doesNotContain("Committed after preflight");
         }
         used(proof, true);
@@ -284,8 +316,13 @@ class ProtectedExcelExportIT {
     private String grant(String accessToken) { return reauth.issue(accessToken, PASSWORD, DESCARGAR_EXPORTACION).token(); }
 
     private byte[] download(Actor actor, String accessToken, String proof) {
+        return download(actor, accessToken, proof, RANGO);
+    }
+
+    private byte[] download(Actor actor, String accessToken, String proof,
+            com.leonardorozza.mvgrreparacionesbackend.service.impl.RangoExport rango) {
         TenantContext.setTallerId(actor.workshopId());
-        try { return service.download(accessToken, proof); }
+        try { return service.download(accessToken, proof, rango); }
         finally { TenantContext.clear(); }
     }
 

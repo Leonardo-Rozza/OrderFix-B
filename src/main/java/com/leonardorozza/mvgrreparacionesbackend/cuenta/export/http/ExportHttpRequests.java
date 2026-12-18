@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ExportReauthenticationPurpose;
 import jakarta.servlet.http.HttpServletRequest;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.PeriodoExport;
 import org.springframework.http.HttpStatus;
 import java.io.IOException;
 import java.util.*;
@@ -52,7 +53,19 @@ public final class ExportHttpRequests {
     }
     public static void require(HttpServletRequest request,Operation expected) {
         if(operation(request)!=expected) throw ExportHttpException.invalid();
-        if(request.getQueryString()!=null && !request.getQueryString().isEmpty()) throw ExportHttpException.invalid();
+        String query=request.getQueryString();
+        if(query==null || query.isEmpty()) return;
+        // Only the operational workbook download takes a parameter: the period, validated strictly.
+        if(expected!=Operation.DOWNLOAD || !path(request).equals(EXCEL)) throw ExportHttpException.invalid();
+        periodo(request);
+    }
+    /** Period of the operational workbook: absent means the whole history; anything but {@code periodo=<VALUE>} is rejected. */
+    public static PeriodoExport periodo(HttpServletRequest request) {
+        String query=request.getQueryString();
+        if(query==null || query.isEmpty()) return PeriodoExport.TODO;
+        if(!query.startsWith("periodo=")) throw ExportHttpException.invalid();
+        try { return PeriodoExport.valueOf(query.substring("periodo=".length())); }
+        catch(IllegalArgumentException failure) { throw ExportHttpException.invalid(); }
     }
     private static void method(String actual,String expected) {
         if(!expected.equals(actual)) throw new ExportHttpException(HttpStatus.METHOD_NOT_ALLOWED,"SOLICITUD_INVALIDA","El método de la solicitud no está permitido.");

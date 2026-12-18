@@ -78,7 +78,7 @@ class ReparacionLecturasTests extends IntegrationTestBase {
 
         TenantContext.setTallerId(tallerIdFromToken(t));
         try {
-            assertThat(exportService.exportarExcel()).isNotEmpty();
+            assertThat(exportService.exportarExcel(com.leonardorozza.mvgrreparacionesbackend.service.impl.RangoExport.todo(java.time.LocalDate.now()))).isNotEmpty();
         } finally {
             TenantContext.clear();
         }

@@ -1,10 +1,13 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Cobro;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Presupuesto;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoPago;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.ClienteRepository;
@@ -29,6 +32,7 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -53,20 +57,46 @@ public class ExportService {
     private final CobroRepository cobroRepository;
     private final PresupuestoRepository presupuestoRepository;
     private final TenantService tenantService;
+    private final BusinessCalendar businessCalendar;
+
+    /** Filas 0-2: taller, momento de generación y período. La fila 3 es el encabezado de columnas. */
+    private static final int FILA_ENCABEZADO = 3;
+    private static final int PRIMERA_FILA_DATOS = FILA_ENCABEZADO + 1;
+    private static final DateTimeFormatter MOMENTO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final String TOTAL_ORDENES = "Total (sin canceladas ni abandonadas)";
+    private static final String TOTAL_COBROS = "Total cobrado (sin anulados)";
+
+    private record Cabecera(String taller, String generado, String periodo) {
+        Cabecera conPeriodo(String texto) {
+            return new Cabecera(taller, generado, texto);
+        }
+    }
 
     @Transactional(readOnly = true)
-    public byte[] exportarExcel() {
-        Long tallerId = tenantService.currentTallerId();
+    public byte[] exportarExcel(RangoExport rango) {
+        Taller taller = tenantService.currentTallerRef();
+        Long tallerId = taller.getId();
+        Cabecera cabecera = new Cabecera(taller.getNombre(),
+                "Generado el " + MOMENTO.format(businessCalendar.ahora()), "Período: " + rango.etiqueta());
 
         try (XSSFWorkbook wb = new XSSFWorkbook()) {
             Estilos estilos = new Estilos(wb);
             wb.getProperties().getCoreProperties().setTitle("OrdenFix — reporte operativo");
             wb.getProperties().getCoreProperties().setDescription(ALCANCE);
 
-            hojaClientes(wb, estilos, clienteRepository.findAllByTallerIdOrderByApellidoAscNombreAscIdAsc(tallerId));
-            hojaOrdenes(wb, estilos, reparacionRepository.findAllByTallerId(tallerId));
-            hojaCobros(wb, estilos, cobroRepository.findAllByTallerIdOrderByIdAsc(tallerId));
-            hojaPresupuestos(wb, estilos, presupuestoRepository.findAllByTallerIdOrderByIdAsc(tallerId));
+            hojaClientes(wb, estilos, cabecera.conPeriodo("Clientes: lista completa, sin filtro de período"),
+                    clienteRepository.findAllByTallerIdOrderByApellidoAscNombreAscIdAsc(tallerId));
+            hojaOrdenes(wb, estilos, cabecera, rango.acotado()
+                    ? reparacionRepository.findExportablesEntre(tallerId, rango.desde(), rango.hasta())
+                    : reparacionRepository.findAllByTallerIdOrderByFechaIngresoAscIdAsc(tallerId));
+            hojaCobros(wb, estilos, cabecera, rango.acotado()
+                    ? cobroRepository.findAllByTallerIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByIdAsc(
+                            tallerId, rango.desdeHora(), rango.hastaHora())
+                    : cobroRepository.findAllByTallerIdOrderByIdAsc(tallerId));
+            hojaPresupuestos(wb, estilos, cabecera, rango.acotado()
+                    ? presupuestoRepository.findAllByTallerIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByIdAsc(
+                            tallerId, rango.desdeHora(), rango.hastaHora())
+                    : presupuestoRepository.findAllByTallerIdOrderByIdAsc(tallerId));
 
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             wb.write(out);
@@ -76,10 +106,10 @@ public class ExportService {
         }
     }
 
-    private void hojaClientes(Workbook wb, Estilos estilos, List<Cliente> clientes) {
-        Sheet hoja = nuevaHoja(wb, "Clientes", estilos,
+    private void hojaClientes(Workbook wb, Estilos estilos, Cabecera cabecera, List<Cliente> clientes) {
+        Sheet hoja = nuevaHoja(wb, "Clientes", estilos, cabecera,
                 "ID", "Nombre", "Apellido", "Teléfono", "Email", "Dirección");
-        int fila = 1;
+        int fila = PRIMERA_FILA_DATOS;
         for (Cliente c : clientes) {
             Row r = hoja.createRow(fila++);
             numero(r, 0, c.getId());
@@ -89,51 +119,64 @@ public class ExportService {
             texto(r, 4, c.getEmail());
             texto(r, 5, c.getDireccion());
         }
-        terminarHoja(hoja, estilos,
+        terminarHoja(hoja, estilos, fila - 1,
                 col(10, Formato.ENTERO), col(24), col(24), col(23), col(36), col(44));
     }
 
-    private void hojaOrdenes(Workbook wb, Estilos estilos, List<Reparacion> reparaciones) {
-        Sheet hoja = nuevaHoja(wb, "Órdenes", estilos,
+    private void hojaOrdenes(Workbook wb, Estilos estilos, Cabecera cabecera, List<Reparacion> reparaciones) {
+        Sheet hoja = nuevaHoja(wb, "Órdenes", estilos, cabecera,
                 "N° orden", "Fecha ingreso", "Cliente", "Teléfono", "Equipo", "Tipo de equipo", "Serie / IMEI",
-                "Problema", "Estado", "Técnico", "Total", "Cobrado", "Pendiente de cobro",
+                "Problema", "Estado de reparación", "Técnico", "Total", "Cobrado", "Pendiente de cobro",
                 "Excedente", "Requiere revisión", "Estado de pago", "Fecha entrega",
                 "Garantía hasta", "Código seguimiento");
 
         Map<Long, BigDecimal> cobradoPorOrden = cobradoPorOrden(reparaciones);
 
-        int fila = 1;
+        BigDecimal totalGeneral = BigDecimal.ZERO;
+        BigDecimal totalCobrado = BigDecimal.ZERO;
+        BigDecimal totalPendiente = BigDecimal.ZERO;
+        BigDecimal totalExcedente = BigDecimal.ZERO;
+        int fila = PRIMERA_FILA_DATOS;
         for (Reparacion rep : reparaciones) {
             Cliente cliente = rep.getEquipo().getCliente();
             BigDecimal cobrado = cobradoPorOrden.getOrDefault(rep.getId(), BigDecimal.ZERO);
             EstadoCuentaOrden cuenta = EstadoCuentaOrden.de(rep.calcularTotal(), cobrado);
+            // Una orden cancelada o abandonada no representa plata a cobrar: queda en la hoja, fuera de los totales.
+            if (rep.getEstado() != EstadoReparacion.CANCELADO && rep.getEstado() != EstadoReparacion.ABANDONADO) {
+                totalGeneral = totalGeneral.add(cuenta.total());
+                totalCobrado = totalCobrado.add(cuenta.cobrado());
+                totalPendiente = totalPendiente.add(cuenta.saldo());
+                totalExcedente = totalExcedente.add(cuenta.excedente());
+            }
 
             Row r = hoja.createRow(fila++);
-            texto(r, 0, rep.getNumeroOrden() != null ? rep.getNumeroOrden() : "#" + rep.getId());
+            texto(r, 0, numeroOrden(rep));
             fecha(r, 1, rep.getFechaIngreso());
-            texto(r, 2, cliente.getNombre() + " " + cliente.getApellido());
+            texto(r, 2, unir(cliente.getNombre(), cliente.getApellido()));
             texto(r, 3, cliente.getTelefono());
-            texto(r, 4, rep.getEquipo().getMarca() + " " + rep.getEquipo().getModelo());
+            texto(r, 4, unir(rep.getEquipo().getMarca(), rep.getEquipo().getModelo()));
             texto(r, 5, tipoEquipo(rep.getEquipo()));
             texto(r, 6, rep.getEquipo().getImei());
             texto(r, 7, rep.getDescripcionProblema());
-            texto(r, 8, rep.getEstado().name());
+            texto(r, 8, EtiquetasExport.estadoOrden(rep.getEstado()));
             texto(r, 9, rep.getTecnico() != null ? rep.getTecnico().getUsername() : null);
             numero(r, 10, cuenta.total());
             numero(r, 11, cuenta.cobrado());
             numero(r, 12, cuenta.saldo());
             numero(r, 13, cuenta.excedente());
             texto(r, 14, cuenta.requiereRevision() ? "Sí" : "No");
-            texto(r, 15, EstadoPago.de(cuenta.total(), cuenta.cobrado()).name());
+            texto(r, 15, EtiquetasExport.estadoPago(EstadoPago.de(cuenta.total(), cuenta.cobrado())));
             fecha(r, 16, rep.getFechaEntrega());
             fecha(r, 17, rep.getGarantiaFin());
             texto(r, 18, rep.getCodigoSeguimiento());
         }
-        terminarHoja(hoja, estilos,
+        terminarHoja(hoja, estilos, fila - 1,
                 col(19), col(17, Formato.FECHA), col(30), col(23), col(28), col(24), col(23),
                 col(48), col(24), col(23), col(22, Formato.MONEDA), col(22, Formato.MONEDA),
                 col(22, Formato.MONEDA), col(22, Formato.MONEDA), col(19), col(23),
                 col(17, Formato.FECHA), col(17, Formato.FECHA), col(28));
+        filaTotales(hoja, estilos, fila + 1, TOTAL_ORDENES, 9,
+                Map.of(10, totalGeneral, 11, totalCobrado, 12, totalPendiente, 13, totalExcedente));
     }
 
     private static String tipoEquipo(Equipo equipo) {
@@ -151,49 +194,64 @@ public class ExportService {
         };
     }
 
-    private void hojaCobros(Workbook wb, Estilos estilos, List<Cobro> cobros) {
-        Sheet hoja = nuevaHoja(wb, "Cobros", estilos,
-                "Fecha", "N° orden", "Monto", "Método", "Referencia", "Estado",
+    private void hojaCobros(Workbook wb, Estilos estilos, Cabecera cabecera, List<Cobro> cobros) {
+        Sheet hoja = nuevaHoja(wb, "Cobros", estilos, cabecera,
+                "Fecha", "N° orden", "Monto", "Método de cobro", "Referencia", "Estado",
                 "Anulado el", "Anulado por", "Motivo de anulación", "Observaciones");
-        int fila = 1;
+        BigDecimal totalActivos = BigDecimal.ZERO;
+        int fila = PRIMERA_FILA_DATOS;
         for (Cobro c : cobros) {
+            if (!c.estaAnulado() && c.getMonto() != null) totalActivos = totalActivos.add(c.getMonto());
             Row r = hoja.createRow(fila++);
             fechaHora(r, 0, c.getCreatedAt());
             texto(r, 1, numeroOrden(c.getReparacion()));
             numero(r, 2, c.getMonto());
-            texto(r, 3, c.getMetodo().name());
+            texto(r, 3, EtiquetasExport.metodo(c.getMetodo()));
             texto(r, 4, c.getReferencia());
-            texto(r, 5, c.estaAnulado() ? "ANULADO" : "ACTIVO");
+            texto(r, 5, c.estaAnulado() ? "Anulado" : "Activo");
             fechaHora(r, 6, c.getAnuladoAt());
             texto(r, 7, c.getAnuladoPor() != null ? c.getAnuladoPor().getUsername() : null);
             texto(r, 8, c.getMotivoAnulacion());
             texto(r, 9, c.getObservaciones());
         }
-        terminarHoja(hoja, estilos,
+        terminarHoja(hoja, estilos, fila - 1,
                 col(23, Formato.FECHA_HORA), col(19), col(22, Formato.MONEDA), col(23),
                 col(30), col(17), col(23, Formato.FECHA_HORA), col(23), col(44), col(48));
+        filaTotales(hoja, estilos, fila + 1, TOTAL_COBROS, 1, Map.of(2, totalActivos));
     }
 
-    private void hojaPresupuestos(Workbook wb, Estilos estilos, List<Presupuesto> presupuestos) {
-        Sheet hoja = nuevaHoja(wb, "Presupuestos", estilos,
-                "Fecha", "N° orden", "Tipo", "Estado", "Total", "Válido hasta", "Respondido");
-        int fila = 1;
+    private void hojaPresupuestos(Workbook wb, Estilos estilos, Cabecera cabecera, List<Presupuesto> presupuestos) {
+        Sheet hoja = nuevaHoja(wb, "Presupuestos", estilos, cabecera,
+                "Fecha", "N° orden", "Tipo de presupuesto", "Estado de presupuesto", "Total", "Válido hasta", "Respondido");
+        int fila = PRIMERA_FILA_DATOS;
         for (Presupuesto p : presupuestos) {
             Row r = hoja.createRow(fila++);
             fechaHora(r, 0, p.getCreatedAt());
             texto(r, 1, numeroOrden(p.getReparacion()));
-            texto(r, 2, p.getTipo().name());
-            texto(r, 3, p.getEstadoEfectivo().name());
+            texto(r, 2, EtiquetasExport.tipoPresupuesto(p.getTipo()));
+            texto(r, 3, EtiquetasExport.estadoPresupuesto(p.getEstadoEfectivo()));
             numero(r, 4, p.getTotal());
             fechaHora(r, 5, p.getValidoHasta());
             fechaHora(r, 6, p.getFechaRespuesta());
         }
-        terminarHoja(hoja, estilos,
+        // Un presupuesto no es plata recibida: sin fila de totales.
+        terminarHoja(hoja, estilos, fila - 1,
                 col(23, Formato.FECHA_HORA), col(19), col(24), col(24), col(22, Formato.MONEDA),
                 col(23, Formato.FECHA_HORA), col(23, Formato.FECHA_HORA));
     }
 
     // ---- helpers ----
+
+    /** Une las partes no vacías con un espacio, sin imprimir "null" ni espacios de más. */
+    private static String unir(String... partes) {
+        StringBuilder unido = new StringBuilder();
+        for (String parte : partes) {
+            if (parte == null || parte.isBlank()) continue;
+            if (!unido.isEmpty()) unido.append(' ');
+            unido.append(parte.trim());
+        }
+        return unido.toString();
+    }
 
     /** Cobrado agrupado por orden en una sola query (evita N+1). */
     private Map<Long, BigDecimal> cobradoPorOrden(List<Reparacion> reparaciones) {
@@ -207,19 +265,25 @@ public class ExportService {
         return resultado;
     }
 
-    private Sheet nuevaHoja(Workbook wb, String nombre, Estilos estilos, String... columnas) {
+    private Sheet nuevaHoja(Workbook wb, String nombre, Estilos estilos, Cabecera cabecera, String... columnas) {
         Sheet hoja = wb.createSheet(nombre);
-        hoja.createFreezePane(0, 1);
+        // Encabezado y filtros: el taller y el período quedan arriba; la tabla empieza en FILA_ENCABEZADO.
+        hoja.createFreezePane(0, PRIMERA_FILA_DATOS);
         hoja.setDisplayGridlines(false);
         hoja.setPrintGridlines(false);
-        hoja.setRepeatingRows(new CellRangeAddress(0, 0, -1, -1));
+        hoja.setRepeatingRows(new CellRangeAddress(FILA_ENCABEZADO, FILA_ENCABEZADO, -1, -1));
         hoja.getPrintSetup().setLandscape(true);
         hoja.getPrintSetup().setPaperSize(PrintSetup.A4_PAPERSIZE);
         hoja.getHeader().setLeft("&BOrdenFix · " + nombre);
         hoja.getFooter().setCenter("&8Informativo, sin validez fiscal. Cobros registrados por el taller.");
         hoja.getFooter().setRight("&8&P / &N");
         ((XSSFSheet) hoja).setTabColor(color("0B6F66"));
-        Row header = hoja.createRow(0);
+
+        infoFila(hoja, 0, cabecera.taller(), estilos.titulo, 26);
+        infoFila(hoja, 1, cabecera.generado(), estilos.detalle, 18);
+        infoFila(hoja, 2, cabecera.periodo(), estilos.detalle, 18);
+
+        Row header = hoja.createRow(FILA_ENCABEZADO);
         header.setHeightInPoints(36);
         for (int i = 0; i < columnas.length; i++) {
             Cell celda = header.createCell(i);
@@ -232,13 +296,43 @@ public class ExportService {
         ClientAnchor anchor = helper.createClientAnchor();
         anchor.setCol1(0);
         anchor.setCol2(5);
-        anchor.setRow1(1);
-        anchor.setRow2(8);
+        anchor.setRow1(PRIMERA_FILA_DATOS);
+        anchor.setRow2(PRIMERA_FILA_DATOS + 7);
         Comment nota = hoja.createDrawingPatriarch().createCellComment(anchor);
         nota.setAuthor("OrdenFix");
         nota.setString(helper.createRichTextString(ALCANCE));
         header.getCell(0).setCellComment(nota);
         return hoja;
+    }
+
+    private void infoFila(Sheet hoja, int indice, String texto, CellStyle estilo, int alto) {
+        Row fila = hoja.createRow(indice);
+        fila.setHeightInPoints(alto);
+        Cell celda = fila.createCell(0);
+        celda.setCellValue(texto == null ? "" : texto);
+        celda.setCellStyle(estilo);
+    }
+
+    /**
+     * Fila de totales debajo de los datos, separada por una fila en blanco y fuera del rango del filtro.
+     * Los importes son valores calculados acá, no fórmulas; la etiqueta abarca las columnas hasta {@code ultimaColEtiqueta}.
+     */
+    private void filaTotales(Sheet hoja, Estilos estilos, int indice, String etiqueta, int ultimaColEtiqueta,
+                             Map<Integer, BigDecimal> totales) {
+        Row fila = hoja.createRow(indice);
+        fila.setHeightInPoints(28);
+        for (int col = 0; col <= ultimaColEtiqueta; col++) {
+            fila.createCell(col).setCellStyle(estilos.totalEtiqueta);
+        }
+        fila.getCell(0).setCellValue(etiqueta);
+        if (ultimaColEtiqueta > 0) {
+            hoja.addMergedRegion(new CellRangeAddress(indice, indice, 0, ultimaColEtiqueta));
+        }
+        totales.forEach((col, valor) -> {
+            Cell celda = fila.createCell(col);
+            celda.setCellValue(valor.doubleValue());
+            celda.setCellStyle(estilos.totalMoneda);
+        });
     }
 
     private enum Formato {
@@ -265,6 +359,10 @@ public class ExportService {
     /** Cantidad fija de estilos por libro; nunca se crea uno por celda o fila. */
     private static final class Estilos {
         private final CellStyle encabezado;
+        private final CellStyle titulo;
+        private final CellStyle detalle;
+        private final CellStyle totalEtiqueta;
+        private final CellStyle totalMoneda;
         private final Map<Formato, CellStyle[]> cuerpo = new EnumMap<>(Formato.class);
         /** Variantes con quotePrefix, creadas bajo demanda: a lo sumo una por formato y banda. */
         private final Map<Formato, CellStyle[]> cuerpoProtegido = new EnumMap<>(Formato.class);
@@ -291,7 +389,45 @@ public class ExportService {
             header.setWrapText(true);
             encabezado = header;
 
+            XSSFFont nombreTaller = wb.createFont();
+            nombreTaller.setFontName("Arial");
+            nombreTaller.setFontHeightInPoints((short) 16);
+            nombreTaller.setBold(true);
+            nombreTaller.setColor(color("0B6F66"));
+            XSSFCellStyle tituloEstilo = wb.createCellStyle();
+            tituloEstilo.setFont(nombreTaller);
+            tituloEstilo.setVerticalAlignment(VerticalAlignment.CENTER);
+            this.titulo = tituloEstilo;
+
+            XSSFFont gris = wb.createFont();
+            gris.setFontName("Arial");
+            gris.setFontHeightInPoints((short) 10);
+            gris.setColor(color("5B6577"));
+            XSSFCellStyle detalleEstilo = wb.createCellStyle();
+            detalleEstilo.setFont(gris);
+            detalleEstilo.setVerticalAlignment(VerticalAlignment.CENTER);
+            this.detalle = detalleEstilo;
+
             DataFormat formatos = wb.createDataFormat();
+            XSSFFont negrita = wb.createFont();
+            negrita.setFontName("Arial");
+            negrita.setFontHeightInPoints((short) 11);
+            negrita.setBold(true);
+            negrita.setColor(color("0E1726"));
+            XSSFCellStyle etiquetaTotal = wb.createCellStyle();
+            etiquetaTotal.setFont(negrita);
+            etiquetaTotal.setAlignment(HorizontalAlignment.RIGHT);
+            etiquetaTotal.setVerticalAlignment(VerticalAlignment.CENTER);
+            etiquetaTotal.setBorderTop(BorderStyle.MEDIUM);
+            etiquetaTotal.setTopBorderColor(color("0B6F66"));
+            etiquetaTotal.setFillForegroundColor(color("E6F2F0"));
+            etiquetaTotal.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            totalEtiqueta = etiquetaTotal;
+            XSSFCellStyle monedaTotal = wb.createCellStyle();
+            monedaTotal.cloneStyleFrom(etiquetaTotal);
+            monedaTotal.setDataFormat(formatos.getFormat(Formato.MONEDA.patron));
+            totalMoneda = monedaTotal;
+
             for (Formato formato : Formato.values()) {
                 CellStyle[] filas = new CellStyle[2];
                 for (int banda = 0; banda < filas.length; banda++) {
@@ -312,12 +448,12 @@ public class ExportService {
         }
 
         private CellStyle celda(Formato formato, int fila) {
-            return cuerpo.get(formato)[(fila - 1) % 2];
+            return cuerpo.get(formato)[(fila - PRIMERA_FILA_DATOS) % 2];
         }
 
         /** Igual que {@link #celda} pero con quotePrefix, para texto que Excel podría leer como fórmula. */
         private CellStyle celdaProtegida(Formato formato, int fila) {
-            int banda = (fila - 1) % 2;
+            int banda = (fila - PRIMERA_FILA_DATOS) % 2;
             CellStyle[] variantes = cuerpoProtegido.computeIfAbsent(formato, ignored -> new CellStyle[2]);
             if (variantes[banda] == null) {
                 XSSFCellStyle estilo = libro.createCellStyle();
@@ -333,12 +469,13 @@ public class ExportService {
         return new XSSFColor(java.util.HexFormat.of().parseHex(rgb), null);
     }
 
-    private void terminarHoja(Sheet hoja, Estilos estilos, Columna... columnas) {
-        hoja.setAutoFilter(new CellRangeAddress(0, hoja.getLastRowNum(), 0, columnas.length - 1));
+    /** Estiliza las filas de datos {@code PRIMERA_FILA_DATOS..ultimaFilaDatos} y pone el filtro sobre encabezado + datos. */
+    private void terminarHoja(Sheet hoja, Estilos estilos, int ultimaFilaDatos, Columna... columnas) {
+        hoja.setAutoFilter(new CellRangeAddress(FILA_ENCABEZADO, ultimaFilaDatos, 0, columnas.length - 1));
         for (int i = 0; i < columnas.length; i++) {
             hoja.setColumnWidth(i, columnas[i].ancho() * 256);
         }
-        for (int fila = 1; fila <= hoja.getLastRowNum(); fila++) {
+        for (int fila = PRIMERA_FILA_DATOS; fila <= ultimaFilaDatos; fila++) {
             Row row = hoja.getRow(fila);
             int lineas = 1;
             for (int i = 0; i < columnas.length; i++) {
@@ -358,12 +495,17 @@ public class ExportService {
         }
     }
 
-    /** Prefijos que las planillas interpretan como fórmula (inyección CSV/fórmulas) si el usuario edita la celda. */
+    /**
+     * Prefijos que las planillas interpretan como fórmula (inyección CSV/fórmulas) si el usuario edita la celda:
+     * el primer carácter que no es espacio, o un tabulador / retorno al inicio.
+     */
     private static boolean empiezaComoFormula(String valor) {
         if (valor == null || valor.isEmpty()) return false;
-        char inicial = valor.charAt(0);
-        return inicial == '=' || inicial == '+' || inicial == '-' || inicial == '@'
-                || inicial == '\t' || inicial == '\r';
+        if (valor.charAt(0) == '\t' || valor.charAt(0) == '\r') return true;
+        String sinEspacios = valor.stripLeading();
+        if (sinEspacios.isEmpty()) return false;
+        char inicial = sinEspacios.charAt(0);
+        return inicial == '=' || inicial == '+' || inicial == '-' || inicial == '@';
     }
 
     private int lineasTexto(String texto, int ancho) {

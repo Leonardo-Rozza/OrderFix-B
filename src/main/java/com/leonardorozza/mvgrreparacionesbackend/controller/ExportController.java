@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.http.ExportHttpRequests;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.http.ProtectedExcelExportService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ApiError;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.RangoExport;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,12 +35,14 @@ public class ExportController {
                         request.getRequestURI(),"EXPORTACION_REAUTENTICACION_REQUERIDA",null));
     }
 
-    @Operation(summary="Descargar reporte operativo XLSX con confirmación de contraseña de un solo uso")
+    @Operation(summary="Descargar reporte operativo XLSX con confirmación de contraseña de un solo uso",
+            description="Query opcional periodo=MES_ACTUAL|MES_ANTERIOR|TODO (por defecto TODO). Cualquier otro valor es 400.")
     @PostMapping("/excel")
     public ResponseEntity<byte[]> excel(HttpServletRequest request) {
         ExportHttpRequests.require(request,ExportHttpRequests.Operation.DOWNLOAD); ExportHttpRequests.emptyBody(request);
-        byte[] bytes=service.download(ExportHttpRequests.accessToken(request),ExportHttpRequests.proof(request));
-        String name="ordenfix-export-"+businessCalendar.hoy()+".xlsx";
+        RangoExport rango=RangoExport.de(ExportHttpRequests.periodo(request),businessCalendar);
+        byte[] bytes=service.download(ExportHttpRequests.accessToken(request),ExportHttpRequests.proof(request),rango);
+        String name=rango.nombreArchivo();
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL,"private, no-store").header("X-Content-Type-Options","nosniff")
                 .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\""+name+"\"")
                 .contentType(XLSX).contentLength(bytes.length).body(bytes);

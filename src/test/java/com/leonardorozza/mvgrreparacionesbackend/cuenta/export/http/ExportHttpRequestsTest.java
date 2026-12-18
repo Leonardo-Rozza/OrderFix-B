@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.export.http;
 
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ExportReauthenticationPurpose;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.PeriodoExport;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
 import org.junit.jupiter.api.Test;
@@ -87,6 +88,31 @@ class ExportHttpRequestsTest {
         assertThatThrownBy(()->ExportHttpRequests.operation(new MockHttpServletRequest("HEAD","/api/export/excel"))).isInstanceOfSatisfying(ExportHttpException.class,
                 failure->assertThat(failure.status.value()).isEqualTo(405));
         assertThatThrownBy(()->ExportHttpRequests.require(new MockHttpServletRequest("POST","/api/export/%65xcel"),ExportHttpRequests.Operation.DOWNLOAD)).isInstanceOf(ExportHttpException.class);
+    }
+    @Test void theOperationalDownloadAcceptsOnlyAStrictPeriodQuery() {
+        var request=new MockHttpServletRequest("POST","/api/export/excel");
+        assertThat(ExportHttpRequests.periodo(request)).isEqualTo(PeriodoExport.TODO);
+        ExportHttpRequests.require(request,ExportHttpRequests.Operation.DOWNLOAD);
+        for(PeriodoExport value:PeriodoExport.values()) {
+            request.setQueryString("periodo="+value.name());
+            ExportHttpRequests.require(request,ExportHttpRequests.Operation.DOWNLOAD);
+            assertThat(ExportHttpRequests.periodo(request)).isEqualTo(value);
+        }
+    }
+    @ParameterizedTest @ValueSource(strings={"periodo=","periodo=NADA","periodo=todo","periodo=TODO&periodo=MES_ACTUAL","periodo=TODO&x=1","x=1","periodo=%54ODO","periodo[]=TODO"})
+    void anythingButASingleKnownPeriodIsRejectedBeforeAnyWork(String query) {
+        var request=new MockHttpServletRequest("POST","/api/export/excel");
+        request.setQueryString(query);
+        assertThatThrownBy(()->ExportHttpRequests.require(request,ExportHttpRequests.Operation.DOWNLOAD)).isInstanceOfSatisfying(ExportHttpException.class,
+                failure->assertThat(failure.status.value()).isEqualTo(400));
+    }
+    @Test void thePeriodQueryIsNotAcceptedOnAnyOtherExportRoute() {
+        var archive=new MockHttpServletRequest("POST","/api/exportaciones/"+UUID.randomUUID()+"/archivo");
+        archive.setQueryString("periodo=TODO");
+        assertThatThrownBy(()->ExportHttpRequests.require(archive,ExportHttpRequests.Operation.DOWNLOAD)).isInstanceOf(ExportHttpException.class);
+        var retired=new MockHttpServletRequest("GET","/api/export/excel");
+        retired.setQueryString("periodo=TODO");
+        assertThatThrownBy(()->ExportHttpRequests.require(retired,ExportHttpRequests.Operation.RETIRED)).isInstanceOf(ExportHttpException.class);
     }
     @Test void proofHeadersNeverMakeAPostBodyAcceptable() {
         var request=body("{}");
