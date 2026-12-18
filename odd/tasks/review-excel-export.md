@@ -45,8 +45,8 @@ scope, and clear UI states. Keep the existing protection (password proof, ADMIN 
 - D1 (owner, "1"): the owner picks the period when downloading: "Este mes" (default), "Mes anterior" or
   "Todo el historial". Órdenes filter by fecha de ingreso, Cobros and Presupuestos by their date; Clientes always
   export in full. Months follow the Argentine business calendar.
-- D2 (owner, "1"): cancelled and abandoned orders stay in the sheet with a readable state ("Cancelada",
-  "Abandonada") but are left out of the totals row.
+- D2 (owner, "1"): cancelled and abandoned orders stay in the sheet with a readable state ("Cancelado",
+  "Abandonado", the same labels the app shows) but are left out of the totals row.
 
 Implementation choices (parent, no product impact):
 - API: optional query parameter `periodo` = `MES_ACTUAL` | `MES_ANTERIOR` | `TODO` on `POST /api/export/excel`.
@@ -58,6 +58,15 @@ Implementation choices (parent, no product impact):
 
 ## Tasks
 
-- [ ] T1 Backend: report content fixes (F1-F6, F8, F9, F12) plus the decisions. Route: delegated writer (2+ non-trivial files).
+- [x] T1 Backend: report content fixes (F1-F6, F8, F9, F12) plus the decisions. Route: delegated writer (2+ non-trivial files).
+  - `336a992` feat(export). Contract: `POST /api/export/excel?periodo=MES_ACTUAL|MES_ANTERIOR|TODO`, missing = TODO,
+    anything else 400 `SOLICITUD_INVALIDA` before the proof is spent. Filenames `ordenfix-export-2026-12.xlsx` and
+    `ordenfix-export-historial-2026-12-18.xlsx`. Rows 0-2 workshop header, row 3 column header (frozen, filtered),
+    blank row then totals: Órdenes "Total (sin canceladas ni abandonadas)", Cobros "Total cobrado (sin anulados)".
+    Spanish labels, Órdenes by fecha de ingreso then id, null-safe names, fetch joins, whitespace formula guard.
+  - Follow-up (parent, inline): order states use the app labels ("Cancelado", "Abandonado") instead of a feminine
+    variant, so the column does not mix genders. RED: ExportServiceTest 2 failures; GREEN: export tests exit 0.
+  - Checks: writer RED 68 tests / 9 failures / 12 errors, GREEN focused classes; `./mvnw clean verify -Pit-fast`
+    BUILD SUCCESS, unit 2286, IT 766, 0 failures (10 pre-existing skips).
 - [ ] T2 Frontend: button and page states (F10, F11) plus the decisions.
 - [ ] T3 Full checks, e2e, hands-on on the local stack (open the file), deploy with the owner's go-ahead.

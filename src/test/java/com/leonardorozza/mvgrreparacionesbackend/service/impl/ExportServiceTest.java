@@ -334,9 +334,9 @@ class ExportServiceTest {
         try (XSSFWorkbook libro = abrir(servicio.exportarExcel(todo))) {
             XSSFSheet hoja = libro.getSheet("Órdenes");
             // The cancelled and abandoned orders stay in the sheet with their own figures and a readable state.
-            comprobarTexto(fila(hoja, 3).getCell(8), "Cancelada");
+            comprobarTexto(fila(hoja, 3).getCell(8), "Cancelado");
             comprobarImporte(fila(hoja, 3).getCell(10), 20);
-            comprobarTexto(fila(hoja, 4).getCell(8), "Abandonada");
+            comprobarTexto(fila(hoja, 4).getCell(8), "Abandonado");
             comprobarImporte(fila(hoja, 4).getCell(10), 500);
             // Totals: 100 + 50 | 40 + 80 | 60 + 0 | 0 + 30, one blank row after the data.
             assertThat((Object) hoja.getRow(ENCABEZADO + 5)).isNull();
@@ -413,8 +413,8 @@ class ExportServiceTest {
         for (MetodoPago m : MetodoPago.values()) assertThat(EtiquetasExport.metodo(m)).isNotBlank().doesNotContain("_");
         for (EstadoPresupuesto e : EstadoPresupuesto.values()) assertThat(EtiquetasExport.estadoPresupuesto(e)).isNotBlank();
         for (TipoPresupuesto t : TipoPresupuesto.values()) assertThat(EtiquetasExport.tipoPresupuesto(t)).isNotBlank();
-        assertThat(EtiquetasExport.estadoOrden(EstadoReparacion.CANCELADO)).isEqualTo("Cancelada");
-        assertThat(EtiquetasExport.estadoOrden(EstadoReparacion.ABANDONADO)).isEqualTo("Abandonada");
+        assertThat(EtiquetasExport.estadoOrden(EstadoReparacion.CANCELADO)).isEqualTo("Cancelado");
+        assertThat(EtiquetasExport.estadoOrden(EstadoReparacion.ABANDONADO)).isEqualTo("Abandonado");
     }
 
     @Test

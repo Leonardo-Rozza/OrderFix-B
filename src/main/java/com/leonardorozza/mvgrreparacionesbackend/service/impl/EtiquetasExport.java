@@ -10,13 +10,9 @@ import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 final class EtiquetasExport {
     private EtiquetasExport() { }
 
-    /** Las etiquetas de la app, salvo cancelada y abandonada: el reporte habla de la orden, que es femenina. */
+    /** Same labels the app shows, so the report and the screens read alike. */
     static String estadoOrden(EstadoReparacion estado) {
-        return switch (estado) {
-            case CANCELADO -> "Cancelada";
-            case ABANDONADO -> "Abandonada";
-            default -> estado.etiqueta();
-        };
+        return estado.etiqueta();
     }
 
     static String estadoPago(EstadoPago estado) {
