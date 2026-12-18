@@ -73,7 +73,9 @@ public class ReparacionConsultaService {
                 .orElseThrow(() -> reparacionNoEncontrada(id));
 
         var cliente = r.getEquipo().getCliente();
-        String tel = cliente.getTelefono() == null ? "" : cliente.getTelefono().replaceAll("[^0-9]", "");
+        String crudo = cliente.getTelefono() == null ? "" : cliente.getTelefono().replaceAll("[^0-9]", "");
+        // Completed for Argentina when possible; otherwise the digits as typed (the UI asks for the area code).
+        String tel = TelefonoWhatsapp.normalizar(cliente.getTelefono()).orElse(crudo);
         String track = publicUrl + "/seguimiento/" + r.getCodigoSeguimiento();
 
         String mensaje = MensajeWhatsapp.armar(cliente.getNombre(), r.getTaller().getNombre(),
