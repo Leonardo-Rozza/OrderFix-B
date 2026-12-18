@@ -141,7 +141,19 @@ Frontend:
     and UsuarioFormModal 28/28. Playwright not run yet.
   - Gentle AI: medium, granted 2026-12-18, but the reviewer could not run (expired `claude` login).
     Left unreviewed when the owner turned reviews off.
-- [ ] T4 Backend invitations, profile name and password change (TDD). Route: delegated writer, after T2.
+- [x] T4 Backend invitations, profile name and password change (TDD). Route: delegated writer, after T2.
+  Commit `9a8b60e`.
+  - RED observed: `UsuariosInvitacionTests` 19/19 and `CuentaPasswordYNombreTests` 7/9 failed before the
+    code; GREEN 19/19 and 9/9. Rate-limit test for the two new routes added after the code (no RED).
+  - `./mvnw clean verify -Pit-fast`: 2198 unit / 764 IT, 0 failures, 10 skipped.
+  - No migration: `auth_tokens.tipo` has no CHECK (VARCHAR 30), so `INVITACION` needs no V57.
+  - Decisions: `password` in `POST /api/usuarios` is optional; if a legacy client still sends it, the old
+    path stays (ADMIN password + verification email), without it the employee is invited. Property is
+    `cuenta.invitacion-horas=168` as in the design (other tokens use `auth.token.*`). Wrong current
+    password is 400 `PASSWORD_ACTUAL_INCORRECTA` (a 401 would sign the user out). Resend needs an active
+    pending employee (`USUARIO_NO_PENDIENTE`, `USUARIO_INACTIVO`); email change only on pending others
+    (`EMAIL_NO_EDITABLE`). Invitation and password change share the `account` rate-limit quota per IP.
+  - Gentle AI: off for this module (owner decision).
 - [ ] T5 Frontend invitation flow, accept page, pending state, Cuenta edits (TDD). Route: delegated
   writer, after T3 and T4.
 - [ ] T6 Full checks, e2e, hands-on on the local stack, deploy with the owner's go-ahead.
