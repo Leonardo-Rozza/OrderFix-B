@@ -116,4 +116,8 @@ Frontend:
     hint cannot say where to load it.
 - [ ] T3b Workshop phone editable from Cuenta (D5): backend endpoint (ADMIN only) + frontend form +
   hint link (TDD). Route: delegated writer (both repos).
+- Hands-on finding H1 (2026-12-18): wa.me links use the phone digits as typed. A local number such as
+  "11 4555-0199" gives `wa.me/1145550199`, which WhatsApp cannot resolve (needs 54 9 …). Same for the
+  existing "Avisar al cliente" (backend `ReparacionConsultaService.linkWhatsapp`) and the client card;
+  the code comment says the user must type the country code, but no form says so. Pending owner decision.
 - [ ] T4 Full checks, e2e, hands-on, deploy with the owner's go-ahead.
