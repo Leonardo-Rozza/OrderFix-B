@@ -141,5 +141,5 @@ Frontend:
   customer approval → persistent "Presupuesto aprobado el 18/12 a las 14:58" and repair EN_PROCESO;
   workshop shows "El cliente aprobó el presupuesto el 18/12 a las 14:58"; same answer 200, opposite 409
   `PRESUPUESTO_YA_RESPONDIDO`; repair closed 40 days ago → "Esta reparación ya terminó" + contact, POST 404.
-  E2E runs: 177/177 after T3; 175 + 2 flaky (kanban.mobile, navigation-mobile on webkit) after T3b.
+  E2E runs: 177/177 after T3; 175 + 2 flaky (kanban.mobile, navigation-mobile on webkit) after T3b and again after T3c.
 - [ ] T4 Full checks, e2e, hands-on, deploy with the owner's go-ahead.
