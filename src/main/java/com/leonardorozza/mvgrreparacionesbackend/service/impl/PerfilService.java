@@ -38,6 +38,14 @@ public class PerfilService {
         return toResponse(userRepository.save(user));
     }
 
+    /** Only the owner (enforced at the controller) edits the workshop phone shown on the tracking page. */
+    @Transactional
+    public PerfilResponseDTO actualizarTelefonoTaller(AuthenticatedUserPrincipal principal, String telefono) {
+        User user = cargar(principal);
+        user.getTaller().setTelefono(telefono);
+        return toResponse(userRepository.save(user));
+    }
+
     private User cargar(AuthenticatedUserPrincipal principal) {
         if (principal == null || principal.getUserId() == null || principal.getTallerId() == null) {
             throw new UnauthorizedException("No hay un usuario autenticado asociado a la petición.");
