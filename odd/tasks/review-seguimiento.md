@@ -74,6 +74,12 @@ Frontend:
 
 - D5 (2026-12-18) The titular can edit the workshop phone from the Cuenta screen (today it is only
   shown there and set at registration); the missing-phone hint on the workshop side points there.
+- D6 (2026-12-18, resolves H1) WhatsApp numbers are completed for Argentina when the link is built:
+  a number typed with `+`, `00` or starting with 54 is kept; otherwise the leading 0 and the mobile
+  "15" are removed and 54 9 is added when that leaves 10 digits. Phone fields show the number that
+  WhatsApp will use ("Para WhatsApp se va a usar +54 9 11 4555-0199"), or ask for the area code when it
+  cannot be completed. Applies to the workshop contact, "Avisar al cliente" and the client card, and
+  to numbers already stored. Accepted limit: a landline on WhatsApp Business gets an extra 9.
 - Parent calls (no product impact): S3 — answering a budget whose repair is no longer in a state that
   can take the answer is refused (409 with a clear code) instead of a silent skip; S7 — repeating the
   same answer returns 200 with the current state, a different answer after one returns 409.
@@ -120,4 +126,6 @@ Frontend:
   "11 4555-0199" gives `wa.me/1145550199`, which WhatsApp cannot resolve (needs 54 9 …). Same for the
   existing "Avisar al cliente" (backend `ReparacionConsultaService.linkWhatsapp`) and the client card;
   the code comment says the user must type the country code, but no form says so. Pending owner decision.
+- [ ] T3c WhatsApp number completion (D6) in backend and frontend + preview under phone fields (TDD).
+  Route: delegated writer (both repos).
 - [ ] T4 Full checks, e2e, hands-on, deploy with the owner's go-ahead.
