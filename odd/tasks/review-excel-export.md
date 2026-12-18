@@ -1,0 +1,51 @@
+# Review: Excel export
+
+Branch `review/excel-export` in both repos. Gentle AI review stays off (owner moved on from Seguimiento without
+re-enabling it; ask again after this module). TDD on: backend `./mvnw clean verify -Pit-fast` (JDK 21), frontend
+`npx vitest run`, e2e only through `scripts/e2e-docker.sh`.
+
+## Objective
+
+Make the "Reporte operativo · Excel" useful for a workshop owner: readable labels, workshop header, totals, a sane
+scope, and clear UI states. Keep the existing protection (password proof, ADMIN only, caps, tenant isolation).
+
+## Current state (mapped 2026-12-18)
+
+- `POST /api/export/excel` (`controller/ExportController.java:38`), ADMIN only, single-use password proof, 3 downloads
+  per 15 min per user, wrapped by `ProtectedExcelExportService` (REPEATABLE_READ, 50,000-row and 16/32 MB caps,
+  re-authorization after build). `GET` is retired (410). Not allowed in RESTRICTED mode (423).
+- `service/impl/ExportService.java` builds 4 sheets with XSSF in memory: Clientes, Órdenes (19 columns), Cobros,
+  Presupuestos. Whole history, no parameters.
+- Already done (the roadmap item was stale): frozen header row, autofilter, ARS currency format, date formats,
+  header styling, zebra rows, print setup, formula-injection quote prefix.
+- Frontend: Dashboard "Exportar a Excel" link (owner only) to `/cuenta/exportacion#excel`
+  (`AccountExportPage.tsx:254`), password modal, blob download with the server filename.
+- No plan gating: FREE owners can export (intended per `ExportService.java:37-41`).
+
+## Findings
+
+- F1 No workshop header: row 0 is the column header only (`ExportService.java:222-228`).
+- F2 No totals row in Órdenes, Cobros or Presupuestos.
+- F3 Raw enum names shown to users: Estado (`:120`), Estado de pago (`:127`), Método (`:164`), Tipo (`:185`)
+  print `EN_REPARACION`, `PARCIAL`, etc.
+- F4 Cancelled repairs carry their computed Total like any other order (`:109`); a sum would overstate money.
+- F5 Órdenes has no guaranteed order (`ReparacionRepository.findAllByTallerId` has no ORDER BY).
+- F6 `nombre + " " + apellido` and `marca + " " + modelo` print "null" when a part is missing (`:114`, `:116`).
+- F7 Whole history only; a large shop hits the 50,000-row cap with a generic capacity error.
+- F8 Possible N+1: `calcularTotal()` walks repuestos per order; cobro/presupuesto rows load their reparación lazily.
+- F9 Formula guard checks only the first character (`:362-367`); leading whitespace before `=` is not covered.
+  Low risk (cells are strings), but cheap to close.
+- F10 Dashboard button shows for a restricted workshop and only fails on the next page; no visible reason.
+- F11 The 403 copy lumps together employee, unverified email and expired session (`AccountExportPage.tsx:32`).
+- F12 Test gaps: header/footer content, currency format string, filename, cancelled/annulled handling, row order.
+- Note only: the download rate limit is in-memory per JVM; fine while Railway runs one instance.
+
+## Decisions
+
+(pending)
+
+## Tasks
+
+- [ ] T1 Backend: report content fixes (F1-F6, F8, F9, F12) plus the decisions.
+- [ ] T2 Frontend: button and page states (F10, F11) plus the decisions.
+- [ ] T3 Full checks, e2e, hands-on on the local stack (open the file), deploy with the owner's go-ahead.
