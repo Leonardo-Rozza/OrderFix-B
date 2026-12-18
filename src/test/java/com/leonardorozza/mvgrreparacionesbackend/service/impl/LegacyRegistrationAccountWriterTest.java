@@ -85,7 +85,7 @@ class LegacyRegistrationAccountWriterTest {
 
         Taller savedWorkshop = workshop.getValue();
         assertThat(savedWorkshop.getNombre()).isEqualTo(" Taller e\u0301 ");
-        assertThat(savedWorkshop.getEmailContacto()).isEqualTo("CaseSensitive@Example.COM");
+        assertThat(savedWorkshop.getEmailContacto()).isEqualTo("casesensitive@example.com");
         assertThat(savedWorkshop.getTelefono()).isEqualTo(phone);
         assertThat(savedWorkshop.getActivo()).isTrue(); assertThat(savedWorkshop.isMostrarEnResumen()).isTrue();
         assertThat(savedWorkshop.getSecuenciaOrden()).isZero(); assertThat(savedWorkshop.getAnioSecuenciaOrden()).isNull();
@@ -151,7 +151,7 @@ class LegacyRegistrationAccountWriterTest {
 
         assertThatThrownBy(() -> writer.create(request, ClientEvidence.NONE)).isExactlyInstanceOf(BadRequestException.class)
                 .hasMessage("Ya existe una cuenta con ese email.").hasNoCause()
-                .satisfies(failure -> assertThat(((BadRequestException) failure).getCode()).isNull());
+                .satisfies(failure -> assertThat(((BadRequestException) failure).getCode()).isEqualTo("EMAIL_EN_USO"));
 
         verify(users).existsByEmail(request.email()); verifyNoMoreInteractions(users);
         verifyNoInteractions(workshops, subscriptions, encoder, unusedClock);

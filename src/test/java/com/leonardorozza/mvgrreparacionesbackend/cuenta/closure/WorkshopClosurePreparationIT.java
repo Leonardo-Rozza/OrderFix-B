@@ -181,7 +181,7 @@ class WorkshopClosurePreparationIT {
                             VALUES(?,?,?,'USER',?,true,true,0)
                             """)) {
                         insert.setQueryTimeout(5);
-                        insert.setString(1, marker); insert.setString(2, marker + "@synthetic.invalid");
+                        insert.setString(1, marker); insert.setString(2, marker.toLowerCase() + "@synthetic.invalid");
                         insert.setString(3, encoder.encode(PASSWORD)); insert.setLong(4, own.workshop());
                         assertThat(insert.executeUpdate()).isEqualTo(1);
                     }
@@ -301,7 +301,7 @@ class WorkshopClosurePreparationIT {
         return jdbc.queryForObject("""
                 INSERT INTO users(username,email,password,role,taller_id,active,email_verificado,token_version)
                 VALUES(?,?,?,?,?,?,?,0) RETURNING id
-                """, Long.class, marker, marker + "@synthetic.invalid", encoder.encode(PASSWORD), role, workshop, active, verified);
+                """, Long.class, marker, marker.toLowerCase() + "@synthetic.invalid", encoder.encode(PASSWORD), role, workshop, active, verified);
     }
 
     private String token(Actor actor) {

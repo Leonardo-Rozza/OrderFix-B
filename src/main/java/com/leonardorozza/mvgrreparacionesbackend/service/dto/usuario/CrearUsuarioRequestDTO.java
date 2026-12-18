@@ -1,6 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.usuario;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
+import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
+import com.leonardorozza.mvgrreparacionesbackend.shared.PasswordBytes;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -23,8 +25,13 @@ public class CrearUsuarioRequestDTO {
     private String email;
 
     @NotBlank
-    @Size(min = 6, max = 100)
+    @Size(min = 6)
+    @PasswordBytes
     private String password;
+
+    public void setEmail(String email) {
+        this.email = EmailNormalizer.normalize(email);
+    }
 
     /**
      * Compatibilidad temporal con clientes anteriores. Puede omitirse o enviarse

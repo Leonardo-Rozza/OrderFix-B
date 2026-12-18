@@ -14,6 +14,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.Suscripc
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.RegisterRequestDto;
+import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -52,13 +53,14 @@ public class LegacyRegistrationAccountWriter {
             readOnly = false)
     public Identity create(RegisterRequestDto request, ClientEvidence evidence) {
         var documents = consent.requiredAtRegistration(request.documentosAceptados());
-        if (userRepository.existsByEmail(request.email())) {
-            throw new BadRequestException("Ya existe una cuenta con ese email.");
+        String email = EmailNormalizer.normalize(request.email());
+        if (userRepository.existsByEmail(email)) {
+            throw new BadRequestException("EMAIL_EN_USO", "Ya existe una cuenta con ese email.");
         }
 
         Taller taller = tallerRepository.save(Taller.builder()
                 .nombre(request.nombreTaller())
-                .emailContacto(request.email())
+                .emailContacto(email)
                 .telefono(request.telefonoTaller())
                 .activo(true)
                 .build());
@@ -75,7 +77,7 @@ public class LegacyRegistrationAccountWriter {
         User admin = userRepository.save(User.builder()
                 .username(request.nombreAdmin())
                 .password(passwordEncoder.encode(request.password()))
-                .email(request.email())
+                .email(email)
                 .role(UserRole.ADMIN)
                 .active(true)
                 .emailVerificado(false)

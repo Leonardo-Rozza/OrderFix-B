@@ -2,6 +2,7 @@ package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.AuthResponseDto;
+import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -26,7 +27,8 @@ public class AuthService {
         this.titularAccess = titularAccess;
     }
 
-    public AuthResponseDto login(String email, String password, String clientAddress) {
+    public AuthResponseDto login(String rawEmail, String password, String clientAddress) {
+        String email = EmailNormalizer.normalize(rawEmail);
         // Backoff por cuenta+IP antes de gastar BCrypt: el intento se reserva de forma atómica,
         // también para emails inexistentes (sin enumeración). El éxito limpia el contador.
         LoginAttemptLimiter.Reservation reservation = loginAttemptLimiter.reserveAttempt(email, clientAddress);

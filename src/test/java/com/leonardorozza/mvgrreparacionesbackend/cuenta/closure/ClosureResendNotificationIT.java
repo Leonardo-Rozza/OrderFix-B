@@ -156,7 +156,7 @@ class ClosureResendNotificationIT {
         verify(client,never()).send(any(ResendEmailClient.Prepared.class));
     }
 
-    @ParameterizedTest @ValueSource(strings={"one@synthetic.invalid,two@synthetic.invalid","Group:one@synthetic.invalid;","one@synthetic.invalid\r\nBcc:other@synthetic.invalid"})
+    @ParameterizedTest @ValueSource(strings={"one@synthetic.invalid,two@synthetic.invalid","group:one@synthetic.invalid;","one@synthetic.invalid\r\nbcc:other@synthetic.invalid"})
     void recipientsCannotContainMultipleAddressesGroupsOrHeaders(String recipient) {
         transition(false);clock.advance(Duration.ofSeconds(1));transition(true);
         jdbc.update("UPDATE users SET email=? WHERE id=?",recipient,user);

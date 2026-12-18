@@ -11,6 +11,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepo
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.usuario.ActualizarUsuarioRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.usuario.CrearUsuarioRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.usuario.UsuarioResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -45,13 +46,14 @@ public class UsuarioService {
                     "EMPLEADOS_PLAN_FREE",
                     "Tu plan FREE permite 1 usuario. Pasá a PRO para agregar empleados.");
         }
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new BadRequestException("Ya existe una cuenta con ese email.");
+        String email = EmailNormalizer.normalize(request.getEmail());
+        if (userRepository.existsByEmail(email)) {
+            throw new BadRequestException("EMAIL_EN_USO", "Ya existe una cuenta con ese email.");
         }
 
         User user = User.builder()
                 .username(request.getUsername())
-                .email(request.getEmail())
+                .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(UserRole.USER)
                 .active(true)
@@ -104,6 +106,10 @@ public class UsuarioService {
         }
 
         if (request.getActive() != null) {
+            // Ending access also ends sessions: a later reactivation must not revive an old token.
+            if (Boolean.TRUE.equals(user.getActive()) && !request.getActive()) {
+                user.setTokenVersion(Math.addExact(user.getTokenVersion(), 1L));
+            }
             user.setActive(request.getActive());
         }
 

@@ -62,7 +62,7 @@ class OrdenCerradaRepuestosPresupuestosTests extends IntegrationTestBase {
     @ParameterizedTest
     @ValueSource(strings = {"CANCELADO", "ABANDONADO"})
     void losRepuestosDeUnaOrdenCerradaQuedanCongelados(String cierre) throws Exception {
-        String t = registrar("Taller Cerr Rep " + cierre, "cerr-rep-" + cierre + "@test.com");
+        String t = registrar("Taller Cerr Rep " + cierre, "cerr-rep-" + cierre.toLowerCase() + "@test.com");
         activarPro(t);
         long orden = orden(t, "1155500" + (cierre.equals("CANCELADO") ? "201" : "202"));
         long otra = orden(t, "1155500" + (cierre.equals("CANCELADO") ? "203" : "204"));
@@ -124,7 +124,7 @@ class OrdenCerradaRepuestosPresupuestosTests extends IntegrationTestBase {
     @ParameterizedTest
     @ValueSource(strings = {"CANCELADO", "ABANDONADO"})
     void lospresupuestosDeUnaOrdenCerradaQuedanCongelados(String cierre) throws Exception {
-        String t = registrar("Taller Cerr Pres " + cierre, "cerr-pres-" + cierre + "@test.com");
+        String t = registrar("Taller Cerr Pres " + cierre, "cerr-pres-" + cierre.toLowerCase() + "@test.com");
         long orden = orden(t, "1155500" + (cierre.equals("CANCELADO") ? "211" : "212"));
         String base = "/api/reparaciones/" + orden + "/presupuestos";
         long pendiente = idOf(authPost(base, t, json(ITEMS)).andExpect(status().isCreated()));

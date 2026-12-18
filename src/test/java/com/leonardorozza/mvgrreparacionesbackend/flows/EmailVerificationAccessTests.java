@@ -62,6 +62,9 @@ class EmailVerificationAccessTests extends IntegrationTestBase {
         assertEmployeeStates(owner, employeeId, true, true);
         updateActivationWithoutChangingVerification(owner, employeeId, false, true);
         updateActivationWithoutChangingVerification(owner, employeeId, true, true);
+        // Deactivation ended the old session for good; reactivating needs a fresh sign-in.
+        authGet("/api/perfil", employee).andExpect(status().is4xxClientError());
+        employee = login(email, "secret123");
         authGet("/api/perfil", employee).andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuario.emailVerificado").value(true));
         authGet("/api/clientes", employee).andExpect(status().isOk());

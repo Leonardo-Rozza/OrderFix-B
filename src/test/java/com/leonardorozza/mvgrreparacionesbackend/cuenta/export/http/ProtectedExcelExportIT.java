@@ -254,7 +254,7 @@ class ProtectedExcelExportIT {
         long user = jdbc.queryForObject("""
                 INSERT INTO users(username,email,password,role,taller_id,active,email_verificado,token_version)
                 VALUES (?, ?, ?, 'ADMIN', ?, true, true, 0) RETURNING id
-                """, Long.class, marker, marker + "@synthetic.invalid", encoder.encode(PASSWORD), workshop);
+                """, Long.class, marker, marker.toLowerCase() + "@synthetic.invalid", encoder.encode(PASSWORD), workshop);
         jdbc.update("INSERT INTO suscripciones(taller_id,plan,estado,fecha_inicio) VALUES(?,'FREE','TRIAL',CURRENT_DATE)", workshop);
         long customer = jdbc.queryForObject("INSERT INTO clientes(nombre,apellido,telefono,taller_id) VALUES(?,'Client','own-phone',?) RETURNING id", Long.class, marker, workshop);
         long equipment = jdbc.queryForObject("INSERT INTO equipos(marca,modelo,cliente_id,taller_id) VALUES('Fixture','Phone',?,?) RETURNING id", Long.class, customer, workshop);

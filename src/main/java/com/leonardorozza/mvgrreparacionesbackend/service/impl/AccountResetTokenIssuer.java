@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoAu
 import com.leonardorozza.mvgrreparacionesbackend.persistence.projection.AccountSessionSnapshot;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.AuthTokenRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
+import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,7 +32,7 @@ public class AccountResetTokenIssuer {
         issue = new AccountEmailTokenIssue(users, tokens, hours, random, now, guard, manager);
     }
     public Optional<Delivery> issue(String email) {
-        return issue.issue(() -> users.findByEmail(email).map(AccountSessionSnapshot::fromUser), TipoAuthToken.RESET_PASSWORD, null, null)
+        return issue.issue(() -> users.findByEmail(EmailNormalizer.normalize(email)).map(AccountSessionSnapshot::fromUser), TipoAuthToken.RESET_PASSWORD, null, null)
                 .map(value -> new Delivery(value.recipient(), value.displayName(), value.rawToken(), value.validityHours(), value.permit()));
     }
     public record Delivery(String recipient, String displayName, String rawToken, int validityHours,

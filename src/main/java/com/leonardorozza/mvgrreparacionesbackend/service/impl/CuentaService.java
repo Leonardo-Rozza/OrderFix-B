@@ -6,6 +6,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoAuthToken;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.AuthTokenRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
+import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailTemplate;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailLinks;
@@ -58,7 +59,8 @@ public class CuentaService {
      * Siempre termina "bien" hacia afuera: no revela si el email existe
      * (evita enumerar cuentas). Si existe y está activo, manda el link.
      */
-    public void olvidePassword(String email) {
+    public void olvidePassword(String rawEmail) {
+        String email = EmailNormalizer.normalize(rawEmail);
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             resetNotifier.notifyReset(email);
             return;
@@ -121,7 +123,7 @@ public class CuentaService {
 
     /** Reenvía el email de verificación. Como el olvido: no revela si el email existe. */
     public void reenviarVerificacion(String email) {
-        userRepository.findByEmail(email)
+        userRepository.findByEmail(EmailNormalizer.normalize(email))
                 .filter(u -> Boolean.TRUE.equals(u.getActive()))
                 .filter(u -> !Boolean.TRUE.equals(u.getEmailVerificado()))
                 .ifPresent(this::enviarVerificacion);

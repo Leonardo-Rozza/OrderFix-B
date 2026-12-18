@@ -154,13 +154,18 @@ public class GlobalExceptionHandler {
         ex.getBindingResult().getFieldErrors()
                 .forEach(err -> campos.putIfAbsent(err.getField(), err.getDefaultMessage()));
 
+        // A password BCrypt cannot hash gets its own stable code and a message the user can act on.
+        var passwordLarga = ex.getBindingResult().getFieldErrors().stream()
+                .filter(err -> "PasswordBytes".equals(err.getCode()))
+                .findFirst();
+
         ApiError error = new ApiError(
                 LocalDateTime.now(),
                 HttpStatus.BAD_REQUEST.value(),
                 "Error de validación",
-                message,
+                passwordLarga.isPresent() ? passwordLarga.get().getDefaultMessage() : message,
                 request.getRequestURI(),
-                "VALIDACION_FALLIDA",
+                passwordLarga.isPresent() ? "PASSWORD_DEMASIADO_LARGA" : "VALIDACION_FALLIDA",
                 campos.isEmpty() ? null : Map.of("campos", campos)
         );
 

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto;
 
+import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
+import com.leonardorozza.mvgrreparacionesbackend.shared.PasswordBytes;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,10 +20,11 @@ public record RegisterRequestDto(
         @Size(max = 20) String telefonoTaller,
         @NotBlank @Size(max = 50) String nombreAdmin,
         @NotBlank @Email String email,
-        @NotBlank @Size(min = 6, max = 100) String password,
+        @NotBlank @Size(min = 6) @PasswordBytes String password,
         @Size(max = 10) List<@NotNull @Positive Long> documentosAceptados
 ) {
     public RegisterRequestDto {
+        email = EmailNormalizer.normalize(email);
         if (documentosAceptados == null) documentosAceptados = List.of();
     }
 

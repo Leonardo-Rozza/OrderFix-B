@@ -37,7 +37,7 @@ public class User {
     @Builder.Default
     private Boolean active = true;
 
-    /** Confirmó su email (verificación suave: sin confirmar puede operar igual). */
+    /** Confirmó su email. Sin confirmar, JwtFilter bloquea todo salvo un conjunto mínimo de rutas (perfil, refresco, baja de acceso). */
     @Column(name = "email_verificado", nullable = false)
     @Builder.Default
     private Boolean emailVerificado = false;

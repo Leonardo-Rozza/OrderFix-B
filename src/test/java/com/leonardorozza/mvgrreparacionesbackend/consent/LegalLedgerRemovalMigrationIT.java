@@ -285,7 +285,7 @@ class LegalLedgerRemovalMigrationIT {
         return jdbc.queryForObject("""
                 INSERT INTO users(username,email,password,role,taller_id,active,email_verificado,token_version)
                 VALUES(?,?,'x','ADMIN',?,true,true,0) RETURNING id
-                """, Long.class, label + "-" + UUID.randomUUID(), label + "-" + UUID.randomUUID() + "@synthetic.invalid", tallerId);
+                """, Long.class, label + "-" + UUID.randomUUID(), label.toLowerCase() + "-" + UUID.randomUUID() + "@synthetic.invalid", tallerId);
     }
 
     private static long newRepair(JdbcTemplate jdbc, long tallerId) {
