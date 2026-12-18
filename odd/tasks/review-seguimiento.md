@@ -142,4 +142,11 @@ Frontend:
   workshop shows "El cliente aprobó el presupuesto el 18/12 a las 14:58"; same answer 200, opposite 409
   `PRESUPUESTO_YA_RESPONDIDO`; repair closed 40 days ago → "Esta reparación ya terminó" + contact, POST 404.
   E2E runs: 177/177 after T3; 175 + 2 flaky (kanban.mobile, navigation-mobile on webkit) after T3b and again after T3c.
-- [ ] T4 Full checks, e2e, hands-on, deploy with the owner's go-ahead.
+- [x] T4 Full checks, e2e, hands-on, deploy with the owner's go-ahead.
+  - 2026-12-18, owner go-ahead. Backend `main` fast-forwarded to `b2c123d` and pushed; Railway deployment for `b2c123d`
+    reached success and the previous one went inactive; `/actuator/health` UP (V57 applied at startup).
+  - Frontend `main` fast-forwarded to `54bfffe` and pushed after the backend was live. Production check:
+    `/seguimiento/<unknown code>` serves the new bundle ("Código no encontrado" with the new wording), meta robots
+    `noindex`, meta referrer `no-referrer`, and the Vercel response headers `X-Robots-Tag: noindex, nofollow` and
+    `Referrer-Policy: no-referrer` (the vercel.json rule wins on Vercel).
+  - Not checked in production: the owner email and a real tracking code (no production test data used).
