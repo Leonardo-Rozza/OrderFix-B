@@ -103,5 +103,13 @@ Frontend:
     Spring Security defaults, made explicit). `./mvnw clean verify -Pit-fast`: 2229 unit / 764 IT, 0
     failures (writer). Parent spot check `SeguimientoPublicoTests,PresupuestoFlowTests,
     PresupuestoRespondidoNotifierTest`: pass.
-- [ ] T3 Frontend fixes (TDD).
+- [x] T3 Frontend fixes (TDD): SF1–SF8, D1–D4, new 409 codes. Route: delegated writer. Frontend commits
+  `cf4e45d` (public page), `47c5cea` (e2e fixtures), `bc69e07` (workshop side: Copiar link, visible
+  reason on "Avisar al cliente", customer answer mark, "Nota para el cliente" label, missing-phone hint).
+  - Evidence: `SeguimientoPage.test.tsx` RED 16/34 → GREEN 36/36; workshop-side 7 new tests RED → GREEN;
+    `npx vitest run` 178 files / 1966 tests pass; `tsc -b`, build OK; `eslint src e2e` clean. `npm run lint`
+    fails only on the gitignored `release-validation.local/` folder (pre-existing, not this change).
+    Two tests (NO_REPARABLE/LISTO_SIN_REPARAR steps, new 409 mutation cases) were added after the code.
+  - Open: the workshop cannot edit its phone anywhere (set only at registration), so the missing-phone
+    hint cannot say where to load it.
 - [ ] T4 Full checks, e2e, hands-on, deploy with the owner's go-ahead.
