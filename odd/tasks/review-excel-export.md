@@ -77,7 +77,11 @@ Implementation choices (parent, no product impact):
     403 message instead of separate ones.
   - Checks: writer RED then GREEN per file; full vitest 181 files / 2019 tests, `tsc -b`, eslint, build clean.
     Parent spot check: the 5 export test files, 60/60.
-- [ ] T3 Full checks, e2e, hands-on on the local stack (open the file), deploy with the owner's go-ahead.
+- [x] T3 Full checks, e2e, hands-on on the local stack (open the file), deploy with the owner's go-ahead.
+  - Deploy 2026-12-18 with the owner's go-ahead: backend `main` at `2148337`, Railway deployment success (previous one
+    inactive), health UP; then frontend `main` at `7d81900`, Vercel deployment success, the production
+    `AccountExportPage` chunk contains "Período del reporte". Not checked in production: a real download (needs the
+    owner's password).
   - E2E `scripts/e2e-docker.sh`: 176 passed, 1 flaky (`navigation-mobile.spec.ts:84` on mobile-webkit, unrelated and
     flaky in earlier reviews), exit 0. `npm run test:e2e:export-real` not run: it needs local Playwright browsers.
   - Hands-on (local stack, DB `ordenfix_seguimiento`): real download with `periodo=MES_ACTUAL` returned 200 and
