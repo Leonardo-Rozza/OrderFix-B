@@ -33,7 +33,12 @@ public class PreciosService {
     /** The rate and markup for the current workshop, read once per request. */
     @Transactional(readOnly = true)
     public PreciosContexto contexto() {
-        var ajustes = tallerRepository.findAjustesPreciosById(tenantService.currentTallerId()).orElse(null);
+        return contexto(tenantService.currentTallerId());
+    }
+
+    @Transactional(readOnly = true)
+    public PreciosContexto contexto(Long tallerId) {
+        var ajustes = tallerRepository.findAjustesPreciosById(tallerId).orElse(null);
         BigDecimal propio = ajustes == null ? null : ajustes.getDolarPropio();
         BigDecimal tasa = propio != null ? propio
                 : cotizacionRepository.findFirstByOrderByFechaDesc().map(CotizacionDolar::getValor).orElse(null);

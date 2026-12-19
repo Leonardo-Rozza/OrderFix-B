@@ -88,6 +88,9 @@ class PostgresMigrationIT {
     }
 
     @Autowired
+    private com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ArticuloRepository articuloRepository;
+
+    @Autowired
     private Flyway flyway;
 
     @Autowired
@@ -582,6 +585,32 @@ class PostgresMigrationIT {
         }
         jdbcTemplate.update("UPDATE talleres SET dolar_propio = 9999.99, dolar_propio_fecha = DATE '2026-12-18',"
                 + " recargo = 1000 WHERE id = ?", tallerId);
+    }
+
+    @Test
+    void laConsultaDePreciosAtrasadosCorreEnPostgres() {
+        Long tallerId = jdbcTemplate.queryForObject(
+                "INSERT INTO talleres (nombre) VALUES ('Taller precios atrasados') RETURNING id", Long.class);
+        String insert = "INSERT INTO articulos (taller_id, nombre, sku, precio, stock, stock_minimo, activo, costo, costo_usd)"
+                + " VALUES (?, ?, NULL, ?, 0, 0, ?, ?, ?)";
+        jdbcTemplate.update(insert, tallerId, "Pesos atrasado", 100, true, 33000, null);
+        jdbcTemplate.update(insert, tallerId, "Dólares atrasado", 100, true, null, 22);
+        jdbcTemplate.update(insert, tallerId, "Al día", 99999, true, 33000, null);
+        jdbcTemplate.update(insert, tallerId, "Archivado", 100, false, 33000, null);
+        jdbcTemplate.update(insert, tallerId, "Sin costo", 0, true, null, null);
+
+        // Rate 1500 and markup 40: factor 1.4, so the widest bound is cost x 1.4 x 0.95 + 95.
+        var names = articuloRepository.findPosiblesPreciosAtrasados(
+                        tallerId, new java.math.BigDecimal("1500"), new java.math.BigDecimal("1.33"),
+                        new java.math.BigDecimal("95"), null)
+                .stream().map(a -> a.getNombre()).toList();
+        assertThat(names).containsExactlyInAnyOrder("Pesos atrasado", "Dólares atrasado");
+
+        var withoutRate = articuloRepository.findPosiblesPreciosAtrasados(
+                        tallerId, java.math.BigDecimal.ZERO, new java.math.BigDecimal("1.33"),
+                        new java.math.BigDecimal("95"), "%pesos%")
+                .stream().map(a -> a.getNombre()).toList();
+        assertThat(withoutRate).containsExactly("Pesos atrasado");
     }
 
     @Test

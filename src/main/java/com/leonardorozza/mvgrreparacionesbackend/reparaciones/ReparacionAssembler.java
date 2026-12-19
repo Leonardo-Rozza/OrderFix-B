@@ -12,6 +12,8 @@ import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionRes
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.GananciaOrden;
 import com.leonardorozza.mvgrreparacionesbackend.service.security.DeviceCredentialCipher;
+import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosService;
+import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosContexto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -35,6 +37,7 @@ public class ReparacionAssembler {
     private final DeviceCredentialCipher deviceCredentialCipher;
     private final BusinessCalendar businessCalendar;
     private final ArticuloRepository articuloRepository;
+    private final PreciosService preciosService;
 
     public ReparacionResponse responder(Reparacion reparacion) {
         return ReparacionMapper.toResponse(
@@ -86,9 +89,10 @@ public class ReparacionAssembler {
                 .toList();
         Map<Long, BigDecimal> costoPorArticulo = new HashMap<>();
         if (!articuloIds.isEmpty()) {
-            for (Articulo articulo : articuloRepository.findAllByIdsAndTallerId(
-                    articuloIds, reparacion.getTaller().getId())) {
-                costoPorArticulo.put(articulo.getId(), articulo.getCosto());
+            Long tallerId = reparacion.getTaller().getId();
+            PreciosContexto precios = preciosService.contexto(tallerId); // the rate, resolved once for every part
+            for (Articulo articulo : articuloRepository.findAllByIdsAndTallerId(articuloIds, tallerId)) {
+                costoPorArticulo.put(articulo.getId(), precios.costoEnPesos(articulo));
             }
         }
         return GananciaOrden.calcular(

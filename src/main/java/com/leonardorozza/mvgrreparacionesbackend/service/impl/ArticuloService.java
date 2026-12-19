@@ -15,6 +15,8 @@ import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.AjusteSt
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloResponseDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.MovimientoStockResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosContexto;
+import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosService;
 import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -41,23 +45,29 @@ public class ArticuloService {
     private final PlanFeatureService planFeatureService;
     private final MovimientoStockRecorder movimientoRecorder;
     private final MovimientoStockRepository movimientoRepository;
+    private final PreciosService preciosService;
 
     public ArticuloResponseDTO crear(ArticuloRequestDTO request) {
         planFeatureService.requerir(PlanFeature.INVENTARIO);
+        boolean admin = RolActual.esAdmin();
+        if (admin) {
+            exigirUnaSolaMoneda(request);
+        }
         Articulo articulo = Articulo.builder()
                 .taller(tenantService.currentTallerRef())
                 .nombre(request.getNombre())
                 .descripcion(request.getDescripcion())
                 .sku(request.getSku())
                 .precio(request.getPrecio() != null ? request.getPrecio() : BigDecimal.ZERO)
-                .costo(RolActual.esAdmin() ? request.getCosto() : null)
+                .costo(admin ? request.getCosto() : null)
+                .costoUsd(admin ? request.getCostoUsd() : null)
                 .stock(request.getStock() != null ? request.getStock() : 0)
                 .stockMinimo(request.getStockMinimo() != null ? request.getStockMinimo() : 0)
                 .activo(true)
                 .build();
         Articulo guardado = articuloRepository.save(articulo);
         movimientoRecorder.registrar(guardado, TipoMovimientoStock.STOCK_INICIAL, guardado.getStock(), null, null);
-        return toDTO(guardado, false);
+        return toDTO(guardado, false, contexto());
     }
 
     public ArticuloResponseDTO actualizar(Long id, ArticuloRequestDTO request) {
@@ -69,18 +79,40 @@ public class ArticuloService {
         a.setPrecio(request.getPrecio() != null ? request.getPrecio() : BigDecimal.ZERO);
         // An employee never receives the cost, so their edit cannot say anything about it: keep the stored one.
         if (RolActual.esAdmin()) {
-            a.setCosto(request.getCosto());
+            actualizarCosto(a, request);
         }
         // PUT replaces the whole article: a cleared minimum means "no minimum" (0), not "keep the old one".
         a.setStockMinimo(request.getStockMinimo() != null ? request.getStockMinimo() : 0);
         // El stock NO se cambia acá: se ajusta con /ajuste para dejar trazabilidad.
-        return toDTO(articuloRepository.save(a), enUso(a.getId()));
+        return toDTO(articuloRepository.save(a), enUso(a.getId()), contexto());
+    }
+
+    /**
+     * An article is priced in pesos or in dollars, never both. A dollar cost clears the peso one and the other way
+     * around; with no {@code costoUsd} in the request an article priced in dollars keeps it (a page loaded before
+     * this release does not know the field and sends back the pesos it read).
+     */
+    private void actualizarCosto(Articulo a, ArticuloRequestDTO request) {
+        exigirUnaSolaMoneda(request);
+        if (request.getCostoUsd() != null) {
+            a.setCostoUsd(request.getCostoUsd());
+            a.setCosto(null);
+        } else if (request.hasCostoUsd() || a.getCostoUsd() == null) {
+            a.setCostoUsd(null);
+            a.setCosto(request.getCosto());
+        }
+    }
+
+    private static void exigirUnaSolaMoneda(ArticuloRequestDTO request) {
+        if (request.getCosto() != null && request.getCostoUsd() != null) {
+            throw new BadRequestException("Cargá el costo en pesos o en dólares, no los dos.");
+        }
     }
 
     @Transactional(readOnly = true)
     public ArticuloResponseDTO obtener(Long id) {
         Articulo a = obtenerEntidad(id);
-        return toDTO(a, enUso(a.getId()));
+        return toDTO(a, enUso(a.getId()), contexto());
     }
 
     @Transactional(readOnly = true)
@@ -88,7 +120,8 @@ public class ArticuloService {
         Long tallerId = tenantService.currentTallerId();
         Page<Articulo> page = articuloRepository.search(tallerId, !archivados, TextoBusqueda.patron(q), pageable);
         Set<Long> enUso = idsEnUso(page.getContent(), tallerId);
-        return page.map(a -> toDTO(a, enUso.contains(a.getId())));
+        PreciosContexto precios = contexto(); // once for the whole page
+        return page.map(a -> toDTO(a, enUso.contains(a.getId()), precios));
     }
 
     @Transactional(readOnly = true)
@@ -96,7 +129,29 @@ public class ArticuloService {
         Long tallerId = tenantService.currentTallerId();
         List<Articulo> articulos = articuloRepository.findStockBajo(tallerId);
         Set<Long> enUso = idsEnUso(articulos, tallerId);
-        return articulos.stream().map(a -> toDTO(a, enUso.contains(a.getId()))).toList();
+        PreciosContexto precios = contexto();
+        return articulos.stream().map(a -> toDTO(a, enUso.contains(a.getId()), precios)).toList();
+    }
+
+    /** Active articles whose sale price is under 95 % of the suggested one, the furthest behind first. */
+    @Transactional(readOnly = true)
+    public List<ArticuloResponseDTO> preciosAtrasados(String q) {
+        Long tallerId = tenantService.currentTallerId();
+        PreciosContexto precios = preciosService.contexto(tallerId);
+        if (precios.recargo() == null) {
+            return List.of(); // no markup, no suggestion, nothing to compare with
+        }
+        BigDecimal factor = BigDecimal.ONE.add(precios.recargo().divide(BigDecimal.valueOf(100)));
+        List<Articulo> candidatos = articuloRepository.findPosiblesPreciosAtrasados(
+                tallerId, precios.tasa() == null ? BigDecimal.ZERO : precios.tasa(),
+                factor.multiply(new BigDecimal("0.95")), new BigDecimal("95"), TextoBusqueda.patron(q));
+        List<Articulo> atrasados = candidatos.stream().filter(precios::precioAtrasado)
+                .sorted(Comparator
+                        .comparing((Articulo a) -> a.getPrecio().divide(precios.precioSugerido(a), 6, RoundingMode.HALF_UP))
+                        .thenComparing(Articulo::getNombre).thenComparing(Articulo::getId))
+                .toList();
+        Set<Long> enUso = idsEnUso(atrasados, tallerId);
+        return atrasados.stream().map(a -> toDTO(a, enUso.contains(a.getId()), precios)).toList();
     }
 
     public ArticuloResponseDTO ajustarStock(Long id, AjusteStockRequestDTO request) {
@@ -112,7 +167,7 @@ public class ArticuloService {
         a.setStock((int) nuevo);
         movimientoRecorder.registrar(a, TipoMovimientoStock.AJUSTE, request.getDelta(), request.getMotivo(), null);
         log.info("Ajuste de stock articulo {}: delta={} -> {} ({})", id, request.getDelta(), nuevo, request.getMotivo());
-        return toDTO(articuloRepository.save(a), enUso(a.getId()));
+        return toDTO(articuloRepository.save(a), enUso(a.getId()), contexto());
     }
 
     public ArticuloResponseDTO cambiarArchivo(Long id, boolean activo) {
@@ -122,7 +177,7 @@ public class ArticuloService {
             a.setActivo(activo);
             a = articuloRepository.save(a);
         }
-        return toDTO(a, enUso(a.getId()));
+        return toDTO(a, enUso(a.getId()), contexto());
     }
 
     @Transactional(readOnly = true)
@@ -167,10 +222,19 @@ public class ArticuloService {
                 articulos.stream().map(Articulo::getId).toList(), tallerId));
     }
 
-    private ArticuloResponseDTO toDTO(Articulo a, boolean enUso) {
+    /** The rate and markup, read once per request; employees never see prices of cost, so they never load it. */
+    private PreciosContexto contexto() {
+        return RolActual.esAdmin() ? preciosService.contexto() : null;
+    }
+
+    /** @param precios null for an employee: cost, dollar cost, suggestion and "behind" are never sent to them */
+    private ArticuloResponseDTO toDTO(Articulo a, boolean enUso, PreciosContexto precios) {
+        boolean admin = precios != null && RolActual.esAdmin();
         return new ArticuloResponseDTO(
                 a.getId(), a.getNombre(), a.getDescripcion(), a.getSku(),
-                a.getPrecio(), RolActual.esAdmin() ? a.getCosto() : null, a.getStock(), a.getStockMinimo(),
-                a.isActivo(), a.getStockMinimo() > 0 && a.getStock() <= a.getStockMinimo(), enUso);
+                a.getPrecio(), admin ? precios.costoEnPesos(a) : null, a.getStock(), a.getStockMinimo(),
+                a.isActivo(), a.getStockMinimo() > 0 && a.getStock() <= a.getStockMinimo(), enUso,
+                admin ? a.getCostoUsd() : null, admin ? precios.precioSugerido(a) : null,
+                admin && precios.precioAtrasado(a));
     }
 }

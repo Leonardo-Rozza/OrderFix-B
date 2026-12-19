@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -52,4 +53,23 @@ public interface ArticuloRepository extends JpaRepository<Articulo, Long> {
             WHERE a.taller.id = :tallerId AND a.activo = true AND a.stockMinimo > 0 AND a.stock <= a.stockMinimo
             """)
     long countStockBajo(@Param("tallerId") Long tallerId);
+
+    /**
+     * Active articles that can be behind: with a cost and a sale price under the largest possible 95 % of the
+     * suggestion (cost x factor + 100, before the exact check in Java). Articles that cannot qualify stay in the
+     * database. {@code tasa} is zero when there is no dollar rate, which removes the dollar-priced articles.
+     */
+    @Query("""
+            SELECT a FROM Articulo a
+            WHERE a.taller.id = :tallerId AND a.activo = true
+              AND (a.costo > 0 OR a.costoUsd * :tasa > 0)
+              AND a.precio < COALESCE(a.costo, a.costoUsd * :tasa) * :factorTope + :holgura
+              AND (:patron IS NULL
+                   OR LOWER(function('translate', a.nombre, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
+                   OR LOWER(function('translate', a.sku, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!')
+            """)
+    List<Articulo> findPosiblesPreciosAtrasados(
+            @Param("tallerId") Long tallerId, @Param("tasa") BigDecimal tasa,
+            @Param("factorTope") BigDecimal factorTope, @Param("holgura") BigDecimal holgura,
+            @Param("patron") String patron);
 }

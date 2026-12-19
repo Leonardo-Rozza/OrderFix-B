@@ -164,6 +164,10 @@ class WorkshopExportSnapshotServiceIT {
         assertThat(categories.get("users").get(1).path("active").isBoolean()).isTrue();
         assertThat(categories.get("users").get(1).path("active").asBoolean()).isFalse();
         assertThat(categories.get("articulos").get(0).path("activo").asBoolean()).isFalse();
+        assertThat(categories.get("articulos").get(0).path("costo_usd").asText()).isEqualTo("12.50");
+        assertThat(categories.get("talleres").get(0).path("dolar_propio").asText()).isEqualTo("1500.50");
+        assertThat(categories.get("talleres").get(0).path("dolar_propio_fecha").asText()).isEqualTo("2026-12-01");
+        assertThat(categories.get("talleres").get(0).path("recargo").asText()).isEqualTo("40.00");
         assertThat(categories.get("articulos").get(0).path("stock").isInt()).isTrue();
         assertThat(categories.get("articulos").get(0).path("stock").asInt()).isEqualTo(7);
         assertThat(categories.get("repuestos").get(1).get("reparacion_id").isNull()).isTrue();
@@ -397,9 +401,10 @@ class WorkshopExportSnapshotServiceIT {
         owner.update("""
                 INSERT INTO talleres(id,nombre,email_contacto,telefono,activo,secuencia_orden,
                     anio_secuencia_orden,alias_cobro,titular_cobro,entidad_cobro,mostrar_en_resumen,
-                    created_at,updated_at)
+                    dolar_propio,dolar_propio_fecha,recargo,created_at,updated_at)
                 VALUES (?, ?, 'contact@example.invalid', '1112345678', TRUE,42,2026,
                     'alias.prueba','Titular prueba','Banco prueba',FALSE,
+                    1500.50,DATE '2026-12-01',40,
                     TIMESTAMP '2026-09-10 10:11:12.123456',TIMESTAMP '2026-09-11 11:12:13')
                 """, s.taller(), marker + " workshop");
         owner.update("""
@@ -433,9 +438,9 @@ class WorkshopExportSnapshotServiceIT {
                     TIMESTAMP '2026-09-10 10:11:12.123456',TIMESTAMP '2026-09-11 11:12:13')
                 """, s.reparacion(), s.taller(), s.equipo(), marker + " repair", s.tracking(), s.employee());
         owner.update("""
-                INSERT INTO articulos(id,taller_id,nombre,descripcion,sku,precio,costo,stock,stock_minimo,
+                INSERT INTO articulos(id,taller_id,nombre,descripcion,sku,precio,costo,costo_usd,stock,stock_minimo,
                     activo,created_at,updated_at)
-                VALUES (?, ?, ?,NULL,'SKU-01',123.45,NULL,7,2,FALSE,
+                VALUES (?, ?, ?,NULL,'SKU-01',123.45,NULL,12.50,7,2,FALSE,
                     TIMESTAMP '2026-09-10 10:11:12.123456',TIMESTAMP '2026-09-11 11:12:13')
                 """, s.articulo(), s.taller(), marker + " article");
         owner.update("""

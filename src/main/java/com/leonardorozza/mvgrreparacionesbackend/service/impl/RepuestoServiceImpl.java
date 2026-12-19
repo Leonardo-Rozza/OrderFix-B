@@ -20,6 +20,7 @@ import com.leonardorozza.mvgrreparacionesbackend.service.dto.repuesto.RepuestoRe
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.CobroInvariantPolicy;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.EstadoCuentaOrden;
 import com.leonardorozza.mvgrreparacionesbackend.utils.mapper.RepuestoMapper;
+import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -51,6 +52,7 @@ public class RepuestoServiceImpl implements RepuestoService {
     private final CobroInvariantPolicy cobroInvariantPolicy;
     private final PlanFeatureService planFeatureService;
     private final MovimientoStockRecorder movimientoRecorder;
+    private final PreciosService preciosService;
 
     // =====================================================
     // CREAR
@@ -283,7 +285,11 @@ public class RepuestoServiceImpl implements RepuestoService {
         if (delAdmin != null) {
             return delAdmin;
         }
-        return articulo == null ? null : articulo.getCosto();
+        if (articulo == null || articulo.getCosto() != null || articulo.getCostoUsd() == null) {
+            return articulo == null ? null : articulo.getCosto();
+        }
+        // Priced in dollars: the part keeps the pesos of today's rate, a snapshot a later rate never touches.
+        return preciosService.contexto(tenantService.currentTallerId()).costoEnPesos(articulo);
     }
 
     /** The only place that fills the cost of the response: employees never receive it. */

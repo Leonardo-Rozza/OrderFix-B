@@ -62,6 +62,13 @@ public class ArticuloController {
         return ResponseEntity.ok(articuloService.stockBajo());
     }
 
+    @Operation(summary = "Listar artículos con el precio atrasado (menos del 95 % del sugerido), solo ADMIN. Búsqueda con ?q=")
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/precios-atrasados")
+    public ResponseEntity<List<ArticuloResponseDTO>> preciosAtrasados(@RequestParam(required = false) String q) {
+        return ResponseEntity.ok(articuloService.preciosAtrasados(q));
+    }
+
     @Operation(summary = "Ajustar stock (delta + o -, con motivo)")
     @PostMapping("/{id}/ajuste")
     public ResponseEntity<ArticuloResponseDTO> ajustar(

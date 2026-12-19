@@ -13,6 +13,7 @@ public final class ExportBusinessCatalog {
                     SELECT t.id, t.nombre, t.email_contacto, t.telefono, t.activo,
                            t.created_at, t.updated_at, t.secuencia_orden, t.anio_secuencia_orden,
                            t.alias_cobro, t.titular_cobro, t.entidad_cobro, t.mostrar_en_resumen,
+                           t.dolar_propio, t.dolar_propio_fecha, t.recargo,
                            TRUE AS _relaciones_validas
                       FROM public.talleres t
                      WHERE t.id = ?
@@ -90,7 +91,7 @@ public final class ExportBusinessCatalog {
                     """),
             new ExportQuery("articulos", """
                     SELECT a.id, a.taller_id, a.nombre, a.descripcion, a.sku, a.precio,
-                           a.costo, a.stock, a.stock_minimo, a.activo, a.created_at, a.updated_at,
+                           a.costo, a.costo_usd, a.stock, a.stock_minimo, a.activo, a.created_at, a.updated_at,
                            EXISTS (SELECT 1 FROM public.talleres t
                                     WHERE t.id = a.taller_id) AS _relaciones_validas
                       FROM public.articulos a

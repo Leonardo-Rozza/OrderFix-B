@@ -1049,6 +1049,9 @@ Catálogo de artículos con stock.
 | GET    | `/api/inventario/{id}` | — | `200` ArticuloResponse |
 | GET    | `/api/inventario?q=&page=&size=` | — | `200` Page de ArticuloResponse |
 | GET    | `/api/inventario/stock-bajo` | — | `200` ArticuloResponse[] (stock ≤ mínimo) |
+| GET    | `/api/inventario/precios-atrasados?q=` | — | `200` ArticuloResponse[] (ADMIN; precio < 95 % del sugerido, el más atrasado primero) |
+| GET    | `/api/precios/config` | — | `200` `{dolar, dolarOficial, dolarPropio, recargo}` (ADMIN) |
+| PUT    | `/api/precios/config` | `{dolarPropio, recargo}` | `200` igual que el GET (ADMIN; reemplaza ambos, null borra) |
 | POST   | `/api/inventario/{id}/ajuste` | `{ "delta": 10, "motivo": "compra" }` | `200` ArticuloResponse |
 | DELETE | `/api/inventario/{id}` | — | `204` (solo ADMIN) |
 
