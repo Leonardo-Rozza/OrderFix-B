@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Optional;
 
 @Repository
@@ -24,4 +26,19 @@ public interface TallerRepository extends JpaRepository<Taller, Long> {
     /** Workshop switch: employees may see today's caja. */
     @Query("SELECT t.empleadosVenCajaDelDia FROM Taller t WHERE t.id = :id")
     Optional<Boolean> findEmpleadosVenCajaDelDiaById(@Param("id") Long id);
+
+    /** The pricing settings, without loading the whole workshop. */
+    @Query("""
+            SELECT t.dolarPropio AS dolarPropio, t.dolarPropioFecha AS dolarPropioFecha, t.recargo AS recargo
+            FROM Taller t WHERE t.id = :id
+            """)
+    Optional<AjustesPrecios> findAjustesPreciosById(@Param("id") Long id);
+
+    interface AjustesPrecios {
+        BigDecimal getDolarPropio();
+
+        LocalDate getDolarPropioFecha();
+
+        BigDecimal getRecargo();
+    }
 }
