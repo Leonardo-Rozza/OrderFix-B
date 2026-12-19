@@ -46,15 +46,27 @@ TDD: on (project practice). Runners: backend `./mvnw` with JDK 21 (CI: `clean ve
 
 ## Tasks
 
-- [ ] G1 Backend: V58, snapshot, endpoint, `ganancia` in the detail, account data export column. Route:
-  delegated writer (2+ non-trivial files).
-- [ ] G2 Frontend: cost field in the part form, Ganancia card, cost dialog. Route: delegated writer.
+- [x] G1 Backend: V58, snapshot, endpoint, `ganancia` in the detail, account data export column. Route:
+  delegated writer (2+ non-trivial files). Commit `3f89b00`.
+  - RED: 14 of 15 flow tests failing, and `GananciaOrdenTest` did not compile. GREEN: 21/21.
+  - Full `clean verify -Pit-fast`: 2307 tests and 766 integration tests, 0 failures, 10 skipped.
+- [x] G2 Frontend: cost field in the part form, Ganancia card, cost dialog. Route: delegated writer, then
+  inline fixes from the parent's review. Commits `4482d3c`, `5d3dffb`, `8ff9d55`, `9b4c7cb` and the decimal fix.
+  - `MoneyInput` has an opt-in `cents` mode, used by the two cost fields only. Every other money field still
+    takes whole pesos.
+  - Parent review: a typed or pasted decimal point was read as thousands (1234.50 became 123450), and a wrong
+    cost on a closed repair could not be corrected. Added "Cambiar" next to the cost in Repuestos.
+  - Hands-on: "850.50" inserted in one event was still stored as 85050. Fixed, with a test.
+  - `e2e/navigation-mobile.spec.ts:84` gets `test.slow` on webkit: three different steps hit the 30 s limit.
 - [ ] G3 Full checks in both repos, hands-on on the local stack, screenshots for the owner.
 - [ ] G4 Deploy, backend first. Needs the owner's go-ahead.
 
 ## Notes
 
 - Delivery strategy: ask-on-risk; one branch per repo, pushed as one batch.
-- Open question for the owner: employees can already read and edit the article's cost in Inventario. Not
+- Open question for the owner: employees can already read and edit the article's cost in Inventario (checked on
+  the local stack), so the form's "Solo lo ven los administradores" is only true for the part's own cost. Not
   changed here.
+- Local preview on macOS: the app's preview process cannot read the external disk. Run the jar and a copy of the
+  frontend from the internal disk.
 - The Engram mirror is pending (MCP unavailable).
