@@ -17,5 +17,7 @@ public class RepuestoResponseDTO {
     private int cantidad;
     /** true when the order was cancelled and this part's stock went back to the article. */
     private boolean stockDevuelto;
+    /** Unit cost; null for non-ADMIN callers and when unknown. */
+    private BigDecimal costo;
 
 }

@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.reparaciones.http;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.GananciaOrden;
 
 /**
  * Vista autenticada de detalle: todos los campos de {@link ReparacionResponse} (aplanados en el JSON)
@@ -10,7 +11,9 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 public record ReparacionDetalleResponse(
         @JsonUnwrapped ReparacionResponse orden,
         String patronDesbloqueo,
-        String pinDesbloqueo
+        String pinDesbloqueo,
+        /** Profit of the repair after the cost of its parts; null unless the caller is an ADMIN. */
+        GananciaOrden ganancia
 ) {
 
     @Override

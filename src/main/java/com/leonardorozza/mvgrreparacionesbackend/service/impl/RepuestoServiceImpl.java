@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.security.RolActual;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
@@ -80,8 +81,9 @@ public class RepuestoServiceImpl implements RepuestoService {
         repuesto.setArticulo(articulo);
         repuesto.setCantidad(cantidad);
         repuesto.setTaller(tenantService.currentTallerRef());
+        repuesto.setCosto(costoAlVincular(request, articulo));
 
-        return repuestoMapper.toDTO(repuestoRepository.save(repuesto));
+        return aDto(repuestoRepository.save(repuesto));
     }
 
     // =====================================================
@@ -133,8 +135,13 @@ public class RepuestoServiceImpl implements RepuestoService {
         repuesto.setCantidad(cantidadNueva);
         repuesto.setReparacion(reparaciones.get(request.getReparacionId()));
         repuesto.setArticulo(articuloNuevo);
+        if (!Objects.equals(articuloNuevoId, vinculo.getArticuloId()) && articuloNuevo != null) {
+            repuesto.setCosto(costoAlVincular(request, articuloNuevo));
+        } else if (RolActual.esAdmin() && request.hasCosto()) {
+            repuesto.setCosto(request.getCosto());
+        } // otherwise the stored cost stays: quantity edits, unlinking and any employee edit
 
-        return repuestoMapper.toDTO(repuestoRepository.save(repuesto));
+        return aDto(repuestoRepository.save(repuesto));
     }
 
     // =====================================================
@@ -144,7 +151,7 @@ public class RepuestoServiceImpl implements RepuestoService {
     @Transactional(readOnly = true)
     public RepuestoResponseDTO obtenerPorId(Long id) {
         return repuestoRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
-                .map(repuestoMapper::toDTO)
+                .map(this::aDto)
                 .orElseThrow(() -> repuestoNoEncontrado(id));
     }
 
@@ -155,7 +162,7 @@ public class RepuestoServiceImpl implements RepuestoService {
     @Transactional(readOnly = true)
     public Page<RepuestoResponseDTO> listar(String q, Pageable pageable) {
         return repuestoRepository.search(tenantService.currentTallerId(), q, pageable)
-                .map(repuestoMapper::toDTO);
+                .map(this::aDto);
     }
 
     // =====================================================
@@ -172,8 +179,22 @@ public class RepuestoServiceImpl implements RepuestoService {
 
         return repuestoRepository.findByReparacionIdAndTallerId(reparacionId, tallerId)
                 .stream()
-                .map(repuestoMapper::toDTO)
+                .map(this::aDto)
                 .toList();
+    }
+
+    // =====================================================
+    // COSTO (solo ADMIN, la reparación puede estar cerrada)
+    // =====================================================
+    @Override
+    public RepuestoResponseDTO actualizarCosto(Long id, BigDecimal costo) {
+        Long tallerId = tenantService.currentTallerId();
+        // The part is the last lock in the global order and nothing else is touched, so no other lock is needed:
+        // the cost changes neither the total, the stock nor the movements, and closed repairs are allowed.
+        Repuesto repuesto = repuestoRepository.findByIdAndTallerIdForUpdate(id, tallerId)
+                .orElseThrow(() -> repuestoNoEncontrado(id));
+        repuesto.setCosto(costo);
+        return aDto(repuestoRepository.save(repuesto));
     }
 
     // =====================================================
@@ -254,6 +275,22 @@ public class RepuestoServiceImpl implements RepuestoService {
             articuloRepository.save(articulo);
             repuestoRepository.saveAll(entry.getValue());
         }
+    }
+
+    /** Cost of a part being linked to an article: the ADMIN's explicit value, else the article's current cost. */
+    private BigDecimal costoAlVincular(RepuestoRequestDTO request, Articulo articulo) {
+        BigDecimal delAdmin = RolActual.esAdmin() ? request.getCosto() : null;
+        if (delAdmin != null) {
+            return delAdmin;
+        }
+        return articulo == null ? null : articulo.getCosto();
+    }
+
+    /** The only place that fills the cost of the response: employees never receive it. */
+    private RepuestoResponseDTO aDto(Repuesto repuesto) {
+        RepuestoResponseDTO dto = repuestoMapper.toDTO(repuesto);
+        dto.setCosto(RolActual.esAdmin() ? repuesto.getCosto() : null);
+        return dto;
     }
 
     private Map<Long, Reparacion> bloquearReparaciones(

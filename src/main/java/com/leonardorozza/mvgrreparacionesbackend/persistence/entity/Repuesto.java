@@ -35,6 +35,10 @@ public class Repuesto {
     @Builder.Default
     private int cantidad = 1;
 
+    /** Unit cost the workshop paid; a snapshot taken when linked to an article. null = unknown, never zero. */
+    @Column(precision = 10, scale = 2)
+    private BigDecimal costo;
+
     /** Artículo del inventario del que se descontó stock (opcional). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "articulo_id")

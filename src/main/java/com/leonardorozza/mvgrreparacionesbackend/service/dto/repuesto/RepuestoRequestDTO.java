@@ -40,6 +40,16 @@ public class RepuestoRequestDTO {
     @Positive
     private Integer cantidad;
 
+    /** Unit cost, honoured for ADMIN only. Absent = take the article's / keep; explicit null clears it. */
+    @PositiveOrZero
+    @Digits(integer = 8, fraction = 2)
+    private BigDecimal costo;
+
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private boolean costoPresent;
+
     @JsonIgnore
     @Getter(AccessLevel.NONE)
     @Setter(AccessLevel.NONE)
@@ -61,6 +71,16 @@ public class RepuestoRequestDTO {
     public void setCantidad(Integer cantidad) {
         this.cantidad = cantidad;
         this.cantidadPresent = true;
+    }
+
+    @JsonSetter("costo")
+    public void setCosto(BigDecimal costo) {
+        this.costo = costo;
+        this.costoPresent = true;
+    }
+
+    public boolean hasCosto() {
+        return costoPresent;
     }
 
     public boolean hasArticuloId() {

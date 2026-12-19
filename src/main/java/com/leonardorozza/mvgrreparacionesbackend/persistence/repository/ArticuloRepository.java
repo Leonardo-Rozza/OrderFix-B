@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,10 @@ import java.util.Optional;
 public interface ArticuloRepository extends JpaRepository<Articulo, Long> {
 
     Optional<Articulo> findByIdAndTallerId(Long id, Long tallerId);
+
+    /** One query for the articles behind a repair's parts (cost suggestions in the profit view). */
+    @Query("SELECT a FROM Articulo a WHERE a.id IN :ids AND a.taller.id = :tallerId")
+    List<Articulo> findAllByIdsAndTallerId(@Param("ids") Collection<Long> ids, @Param("tallerId") Long tallerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Articulo a WHERE a.id = :id AND a.taller.id = :tallerId")

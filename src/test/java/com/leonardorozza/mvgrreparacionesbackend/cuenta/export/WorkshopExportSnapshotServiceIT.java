@@ -168,6 +168,8 @@ class WorkshopExportSnapshotServiceIT {
         assertThat(categories.get("articulos").get(0).path("stock").asInt()).isEqualTo(7);
         assertThat(categories.get("repuestos").get(1).get("reparacion_id").isNull()).isTrue();
         assertThat(categories.get("repuestos").get(1).get("articulo_id").isNull()).isTrue();
+        assertThat(categories.get("repuestos").get(0).path("costo").asText()).isEqualTo("67.89");
+        assertThat(categories.get("repuestos").get(1).get("costo").isNull()).isTrue();
         assertThat(categories.get("presupuesto_items").get(0))
                 .isEqualTo(categories.get("presupuesto_items").get(1));
         assertThat(categories.get("presupuesto_items").get(0).has("id")).isFalse();
@@ -437,8 +439,8 @@ class WorkshopExportSnapshotServiceIT {
                     TIMESTAMP '2026-09-10 10:11:12.123456',TIMESTAMP '2026-09-11 11:12:13')
                 """, s.articulo(), s.taller(), marker + " article");
         owner.update("""
-                INSERT INTO repuestos(id,taller_id,nombre,descripcion,precio,reparacion_id,articulo_id,cantidad)
-                VALUES (?, ?, ?,NULL,123.45, ?, ?,2), (?, ?, ?,NULL,10.00,NULL,NULL,1)
+                INSERT INTO repuestos(id,taller_id,nombre,descripcion,precio,reparacion_id,articulo_id,cantidad,costo)
+                VALUES (?, ?, ?,NULL,123.45, ?, ?,2,67.89), (?, ?, ?,NULL,10.00,NULL,NULL,1,NULL)
                 """, s.repuesto(), s.taller(), marker + " part", s.reparacion(), s.articulo(),
                 s.unassignedPart(), s.taller(), marker + " unassigned");
         owner.update("""

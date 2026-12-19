@@ -1,11 +1,16 @@
 package com.leonardorozza.mvgrreparacionesbackend.reparaciones;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
+import com.leonardorozza.mvgrreparacionesbackend.config.security.RolActual;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Articulo;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Repuesto;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.ArticuloRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionReglas.ReglasOrden;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionDetalleResponse;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionResponse;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
+import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.GananciaOrden;
 import com.leonardorozza.mvgrreparacionesbackend.service.security.DeviceCredentialCipher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -15,6 +20,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Arma las respuestas de reparación: datos de la orden + estado de pago (cobros) + reglas de UI.
@@ -28,6 +34,7 @@ public class ReparacionAssembler {
     private final ReparacionReglas reglas;
     private final DeviceCredentialCipher deviceCredentialCipher;
     private final BusinessCalendar businessCalendar;
+    private final ArticuloRepository articuloRepository;
 
     public ReparacionResponse responder(Reparacion reparacion) {
         return ReparacionMapper.toResponse(
@@ -65,7 +72,29 @@ public class ReparacionAssembler {
             pin = deviceCredentialCipher.decryptPin(
                     reparacion.getPinDesbloqueoCifrado(), reparacion.getId());
         }
-        return ReparacionMapper.toDetalle(orden, patron, pin);
+        return ReparacionMapper.toDetalle(orden, patron, pin, RolActual.esAdmin() ? ganancia(reparacion) : null);
+    }
+
+    /** Profit of the repair; the articles behind parts without cost are read in one query, not one per part. */
+    private GananciaOrden ganancia(Reparacion reparacion) {
+        List<Repuesto> repuestos = reparacion.getRepuestos() == null ? List.of() : reparacion.getRepuestos();
+        List<Long> articuloIds = repuestos.stream()
+                .filter(r -> !r.isStockDevuelto() && r.getCosto() == null && r.getArticulo() != null)
+                .map(r -> r.getArticulo().getId())
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, BigDecimal> costoPorArticulo = new HashMap<>();
+        if (!articuloIds.isEmpty()) {
+            for (Articulo articulo : articuloRepository.findAllByIdsAndTallerId(
+                    articuloIds, reparacion.getTaller().getId())) {
+                costoPorArticulo.put(articulo.getId(), articulo.getCosto());
+            }
+        }
+        return GananciaOrden.calcular(
+                reparacion.calcularTotal(),
+                repuestos,
+                r -> r.getArticulo() == null ? null : costoPorArticulo.get(r.getArticulo().getId()));
     }
 
     private static BigDecimal toBigDecimal(Object value) {

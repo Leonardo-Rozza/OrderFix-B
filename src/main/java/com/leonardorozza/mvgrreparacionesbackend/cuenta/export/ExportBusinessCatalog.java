@@ -75,7 +75,7 @@ public final class ExportBusinessCatalog {
                     """),
             new ExportQuery("repuestos", """
                     SELECT r.id, r.taller_id, r.nombre, r.descripcion, r.precio,
-                           r.reparacion_id, r.articulo_id, r.cantidad,
+                           r.reparacion_id, r.articulo_id, r.cantidad, r.costo,
                            ((r.reparacion_id IS NULL OR EXISTS (
                                 SELECT 1 FROM public.reparaciones reparacion
                                  WHERE reparacion.id = r.reparacion_id

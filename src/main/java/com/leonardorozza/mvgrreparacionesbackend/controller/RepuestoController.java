@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.controller;
 
 import com.leonardorozza.mvgrreparacionesbackend.service.RepuestoService;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.repuesto.RepuestoCostoRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.repuesto.RepuestoRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.repuesto.RepuestoResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -54,6 +55,19 @@ public class RepuestoController {
             @Valid @RequestBody RepuestoRequestDTO request) {
 
         return ResponseEntity.ok(repuestoService.actualizar(id, request));
+    }
+
+    // =====================================================
+    // COSTO (solo ADMIN)
+    // =====================================================
+    @Operation(summary = "Cargar el costo unitario de un repuesto (solo ADMIN, también en reparaciones cerradas)")
+    @PreAuthorize("hasRole('ADMIN')")
+    @PatchMapping("/{id}/costo")
+    public ResponseEntity<RepuestoResponseDTO> actualizarCosto(
+            @PathVariable Long id,
+            @Valid @RequestBody RepuestoCostoRequestDTO request) {
+
+        return ResponseEntity.ok(repuestoService.actualizarCosto(id, request.costo()));
     }
 
     // =====================================================
