@@ -64,9 +64,8 @@ TDD: on (project practice). Runners: backend `./mvnw` with JDK 21 (CI: `clean ve
 ## Notes
 
 - Delivery strategy: ask-on-risk; one branch per repo, pushed as one batch.
-- Open question for the owner: employees can already read and edit the article's cost in Inventario (checked on
-  the local stack), so the form's "Solo lo ven los administradores" is only true for the part's own cost. Not
-  changed here.
+- Owner decision 2026-12-19 ("Si dale, ocultalo y subilo"): the article's cost is hidden from employees in
+  Inventario too. They never receive it, a cost they send is ignored and their edits keep the stored one.
 - Local preview on macOS: the app's preview process cannot read the external disk. Run the jar and a copy of the
   frontend from the internal disk.
 - The Engram mirror is pending (MCP unavailable).

@@ -27,6 +27,7 @@ public class ArticuloRequestDTO {
     @Digits(integer = 8, fraction = 2)
     private BigDecimal precio;
 
+    /** Unit cost, honoured for ADMIN only; a cost sent by an employee is ignored. */
     @PositiveOrZero
     @Digits(integer = 8, fraction = 2)
     private BigDecimal costo;

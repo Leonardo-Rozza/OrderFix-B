@@ -8,6 +8,7 @@ public record ArticuloResponseDTO(
         String descripcion,
         String sku,
         BigDecimal precio,
+        /** Unit cost; null for non-ADMIN callers and when unknown. */
         BigDecimal costo,
         int stock,
         int stockMinimo,

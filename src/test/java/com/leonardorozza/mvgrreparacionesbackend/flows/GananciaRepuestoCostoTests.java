@@ -403,4 +403,54 @@ class GananciaRepuestoCostoTests extends IntegrationTestBase {
 
         assertThat(body).doesNotContain("costo").doesNotContain("ganancia");
     }
+
+    // ---------------------------------------------------------------- article cost in Inventario
+
+    @Test
+    void anEmployeeNeverReceivesTheArticleCost() throws Exception {
+        Fx f = fixture();
+        long id = article(f.admin(), "Pieza", 700);
+        jdbc.update("UPDATE articulos SET stock_minimo=60 WHERE id=?", id); // also listed as low stock
+
+        assertThat(node(authGet("/api/inventario/" + id, f.admin())).get("costo").decimalValue())
+                .isEqualByComparingTo("700");
+        assertThat(node(authGet("/api/inventario/" + id, f.employee())).get("costo").isNull()).isTrue();
+        assertThat(node(authGet("/api/inventario", f.employee())).at("/content/0/costo").isNull()).isTrue();
+        assertThat(node(authGet("/api/inventario/stock-bajo", f.employee())).at("/0/costo").isNull()).isTrue();
+        assertThat(node(authPost("/api/inventario/" + id + "/ajuste", f.employee(),
+                json(Map.of("delta", 1, "motivo", "conteo"))).andExpect(status().isOk()))
+                .get("costo").isNull()).isTrue();
+    }
+
+    @Test
+    void anEmployeeEditKeepsTheStoredArticleCostAndACostTheySendIsIgnored() throws Exception {
+        Fx f = fixture();
+        long id = article(f.admin(), "Pieza", 700);
+
+        authPut("/api/inventario/" + id, f.employee(), json(Map.of("nombre", "Pieza B", "precio", 1200)))
+                .andExpect(status().isOk());
+        JsonNode response = node(authPut("/api/inventario/" + id, f.employee(),
+                json(Map.of("nombre", "Pieza C", "precio", 1300, "costo", 1))).andExpect(status().isOk()));
+
+        assertThat(response.get("costo").isNull()).isTrue();
+        JsonNode stored = node(authGet("/api/inventario/" + id, f.admin()));
+        assertThat(stored.get("nombre").asText()).isEqualTo("Pieza C");
+        assertThat(stored.get("costo").decimalValue()).isEqualByComparingTo("700");
+
+        long created = article(f.employee(), "Cargada por empleado", 5);
+        assertThat(node(authGet("/api/inventario/" + created, f.admin())).get("costo").isNull()).isTrue();
+    }
+
+    @Test
+    void anAdminEditStillReplacesOrClearsTheArticleCost() throws Exception {
+        Fx f = fixture();
+        long id = article(f.admin(), "Pieza", 700);
+
+        setArticleCost(f.admin(), id, 900);
+        assertThat(node(authGet("/api/inventario/" + id, f.admin())).get("costo").decimalValue())
+                .isEqualByComparingTo("900");
+        authPut("/api/inventario/" + id, f.admin(), json(Map.of("nombre", "Pieza", "precio", 1000)))
+                .andExpect(status().isOk());
+        assertThat(node(authGet("/api/inventario/" + id, f.admin())).get("costo").isNull()).isTrue();
+    }
 }

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.security.RolActual;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
@@ -49,7 +50,7 @@ public class ArticuloService {
                 .descripcion(request.getDescripcion())
                 .sku(request.getSku())
                 .precio(request.getPrecio() != null ? request.getPrecio() : BigDecimal.ZERO)
-                .costo(request.getCosto())
+                .costo(RolActual.esAdmin() ? request.getCosto() : null)
                 .stock(request.getStock() != null ? request.getStock() : 0)
                 .stockMinimo(request.getStockMinimo() != null ? request.getStockMinimo() : 0)
                 .activo(true)
@@ -66,7 +67,10 @@ public class ArticuloService {
         a.setDescripcion(request.getDescripcion());
         a.setSku(request.getSku());
         a.setPrecio(request.getPrecio() != null ? request.getPrecio() : BigDecimal.ZERO);
-        a.setCosto(request.getCosto());
+        // An employee never receives the cost, so their edit cannot say anything about it: keep the stored one.
+        if (RolActual.esAdmin()) {
+            a.setCosto(request.getCosto());
+        }
         // PUT replaces the whole article: a cleared minimum means "no minimum" (0), not "keep the old one".
         a.setStockMinimo(request.getStockMinimo() != null ? request.getStockMinimo() : 0);
         // El stock NO se cambia acá: se ajusta con /ajuste para dejar trazabilidad.
@@ -166,7 +170,7 @@ public class ArticuloService {
     private ArticuloResponseDTO toDTO(Articulo a, boolean enUso) {
         return new ArticuloResponseDTO(
                 a.getId(), a.getNombre(), a.getDescripcion(), a.getSku(),
-                a.getPrecio(), a.getCosto(), a.getStock(), a.getStockMinimo(),
+                a.getPrecio(), RolActual.esAdmin() ? a.getCosto() : null, a.getStock(), a.getStockMinimo(),
                 a.isActivo(), a.getStockMinimo() > 0 && a.getStock() <= a.getStockMinimo(), enUso);
     }
 }
