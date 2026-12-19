@@ -78,7 +78,12 @@ Branches: `feat/ganancias-mes` in both repos. TDD: on (project practice). Runner
   - Parent review: "Le ganaste a la inflación: 10,8 % más que octubre" replaces "Trabajaste un 10,8 % más que la
     inflación", "precios" replaces "plata" (owner preference), and partial figures say how many repairs they cover.
 - [x] M3 Parent review, full checks in both repos, hands-on on the local stack, screenshots for the owner.
-  - Frontend: 2231 unit tests at `cf9368d`; tsc, eslint, the 46 page tests and the full Docker e2e at `46958ae`.
+  - The first full e2e run exposed a real bug as a flaky test: a quick second tap on the month arrows was lost,
+    because the target month came from the painted one. Reproduced in a unit test, then fixed.
+  - Frontend at `aec1798`: full Docker e2e 189 passed and 1 flaky (the board walk on webkit, 21 to 36 s against a
+    30 s limit in older runs too; it now has `test.slow`). The month test passed 32 of 32 without retries.
+  - Unit suite at `aec1798`, repeated with less load: 2232 passed. An earlier run had one `DateInput` timeout with
+    too many workers; alone it passes.
   - Hands-on with synthetic data: October, November and December, a missing cost loaded from the list, light and
     dark, 390 px, 1024 px and 1280 px. The job ran against the real central bank and restored one deleted and one
     altered month.
