@@ -88,7 +88,11 @@ Branches: `feat/ganancias-mes` in both repos. TDD: on (project practice). Runner
     dark, 390 px, 1024 px and 1280 px. The job ran against the real central bank and restored one deleted and one
     altered month.
   - Not checked: whether Railway's servers can reach the central bank. The seed covers up to 2026-11.
-- [ ] M4 Deploy, backend first. Needs the owner's go-ahead.
+- [x] M4 Deploy 2026-12-19, backend first (owner: "Si, subirlo"). Backend `ee7f08e` on Railway: deployment
+  success, `/actuator/health` UP. Frontend `84bedb8` on Vercel: the live files contain the new screen.
+  Not checked in production: the screen behind login.
+  - Follow-up around 2027-01-15: December's inflation should appear on its own. If it does not, Railway cannot
+    reach the central bank.
 
 ## Notes
 
