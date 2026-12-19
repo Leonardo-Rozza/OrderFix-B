@@ -58,8 +58,14 @@ TDD: on (project practice). Runners: backend `./mvnw` with JDK 21 (CI: `clean ve
     cost on a closed repair could not be corrected. Added "Cambiar" next to the cost in Repuestos.
   - Hands-on: "850.50" inserted in one event was still stored as 85050. Fixed, with a test.
   - `e2e/navigation-mobile.spec.ts:84` gets `test.slow` on webkit: three different steps hit the 30 s limit.
-- [ ] G3 Full checks in both repos, hands-on on the local stack, screenshots for the owner.
-- [ ] G4 Deploy, backend first. Needs the owner's go-ahead.
+- [x] G3 Full checks in both repos, hands-on on the local stack, screenshots for the owner.
+  - Final code, backend `33b391c`: `clean verify -Pit-fast`, 2310 tests and 766 integration tests, 0 failures,
+    10 integration tests skipped.
+  - Final code, frontend `6be95c3`: 2178 unit tests, tsc and eslint clean, 182 Docker e2e passed.
+  - Hands-on ran before the Inventario cost was hidden; that last change is covered by tests only.
+- [x] G4 Deploy 2026-12-19, backend first (owner: "Si dale, ocultalo y subilo"). Backend `33b391c` on Railway:
+  deployment success, `/actuator/health` UP. Frontend `6be95c3` on Vercel: the live files contain the new texts.
+  Not checked in production: the screens behind login.
 
 ## Notes
 
