@@ -7,6 +7,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -33,6 +35,7 @@ class InflacionSyncJobTests extends IntegrationTestBase {
     @Autowired private InflacionMensualRepository repository;
     @Autowired private Clock clock;
     @Autowired private Environment environment;
+    @Autowired private InflacionSyncJob scheduled;
 
     private HttpServer server;
     private final AtomicInteger status = new AtomicInteger(200);
@@ -72,6 +75,27 @@ class InflacionSyncJobTests extends IntegrationTestBase {
     @Test
     void theScheduledJobIsDisabledInTests() {
         assertThat(environment.getProperty("inflacion.sync.cron")).isEqualTo("-");
+    }
+
+    @Test
+    void noTransactionIsOpenWhileWaitingForTheSource() {
+        // A transactional proxy would hold a database connection for the whole HTTP call, and a failed write
+        // would surface at commit, outside the job's own error handling.
+        assertThat(AopUtils.isAopProxy(scheduled)).isFalse();
+    }
+
+    @Test
+    void aValueWithMoreDecimalsThanTheColumnIsNotRewrittenEveryDay() {
+        body.set(answer("2.005", "1.5"));
+        job().sincronizar();
+        InflacionMensual first = repository.findById(M1).orElseThrow();
+        assertThat(first.getValor()).isEqualByComparingTo("2.01");
+
+        first.setActualizadoAt(LocalDateTime.of(2000, 1, 1, 0, 0));
+        repository.save(first);
+        job().sincronizar();
+
+        assertThat(repository.findById(M1).orElseThrow().getActualizadoAt()).isEqualTo(LocalDateTime.of(2000, 1, 1, 0, 0));
     }
 
     @Test
