@@ -6,6 +6,8 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -55,6 +57,18 @@ public class Taller {
     @ColumnDefault("false")
     @Builder.Default
     private boolean empleadosVenCajaDelDia = false;
+
+    /** The workshop's own dollar rate; when set it wins over the official one. Only an ADMIN changes it. */
+    @Column(name = "dolar_propio", precision = 6, scale = 2)
+    private BigDecimal dolarPropio;
+
+    /** The day the own rate was set (kept when the same value is saved again). */
+    @Column(name = "dolar_propio_fecha")
+    private LocalDate dolarPropioFecha;
+
+    /** Markup on cost, in percent, for the suggested price. No default: null means no suggestion. */
+    @Column(precision = 6, scale = 2)
+    private BigDecimal recargo;
 
     @Column(nullable = false)
     @Builder.Default

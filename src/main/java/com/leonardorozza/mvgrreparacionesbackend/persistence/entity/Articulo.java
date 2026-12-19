@@ -46,6 +46,10 @@ public class Articulo {
     @Column(precision = 10, scale = 2)
     private BigDecimal costo;
 
+    /** Cost in dollars; when set, {@code costo} is null and the peso cost is worked out with the rate in use. */
+    @Column(name = "costo_usd", precision = 10, scale = 2)
+    private BigDecimal costoUsd;
+
     @Column(nullable = false)
     @Builder.Default
     private int stock = 0;

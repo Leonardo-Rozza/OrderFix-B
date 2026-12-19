@@ -103,7 +103,7 @@ class PostgresMigrationIT {
                 .map(Object::toString))
                 .contains("17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59");
 
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("59");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("60");
 
         // V58: the part cost is optional but never negative.
         assertThat(jdbcTemplate.queryForObject(
@@ -526,6 +526,62 @@ class PostgresMigrationIT {
                 WHERE taller_id = ? AND nombre = 'Artículo inválido'
                 """, Integer.class, tallerId);
         assertThat(insertados).isZero();
+    }
+
+    @Test
+    void v60GuardaLaCotizacionDelDolarYLosPreciosEnDolares() {
+        // The global rate table is seeded with the last published days and has no workshop column.
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM dolar_cotizacion", Integer.class))
+                .isEqualTo(10);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT valor FROM dolar_cotizacion WHERE fecha = DATE '2026-12-18'", java.math.BigDecimal.class))
+                .isEqualByComparingTo("1649.18");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'dolar_cotizacion' AND column_name = 'taller_id'
+                """, Integer.class)).isZero();
+        for (String valor : new String[] {"0", "0.99", "-1"}) {
+            assertThatThrownBy(() -> jdbcTemplate.update(
+                    "INSERT INTO dolar_cotizacion (fecha, valor, actualizado_at) VALUES (DATE '2090-01-01', " + valor
+                            + ", CURRENT_TIMESTAMP)"))
+                    .as(valor).isInstanceOf(DataIntegrityViolationException.class)
+                    .rootCause().hasMessageContaining("dolar_cotizacion_rango");
+        }
+
+        assertThatThrownBy(() -> jdbcTemplate.update( // the column itself stops at 9999.99
+                "INSERT INTO dolar_cotizacion (fecha, valor, actualizado_at) VALUES (DATE '2090-01-01', 10000,"
+                        + " CURRENT_TIMESTAMP)")).isInstanceOf(DataIntegrityViolationException.class);
+
+        Long tallerId = jdbcTemplate.queryForObject(
+                "INSERT INTO talleres (nombre) VALUES ('Taller migración V60') RETURNING id", Long.class);
+        String insert = "INSERT INTO articulos (taller_id, nombre, precio, stock, stock_minimo, activo, costo, costo_usd)"
+                + " VALUES (?, 'Pieza', 0, 0, 0, TRUE, ?, ?)";
+        jdbcTemplate.update(insert, tallerId, null, 5);
+        jdbcTemplate.update(insert, tallerId, 10, null);
+        assertThatThrownBy(() -> jdbcTemplate.update(insert, tallerId, 10, 5))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .rootCause().hasMessageContaining("articulos_costo_en_pesos_o_dolares");
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO articulos (taller_id, nombre, precio, stock, stock_minimo, activo, costo_usd)"
+                        + " VALUES (?, 'Negativa', 0, 0, 0, TRUE, -1)", tallerId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .rootCause().hasMessageContaining("articulos_costo_usd_no_negativo");
+
+        // Workshop settings: a new workshop has no own rate and no markup; each limit is enforced.
+        assertThat(jdbcTemplate.queryForMap(
+                "SELECT dolar_propio, dolar_propio_fecha, recargo FROM talleres WHERE id = ?", tallerId).values())
+                .containsOnlyNulls();
+        for (String set : new String[] {
+                "dolar_propio = 0.99, dolar_propio_fecha = DATE '2026-12-18'",
+                "dolar_propio = 10000, dolar_propio_fecha = DATE '2026-12-18'",
+                "dolar_propio = 1500", // a rate without its date
+                "dolar_propio_fecha = DATE '2026-12-18'", // a date without its rate
+                "recargo = -0.01", "recargo = 1000.01"}) {
+            assertThatThrownBy(() -> jdbcTemplate.update("UPDATE talleres SET " + set + " WHERE id = ?", tallerId))
+                    .as(set).isInstanceOf(DataIntegrityViolationException.class);
+        }
+        jdbcTemplate.update("UPDATE talleres SET dolar_propio = 9999.99, dolar_propio_fecha = DATE '2026-12-18',"
+                + " recargo = 1000 WHERE id = ?", tallerId);
     }
 
     @Test
