@@ -101,14 +101,28 @@ class PostgresMigrationIT {
                 .map(MigrationInfo::getVersion)
                 .filter(version -> version != null)
                 .map(Object::toString))
-                .contains("17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58");
+                .contains("17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59");
 
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("58");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("59");
 
         // V58: the part cost is optional but never negative.
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM pg_constraint WHERE conname = 'repuestos_costo_no_negativo'", Integer.class))
                 .isEqualTo(1);
+
+        // V59: the global inflation series is seeded with the 30 official months and has no workshop column.
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM inflacion_mensual", Integer.class))
+                .isEqualTo(30);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT valor FROM inflacion_mensual WHERE mes = DATE '2026-11-01'", java.math.BigDecimal.class))
+                .isEqualByComparingTo("1.5");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT MIN(mes) FROM inflacion_mensual", java.time.LocalDate.class))
+                .isEqualTo(java.time.LocalDate.of(2024, 6, 1));
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'inflacion_mensual' AND column_name = 'taller_id'
+                """, Integer.class)).isZero();
 
         Integer migracionV28Exitosa = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)

@@ -40,6 +40,19 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
                                           @Param("desde") LocalDate desde,
                                           @Param("hasta") LocalDate hasta);
 
+    /** Monthly profit: orders delivered in [desde, hasta) with their parts and equipment in one query. */
+    @EntityGraph(attributePaths = {"equipo", "repuestos"})
+    @Query("""
+            SELECT r FROM Reparacion r
+            WHERE r.taller.id = :tallerId
+              AND r.estado = com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion.ENTREGADO
+              AND r.fechaEntrega >= :desde AND r.fechaEntrega < :hasta
+            ORDER BY r.fechaEntrega ASC, r.id ASC
+            """)
+    List<Reparacion> findEntregadasEntre(@Param("tallerId") Long tallerId,
+                                         @Param("desde") LocalDate desde,
+                                         @Param("hasta") LocalDate hasta);
+
     @EntityGraph(attributePaths = {"equipo", "equipo.cliente", "tecnico"})
     Optional<Reparacion> findByIdAndTallerId(Long id, Long tallerId);
 
