@@ -68,9 +68,21 @@ Branches: `feat/ganancias-mes` in both repos. TDD: on (project practice). Runner
 
 ## Tasks
 
-- [ ] M1 Backend: V59, inflation client and job, monthly calculation, endpoint. Route: delegated writer.
-- [ ] M2 Frontend: `/ganancias` page, navigation entry, month switcher, comparison. Route: delegated writer.
-- [ ] M3 Parent review, full checks in both repos, hands-on on the local stack, screenshots for the owner.
+- [x] M1 Backend: V59, inflation client and job, monthly calculation, endpoint. Route: delegated writer, then
+  inline fixes. Commits `c5c312b`, `b41d140`.
+  - Parent review: the daily job was transactional, so it held a database connection during the HTTP call. Fixed
+    test first, together with rounding to the stored scale (a third decimal rewrote the row every day).
+  - Full `clean verify -Pit-fast` at `b41d140`: 2342 tests and 766 integration tests, 0 failures, 10 skipped.
+- [x] M2 Frontend: `/ganancias` page, navigation entry, month switcher, comparison. Route: delegated writer, then
+  inline fixes. Commits `2ba0011`, `cf9368d`, `46958ae`.
+  - Parent review: "Le ganaste a la inflación: 10,8 % más que octubre" replaces "Trabajaste un 10,8 % más que la
+    inflación", "precios" replaces "plata" (owner preference), and partial figures say how many repairs they cover.
+- [x] M3 Parent review, full checks in both repos, hands-on on the local stack, screenshots for the owner.
+  - Frontend: 2231 unit tests at `cf9368d`; tsc, eslint, the 46 page tests and the full Docker e2e at `46958ae`.
+  - Hands-on with synthetic data: October, November and December, a missing cost loaded from the list, light and
+    dark, 390 px, 1024 px and 1280 px. The job ran against the real central bank and restored one deleted and one
+    altered month.
+  - Not checked: whether Railway's servers can reach the central bank. The seed covers up to 2026-11.
 - [ ] M4 Deploy, backend first. Needs the owner's go-ahead.
 
 ## Notes
