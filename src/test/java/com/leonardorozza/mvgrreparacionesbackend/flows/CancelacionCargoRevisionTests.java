@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Cancelling an order requires stating the revision charge, which becomes the final price. */
 class CancelacionCargoRevisionTests extends IntegrationTestBase {
 
-    private static final String MESSAGE = "Para cancelar la orden indicá cuánto le cobrás por la revisión (puede ser 0).";
+    private static final String MESSAGE = "Para cancelar la reparación indicá cuánto le cobrás por la revisión (puede ser 0).";
 
     private record Fx(String token, long repairId) { }
 

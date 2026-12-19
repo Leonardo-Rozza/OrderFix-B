@@ -109,7 +109,7 @@ class CancelacionDevuelveStockTests extends IntegrationTestBase {
             JsonNode body = node(patch(f, Map.of("estado", "CANCELADO", "precioFinal", 0,
                     "repuestosSinDevolver", List.of(f.partA(), bad))).andExpect(status().isBadRequest()));
             assertThat(body.get("code").asText()).isEqualTo("REPUESTO_SIN_DEVOLVER_INVALIDO");
-            assertThat(body.get("message").asText()).isNotBlank();
+            assertThat(body.get("message").asText()).contains("repuestos de esta reparación");
         }
 
         assertThat(state(f)).isEqualTo("INGRESADO");
@@ -127,6 +127,7 @@ class CancelacionDevuelveStockTests extends IntegrationTestBase {
                 "repuestosSinDevolver", List.of(f.partA()))).andExpect(status().isBadRequest()));
 
         assertThat(body.get("code").asText()).isEqualTo("REPUESTO_SIN_DEVOLVER_INVALIDO");
+        assertThat(body.get("message").asText()).startsWith("Solo al cancelar la reparación");
         assertThat(state(f)).isEqualTo("INGRESADO");
         // An empty list is the same as not sending it.
         patch(f, Map.of("estado", "EN_DIAGNOSTICO", "repuestosSinDevolver", List.of())).andExpect(status().isOk());

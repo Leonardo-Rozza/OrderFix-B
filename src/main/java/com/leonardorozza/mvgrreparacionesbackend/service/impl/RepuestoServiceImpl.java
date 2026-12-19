@@ -239,7 +239,7 @@ public class RepuestoServiceImpl implements RepuestoService {
         if (!delInventario.containsAll(excluidos)) {
             throw new BadRequestException(
                     "REPUESTO_SIN_DEVOLVER_INVALIDO",
-                    "Los repuestos a dejar sin devolver deben ser repuestos de esta orden que salieron del inventario.");
+                    "Los repuestos a dejar sin devolver deben ser repuestos de esta reparación que salieron del inventario.");
         }
 
         for (Map.Entry<Long, List<Repuesto>> entry : aDevolver.entrySet()) {
@@ -447,7 +447,7 @@ public class RepuestoServiceImpl implements RepuestoService {
         if (articulo != null && !articulo.isActivo()) {
             throw new ConflictException(
                     "ARTICULO_ARCHIVADO",
-                    "El artículo está archivado. Reactivalo para usarlo en una orden.");
+                    "El artículo está archivado. Reactivalo para usarlo en una reparación.");
         }
     }
 

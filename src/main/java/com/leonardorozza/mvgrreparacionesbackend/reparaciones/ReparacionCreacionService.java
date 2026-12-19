@@ -170,7 +170,7 @@ public class ReparacionCreacionService {
         if (estado != null && !ESTADOS_INICIALES.contains(estado)) {
             throw new BadRequestException(
                     "ESTADO_INICIAL_INVALIDO",
-                    "Una orden nueva solo puede empezar en Ingresado, En diagnóstico o En proceso.");
+                    "Una reparación nueva solo puede empezar en Ingresado, En diagnóstico o En proceso.");
         }
     }
 

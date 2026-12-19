@@ -69,7 +69,8 @@ class ReparacionReglasTests extends IntegrationTestBase {
             throws Exception {
         JsonNode body = node(r.andExpect(status().is(status)));
         assertThat(body.get("code").asText()).isEqualTo(code);
-        assertThat(body.get("message").asText()).isNotBlank();
+        // The user reads "reparación" everywhere; "orden" is only the number and the printed document.
+        assertThat(body.get("message").asText()).isNotBlank().doesNotContainIgnoringCase("orden");
     }
 
     // ---------------------------------------------------------------- P1: órdenes cerradas
@@ -88,7 +89,9 @@ class ReparacionReglasTests extends IntegrationTestBase {
         JsonNode error = node(authPut("/api/reparaciones/" + id, t, json(put(actual)))
                 .andExpect(status().isConflict()));
         assertThat(error.get("code").asText()).isEqualTo("REPARACION_CERRADA");
-        assertThat(error.get("message").asText()).contains("Entregado");
+        assertThat(error.get("message").asText())
+                .isEqualTo("La reparación está en estado Entregado y ya no se puede modificar. "
+                        + "Solo admite cobros y reclamos en garantía.");
 
         // Seguir cobrando una orden entregada está permitido...
         authPost("/api/reparaciones/" + id + "/cobros", t, json(Map.of("monto", 2000, "metodo", "EFECTIVO")))

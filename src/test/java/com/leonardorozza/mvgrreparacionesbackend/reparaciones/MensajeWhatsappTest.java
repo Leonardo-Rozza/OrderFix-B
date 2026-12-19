@@ -19,6 +19,7 @@ class MensajeWhatsappTest {
                 .doesNotContain(estado.name())
                 .doesNotContain("_")
                 .doesNotContain("en estado")
+                .doesNotContain("la orden")
                 .startsWith("Hola Ana! Te escribimos de Taller Sur por tu Motorola Moto G84: ")
                 .endsWith("Seguí el estado acá: " + TRACK);
     }

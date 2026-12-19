@@ -55,7 +55,7 @@ public enum EstadoReparacion {
 
     /** Mensaje para el usuario cuando se intenta modificar una orden cerrada. */
     public String mensajeOrdenCerrada() {
-        return "La orden está en estado " + etiqueta + " y ya no se puede modificar. "
+        return "La reparación está en estado " + etiqueta + " y ya no se puede modificar. "
                 + "Solo admite cobros y reclamos en garantía.";
     }
 }

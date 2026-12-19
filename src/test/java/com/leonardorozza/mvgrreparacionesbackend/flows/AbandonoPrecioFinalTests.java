@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Marking an order as abandoned requires confirming the final price in the same request. */
 class AbandonoPrecioFinalTests extends IntegrationTestBase {
 
-    private static final String MESSAGE = "Para marcar la orden como abandonada confirmá el precio final (puede ser 0).";
+    private static final String MESSAGE = "Para marcar la reparación como abandonada confirmá el precio final (puede ser 0).";
 
     private record Fx(String token, long repairId) { }
 

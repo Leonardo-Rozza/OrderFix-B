@@ -166,7 +166,7 @@ class ArchivoArticulosTests extends IntegrationTestBase {
                 "articuloId", archivado, "cantidad", 3))).andExpect(status().isConflict()));
         assertThat(crear.get("code").asText()).isEqualTo("ARTICULO_ARCHIVADO");
         assertThat(crear.get("message").asText()).isEqualTo(
-                "El artículo está archivado. Reactivalo para usarlo en una orden.");
+                "El artículo está archivado. Reactivalo para usarlo en una reparación.");
 
         JsonNode relinkear = node(authPut("/api/repuestos/" + parte, t, json(Map.of(
                 "nombre", "Pieza", "precio", 100, "reparacionId", ord,

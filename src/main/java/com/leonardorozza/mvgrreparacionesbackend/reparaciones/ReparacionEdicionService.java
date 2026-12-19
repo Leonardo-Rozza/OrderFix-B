@@ -161,7 +161,7 @@ public class ReparacionEdicionService {
         if (repuestosSinDevolver != null && !repuestosSinDevolver.isEmpty() && nuevoEstado != EstadoReparacion.CANCELADO) {
             throw new BadRequestException(
                     "REPUESTO_SIN_DEVOLVER_INVALIDO",
-                    "Solo al cancelar la orden podés indicar repuestos que no vuelven al stock.");
+                    "Solo al cancelar la reparación podés indicar repuestos que no vuelven al stock.");
         }
         if (precioFinal != null) {
             // Misma regla que la edición completa: el nuevo total no puede quedar por debajo de lo cobrado.
@@ -219,7 +219,7 @@ public class ReparacionEdicionService {
         if (hacia == EstadoReparacion.ENTREGADO && desde != EstadoReparacion.ENTREGADO && precioFinal == null) {
             throw new ConflictException(
                     "PRECIO_FINAL_REQUERIDO",
-                    "Para entregar la orden cargá el precio final (puede ser 0).");
+                    "Para entregar la reparación cargá el precio final (puede ser 0).");
         }
     }
 
@@ -234,8 +234,8 @@ public class ReparacionEdicionService {
             return;
         }
         String mensaje = switch (hacia) {
-            case CANCELADO -> "Para cancelar la orden indicá cuánto le cobrás por la revisión (puede ser 0).";
-            case ABANDONADO -> "Para marcar la orden como abandonada confirmá el precio final (puede ser 0).";
+            case CANCELADO -> "Para cancelar la reparación indicá cuánto le cobrás por la revisión (puede ser 0).";
+            case ABANDONADO -> "Para marcar la reparación como abandonada confirmá el precio final (puede ser 0).";
             default -> null;
         };
         if (mensaje != null) {

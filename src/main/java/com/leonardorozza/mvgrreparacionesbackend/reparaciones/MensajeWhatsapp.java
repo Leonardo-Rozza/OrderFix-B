@@ -37,7 +37,7 @@ public final class MensajeWhatsapp {
             case LISTO_SIN_REPARAR -> "se devuelve sin reparar y ya lo podés retirar.";
             case ENTREGADO -> "ya lo retiraste. ¡Gracias por confiar en nosotros!";
             case ABANDONADO -> "venció el plazo para retirarlo; escribinos para coordinar.";
-            case CANCELADO -> "la orden quedó cancelada.";
+            case CANCELADO -> "la reparación quedó cancelada.";
         };
     }
 
