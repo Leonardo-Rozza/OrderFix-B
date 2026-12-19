@@ -55,11 +55,21 @@ Suggested price examples, shared by both test suites: cost 33000, markup 40 -> 4
 
 ## Tasks
 
-- [ ] D1 Backend: V60, dollar client and job, settings, article cost in dollars, suggestion, list, data export
-  column. Route: delegated writer (2+ non-trivial files).
-- [ ] D2 Frontend: settings dialog, $ / US$ switch on cost fields, suggestion with "Usar", "Precios atrasados" view.
-  Route: delegated writer.
-- [ ] D3 Parent review, full checks in both repos, hands-on on the local stack, screenshots for the owner.
+- [x] D1 Backend: V60, dollar client and job, settings, article cost in dollars, suggestion, list, data export
+  columns. Route: delegated writer (2+ non-trivial files). Commits `e50a5e2`, `6dede5b`, `f386c71`, `02f7765`,
+  `38e778d`. The central bank HTTP client is now shared by inflation and the dollar.
+  - Full `clean verify -Pit-fast` at `38e778d`: 2384 tests and 768 integration tests, 0 failures, 10 skipped.
+  - A suggestion that does not fit the money column is dropped, not capped.
+- [x] D2 Frontend: settings dialog, $ / US$ switch on cost fields, suggestion with "Usar", "Precios atrasados" view.
+  Route: delegated writer, then inline fixes. Commits `b63c92b`, `971ee7c`, `5bd2791`, `6f2ae5f`, `12fcdbd`, `0ec4f6d`.
+- [x] D3 Parent review, full checks in both repos, hands-on on the local stack, screenshots for the owner.
+  - Frontend at `0ec4f6d`: 2342 unit tests, tsc and eslint clean, 202 Docker e2e passed with no retries.
+  - Hands-on with synthetic data at 320, 390 and 1280 px, light and dark: settings, article, part and closed-repair
+    cost in dollars, list of prices behind. A part already used kept its cost after the rate changed. The job ran
+    against the real central bank and restored one deleted and one altered day.
+  - Found and fixed on screen: missing space in the settings dialog, long texts, the mobile toolbar, and the "$" cut
+    from its number at the end of a line.
+  - Known limit: a cost typed in dollars on an old repair uses today's rate, not the one of that day. The date is shown.
 - [ ] D4 Deploy, backend first. Needs the owner's go-ahead.
 
 ## Out of scope
