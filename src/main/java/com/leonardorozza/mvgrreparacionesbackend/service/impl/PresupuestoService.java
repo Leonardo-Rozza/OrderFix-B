@@ -307,6 +307,12 @@ public class PresupuestoService {
         EstadoReparacion destino = (tipo == TipoPresupuesto.ADICIONAL)
                 ? EstadoReparacion.ESPERANDO_ADICIONAL
                 : EstadoReparacion.PRESUPUESTADO;
+        if (reparacion.getEstado() == destino) {
+            // Already waiting for the answer: the customer has not seen this new budget, so the wait starts again.
+            reparacion.reiniciarEspera();
+            reparacionRepository.save(reparacion);
+            return;
+        }
         intentarTransicion(reparacion, destino);
     }
 

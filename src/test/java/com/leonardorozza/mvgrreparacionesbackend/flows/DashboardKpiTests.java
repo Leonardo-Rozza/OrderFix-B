@@ -44,8 +44,8 @@ class DashboardKpiTests extends IntegrationTestBase {
                         LocalDate ingreso, LocalDate entrega, LocalDateTime actualizada) {
         jdbc.update("""
                 UPDATE reparaciones SET estado = ?, tecnico_id = ?, fecha_estimada_entrega = ?,
-                       fecha_ingreso = ?, fecha_entrega = ?, updated_at = ? WHERE id = ?""",
-                estado.name(), tecnicoId, estimada, ingreso, entrega, actualizada, id);
+                       fecha_ingreso = ?, fecha_entrega = ?, updated_at = ?, estado_desde = ? WHERE id = ?""",
+                estado.name(), tecnicoId, estimada, ingreso, entrega, actualizada, actualizada, id);
     }
 
     private String empleado(String adminToken, String email) throws Exception {
@@ -245,5 +245,25 @@ class DashboardKpiTests extends IntegrationTestBase {
         JsonNode delA = dashboard(a);
         assertThat(delA.at("/dinero/pendienteDeCobro").decimalValue()).isEqualByComparingTo("5000");
         assertThat(delA.at("/taller/listosDemorados").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void listosDemoradosSeCuentanDesdeQueEntraronAlEstadoNoDesdeLaUltimaEdicion() throws Exception {
+        String admin = registrar("Taller Dash Desde", "dash-desde@test.com");
+        activarPro(admin);
+        long listoHaceDiez = orden(admin, 1000);
+        long otroListoHaceDiez = orden(admin, 1000);
+        long editadoHaceDiez = orden(admin, 1000);
+        LocalDateTime ahora = LocalDateTime.now();
+        // Ready for ten days, but edited this very minute: still late.
+        jdbc.update("UPDATE reparaciones SET estado = 'COMPLETADO', estado_desde = ?, updated_at = ? WHERE id = ?",
+                ahora.minusDays(10), ahora, listoHaceDiez);
+        jdbc.update("UPDATE reparaciones SET estado = 'LISTO_SIN_REPARAR', estado_desde = ?, updated_at = ? WHERE id = ?",
+                ahora.minusDays(8), ahora, otroListoHaceDiez);
+        // Ready just now, but last touched ten days ago: not late.
+        jdbc.update("UPDATE reparaciones SET estado = 'COMPLETADO', estado_desde = ?, updated_at = ? WHERE id = ?",
+                ahora, ahora.minusDays(10), editadoHaceDiez);
+
+        assertThat(dashboard(admin).at("/taller/listosDemorados").asInt()).isEqualTo(2);
     }
 }

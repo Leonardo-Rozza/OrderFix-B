@@ -10,6 +10,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.Articulo
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.AvisoReglas;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionAssembler;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
@@ -42,19 +43,14 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class DashboardService {
 
-    /** A ready order waiting for pickup longer than this is "demorado". */
-    static final int DIAS_DEMORA = 7;
     private static final int DIAS_TIEMPO_PROMEDIO = 90;
 
-    /** Finished but not yet picked up. */
-    private static final Set<EstadoReparacion> LISTOS =
-            EnumSet.of(EstadoReparacion.COMPLETADO, EstadoReparacion.LISTO_SIN_REPARAR);
+    private static final Set<EstadoReparacion> LISTOS = AvisoReglas.LISTOS;
     /** Orders whose price is final enough to be owed: pending money only counts from here on. */
     private static final Set<EstadoReparacion> TERMINADAS = EnumSet.of(
             EstadoReparacion.COMPLETADO, EstadoReparacion.LISTO_SIN_REPARAR, EstadoReparacion.ENTREGADO);
-    /** Orders waiting for the customer's answer to a budget. */
-    private static final Set<EstadoReparacion> ESPERANDO_CLIENTE =
-            EnumSet.of(EstadoReparacion.PRESUPUESTADO, EstadoReparacion.ESPERANDO_ADICIONAL);
+    private static final Set<EstadoReparacion> ESPERANDO_CLIENTE = AvisoReglas.ESPERANDO_CLIENTE;
+    private static final int DIAS_DEMORA = AvisoReglas.DIAS_DEMORA;
 
     private final ReparacionRepository reparacionRepository;
     private final SuscripcionRepository suscripcionRepository;
@@ -159,8 +155,8 @@ public class DashboardService {
             }
         }
         long atrasadas = reparacionRepository.contarAtrasadas(tallerId, enTaller, hoy);
-        // No state history exists: "ready since" is the order's last change, which stops moving once it is ready.
-        long demorados = reparacionRepository.countByTallerIdAndEstadoInAndUpdatedAtBefore(tallerId, LISTOS,
+        // "Ready since" is estado_desde, the same moment the list of customers to notify counts from.
+        long demorados = reparacionRepository.countByTallerIdAndEstadoInAndEstadoDesdeBefore(tallerId, LISTOS,
                 businessCalendar.inicioDelDia(hoy.minusDays(DIAS_DEMORA)));
         long esperando = reparacionRepository.contarEsperandoRespuesta(
                 tallerId, ESPERANDO_CLIENTE, LocalDateTime.now(clock));

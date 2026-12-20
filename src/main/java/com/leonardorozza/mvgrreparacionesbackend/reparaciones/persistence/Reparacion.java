@@ -61,11 +61,38 @@ public class Reparacion {
     @Column(name = "cerrada_en")
     private LocalDateTime cerradaEn;
 
-    /** Sella {@code cerradaEn} la primera vez que la orden queda cerrada. */
+    /**
+     * Since when the order is in its current state (local time, like the other audit timestamps). It moves
+     * only when the state really changes (X to X does not move it) or when the wait is restarted on purpose.
+     */
+    @Column(name = "estado_desde", nullable = false)
+    private LocalDateTime estadoDesde;
+
+    /**
+     * Sella {@code cerradaEn} la primera vez que la orden queda cerrada y {@code estadoDesde} cada vez que el
+     * estado cambia de verdad.
+     */
     public void setEstado(EstadoReparacion estado) {
+        boolean cambia = this.estado != estado;
         this.estado = estado;
+        if (estado != null && (cambia || estadoDesde == null)) {
+            estadoDesde = LocalDateTime.now();
+        }
         if (estado != null && estado.esCerrado() && cerradaEn == null) {
             cerradaEn = LocalDateTime.now();
+        }
+    }
+
+    /** A new budget on an order already waiting for the answer: the customer has not seen it, the wait starts again. */
+    public void reiniciarEspera() {
+        estadoDesde = LocalDateTime.now();
+    }
+
+    /** The builder bypasses {@link #setEstado}: an order created without a stamp starts its state now. */
+    @PrePersist
+    public void sellarEstadoDesdeAlCrear() {
+        if (estadoDesde == null) {
+            estadoDesde = LocalDateTime.now();
         }
     }
 

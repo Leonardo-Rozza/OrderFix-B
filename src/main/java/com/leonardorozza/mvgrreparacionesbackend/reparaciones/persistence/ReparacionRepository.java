@@ -97,8 +97,8 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
                          @Param("estados") Collection<EstadoReparacion> estados,
                          @Param("hoy") LocalDate hoy);
 
-    /** Ready orders whose last change (the best proxy for "became ready": no state history exists) is older than the cutoff. */
-    long countByTallerIdAndEstadoInAndUpdatedAtBefore(
+    /** Orders in the given states since before the cutoff (estado_desde: when they entered the state). */
+    long countByTallerIdAndEstadoInAndEstadoDesdeBefore(
             Long tallerId, Collection<EstadoReparacion> estados, LocalDateTime corte);
 
     /** Orders awaiting the customer: a still-valid PENDIENTE budget on an order waiting for the answer. */
@@ -164,7 +164,7 @@ public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
 
     /**
      * Orders finished per technician since {@code desde}: delivered ones by delivery date, ready ones by
-     * their last change (no state history exists).
+     * their last change (updated_at, left as is on purpose: estado_desde would count them from entering the state).
      */
     @Query("""
             SELECT r.tecnico.id, COUNT(r) FROM Reparacion r
