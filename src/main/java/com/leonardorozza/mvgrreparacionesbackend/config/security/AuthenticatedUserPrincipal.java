@@ -40,7 +40,8 @@ public final class AuthenticatedUserPrincipal
     }
 
     private AuthenticatedUserPrincipal(AccountSessionSnapshot state, WorkshopClosureAccess.Mode mode) {
-        super(state.email(), state.password(), mode != WorkshopClosureAccess.Mode.DENIED,
+        // Spring requires a non-null password; an account without one (Google only) can never match any.
+        super(state.email(), state.password() == null ? "" : state.password(), mode != WorkshopClosureAccess.Mode.DENIED,
                 true, true, true, state.role() == null ? List.of()
                         : List.of(new SimpleGrantedAuthority("ROLE_" + state.role().name())));
         this.userId = state.userId();
