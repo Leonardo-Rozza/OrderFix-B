@@ -39,11 +39,11 @@ class WorkshopClosureHttpControllerTest {
         assertThat(json).doesNotContain("eliminacion","deletion","generation","session","userId");
     }
     @Test void reauthenticationReturnsOnlyTheOpaqueGrantAndExpiryWithExactIdentityBindings()throws Exception{
-        when(reauth.issue(ACCESS," clave ",WorkshopClosurePurpose.CERRAR,ID,ID)).thenReturn(new ReauthenticationGrant(PROOF,NOW.plusSeconds(300)));
+        when(reauth.issue(ACCESS," clave ",null,WorkshopClosurePurpose.CERRAR,ID,ID)).thenReturn(new ReauthenticationGrant(PROOF,NOW.plusSeconds(300)));
         mvc.perform(post(WorkshopClosureHttpRequests.REAUTH).header("Authorization","Bearer "+ACCESS).contentType("application/json")
             .content(WorkshopClosureHttpRequestsTest.reauth(" clave "))).andExpect(status().isOk()).andExpect(jsonPath("$.token").value(PROOF))
             .andExpect(jsonPath("$.expiresAt").exists()).andExpect(jsonPath("$.reauthToken").doesNotExist()).andExpect(header().string("Cache-Control","private, no-store"));
-        verify(reauth).issue(ACCESS," clave ",WorkshopClosurePurpose.CERRAR,ID,ID);
+        verify(reauth).issue(ACCESS," clave ",null,WorkshopClosurePurpose.CERRAR,ID,ID);
         assertThat(new WorkshopClosureHttpController.ReauthenticationResponse(PROOF,NOW).toString()).doesNotContain(PROOF);
     }
     @Test void commandPreservesReplayReceiptAndPublishesNoDeletionDeadline()throws Exception{
@@ -68,7 +68,7 @@ class WorkshopClosureHttpControllerTest {
             .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("CIERRE_NO_DISPONIBLE"))
             .andExpect(header().string("Cache-Control","private, no-store")).andReturn().getResponse().getContentAsString();
         assertThat(json).doesNotContain("jdbc-password","internal-token","SQL");
-        when(reauth.issue(ACCESS," clave ",WorkshopClosurePurpose.CERRAR,ID,ID)).thenThrow(new BadRequestException("PASSWORD_ACTUAL_INVALIDA", "private"));
+        when(reauth.issue(ACCESS," clave ",null,WorkshopClosurePurpose.CERRAR,ID,ID)).thenThrow(new BadRequestException("PASSWORD_ACTUAL_INVALIDA", "private"));
         mvc.perform(post(WorkshopClosureHttpRequests.REAUTH).header("Authorization","Bearer "+ACCESS).contentType("application/json")
             .content(WorkshopClosureHttpRequestsTest.reauth(" clave "))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PASSWORD_ACTUAL_INVALIDA"));
     }

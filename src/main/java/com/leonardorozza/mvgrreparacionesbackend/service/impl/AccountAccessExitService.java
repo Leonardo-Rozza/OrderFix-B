@@ -37,6 +37,7 @@ public class AccountAccessExitService {
         this(users, passwords, securityState, GoogleReauthentication.NONE);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void deactivate(AuthenticatedUserPrincipal principal, String passwordActual) {
         deactivate(principal, passwordActual, null);
     }

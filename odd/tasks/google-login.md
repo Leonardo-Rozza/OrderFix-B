@@ -38,7 +38,7 @@ instead of `password`.
 
 ## Tasks
 
-- [ ] G1 Backend: V62 (password nullable, `google_sub` unique), token verifier, `/api/auth/google`, linking, pending
+- [x] G1 Backend: V62 (password nullable, `google_sub` unique), token verifier, `/api/auth/google`, linking, pending
   registration, reauth with Google, perfil flag, rate limit, tests. Route: delegated writer.
 - [ ] G2 Frontend: GIS loader (SPA only, not the landing), "Continuar con Google" on sign-in and sign-up, pending
   registration step, Google reauth where the password is asked, "Crear contraseña" hint in Cuenta, CSP, tests.
@@ -49,4 +49,25 @@ instead of `password`.
 
 ## Progress
 
-(empty)
+### G1 Backend (2026-12-20, branch `feat/google-login`, not pushed)
+
+Route: delegated writer, TDD on (JUnit/H2 + Testcontainers PostgreSQL 18.7). Commits, in order:
+
+1. `4bb3674` V62 (password nullable, `google_sub` unique, credential CHECK, erasure trigger) + `User` entity.
+2. `95058a8` `jwks-rsa` 0.24.3 + `JwksGoogleTokenVerifier` behind `GoogleTokenVerifier`; `google.auth.*` properties.
+3. `d493aa9` `POST /api/auth/google`, linking, pending registration, federated session in `AccountSessionPolicy`.
+4. `f88f61f` Reauth with `credencialGoogle` (export, closure, employee access exit), `SIN_PASSWORD`, `usuario.tienePassword`.
+5. `624deb4` Rate limit `security.rate-limit.google.*`.
+6. `bd7a20e` FRONTEND_INTEGRATION.md and DEPLOY.md.
+7. Final fix commit: `deactivate` 2-arg overload kept transactional (self-invocation); PostgresMigrationIT now expects V62.
+
+Decisions beyond the contract:
+- Existing account already linked to another Google identity: `409 GOOGLE_CUENTA_YA_VINCULADA` (not 401).
+- Failed Google reauth: `400 GOOGLE_CONFIRMACION_INVALIDA`; the Google ID token must be fresh (issued under 5 minutes ago).
+- Pending invitation = USER, unverified, with an unused INVITACION token (expired or not).
+- V62 trigger `zz_users_liberar_google_sub_v62` clears `google_sub` when the V38 erasure anonymizes a user, so that
+  Google account can sign up again. It fires after the V33/V38 guards (trigger name order).
+- Password login for a user with no password answers like wrong credentials (principal password coalesced to "").
+
+Checks: see the final report of the writer (unit/H2 `./mvnw test`: 2488 tests; Postgres ITs listed there).
+Not verified: a real Google token against Google's live keys (needs the owner's browser; G4).
