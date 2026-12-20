@@ -142,6 +142,7 @@ public final class WorkshopClosureDeletionInventory {
         CUSTOMERS(Category.OPERATIONAL, "clientes WHERE taller_id=?"),
         EQUIPMENT(Category.OPERATIONAL, "equipos WHERE taller_id=?"),
         REPAIRS(Category.OPERATIONAL, "reparaciones WHERE taller_id=?"),
+        CUSTOMER_NOTICES(Category.OPERATIONAL, "reparacion_avisos WHERE taller_id=?"),
         PARTS(Category.OPERATIONAL, "repuestos WHERE taller_id=?"),
         ARTICLES(Category.OPERATIONAL, "articulos WHERE taller_id=?"),
         STOCK_MOVEMENTS(Category.OPERATIONAL, "movimientos_stock WHERE taller_id=?"),

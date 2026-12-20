@@ -57,7 +57,7 @@ public final class ExportBusinessCatalog {
                            r.tiene_bloqueo_pantalla, r.tiene_cuenta_vinculada,
                            r.cliente_conoce_credenciales, r.fecha_conformidad_entrega,
                            r.garantia_dias, r.garantia_inicio, r.garantia_fin,
-                           r.garantia_condiciones, r.es_garantia, r.reparacion_origen_id,
+                           r.garantia_condiciones, r.es_garantia, r.reparacion_origen_id, r.estado_desde,
                            (EXISTS (SELECT 1 FROM public.equipos e
                                       JOIN public.clientes c ON c.id = e.cliente_id
                                      WHERE e.id = r.equipo_id
@@ -73,6 +73,16 @@ public final class ExportBusinessCatalog {
                       FROM public.reparaciones r
                      WHERE r.taller_id = ?
                      ORDER BY r.id
+                    """),
+            new ExportQuery("reparacion_avisos", """
+                    SELECT a.id, a.taller_id, a.reparacion_id, a.estado, a.canal,
+                           a.usuario_id, a.usuario_nombre, a.created_at,
+                           EXISTS (SELECT 1 FROM public.reparaciones r
+                                    WHERE r.id = a.reparacion_id
+                                      AND r.taller_id = a.taller_id) AS _relaciones_validas
+                      FROM public.reparacion_avisos a
+                     WHERE a.taller_id = ?
+                     ORDER BY a.id
                     """),
             new ExportQuery("repuestos", """
                     SELECT r.id, r.taller_id, r.nombre, r.descripcion, r.precio,

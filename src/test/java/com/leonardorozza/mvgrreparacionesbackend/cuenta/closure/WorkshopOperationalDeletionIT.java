@@ -45,7 +45,7 @@ class WorkshopOperationalDeletionIT {
                    (outcome->>'receiptId')::uuid AS receipt_id FROM result
             """;
     private static final List<String> OPERATIONAL = List.of("presupuesto_items", "presupuestos", "cobros",
-            "repuestos", "reparaciones", "equipos", "clientes", "articulos");
+            "repuestos", "reparacion_avisos", "reparaciones", "equipos", "clientes", "articulos");
     static DriverManagerDataSource source;
     static JdbcTemplate jdbc, restricted;
     static DataSourceTransactionManager manager, restrictedManager;
@@ -814,6 +814,7 @@ class WorkshopOperationalDeletionIT {
         item(budget);
         jdbc.update("INSERT INTO cobros(taller_id,reparacion_id,monto,metodo) VALUES(?,?,10,'EFECTIVO')", actor.taller(), repair);
         jdbc.update("INSERT INTO repuestos(taller_id,reparacion_id,articulo_id,nombre,precio) VALUES(?,?,?,'Synthetic spare',10)", actor.taller(), repair, article);
+        jdbc.update("INSERT INTO reparacion_avisos(taller_id,reparacion_id,estado,canal,created_at) VALUES(?,?,'RECIBIDO','MANUAL',CURRENT_TIMESTAMP)", actor.taller(), repair);
         return new Graph(client, equipment, repair, article, budget);
     }
     private void consentEvidence(Actor actor) {

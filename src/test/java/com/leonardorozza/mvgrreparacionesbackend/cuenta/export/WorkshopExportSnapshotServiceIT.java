@@ -139,7 +139,11 @@ class WorkshopExportSnapshotServiceIT {
         assertThat(categories.keySet()).contains(
                 "talleres", "users", "clientes", "equipos", "reparaciones", "repuestos",
                 "articulos", "presupuestos", "presupuesto_items", "cobros", "suscripciones",
-                "subscription_payments");
+                "subscription_payments", "reparacion_avisos");
+        assertThat(categories.get("reparacion_avisos").size()).isEqualTo(1);
+        assertThat(categories.get("reparacion_avisos").get(0).path("canal").asText()).isEqualTo("WHATSAPP");
+        assertThat(categories.get("reparacion_avisos").get(0).path("usuario_nombre").asText()).isEqualTo("Lucia");
+        assertThat(categories.get("reparaciones").get(0).has("estado_desde")).isTrue();
         assertThat(categories.get("talleres").size()).isEqualTo(1);
         assertThat(categories.get("users").size()).isEqualTo(2);
         assertThat(categories.get("clientes").size()).isEqualTo(1);
@@ -437,6 +441,10 @@ class WorkshopExportSnapshotServiceIT {
                     30,DATE '2026-09-11',DATE '2026-10-11','Garantía de trabajo',FALSE,
                     TIMESTAMP '2026-09-10 10:11:12.123456',TIMESTAMP '2026-09-11 11:12:13')
                 """, s.reparacion(), s.taller(), s.equipo(), marker + " repair", s.tracking(), s.employee());
+        owner.update("""
+                INSERT INTO reparacion_avisos(taller_id,reparacion_id,estado,canal,usuario_nombre,created_at)
+                VALUES (?, ?, 'ENTREGADO','WHATSAPP','Lucia',TIMESTAMP '2026-09-11 12:00:00')
+                """, s.taller(), s.reparacion());
         owner.update("""
                 INSERT INTO articulos(id,taller_id,nombre,descripcion,sku,precio,costo,costo_usd,stock,stock_minimo,
                     activo,created_at,updated_at)

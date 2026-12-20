@@ -66,7 +66,7 @@ class WorkshopClosureDeletionInventoryIT {
         Report report = inventory.inspect(own.workshop(), reference);
         assertThat(report.generation()).isEqualTo(1);
         assertThat(report.closureReference()).isEqualTo(reference);
-        for (Metric metric : List.of(Metric.CUSTOMERS, Metric.EQUIPMENT, Metric.REPAIRS, Metric.PARTS,
+        for (Metric metric : List.of(Metric.CUSTOMERS, Metric.EQUIPMENT, Metric.REPAIRS, Metric.CUSTOMER_NOTICES, Metric.PARTS,
                 Metric.BUDGETS, Metric.BUDGET_ITEMS, Metric.LEGACY_PHOTO_ROWS, Metric.AUTH_TOKENS,
                 Metric.SUBSCRIPTIONS, Metric.PROVIDER_LINKS, Metric.SUBSCRIPTION_PAYMENTS))
             assertThat(report.count(metric)).as(metric.name()).isEqualTo(1);
@@ -278,6 +278,7 @@ class WorkshopClosureDeletionInventoryIT {
         long equipment = jdbc.queryForObject("INSERT INTO equipos(marca,modelo,cliente_id,taller_id) VALUES('Synthetic','Fixture',?,?) RETURNING id", Long.class, customer, workshop);
         long repair = jdbc.queryForObject("INSERT INTO reparaciones(descripcion_problema,estado,equipo_id,taller_id) VALUES('Fixture','INGRESADA',?,?) RETURNING id", Long.class, equipment, workshop);
         jdbc.update("INSERT INTO repuestos(nombre,precio,cantidad,reparacion_id,taller_id) VALUES('Fixture',10,1,?,?)", repair, workshop);
+        jdbc.update("INSERT INTO reparacion_avisos(taller_id,reparacion_id,estado,canal,created_at) VALUES(?,?,'COMPLETADO','MANUAL',CURRENT_TIMESTAMP)", workshop, repair);
         long budget = jdbc.queryForObject("INSERT INTO presupuestos(reparacion_id,taller_id,estado,total) VALUES(?,?,'BORRADOR',10) RETURNING id", Long.class, repair, workshop);
         jdbc.update("INSERT INTO presupuesto_items(presupuesto_id,descripcion,cantidad,precio_unitario) VALUES(?,'Fixture',1,10)", budget);
         jdbc.update("INSERT INTO reparacion_fotos(reparacion_id,url) VALUES(?,'https://synthetic.invalid/private-fixture-remote')", repair);
