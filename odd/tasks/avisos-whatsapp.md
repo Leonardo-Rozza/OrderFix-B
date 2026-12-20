@@ -60,7 +60,9 @@ TDD on (JUnit via `./mvnw`, Vitest). Route: one delegated writer per repo (2+ no
 - [x] A2 Frontend: page, Inicio strip, toolbar entry, repair detail.
   Commits `1a88588`, `cfe36db`, `d9b7a89`, `ac2fc3e`, `cd6b67a`, `3133af4`, `e9fa479` (test only).
 - [x] A3 Parent review, full checks in both repos, hands-on on the local stack, screenshots.
-- [ ] A4 Deploy, backend first. Needs the owner's go-ahead.
+- [x] A4 Deploy, backend first. Owner's go-ahead 2026-12-20: "Genial si, dale subilo".
+  Backend `main` a77c573 (Railway success, health UP), then frontend `main` e9fa479 (Vercel success, new screen in the
+  live files). Screens behind login were not checked in production.
 
 ## Evidence (2026-12-19)
 
@@ -79,4 +81,5 @@ TDD on (JUnit via `./mvnw`, Vitest). Route: one delegated writer per repo (2+ no
 
 ## Next step
 
-A4. After the deploy, repairs already waiting show as "sin avisar" unless their ready email was sent: mark them once.
+None in stage 1. The owner marks once, with "Ya le avisé", the repairs that were already waiting at the deploy.
+Stage 2 (automatic sending through Meta) needs its own go-ahead.
