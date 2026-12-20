@@ -211,7 +211,7 @@ con `Cache-Control: private, no-store`:
 | `GET /api/legales/pendientes` | Documentos vigentes que el usuario aún no aceptó |
 | `GET /api/legales/aceptaciones` | Historial propio de aceptaciones |
 | `POST /api/legales/aceptaciones` | Reaceptación propia de los documentos vigentes |
-| `POST /api/cuenta/baja-acceso` | Baja propia de empleado USER, exige su contraseña |
+| `POST /api/cuenta/baja-acceso` | Baja propia de empleado USER, exige su contraseña (o `credencialGoogle` si entra con Google) |
 | `GET /api/suscripcion` | Sólo ADMIN pendiente: consultar el plan para poder cancelarlo |
 | `POST /api/pagos/suscripcion/cancelar` | Sólo ADMIN: conserva la cancelación de planes históricos |
 
@@ -220,6 +220,73 @@ público, health y webhook conservan su acceso público existente. Iniciar un ch
 leer datos del taller y operar siguen bloqueados. Cierre/exportación conservan además sus
 comprobaciones propias de email confirmado. `accesoTaller: RESTRICTED` sigue significando cierre
 reversible del taller; es independiente de la verificación pendiente.
+
+#### `POST /api/auth/google` — entrar (o registrarse) con Google
+
+Público. Mismo límite por IP que el login (`RATE_LIMIT_GOOGLE_*`). El front usa Google Identity Services,
+recibe el ID token (`credential`) y lo manda acá; el backend lo verifica contra las claves de Google
+(firma RS256, `iss`, `aud` = nuestro client ID, `exp`, `iat`, `email_verified`). La sesión que devuelve es la
+misma que la del login con contraseña (mismo JWT, mismo refresh, mismas reglas).
+
+Request:
+```json
+{
+  "credential": "eyJ...",              // obligatorio: ID token de Google
+  "nombreTaller": "CelExpress",        // opcional; solo para quien todavía no tiene cuenta (máx 120)
+  "nombreAdmin": "Juan",               // opcional (máx 50); por defecto, el nombre que dio Google
+  "telefonoTaller": "1133334444",      // opcional (máx 20)
+  "documentosAceptados": [1, 2]        // igual que en /register (máx 10 IDs)
+}
+```
+
+Respuesta `200`, siempre con uno de dos `estado`:
+```json
+{ "estado": "SESION", "token": "eyJ...", "type": "Bearer", "email": "juan@celexpress.com", "emailVerificado": true }
+```
+```json
+{ "estado": "REGISTRO_PENDIENTE", "email": "juan@celexpress.com", "nombreSugerido": "Juan Pérez" }
+```
+- `SESION`: la persona ya tenía cuenta (o se la acaba de crear). `emailVerificado` es siempre `true`: Google lo garantiza.
+- `REGISTRO_PENDIENTE`: no existe cuenta con esa identidad ni con ese email y el request **no** traía `nombreTaller`.
+  No se creó nada. El front pide nombre del taller y aceptación legal y vuelve a llamar al mismo endpoint con
+  el **mismo** `credential` (si ya venció, repetir el botón de Google) más `nombreTaller` (+ `documentosAceptados`).
+  Ese segundo llamado crea taller + trial de 14 días + usuario titular verificado **sin contraseña**, y devuelve `SESION`.
+- Los campos que no aplican a cada `estado` no viajan (no vienen en `null`: no están).
+- Si ya había cuenta, `nombreTaller` y los demás campos de alta se ignoran y simplemente entra.
+
+Cómo se resuelve la cuenta: primero por la identidad de Google (`sub`, estable aunque la persona cambie su email en
+Google); si no, por el email. Si existe una cuenta con ese email, **se vincula** en el primer ingreso. Si esa
+cuenta nunca había verificado su email, además se le **borra la contraseña** y se cierran sus sesiones (quien la
+creó por adelantado no conserva el acceso). Una cuenta ya vinculada a *otra* cuenta de Google nunca se re-vincula.
+
+Errores (cuerpo estándar de la sección 5; el `code` es el estable):
+
+| HTTP | `code` | Cuándo |
+|---|---|---|
+| `401` | `GOOGLE_CREDENCIAL_INVALIDA` | Token vencido, mal firmado, de otra app, email sin verificar o ilegible. Sin más detalle |
+| `401` | _(genérico, sin code)_ | Igual que el login: usuario desactivado o taller cerrado/inactivo |
+| `403` | `INVITACION_PENDIENTE` | Empleado con invitación sin aceptar: tiene que aceptarla desde el email |
+| `403` | `PLAN_FREE_SOLO_TITULAR` | Igual que el login: el taller volvió a FREE y entra solo el titular |
+| `409` | `GOOGLE_CUENTA_YA_VINCULADA` | El email pertenece a una cuenta vinculada a otra cuenta de Google |
+| `400` | `DOCUMENTOS_LEGALES_DESACTUALIZADOS` / validación | Solo al registrarse (mismos que `/register`) |
+| `404` | — | Google deshabilitado en el backend (`GOOGLE_AUTH_ENABLED=false`): ocultar el botón |
+| `429` | — | Demasiados intentos (por IP, y por email + IP como el login) |
+
+**Cuentas sin contraseña.** Quien se registró con Google no tiene contraseña: `GET /api/perfil` →
+`usuario.tienePassword: false`.
+- `POST /api/auth/login` con ese email responde igual que con una contraseña incorrecta (`401` genérico).
+- `POST /api/cuenta/password` (cambiar contraseña) responde `400` `SIN_PASSWORD` con un mensaje que manda a
+  "Olvidé mi contraseña". Con `tienePassword: false`, mostrar en su lugar "Crear contraseña" que dispara
+  `POST /api/auth/password/olvide`; el link del email crea la contraseña (`/password/reset`) y cierra las demás sesiones.
+- Donde se pide la contraseña de nuevo (exportar, cierre del taller, baja de acceso de empleado) se confirma con Google:
+  el campo `credencialGoogle` (un ID token **nuevo**, emitido hace menos de 5 minutos, de la misma cuenta de Google
+  vinculada) **reemplaza** a `passwordActual`; se manda uno solo de los dos, nunca ambos. Va en estos endpoints:
+  - `POST /api/cuenta/reauthenticaciones` (exportar): `{ "credencialGoogle": "eyJ...", "proposito": "EXPORTAR" | "DESCARGAR_EXPORTACION" }`
+  - `POST /api/cuenta/cierre/reauthenticaciones`: igual que con contraseña pero con `credencialGoogle` en lugar de `passwordActual`
+  - `POST /api/cuenta/baja-acceso` (empleado): `{ "credencialGoogle": "eyJ...", "confirmado": true }`
+
+  Si la confirmación falla: `400` `GOOGLE_CONFIRMACION_INVALIDA` (con contraseña sigue siendo `PASSWORD_ACTUAL_INVALIDA`).
+  El token de Google puede ocupar hasta 3500 caracteres; el cuerpo sigue limitado a 4 KiB.
 
 #### Olvidé mi contraseña — `POST /api/auth/password/olvide` / `POST /api/auth/password/reset`
 
@@ -335,7 +402,8 @@ No requiere plan PRO. Tanto ADMIN como USER reciben únicamente su propio usuari
     "username": "Juan",
     "email": "juan@celexpress.com",
     "role": "ADMIN",
-    "emailVerificado": true
+    "emailVerificado": true,
+    "tienePassword": true
   },
   "taller": {
     "id": 4,
@@ -356,6 +424,7 @@ titular activo, con email verificado, dentro de la gracia del cierre; un acceso 
 publica como perfil utilizable. Validar de nuevo este GET al entrar a Cuenta, aislado por la sesión
 actual y sin depender de `/api/suscripcion`. No usar un perfil cacheado de otra sesión para decidir
 el acceso. `usuario.emailVerificado` es un boolean obligatorio leído del usuario persistido.
+`usuario.tienePassword` (boolean) es `false` para quien se registró con Google y todavía no creó una contraseña.
 El servicio de cierre mantiene su comprobación independiente de esa condición.
 Este GET devuelve `Cache-Control: private, no-store` y `X-Content-Type-Options: nosniff`.
 
@@ -1614,7 +1683,7 @@ window.location.href = data.initPoint;
 - **WhatsApp Business API** (envío automático real; hoy es link wa.me manual).
 - Cargo por diagnóstico y seña/anticipo; recordatorio de retiro + ABANDONADO automático.
 - Inventario fino (catálogo por modelo/SKU, orden a proveedor con ETA) y **reportes** (tiempo de ciclo, margen).
-- Login con Google; auditoría de eventos.
+- Auditoría de eventos. (El login con Google ya está: ver `POST /api/auth/google`.)
 
 ---
 

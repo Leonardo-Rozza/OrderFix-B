@@ -87,6 +87,16 @@ pueden recuperar. No la guardes en Git, en la imagen ni en logs.
 | `MP_RECONCILIATION_BATCH_SIZE` | ⬜ | `100` | Suscripciones por ciclo; rango 1–1000 |
 | `MP_RECONCILIATION_MAX_PAYMENT_PAGES` | ⬜ | `5` | Páginas de pagos por suscripción; rango 1–20 |
 
+### Inicio de sesión con Google
+
+| Variable | Default | Alcance |
+|----------|---------|---------|
+| `GOOGLE_AUTH_ENABLED` | `true` | Con `false`, `POST /api/auth/google` responde 404 (el front oculta el botón) |
+| `GOOGLE_CLIENT_ID` | el client ID web de OrdenFix | Audiencia (`aud`) que se exige al ID token. Es público; no hay client secret. Habilitado y vacío, el backend no arranca |
+
+El backend baja las claves públicas de Google (`https://www.googleapis.com/oauth2/v3/certs`) con caché y límite de pedidos:
+necesita salida a internet hacia `www.googleapis.com`.
+
 ### Rate limiting y proxy
 
 | Variable | Default | Alcance |
@@ -95,6 +105,7 @@ pueden recuperar. No la guardes en Git, en la imagen ni en logs.
 | `TRUSTED_PROXY_CIDRS` | _(vacío)_ | CIDR (IPv4/IPv6, separados por comas) de los proxies que pueden enviar `X-Forwarded-For`; vacío = solo el peer del socket |
 | `TRUST_FORWARDED_HEADERS` | _(obsoleta)_ | Ya no tiene efecto; si está en `true` se registra un WARN. Usá `TRUSTED_PROXY_CIDRS` |
 | `RATE_LIMIT_LOGIN_REQUESTS` / `RATE_LIMIT_LOGIN_WINDOW` | `10` / `1m` | Login |
+| `RATE_LIMIT_GOOGLE_REQUESTS` / `RATE_LIMIT_GOOGLE_WINDOW` | `10` / `1m` | Entrar o registrarse con Google (`POST /api/auth/google`) |
 | `RATE_LIMIT_REGISTER_REQUESTS` / `RATE_LIMIT_REGISTER_WINDOW` | `5` / `1h` | Registro |
 | `RATE_LIMIT_ACCOUNT_REQUESTS` / `RATE_LIMIT_ACCOUNT_WINDOW` | `5` / `15m` | Reset/verificación de cuenta |
 | `RATE_LIMIT_TRACKING_READ_REQUESTS` / `RATE_LIMIT_TRACKING_READ_WINDOW` | `60` / `1m` | Lectura de seguimiento público |
