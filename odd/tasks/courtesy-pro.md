@@ -28,8 +28,10 @@ TRIAL, which shows "en prueba" and pushes the upgrade.
 ## Tasks
 - [x] P1 Backend: V63, entitlement, response field, tests, docs (TDD). Commit dfaa80e.
 - [x] P2 Frontend: plans screen and any PRO badge read `cortesiaProHasta` (TDD). Commit 4390bb8 (frontend repo).
-- [ ] P3 Checks: backend tests + ITs, frontend Vitest/tsc/eslint, e2e on the
-      touched specs; local hands-on check with one courtesy workshop.
+- [x] P3 Checks: backend 2513 tests + PostgresMigrationIT + SuscripcionRestrictedWriteIT; frontend
+      Vitest 1406+1307, tsc, eslint; full Docker e2e 254 passed + 3 webkit flaky (kanban,
+      list-url-state, mobile identity; passed on retry, unrelated); local hands-on: /api/suscripcion
+      returns PRO/ACTIVA/cortesiaProHasta, no motivo; /planes shows the courtesy date. Deployed 2026-12-20.
 
 ## Routes
 - P1, P2: delegated writer (2+ non-trivial files per repo), sequential.
