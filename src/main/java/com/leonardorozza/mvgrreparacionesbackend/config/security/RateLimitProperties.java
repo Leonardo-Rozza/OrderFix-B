@@ -33,6 +33,7 @@ public class RateLimitProperties {
     /** CIDRs of reverse proxies allowed to supply X-Forwarded-For. Empty = socket peer only. */
     private List<String> trustedProxyCidrs = new ArrayList<>();
     private Limit login = new Limit(10, Duration.ofMinutes(1));
+    private Limit google = new Limit(10, Duration.ofMinutes(1));
     private Limit register = new Limit(5, Duration.ofHours(1));
     private Limit accountRecovery = new Limit(5, Duration.ofMinutes(15));
     private Limit publicTrackingRead = new Limit(60, Duration.ofMinutes(1));
@@ -48,6 +49,7 @@ public class RateLimitProperties {
         // Fails startup on any invalid CIDR.
         new TrustedProxyClientAddressResolver(trustedProxyCidrs);
         validate("login", login);
+        validate("google", google);
         validate("register", register);
         validate("account-recovery", accountRecovery);
         validate("public-tracking-read", publicTrackingRead);

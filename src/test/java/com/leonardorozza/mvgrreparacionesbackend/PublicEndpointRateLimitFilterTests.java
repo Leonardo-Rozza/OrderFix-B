@@ -41,6 +41,22 @@ class PublicEndpointRateLimitFilterTests {
     }
 
     @Test
+    void googleSignInHasItsOwnLimitPerIpAndDoesNotShareTheLoginBucket() throws Exception {
+        RateLimitProperties properties = new RateLimitProperties();
+        properties.setGoogle(new RateLimitProperties.Limit(2, Duration.ofMinutes(1)));
+        properties.setLogin(new RateLimitProperties.Limit(1, Duration.ofMinutes(1)));
+        var target = new PublicEndpointRateLimitFilter(properties, new MutableClock());
+
+        assertThat(run(target, request("POST", "/api/auth/google", "10.0.9.1")).getStatus()).isEqualTo(200);
+        assertThat(run(target, request("POST", "/api/auth/google", "10.0.9.1")).getStatus()).isEqualTo(200);
+        var limited = run(target, request("POST", "/api/auth/google", "10.0.9.1"));
+        assertThat(limited.getStatus()).isEqualTo(429);
+        assertThat(limited.getHeader("Retry-After")).isEqualTo("60");
+        assertThat(run(target, request("POST", "/api/auth/google", "10.0.9.2")).getStatus()).isEqualTo(200);
+        assertThat(run(target, request("POST", "/api/auth/login", "10.0.9.1")).getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void limitesSeAislanPorIpYNoConfianForwardedPorDefecto() throws Exception {
         execute("10.0.0.1", "198.51.100.1");
         execute("10.0.0.1", "198.51.100.2");

@@ -95,6 +95,9 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
         if ("POST".equals(method) && "/api/auth/login".equals(path)) {
             return new Policy("login", properties.getLogin());
         }
+        if ("POST".equals(method) && "/api/auth/google".equals(path)) {
+            return new Policy("google", properties.getGoogle());
+        }
         if ("POST".equals(method) && "/api/auth/register".equals(path)) {
             return new Policy("register", properties.getRegister());
         }
@@ -145,6 +148,7 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
         Duration longest = Duration.ZERO;
         for (RateLimitProperties.Limit limit : new RateLimitProperties.Limit[]{
                 properties.getLogin(),
+                properties.getGoogle(),
                 properties.getRegister(),
                 properties.getAccountRecovery(),
                 properties.getPublicTrackingRead(),
