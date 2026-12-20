@@ -27,7 +27,7 @@ TRIAL, which shows "en prueba" and pushes the upgrade.
 
 ## Tasks
 - [x] P1 Backend: V63, entitlement, response field, tests, docs (TDD). Commit dfaa80e.
-- [ ] P2 Frontend: plans screen and any PRO badge read `cortesiaProHasta` (TDD).
+- [x] P2 Frontend: plans screen and any PRO badge read `cortesiaProHasta` (TDD). Commit 4390bb8 (frontend repo).
 - [ ] P3 Checks: backend tests + ITs, frontend Vitest/tsc/eslint, e2e on the
       touched specs; local hands-on check with one courtesy workshop.
 
