@@ -18,7 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +33,7 @@ import java.util.regex.Pattern;
 public class GananciaMensualService {
 
     static final YearMonth PRIMER_MES = YearMonth.of(2020, 1);
+    private static final Pattern FORMATO_DIA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
     private static final Pattern FORMATO = Pattern.compile("\\d{4}-(0[1-9]|1[0-2])");
 
     private final ReparacionRepository reparacionRepository;
@@ -39,17 +42,54 @@ public class GananciaMensualService {
     private final BusinessCalendar businessCalendar;
 
     /** One month of delivered repairs; {@code ganancia} is {@code null} when no repair has every cost. */
-    private record Resumen(YearMonth mes, int reparaciones, BigDecimal total, BigDecimal costoRepuestos,
+    private record Resumen(int reparaciones, BigDecimal total, BigDecimal costoRepuestos,
                            BigDecimal ganancia, List<SinCosto> sinCosto) { }
 
+    /** Longest range a caller can ask for, in inclusive days. */
+    static final int MAX_DIAS_RANGO = 366;
+
+    /**
+     * Either a month ({@code mes}, default the current one) or an inclusive day range ({@code desde} and
+     * {@code hasta}, both required together); the two are mutually exclusive. All validation happens here.
+     */
     @Transactional(readOnly = true)
-    public GananciaMensualResponseDto obtener(String mesSolicitado) {
+    public GananciaMensualResponseDto obtener(String mes, String desde, String hasta) {
+        if (desde == null && hasta == null) {
+            return obtenerMes(mes);
+        }
+        if (mes != null) {
+            throw rangoInvalido("Elegí un mes o un rango de días, no las dos cosas a la vez.");
+        }
+        if (desde == null || hasta == null) {
+            throw rangoInvalido("Para ver un rango hay que indicar el día de inicio y el de fin.");
+        }
+        return obtenerRango(fecha(desde), fecha(hasta));
+    }
+
+    private GananciaMensualResponseDto obtenerRango(LocalDate desde, LocalDate hasta) {
+        if (hasta.isBefore(desde)) {
+            throw rangoInvalido("El día de inicio no puede ser posterior al de fin.");
+        }
+        if (hasta.isAfter(businessCalendar.hoy())) {
+            throw new BadRequestException("RANGO_FUTURO", "No hay datos de días que todavía no pasaron.");
+        }
+        if (ChronoUnit.DAYS.between(desde, hasta) + 1 > MAX_DIAS_RANGO) {
+            throw new BadRequestException("RANGO_MUY_LARGO", "El rango puede abarcar como máximo 366 días.");
+        }
+        Resumen resumen = resumir(tenantService.currentTallerId(), desde, hasta);
+        return new GananciaMensualResponseDto(
+                null, desde, hasta, hasta.equals(businessCalendar.hoy()), resumen.reparaciones(), resumen.total(),
+                resumen.costoRepuestos(), resumen.ganancia(), resumen.sinCosto(), null, null, "RANGO");
+    }
+
+    private GananciaMensualResponseDto obtenerMes(String mesSolicitado) {
         YearMonth actual = YearMonth.from(businessCalendar.hoy());
         YearMonth mes = mesSolicitado == null ? actual : parsear(mesSolicitado, actual);
         Long tallerId = tenantService.currentTallerId();
 
         Resumen resumen = resumir(tallerId, mes);
-        Resumen anterior = resumir(tallerId, mes.minusMonths(1));
+        YearMonth mesAnterior = mes.minusMonths(1);
+        Resumen anterior = resumir(tallerId, mesAnterior);
         boolean enCurso = mes.equals(actual);
 
         BigDecimal inflacion = null;
@@ -76,16 +116,21 @@ public class GananciaMensualService {
         }
 
         return new GananciaMensualResponseDto(
-                mes.toString(), enCurso, resumen.reparaciones(), resumen.total(), resumen.costoRepuestos(),
+                mes.toString(), mes.atDay(1), mes.atEndOfMonth(), enCurso, resumen.reparaciones(), resumen.total(), resumen.costoRepuestos(),
                 resumen.ganancia(), resumen.sinCosto(),
-                new Anterior(anterior.mes().toString(), anterior.reparaciones(), anterior.total(),
+                new Anterior(mesAnterior.toString(), anterior.reparaciones(), anterior.total(),
                         anterior.ganancia(), anterior.sinCosto().size()),
                 comparacion, motivo);
     }
 
     private Resumen resumir(Long tallerId, YearMonth mes) {
+        return resumir(tallerId, mes.atDay(1), mes.atEndOfMonth());
+    }
+
+    /** Delivered repairs from {@code desde} to {@code hasta}, both inclusive. */
+    private Resumen resumir(Long tallerId, LocalDate desde, LocalDate hasta) {
         List<Reparacion> entregadas = reparacionRepository.findEntregadasEntre(
-                tallerId, mes.atDay(1), mes.plusMonths(1).atDay(1));
+                tallerId, desde, hasta.plusDays(1));
         BigDecimal total = BigDecimal.ZERO;
         BigDecimal costo = BigDecimal.ZERO;
         BigDecimal ganancia = null;
@@ -103,7 +148,22 @@ public class GananciaMensualService {
                 ganancia = Optional.ofNullable(ganancia).orElse(BigDecimal.ZERO).add(orden.ganancia());
             }
         }
-        return new Resumen(mes, entregadas.size(), total, costo, ganancia, sinCosto);
+        return new Resumen(entregadas.size(), total, costo, ganancia, sinCosto);
+    }
+
+    private static LocalDate fecha(String texto) {
+        try {
+            if (!FORMATO_DIA.matcher(texto).matches()) {
+                throw new DateTimeParseException("format", texto, 0);
+            }
+            return LocalDate.parse(texto);
+        } catch (DateTimeParseException invalida) {
+            throw rangoInvalido("Las fechas tienen que tener el formato AAAA-MM-DD, por ejemplo 2026-11-25.");
+        }
+    }
+
+    private static BadRequestException rangoInvalido(String mensaje) {
+        return new BadRequestException("RANGO_INVALIDO", mensaje);
     }
 
     private static YearMonth parsear(String texto, YearMonth actual) {

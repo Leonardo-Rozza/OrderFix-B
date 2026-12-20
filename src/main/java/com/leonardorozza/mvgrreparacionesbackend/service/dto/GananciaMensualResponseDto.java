@@ -3,12 +3,15 @@ package com.leonardorozza.mvgrreparacionesbackend.service.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
-/** Monthly summary for an ADMIN. Nulls are meaningful ("no figure"), so they are always serialized. */
+/** Summary of a month or of a day range for an ADMIN ({@code mes} is null for a range). Nulls are meaningful ("no figure"), so they are always serialized. */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record GananciaMensualResponseDto(
         String mes,
+        LocalDate desde,
+        LocalDate hasta,
         boolean enCurso,
         int reparaciones,
         BigDecimal total,

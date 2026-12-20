@@ -20,10 +20,13 @@ public class GananciaController {
 
     private final GananciaMensualService service;
 
-    @Operation(summary = "Resumen del mes (por defecto, el actual). Formato: ?mes=AAAA-MM")
+    @Operation(summary = "Resumen del mes (por defecto, el actual) o de un rango de días. "
+            + "Formatos: ?mes=AAAA-MM  o  ?desde=AAAA-MM-DD&hasta=AAAA-MM-DD (excluyentes)")
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
-    public ResponseEntity<GananciaMensualResponseDto> mes(@RequestParam(required = false) String mes) {
-        return ResponseEntity.ok(service.obtener(mes));
+    public ResponseEntity<GananciaMensualResponseDto> mes(@RequestParam(required = false) String mes,
+                                                       @RequestParam(required = false) String desde,
+                                                       @RequestParam(required = false) String hasta) {
+        return ResponseEntity.ok(service.obtener(mes, desde, hasta));
     }
 }

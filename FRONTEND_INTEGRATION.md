@@ -1358,6 +1358,25 @@ URL.revokeObjectURL(url);
 
 ---
 
+### 4.15 Ganancias — solo ADMIN  (`/api/ganancias`)
+
+Resumen de lo trabajado y ganado: reparaciones **entregadas** (por fecha de entrega, en hora de Argentina) de un mes o de un rango de días.
+
+| Método | Ruta | Resp |
+|--------|------|------|
+| GET | `/api/ganancias` | `200` mes actual |
+| GET | `/api/ganancias?mes=AAAA-MM` | `200` ese mes (desde 2020-01, no futuro) |
+| GET | `/api/ganancias?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | `200` rango de días, ambos extremos incluidos |
+
+- `mes` y el rango son excluyentes; `desde` y `hasta` van siempre juntos. Empleado con rol USER → `403`.
+- Reglas del rango: `desde <= hasta <= hoy` (hoy en hora de Argentina) y como máximo **366 días**.
+- Respuesta (igual para mes y rango): `mes`, `desde`, `hasta`, `enCurso`, `reparaciones`, `total`, `costoRepuestos`, `ganancia`, `sinCosto[]`, `anterior`, `comparacion`, `sinComparacion`.
+  - Con `mes` (o sin parámetros): `desde`/`hasta` son el primer y el último día del mes; el resto no cambia.
+  - Con rango: `mes` es `null`, `enCurso` es `true` si `hasta` es hoy, `anterior` y `comparacion` son `null` y `sinComparacion` es `"RANGO"` (la comparación con el mes anterior y la inflación solo existe para un mes entero).
+- Errores `400` (`code`): `RANGO_INVALIDO` (fecha mal formada, `desde` posterior a `hasta`, falta uno de los dos, o mezclado con `mes`), `RANGO_MUY_LARGO` (más de 366 días), `RANGO_FUTURO` (`hasta` posterior a hoy). Los de `mes` siguen siendo `MES_INVALIDO`, `MES_FUTURO`, `MES_MUY_ANTIGUO`.
+
+---
+
 ## 5. Formato de error (todos los endpoints)
 
 ```json

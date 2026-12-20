@@ -294,4 +294,104 @@ class GananciaMensualTests extends IntegrationTestBase {
         delivered(f.admin(), m.atDay(10), 900);
         assertThat(month(f.admin(), m.toString()).get("sinComparacion").asText()).isEqualTo("SIN_MES_ANTERIOR");
     }
+
+    // ---------------------------------------------------------------- range
+
+    private JsonNode range(String token, LocalDate desde, LocalDate hasta) throws Exception {
+        return node(authGet("/api/ganancias?desde=" + desde + "&hasta=" + hasta, token)
+                .andExpect(status().isOk()));
+    }
+
+    private void assertRangeError(String token, String query, String code) throws Exception {
+        JsonNode error = node(authGet("/api/ganancias" + query, token).andExpect(status().isBadRequest()));
+        assertThat(error.get("code").asText()).as(query).isEqualTo(code);
+        assertThat(error.get("message").asText()).as(query).isNotBlank().doesNotContain("plata");
+    }
+
+    @Test
+    void aMonthResponseCarriesItsFirstAndLastDay() throws Exception {
+        Fx f = fixture();
+        YearMonth m = thisMonth().minusMonths(2);
+
+        JsonNode r = month(f.admin(), m.toString());
+
+        assertThat(r.get("desde").asText()).isEqualTo(m.atDay(1).toString());
+        assertThat(r.get("hasta").asText()).isEqualTo(m.atEndOfMonth().toString());
+        assertThat(month(f.admin(), null).get("desde").asText()).isEqualTo(thisMonth().atDay(1).toString());
+    }
+
+    @Test
+    void aRangeCountsDeliveriesOnBothInclusiveEdgesAndNothingOutside() throws Exception {
+        Fx f = fixture();
+        Fx other = fixture();
+        LocalDate desde = calendar.hoy().minusDays(40);
+        LocalDate hasta = calendar.hoy().minusDays(10);
+        delivered(f.admin(), desde, 1000, 100);
+        delivered(f.admin(), hasta, 2000, 200);
+        delivered(f.admin(), desde.minusDays(1), 4000);
+        delivered(f.admin(), hasta.plusDays(1), 8000);
+        delivered(other.admin(), desde.plusDays(3), 70000);
+        long incomplete = delivered(f.admin(), desde.plusDays(5), 500, (Integer) null);
+
+        JsonNode r = range(f.admin(), desde, hasta);
+
+        assertThat(r.get("desde").asText()).isEqualTo(desde.toString());
+        assertThat(r.get("hasta").asText()).isEqualTo(hasta.toString());
+        assertThat(r.get("mes").isNull()).isTrue();
+        assertThat(r.get("enCurso").asBoolean()).isFalse();
+        assertThat(r.get("reparaciones").asInt()).isEqualTo(3);
+        assertThat(r.get("total").decimalValue()).isEqualByComparingTo("3500");
+        assertThat(r.get("costoRepuestos").decimalValue()).isEqualByComparingTo("300");
+        assertThat(r.get("ganancia").decimalValue()).isEqualByComparingTo("2700");
+        assertThat(r.get("sinCosto")).hasSize(1);
+        assertThat(r.get("sinCosto").get(0).get("id").asLong()).isEqualTo(incomplete);
+        assertThat(r.get("anterior").isNull()).isTrue();
+        assertThat(r.get("comparacion").isNull()).isTrue();
+        assertThat(r.get("sinComparacion").asText()).isEqualTo("RANGO");
+    }
+
+    @Test
+    void aRangeEndingTodayIsInProgressAndASingleDayIsValid() throws Exception {
+        Fx f = fixture();
+        delivered(f.admin(), calendar.hoy(), 1000);
+
+        JsonNode r = range(f.admin(), calendar.hoy(), calendar.hoy());
+
+        assertThat(r.get("enCurso").asBoolean()).isTrue();
+        assertThat(r.get("reparaciones").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void aRangeMayCoverExactly366Days() throws Exception {
+        Fx f = fixture();
+        LocalDate hasta = calendar.hoy();
+
+        range(f.admin(), hasta.minusDays(365), hasta);
+        assertRangeError(f.admin(), "?desde=" + hasta.minusDays(366) + "&hasta=" + hasta, "RANGO_MUY_LARGO");
+    }
+
+    @Test
+    void invalidRangesAreRejectedWithTheirCode() throws Exception {
+        Fx f = fixture();
+        LocalDate hoy = calendar.hoy();
+        String past = hoy.minusDays(5).toString();
+
+        assertRangeError(f.admin(), "?desde=" + hoy.minusDays(2) + "&hasta=" + hoy.minusDays(3), "RANGO_INVALIDO");
+        assertRangeError(f.admin(), "?desde=" + past, "RANGO_INVALIDO");
+        assertRangeError(f.admin(), "?hasta=" + past, "RANGO_INVALIDO");
+        assertRangeError(f.admin(), "?desde=2026-02-30&hasta=" + past, "RANGO_INVALIDO");
+        assertRangeError(f.admin(), "?desde=abc&hasta=" + past, "RANGO_INVALIDO");
+        assertRangeError(f.admin(), "?desde=&hasta=" + past, "RANGO_INVALIDO");
+        assertRangeError(f.admin(), "?mes=" + thisMonth() + "&desde=" + past + "&hasta=" + past, "RANGO_INVALIDO");
+        assertRangeError(f.admin(), "?desde=" + past + "&hasta=" + hoy.plusDays(1), "RANGO_FUTURO");
+        assertRangeError(f.admin(), "?desde=" + hoy.plusDays(1) + "&hasta=" + hoy.plusDays(2), "RANGO_FUTURO");
+    }
+
+    @Test
+    void aRangeIsAdminOnly() throws Exception {
+        Fx f = fixture();
+        LocalDate hoy = calendar.hoy();
+
+        authGet("/api/ganancias?desde=" + hoy + "&hasta=" + hoy, f.employee()).andExpect(status().isForbidden());
+    }
 }
