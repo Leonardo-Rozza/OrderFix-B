@@ -89,6 +89,14 @@ public class Suscripcion {
     @JoinColumn(name = "pro_paid_provider_link_id")
     private SubscriptionProviderLink proPaidProviderLink;
 
+    /** Last day (Argentine date, inclusive) of a PRO courtesy granted by SQL; null when none. */
+    @Column(name = "cortesia_pro_hasta")
+    private LocalDate cortesiaProHasta;
+
+    /** Internal reason for the courtesy; never exposed by the API. */
+    @Column(name = "cortesia_pro_motivo", length = 200)
+    private String cortesiaProMotivo;
+
     /** Marca de orden remoto para que un webhook atrasado no revierta el entitlement. */
     private Instant mpLastPaymentAt;
 

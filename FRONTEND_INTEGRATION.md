@@ -378,9 +378,15 @@ Plan y consumo del taller actual. Úsalo para la pantalla de Planes y el banner 
     "inventario": true,
     "cobros": true,                // cobros manuales + resumen por período + resumen digital
     "empleadosMultiples": true     // agregar más de 1 usuario
-  }
+  },
+  "cortesiaProHasta": null         // "2027-06-30" mientras dure un PRO de cortesía; null si no hay o ya venció
 }
 ```
+
+**PRO de cortesía:** mientras `cortesiaProHasta` tenga fecha (último día incluido, hora argentina), el taller
+recibe `plan: "PRO"`, `estado: "ACTIVA"`, `funciones` completas, sin tope mensual y `soloLectura: false`,
+sin pago de MercadoPago. El front debe mostrar "PRO de cortesía hasta {fecha}" y no ofrecer el pago mientras
+dure. Al vencer, la respuesta vuelve a reflejar la suscripción guardada. El motivo nunca se expone.
 
 **Entitlements:** durante `estado: "TRIAL"`, el taller recibe la experiencia PRO completa aunque el campo
 `plan` sea `"FREE"`: funciones habilitadas y reparaciones ilimitadas. En `estado: "ACTIVA"`, las funciones
@@ -1521,6 +1527,7 @@ export interface Suscripcion {
   fechaInicio: string | null; fechaFinTrial: string | null; proximoCobro: string | null;
   reparacionesEsteMes: number; limiteReparacionesMes: number | null;
   funciones: { inventario: boolean; cobros: boolean; empleadosMultiples: boolean };
+  cortesiaProHasta?: string | null;
 }
 export interface Cliente {
   id: number; nombre: string; apellido: string; telefono: string; email: string | null; direccion: string | null;

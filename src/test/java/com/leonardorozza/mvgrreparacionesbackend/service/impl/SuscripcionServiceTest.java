@@ -130,6 +130,22 @@ class SuscripcionServiceTest {
     }
 
     @Test
+    void courtesyEndDateIsExposedAndTheMotivoNeverIs() {
+        var until = LocalDate.of(2026, 12, 31);
+        suscripcion.setCortesiaProMotivo("beta tester");
+        when(funciones.resolve(suscripcion)).thenReturn(new SubscriptionEntitlementPolicy.Entitlement(
+                PlanType.PRO, EstadoSuscripcion.ACTIVA, null, false, true, true, until));
+
+        var respuesta = servicio.miSuscripcion();
+
+        assertThat(respuesta.cortesiaProHasta()).isEqualTo(until);
+        assertThat(respuesta.limiteReparacionesMes()).isNull();
+        assertThat(respuesta.soloLectura()).isFalse();
+        assertThat(java.util.Arrays.stream(respuesta.getClass().getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName)).noneMatch(name -> name.toLowerCase().contains("motivo"));
+    }
+
+    @Test
     void ofertaOperativaNoCambiaPlanProActivoNiElReinicioDeConsumoMensual() {
         mercadoPago.setEnabled(true);
         mercadoPago.setCheckoutEnabled(true);

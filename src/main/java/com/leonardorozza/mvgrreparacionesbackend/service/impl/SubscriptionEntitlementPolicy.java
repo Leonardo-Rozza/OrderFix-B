@@ -33,6 +33,12 @@ public class SubscriptionEntitlementPolicy {
         if (!operational) {
             return new Entitlement(plan, state, paidThrough, renewalCanceled, false, false);
         }
+        LocalDate courtesyUntil = subscription.getCortesiaProHasta();
+        if (!closureBlocked && courtesyUntil != null && !courtesyUntil.isBefore(today)) {
+            // Courtesy is an OR on top of the stored subscription: it never reads or writes MercadoPago fields.
+            return new Entitlement(PlanType.PRO, EstadoSuscripcion.ACTIVA, paidThrough, renewalCanceled,
+                    true, true, courtesyUntil);
+        }
         if (state == EstadoSuscripcion.TRIAL) {
             LocalDate lastDay = subscription.getFechaFinTrial();
             if (lastDay != null && lastDay.isBefore(today)) {
@@ -79,5 +85,10 @@ public class SubscriptionEntitlementPolicy {
 
     public record Entitlement(PlanType plan, EstadoSuscripcion estado, Instant accesoProHasta,
                               boolean renovacionCancelada, boolean tieneAccesoPro,
-                              boolean permiteReparaciones) {}
+                              boolean permiteReparaciones, LocalDate cortesiaProHasta) {
+        public Entitlement(PlanType plan, EstadoSuscripcion estado, Instant accesoProHasta,
+                           boolean renovacionCancelada, boolean tieneAccesoPro, boolean permiteReparaciones) {
+            this(plan, estado, accesoProHasta, renovacionCancelada, tieneAccesoPro, permiteReparaciones, null);
+        }
+    }
 }

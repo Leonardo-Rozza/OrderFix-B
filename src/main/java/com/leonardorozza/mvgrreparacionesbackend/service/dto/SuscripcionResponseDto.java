@@ -14,6 +14,7 @@ import java.util.Map;
  * funciones = mapa { funcion -> habilitada } para que el front muestre/oculte secciones PRO.
  * diasRestantesPrueba = días (fechas argentinas) de hoy a fechaFinTrial: 0 el último día; null fuera del trial.
  * soloLectura = el taller no tiene acceso PRO: inventario y cobros se pueden leer pero no modificar.
+ * cortesiaProHasta = last day of an active PRO courtesy (null when none or expired); its reason is never exposed.
  */
 public record SuscripcionResponseDto(
         PlanType plan,
@@ -28,6 +29,7 @@ public record SuscripcionResponseDto(
         Instant accesoProHasta,
         boolean renovacionCancelada,
         Integer diasRestantesPrueba,
-        boolean soloLectura
+        boolean soloLectura,
+        LocalDate cortesiaProHasta
 ) {
 }

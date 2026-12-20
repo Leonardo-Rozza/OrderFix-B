@@ -64,7 +64,8 @@ public class SuscripcionService {
                 entitlement.accesoProHasta(),
                 entitlement.renovacionCancelada(),
                 diasRestantesPrueba,
-                !entitlement.tieneAccesoPro()
+                !entitlement.tieneAccesoPro(),
+                entitlement.cortesiaProHasta()
         );
     }
 

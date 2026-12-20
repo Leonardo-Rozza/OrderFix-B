@@ -270,6 +270,31 @@ o un ambiente de staging; Mercado Pago no puede llamar a `localhost`.
 
 ---
 
+### 7.1 PRO de cortesía (sin pago)
+
+Se otorga y se revoca solo por SQL (migración V63). `cortesia_pro_hasta` es el último día incluido (fecha
+argentina); `cortesia_pro_motivo` es interno y la API nunca lo expone. Mientras dure, un taller operativo
+tiene acceso PRO y puede escribir, sin importar su plan/estado; al vencer vuelve a lo que diga su suscripción
+guardada. No toca ningún campo de MercadoPago ni lo borra el cron de trials.
+
+```sql
+-- 1. Encontrar el taller a partir del email de un usuario
+SELECT taller_id FROM users WHERE email = 'persona@ejemplo.com';
+
+-- 2. Otorgar (o extender)
+UPDATE suscripciones
+   SET cortesia_pro_hasta = DATE '2027-06-30', cortesia_pro_motivo = 'beta tester'
+ WHERE taller_id = 123;
+
+-- 3. Revocar
+UPDATE suscripciones SET cortesia_pro_hasta = NULL, cortesia_pro_motivo = NULL WHERE taller_id = 123;
+
+-- 4. Ver quién tiene cortesía
+SELECT taller_id, cortesia_pro_hasta, cortesia_pro_motivo FROM suscripciones WHERE cortesia_pro_hasta IS NOT NULL;
+```
+
+---
+
 ## 8. Verificación post-deploy
 
 - `GET https://<tu-backend>/actuator/health` → `{"status":"UP"}`.

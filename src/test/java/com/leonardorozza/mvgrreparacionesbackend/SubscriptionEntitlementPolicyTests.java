@@ -71,4 +71,61 @@ class SubscriptionEntitlementPolicyTests {
     void unTrialSinFechaDeFinSeTrataComoVigente() {
         assertThat(policy.resolve(trialEndingOn(null), null, false, NOW, TODAY).tieneAccesoPro()).isTrue();
     }
+
+    private static Suscripcion withCourtesy(PlanType plan, EstadoSuscripcion estado, LocalDate until,
+                                            boolean active, String closure) {
+        return Suscripcion.builder().id(1L).plan(plan).estado(estado).cortesiaProHasta(until)
+                .taller(com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller.builder()
+                        .id(2L).activo(active).cierreEstado(closure).build())
+                .build();
+    }
+
+    @Test
+    void courtesyGrantsWritableProOverAnOtherwiseVencidaSubscription() {
+        var result = policy.resolve(withCourtesy(PlanType.PRO, EstadoSuscripcion.ACTIVA, TODAY, true, "ABIERTO"),
+                null, false, NOW, TODAY);
+        assertThat(result.tieneAccesoPro()).isTrue();
+        assertThat(result.permiteReparaciones()).isTrue();
+        assertThat(result.plan()).isEqualTo(PlanType.PRO);
+        assertThat(result.estado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+        assertThat(result.cortesiaProHasta()).isEqualTo(TODAY);
+    }
+
+    @Test
+    void courtesyOverridesFreeAndCancelledSubscriptions() {
+        var free = policy.resolve(withCourtesy(PlanType.FREE, EstadoSuscripcion.ACTIVA, TODAY.plusDays(30), true, "ABIERTO"),
+                null, false, NOW, TODAY);
+        var cancelled = policy.resolve(withCourtesy(PlanType.PRO, EstadoSuscripcion.CANCELADA, TODAY, true, "ABIERTO"),
+                null, false, NOW, TODAY);
+        assertThat(free.tieneAccesoPro()).isTrue();
+        assertThat(free.plan()).isEqualTo(PlanType.PRO);
+        assertThat(cancelled.tieneAccesoPro()).isTrue();
+        assertThat(cancelled.permiteReparaciones()).isTrue();
+    }
+
+    @Test
+    void anExpiredCourtesyFallsBackToTheStoredSubscription() {
+        var result = policy.resolve(withCourtesy(PlanType.PRO, EstadoSuscripcion.ACTIVA, TODAY.minusDays(1), true, "ABIERTO"),
+                null, false, NOW, TODAY);
+        assertThat(result.tieneAccesoPro()).isFalse();
+        assertThat(result.estado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+        assertThat(result.permiteReparaciones()).isFalse();
+        assertThat(result.cortesiaProHasta()).isNull();
+    }
+
+    @Test
+    void courtesyNeverGrantsAnInactiveOrClosingWorkshop() {
+        var inactive = policy.resolve(withCourtesy(PlanType.FREE, EstadoSuscripcion.ACTIVA, TODAY, false, "ABIERTO"),
+                null, false, NOW, TODAY);
+        var closing = policy.resolve(withCourtesy(PlanType.FREE, EstadoSuscripcion.ACTIVA, TODAY, true, "CERRANDO"),
+                null, false, NOW, TODAY);
+        var blocked = policy.resolve(withCourtesy(PlanType.FREE, EstadoSuscripcion.ACTIVA, TODAY, true, "ABIERTO"),
+                null, true, NOW, TODAY);
+        for (var result : java.util.List.of(inactive, closing, blocked)) {
+            assertThat(result.tieneAccesoPro()).isFalse();
+            assertThat(result.cortesiaProHasta()).isNull();
+        }
+        assertThat(inactive.permiteReparaciones()).isFalse();
+        assertThat(closing.permiteReparaciones()).isFalse();
+    }
 }
