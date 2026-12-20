@@ -70,7 +70,11 @@ Suggested price examples, shared by both test suites: cost 33000, markup 40 -> 4
   - Found and fixed on screen: missing space in the settings dialog, long texts, the mobile toolbar, and the "$" cut
     from its number at the end of a line.
   - Known limit: a cost typed in dollars on an old repair uses today's rate, not the one of that day. The date is shown.
-- [ ] D4 Deploy, backend first. Needs the owner's go-ahead.
+- [x] D4 Deploy 2026-12-19, backend first (owner: "Si, dale subi la etapa 3"). Backend `f92097d` on Railway:
+  deployment success, `/actuator/health` UP. Frontend `0ec4f6d` on Vercel: the live files contain the new screens.
+  Not checked in production: the screens behind login.
+  - Follow-up: the dollar's date should move past 2026-12-18 after the next published day (job at 20:15 Argentine
+    time). If it does not, Railway cannot reach the central bank, and December's inflation will not arrive either.
 
 ## Out of scope
 
