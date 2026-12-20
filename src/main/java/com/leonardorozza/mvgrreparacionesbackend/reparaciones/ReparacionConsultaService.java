@@ -9,7 +9,6 @@ import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.WhatsappLinkR
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -18,8 +17,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionErrores.reparacionNoEncontrada;
@@ -34,13 +31,11 @@ public class ReparacionConsultaService {
     private final EquipoService equipoService;
     private final TenantService tenantService;
     private final ReparacionAssembler assembler;
+    private final WhatsappLinks whatsappLinks;
 
     /** Tope de las listas sin paginar: las más recientes primero. Mantiene la forma de la respuesta (un arreglo). */
     static final int LIMITE_LISTAS = 200;
     private static final Pageable MAS_RECIENTES = PageRequest.of(0, LIMITE_LISTAS, Sort.by(Sort.Direction.DESC, "id"));
-
-    @Value("${app.public-url:http://localhost:5173}")
-    private String publicUrl;
 
     public ReparacionDetalleResponse obtenerPorId(Long id) {
         Reparacion reparacion = reparacionRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
@@ -71,17 +66,6 @@ public class ReparacionConsultaService {
     public WhatsappLinkResponse linkWhatsapp(Long id) {
         Reparacion r = reparacionRepository.findByIdAndTallerId(id, tenantService.currentTallerId())
                 .orElseThrow(() -> reparacionNoEncontrada(id));
-
-        var cliente = r.getEquipo().getCliente();
-        String crudo = cliente.getTelefono() == null ? "" : cliente.getTelefono().replaceAll("[^0-9]", "");
-        // Completed for Argentina when possible; otherwise the digits as typed (the UI asks for the area code).
-        String tel = TelefonoWhatsapp.normalizar(cliente.getTelefono()).orElse(crudo);
-        String track = publicUrl + "/seguimiento/" + r.getCodigoSeguimiento();
-
-        String mensaje = MensajeWhatsapp.armar(cliente.getNombre(), r.getTaller().getNombre(),
-                r.getEquipo().getMarca(), r.getEquipo().getModelo(), r.getEstado(), track);
-
-        String url = "https://wa.me/" + tel + "?text=" + URLEncoder.encode(mensaje, StandardCharsets.UTF_8);
-        return new WhatsappLinkResponse(url, tel, mensaje, track);
+        return whatsappLinks.armar(r, false);
     }
 }

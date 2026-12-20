@@ -22,6 +22,45 @@ import java.util.Optional;
 @Repository
 public interface ReparacionRepository extends JpaRepository<Reparacion, Long> {
 
+    /**
+     * Customers to notify: an order waiting for the answer to a budget with no notice since it entered its state,
+     * or a ready order with no notice newer than the cutoff (none at all, or the last one is old enough to remind).
+     * One definition shared by the list and its count, which the dashboard reuses: the numbers cannot drift apart.
+     */
+    String AVISOS_PENDIENTES = """
+            FROM Reparacion r JOIN r.equipo e JOIN e.cliente c
+            WHERE r.taller.id = :tallerId
+              AND ((r.estado IN :esperando AND NOT EXISTS (
+                        SELECT 1 FROM ReparacionAviso a
+                        WHERE a.reparacionId = r.id AND a.estado = r.estado AND a.createdAt >= r.estadoDesde))
+                OR (r.estado IN :listos AND NOT EXISTS (
+                        SELECT 1 FROM ReparacionAviso a
+                        WHERE a.reparacionId = r.id AND a.estado = r.estado AND a.createdAt >= r.estadoDesde
+                          AND a.createdAt > :corte)))
+            """;
+
+    /**
+     * The list, one query: each row is [id, numeroOrden, nombre, apellido, telefono, marca, modelo, estado,
+     * estadoDesde, last notice since then (null when none)]. Oldest wait first, id breaks ties; unsorted pageable.
+     */
+    @Query(value = """
+            SELECT r.id, r.numeroOrden, c.nombre, c.apellido, c.telefono, e.marca, e.modelo, r.estado, r.estadoDesde,
+                   (SELECT MAX(u.createdAt) FROM ReparacionAviso u
+                     WHERE u.reparacionId = r.id AND u.estado = r.estado AND u.createdAt >= r.estadoDesde)
+            """ + AVISOS_PENDIENTES + " ORDER BY r.estadoDesde ASC, r.id ASC",
+            countQuery = "SELECT COUNT(r) " + AVISOS_PENDIENTES)
+    Page<Object[]> avisosPendientes(@Param("tallerId") Long tallerId,
+                                    @Param("esperando") Collection<EstadoReparacion> esperando,
+                                    @Param("listos") Collection<EstadoReparacion> listos,
+                                    @Param("corte") LocalDateTime corte,
+                                    Pageable pageable);
+
+    @Query("SELECT COUNT(r) " + AVISOS_PENDIENTES)
+    long contarAvisosPendientes(@Param("tallerId") Long tallerId,
+                                @Param("esperando") Collection<EstadoReparacion> esperando,
+                                @Param("listos") Collection<EstadoReparacion> listos,
+                                @Param("corte") LocalDateTime corte);
+
     @EntityGraph(attributePaths = {"equipo", "equipo.cliente"})
     List<Reparacion> findAllByTallerId(Long tallerId);
 

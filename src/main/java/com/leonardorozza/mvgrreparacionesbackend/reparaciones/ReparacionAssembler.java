@@ -38,6 +38,7 @@ public class ReparacionAssembler {
     private final BusinessCalendar businessCalendar;
     private final ArticuloRepository articuloRepository;
     private final PreciosService preciosService;
+    private final AvisoService avisos;
 
     public ReparacionResponse responder(Reparacion reparacion) {
         return ReparacionMapper.toResponse(
@@ -75,7 +76,8 @@ public class ReparacionAssembler {
             pin = deviceCredentialCipher.decryptPin(
                     reparacion.getPinDesbloqueoCifrado(), reparacion.getId());
         }
-        return ReparacionMapper.toDetalle(orden, patron, pin, RolActual.esAdmin() ? ganancia(reparacion) : null);
+        return ReparacionMapper.toDetalle(orden, patron, pin, RolActual.esAdmin() ? ganancia(reparacion) : null,
+                avisos.ultimoAvisoDe(reparacion));
     }
 
     /** Profit of the repair; the articles behind parts without cost are read in one query, not one per part. */

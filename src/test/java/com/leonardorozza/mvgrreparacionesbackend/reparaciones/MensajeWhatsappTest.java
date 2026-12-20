@@ -49,4 +49,22 @@ class MensajeWhatsappTest {
         assertThat(MensajeWhatsapp.armar("Ana", "Taller Sur", null, " ", EstadoReparacion.INGRESADO, TRACK))
                 .startsWith("Hola Ana! Te escribimos de Taller Sur por tu equipo: ya lo recibimos en el taller.");
     }
+
+    @Test
+    void thePickupReminderSaysTheDeviceIsStillWaiting() {
+        assertThat(MensajeWhatsapp.recordatorio("Ana", "Taller Sur", "Motorola", "Moto G84", EstadoReparacion.COMPLETADO, TRACK))
+                .isEqualTo("Hola Ana! Te escribimos de Taller Sur por tu Motorola Moto G84: ya está reparado y sigue listo para que lo retires."
+                        + " Seguí el estado acá: " + TRACK);
+        assertThat(MensajeWhatsapp.recordatorio("Ana", "Taller Sur", "Motorola", "Moto G84", EstadoReparacion.LISTO_SIN_REPARAR, TRACK))
+                .isEqualTo("Hola Ana! Te escribimos de Taller Sur por tu Motorola Moto G84: se devuelve sin reparar y sigue listo para que lo retires."
+                        + " Seguí el estado acá: " + TRACK);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EstadoReparacion.class, mode = EnumSource.Mode.EXCLUDE, names = {"COMPLETADO", "LISTO_SIN_REPARAR"})
+    void onlyReadyStatesHaveAPickupReminder(EstadoReparacion estado) {
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> MensajeWhatsapp.recordatorio("Ana", "Taller Sur", "Motorola", "Moto G84", estado, TRACK))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

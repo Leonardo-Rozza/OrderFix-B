@@ -40,6 +40,7 @@ class DashboardServiceMesTests {
     @Mock private CobroRepository cobroRepository;
     @Mock private UserRepository userRepository;
     @Mock private SubscriptionEntitlementService entitlementService;
+    @Mock private com.leonardorozza.mvgrreparacionesbackend.reparaciones.AvisoService avisoService;
 
     @Test
     void theMonthStartsAtArgentineMidnightOfTheFirst() {
@@ -48,7 +49,7 @@ class DashboardServiceMesTests {
         BusinessCalendar calendar = new BusinessCalendar(clock, "America/Argentina/Buenos_Aires", ZoneOffset.UTC);
         DashboardService service = new DashboardService(reparacionRepository, suscripcionRepository,
                 articuloRepository, tenantService, assembler, calendar, cobroRepository, userRepository,
-                entitlementService, clock);
+                entitlementService, clock, avisoService);
         when(tenantService.currentTallerId()).thenReturn(TALLER_ID);
         Suscripcion suscripcion = Suscripcion.builder().build();
         when(suscripcionRepository.findByTallerId(TALLER_ID)).thenReturn(Optional.of(suscripcion));

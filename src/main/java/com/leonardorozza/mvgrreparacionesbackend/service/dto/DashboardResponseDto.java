@@ -45,7 +45,8 @@ public record DashboardResponseDto(
             long listosDemorados,
             int diasDemora,
             long presupuestosEsperando,
-            BigDecimal tiempoPromedioDias  // ingreso a entrega, entregadas de los últimos 90 días; null si no hay
+            BigDecimal tiempoPromedioDias, // ingreso a entrega, entregadas de los últimos 90 días; null si no hay
+            long avisosPendientes          // clientes por avisar: el total de GET /api/reparaciones/avisos-pendientes
     ) {
     }
 

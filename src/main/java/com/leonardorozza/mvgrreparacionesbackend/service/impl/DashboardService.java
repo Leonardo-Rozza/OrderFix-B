@@ -11,6 +11,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRep
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.AvisoReglas;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.AvisoService;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionAssembler;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
@@ -62,6 +63,7 @@ public class DashboardService {
     private final UserRepository userRepository;
     private final SubscriptionEntitlementService entitlementService;
     private final Clock clock;
+    private final AvisoService avisoService;
 
     @Value("${plan.free.max-reparaciones-mes:25}")
     private int freeMaxReparacionesMes;
@@ -171,7 +173,8 @@ public class DashboardService {
         BigDecimal promedio = entregadas == 0 ? null
                 : BigDecimal.valueOf(dias).divide(BigDecimal.valueOf(entregadas), 1, RoundingMode.HALF_UP);
 
-        return new Taller(activas, atrasadas, listos, demorados, DIAS_DEMORA, esperando, promedio);
+        return new Taller(activas, atrasadas, listos, demorados, DIAS_DEMORA, esperando, promedio,
+                avisoService.contarPendientes());
     }
 
     private List<Tecnico> tecnicos(Long tallerId, LocalDate primeroDelMes, LocalDateTime inicioMes) {

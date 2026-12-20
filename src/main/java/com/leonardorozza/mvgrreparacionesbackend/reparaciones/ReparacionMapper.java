@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoPago;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.ReparacionReglas.ReglasOrden;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.FotoResponse;
+import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.AvisoResponse;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionDetalleResponse;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.GananciaOrden;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.http.ReparacionRequest;
@@ -111,8 +112,9 @@ public final class ReparacionMapper {
 
     /** Las credenciales descifradas las pasa quien tiene permiso para descifrarlas. */
     public static ReparacionDetalleResponse toDetalle(
-            ReparacionResponse orden, String patronDesbloqueo, String pinDesbloqueo, GananciaOrden ganancia) {
-        return new ReparacionDetalleResponse(orden, patronDesbloqueo, pinDesbloqueo, ganancia);
+            ReparacionResponse orden, String patronDesbloqueo, String pinDesbloqueo, GananciaOrden ganancia,
+            AvisoResponse ultimoAviso) {
+        return new ReparacionDetalleResponse(orden, patronDesbloqueo, pinDesbloqueo, ganancia, ultimoAviso);
     }
 
     private static List<FotoResponse> fotos(Reparacion r) {

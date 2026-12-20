@@ -13,7 +13,9 @@ public record ReparacionDetalleResponse(
         String patronDesbloqueo,
         String pinDesbloqueo,
         /** Profit of the repair after the cost of its parts; null unless the caller is an ADMIN. */
-        GananciaOrden ganancia
+        GananciaOrden ganancia,
+        /** The last customer notice since the order entered its current state; null when nobody told the customer. */
+        AvisoResponse ultimoAviso
 ) {
 
     @Override
