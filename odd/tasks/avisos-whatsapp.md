@@ -55,7 +55,28 @@ A list of customers to notify, one tap to open WhatsApp and record it, an undo, 
 
 TDD on (JUnit via `./mvnw`, Vitest). Route: one delegated writer per repo (2+ non-trivial files each).
 
-- [ ] A1 Backend: V61, notices, pending list, reminder message, dashboard count, email worker, export/erasure coverage.
-- [ ] A2 Frontend: page, Inicio strip, toolbar entry, repair detail.
-- [ ] A3 Parent review, full checks in both repos, hands-on on the local stack, screenshots.
+- [x] A1 Backend: V61, notices, pending list, reminder message, dashboard count, email worker, export/erasure coverage.
+  Commits `1a7331b`, `f2e9c07`, `c644ec1`, `64de135`, `50cecd6`, `55afb0a`.
+- [x] A2 Frontend: page, Inicio strip, toolbar entry, repair detail.
+  Commits `1a88588`, `cfe36db`, `d9b7a89`, `ac2fc3e`, `cd6b67a`, `3133af4`, `e9fa479` (test only).
+- [x] A3 Parent review, full checks in both repos, hands-on on the local stack, screenshots.
 - [ ] A4 Deploy, backend first. Needs the owner's go-ahead.
+
+## Evidence (2026-12-19)
+
+- Backend `55afb0a`: `./mvnw clean verify -Pit-fast` BUILD SUCCESS, 2429 tests + 804 ITs, 0 failures, 10 skipped.
+- Frontend `3133af4`: 2404 unit tests, tsc and eslint clean; `scripts/e2e-docker.sh`: 216 passed, 2 flaky.
+  Both flaky tests are old ones in WebKit (`kanban.mobile:27`, `navigation-mobile:84`) that hit the 5 s wait while the
+  whole WebKit group starts. Repeated 5 times each without retries: 10/10. The same group without retries on the
+  published `0ec4f6d` also times out (2 other tests), so it is the runner's load and not this change.
+- That comparison showed a real defect in a new test: it compared 43.99999 px with 44 without rounding. Fixed in
+  `e9fa479`; the new tests repeated 5 times in the 4 mobile projects without retries: 80/80.
+- Hands-on: V60 to V61 on a database with data (`estado_desde` equals `updated_at` for the existing repairs), the
+  waiting states except `ESPERANDO_ADICIONAL`, reminder, new budget restarting the wait, undo, missing phone,
+  employee, light at 320/390 and dark at 1280.
+- Review fixes: a second notice before the seven days used the reminder wording; each row said the same wait twice.
+- The Gentle AI review stays off in both clones by the owner's choice. The Engram mirror is pending: tools unavailable.
+
+## Next step
+
+A4. After the deploy, repairs already waiting show as "sin avisar" unless their ready email was sent: mark them once.
