@@ -15,6 +15,9 @@ public interface AuthTokenRepository extends JpaRepository<AuthToken, Long> {
 
     Optional<AuthToken> findByTokenHashAndTipo(String tokenHash, TipoAuthToken tipo);
 
+    /** True while the user has a token of this type that was never consumed (expired or not). */
+    boolean existsByUserIdAndTipoAndUsadoEnIsNull(Long userId, TipoAuthToken tipo);
+
     /** Invalida los tokens vivos previos del usuario (pedir un link nuevo mata los anteriores). */
     @Modifying
     @Query("DELETE FROM AuthToken t WHERE t.user.id = :userId AND t.tipo = :tipo")

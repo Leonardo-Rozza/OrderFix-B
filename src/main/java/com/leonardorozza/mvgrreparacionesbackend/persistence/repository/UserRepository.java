@@ -36,6 +36,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<AccountSessionSnapshot> findSessionSnapshotByIdAndTallerId(@Param("userId") Long userId,
                                                                       @Param("tallerId") Long tallerId);
 
+    /** The user linked to a Google identity (the stable "sub" claim). */
+    @EntityGraph(attributePaths = "taller")
+    Optional<User> findByGoogleSub(String googleSub);
+
     boolean existsByEmail(String email);
 
     List<User> findAllByTallerId(Long tallerId);

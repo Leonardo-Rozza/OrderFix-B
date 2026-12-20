@@ -52,6 +52,21 @@ public class LegacyRegistrationAccountWriter {
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED,
             readOnly = false)
     public Identity create(RegisterRequestDto request, ClientEvidence evidence) {
+        return persist(request, () -> passwordEncoder.encode(request.password()), null, false, evidence);
+    }
+
+    /**
+     * Google sign-up: same workshop, trial and consent as {@link #create}, but the owner has no password and
+     * their email is already verified (Google vouched for it), so no verification email follows.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED,
+            readOnly = false)
+    public Identity createVerifiedWithGoogle(RegisterRequestDto request, String googleSub, ClientEvidence evidence) {
+        return persist(request, () -> null, googleSub, true, evidence);
+    }
+
+    private Identity persist(RegisterRequestDto request, java.util.function.Supplier<String> passwordHash, String googleSub,
+                             boolean emailVerified, ClientEvidence evidence) {
         var documents = consent.requiredAtRegistration(request.documentosAceptados());
         String email = EmailNormalizer.normalize(request.email());
         if (userRepository.existsByEmail(email)) {
@@ -76,11 +91,12 @@ public class LegacyRegistrationAccountWriter {
 
         User admin = userRepository.save(User.builder()
                 .username(request.nombreAdmin())
-                .password(passwordEncoder.encode(request.password()))
+                .password(passwordHash.get())
+                .googleSub(googleSub)
                 .email(email)
                 .role(UserRole.ADMIN)
                 .active(true)
-                .emailVerificado(false)
+                .emailVerificado(emailVerified)
                 .taller(taller)
                 .build());
 

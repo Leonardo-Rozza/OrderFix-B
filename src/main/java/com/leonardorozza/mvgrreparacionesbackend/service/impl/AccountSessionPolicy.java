@@ -58,6 +58,33 @@ public class AccountSessionPolicy {
         return issueInCurrentTransaction(userId, tallerId, password, NO_CHECKPOINT);
     }
 
+    /**
+     * Session for an account whose identity Google just proved (no password involved). Every other
+     * check is the one the password login applies: active user, active workshop, closure, role,
+     * revocation counter.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED,
+            readOnly = true)
+    public AuthResponseDto issueFederatedSession(Long userId, Long tallerId) {
+        if (userId == null || userId <= 0 || tallerId == null || tallerId <= 0) {
+            throw rejected();
+        }
+        AccountSessionSnapshot account = userRepository.findSessionSnapshotByIdAndTallerId(userId, tallerId)
+                .orElseThrow(AccountSessionPolicy::rejected);
+        if (!usable(account, userId, tallerId)) {
+            throw rejected();
+        }
+        AuthenticatedUserPrincipal principal = AuthenticatedUserPrincipal.fromSnapshot(account, clock.instant());
+        if (!principal.isEnabled()) throw rejected();
+        String token = jwtUtils.generateToken(principal, principal.getTallerId());
+        return new AuthResponseDto(token, "Bearer", principal.getUsername(), principal.isEmailVerificado());
+    }
+
+    /** True when the account may hold a session at all (active, workshop open, role known); credentials aside. */
+    public boolean canHoldSession(AccountSessionSnapshot account) {
+        return account != null && usable(account, account.userId(), account.tallerId());
+    }
+
     /** The bounded issuer owns the transaction and the check after its completion and cleanup. */
     AuthResponseDto issueInCurrentTransaction(Long userId, Long tallerId, String password, Runnable checkpoint) {
         Objects.requireNonNull(checkpoint, "checkpoint").run();
@@ -69,7 +96,7 @@ public class AccountSessionPolicy {
         AccountSessionSnapshot account = checked(checkpoint,
                 () -> userRepository.findSessionSnapshotByIdAndTallerId(userId, tallerId))
                 .orElseThrow(AccountSessionPolicy::rejected);
-        if (!usable(account, userId, tallerId)) {
+        if (!usable(account, userId, tallerId) || account.password() == null || account.password().isBlank()) {
             throw rejected();
         }
         if (!checked(checkpoint, () -> passwordEncoder.matches(password, account.password()))) {
@@ -129,8 +156,7 @@ public class AccountSessionPolicy {
                 && Boolean.TRUE.equals(account.active())
                 && WorkshopClosureAccess.modeFromSnapshot(account, clock.instant()) != WorkshopClosureAccess.Mode.DENIED
                 && account.role() != null && account.tokenVersion() >= 0
-                && account.email() != null && !account.email().isBlank()
-                && account.password() != null && !account.password().isBlank();
+                && account.email() != null && !account.email().isBlank();
     }
 
     private static <T> T checked(Runnable checkpoint, Supplier<T> operation) {
