@@ -92,7 +92,7 @@ public class JwksGoogleTokenVerifier implements GoogleTokenVerifier {
             if (sub == null || sub.isBlank() || email == null || email.isBlank() || !emailVerified(token.getClaim("email_verified"))) {
                 throw new GoogleCredentialInvalidException();
             }
-            return new GoogleIdentity(sub, email, token.getClaim("name").asString());
+            return new GoogleIdentity(sub, email, token.getClaim("name").asString(), token.getIssuedAtAsInstant());
         } catch (GoogleCredentialInvalidException invalid) {
             LOG.debug("Credencial de Google rechazada.");
             throw invalid;

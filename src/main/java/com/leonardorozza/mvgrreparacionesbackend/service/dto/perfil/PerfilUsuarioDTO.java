@@ -7,6 +7,7 @@ public record PerfilUsuarioDTO(
         String username,
         String email,
         UserRole role,
-        boolean emailVerificado
+        boolean emailVerificado,
+        boolean tienePassword
 ) {
 }

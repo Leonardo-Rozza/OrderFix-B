@@ -15,12 +15,12 @@ import java.util.*;
 public final class ExportHttpRequests {
     static final String REAUTH="/api/cuenta/reauthenticaciones", EXPORTS="/api/exportaciones", EXCEL="/api/export/excel";
     public enum Operation { ISSUE, REQUEST, READ, DOWNLOAD, RETIRED }
-    record Reauthentication(String passwordActual, ExportReauthenticationPurpose proposito) {
+    record Reauthentication(String passwordActual, String credencialGoogle, ExportReauthenticationPurpose proposito) {
         @Override public String toString() { return "Reauthentication[REDACTED]"; }
     }
     private static final ObjectMapper JSON=new ObjectMapper(JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(2).maxStringLength(1000).build()).build())
+            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(2).maxStringLength(4000).build()).build())
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private ExportHttpRequests() { }
 
@@ -109,11 +109,15 @@ public final class ExportHttpRequests {
             bytes=request.getInputStream().readNBytes(4097);
             if(bytes.length>4096) throw ExportHttpException.tooLarge();
             var node=JSON.readTree(bytes);
-            if(node==null || !node.isObject() || node.size()!=2 || !node.has("passwordActual") || !node.has("proposito")
-                    || !node.get("passwordActual").isTextual() || !node.get("proposito").isTextual()) throw ExportHttpException.invalid();
-            String password=node.get("passwordActual").textValue();
-            if(password.isBlank() || password.length()>100) throw ExportHttpException.invalid();
-            return new Reauthentication(password,ExportReauthenticationPurpose.valueOf(node.get("proposito").textValue()));
+            if(node==null || !node.isObject() || node.size()!=2 || !node.has("proposito") || !node.get("proposito").isTextual()) throw ExportHttpException.invalid();
+            // Exactly one proof of identity: the password, or a fresh Google credential.
+            boolean google=node.has("credencialGoogle");
+            var proof=node.get(google?"credencialGoogle":"passwordActual");
+            if(proof==null || !proof.isTextual()) throw ExportHttpException.invalid();
+            String secret=proof.textValue();
+            if(secret.isBlank() || secret.length()>(google?3500:100)) throw ExportHttpException.invalid();
+            var purpose=ExportReauthenticationPurpose.valueOf(node.get("proposito").textValue());
+            return google ? new Reauthentication(null,secret,purpose) : new Reauthentication(secret,null,purpose);
         } catch(IOException | IllegalArgumentException failure) { throw ExportHttpException.invalid(); }
         finally { if(bytes!=null) Arrays.fill(bytes,(byte)0); }
     }

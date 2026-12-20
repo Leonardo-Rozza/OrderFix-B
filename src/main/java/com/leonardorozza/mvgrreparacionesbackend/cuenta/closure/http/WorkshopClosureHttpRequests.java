@@ -22,7 +22,7 @@ final class WorkshopClosureHttpRequests {
     static final String ROOT="/api/cuenta/cierre", REAUTH=ROOT+"/reauthenticaciones", COMMAND=ROOT+"/operaciones";
     enum Operation { READ, ISSUE, COMMAND }
     private static final ObjectMapper JSON=new ObjectMapper(JsonFactory.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(2).maxStringLength(1000).build()).build())
+            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(2).maxStringLength(4000).build()).build())
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private WorkshopClosureHttpRequests() { }
     static AuthenticatedUserPrincipal actor() {
@@ -90,10 +90,15 @@ final class WorkshopClosureHttpRequests {
         catch(IOException failed) { throw WorkshopClosureHttpException.invalid(); }
     }
     static Reauthentication reauthentication(HttpServletRequest request) {
-        JsonNode node=body(request,Set.of("passwordActual","proposito","operacionId","cierreReferencia"));
-        String password=node.get("passwordActual").textValue();
-        if(password.isBlank() || password.length()>100) throw WorkshopClosureHttpException.invalid();
-        Identities ids=identities(node); return new Reauthentication(password,ids.purpose(),ids.operation(),ids.reference());
+        // Exactly one proof of identity: the password, or a fresh Google credential.
+        JsonNode raw=peek(request);
+        boolean google=raw.has("credencialGoogle");
+        JsonNode node=validated(raw,Set.of(google?"credencialGoogle":"passwordActual","proposito","operacionId","cierreReferencia"));
+        String secret=node.get(google?"credencialGoogle":"passwordActual").textValue();
+        if(secret.isBlank() || secret.length()>(google?3500:100)) throw WorkshopClosureHttpException.invalid();
+        Identities ids=identities(node);
+        return google ? new Reauthentication(null,secret,ids.purpose(),ids.operation(),ids.reference())
+                : new Reauthentication(secret,null,ids.purpose(),ids.operation(),ids.reference());
     }
     static Command command(HttpServletRequest request) {
         JsonNode node=body(request,Set.of("proposito","operacionId","cierreReferencia","confirmacion"));
@@ -110,13 +115,20 @@ final class WorkshopClosureHttpRequests {
         } catch(IllegalArgumentException invalid) { throw WorkshopClosureHttpException.invalid(); }
     }
     private static JsonNode body(HttpServletRequest request,Set<String> fields) {
+        return validated(peek(request),fields);
+    }
+    private static JsonNode validated(JsonNode node,Set<String> fields) {
+        if(node==null || !node.isObject() || node.size()!=fields.size() || fields.stream().anyMatch(field->!node.has(field)||!node.get(field).isTextual())) throw WorkshopClosureHttpException.invalid();
+        return node;
+    }
+    private static JsonNode peek(HttpServletRequest request) {
         byte[] bytes=null;
         try {
             if(request.getContentLengthLong()>4096) throw tooLarge(); bytes=request.getInputStream().readNBytes(4097); if(bytes.length>4096) throw tooLarge();
             String text=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
             JsonNode node=JSON.readTree(text);
-            if(node==null || !node.isObject() || node.size()!=fields.size() || fields.stream().anyMatch(field->!node.has(field)||!node.get(field).isTextual())) throw WorkshopClosureHttpException.invalid();
+            if(node==null || !node.isObject()) throw WorkshopClosureHttpException.invalid();
             return node;
         } catch(IOException | IllegalArgumentException invalid) { throw WorkshopClosureHttpException.invalid(); }
         finally { if(bytes!=null) Arrays.fill(bytes,(byte)0); }
@@ -126,7 +138,7 @@ final class WorkshopClosureHttpRequests {
         var headers=request.getHeaders(name); if(headers==null || !headers.hasMoreElements()) return null;
         String first=headers.nextElement(); if(headers.hasMoreElements()) throw WorkshopClosureHttpException.invalid(); return first;
     }
-    record Reauthentication(String passwordActual,WorkshopClosurePurpose purpose,UUID operationId,UUID reference) { @Override public String toString(){return "Reauthentication[redacted]";} }
+    record Reauthentication(String passwordActual,String credencialGoogle,WorkshopClosurePurpose purpose,UUID operationId,UUID reference) { @Override public String toString(){return "Reauthentication[redacted]";} }
     record Command(WorkshopClosurePurpose purpose,UUID operationId,UUID reference,String confirmation) { @Override public String toString(){return "Command[redacted]";} }
     private record Identities(WorkshopClosurePurpose purpose,UUID operation,UUID reference) { }
 }

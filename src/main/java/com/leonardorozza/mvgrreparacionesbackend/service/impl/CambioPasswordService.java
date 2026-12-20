@@ -22,6 +22,8 @@ import java.nio.charset.StandardCharsets;
 public class CambioPasswordService {
 
     public static final String CODE_WRONG_CURRENT = "PASSWORD_ACTUAL_INCORRECTA";
+    /** The account signs in with Google and has no password to change: it creates one with "Olvidé mi contraseña". */
+    public static final String CODE_NO_PASSWORD = "SIN_PASSWORD";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -54,6 +56,10 @@ public class CambioPasswordService {
         securityState.refreshAndLock(user);
         if (user.getTokenVersion() != principal.getTokenVersion()) {
             throw new UnauthorizedException("El usuario autenticado ya no está disponible.");
+        }
+        if (!user.tienePassword()) {
+            throw new BadRequestException(CODE_NO_PASSWORD,
+                    "Tu cuenta entra con Google y todavía no tiene contraseña. Para crear una, usá \"Olvidé mi contraseña\" en la pantalla de ingreso.");
         }
         // BCrypt cannot even compare more than 72 bytes: such a value is simply not the current password.
         if (passwordActual.getBytes(StandardCharsets.UTF_8).length > PasswordBytes.MAX_BYTES

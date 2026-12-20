@@ -11,6 +11,6 @@ public class FakeGoogleTokenVerifier implements GoogleTokenVerifier {
         if (credential == null) throw new GoogleCredentialInvalidException();
         String[] parts = credential.split("\\|", -1);
         if (parts.length != 3 || parts[0].isBlank() || parts[1].isBlank()) throw new GoogleCredentialInvalidException();
-        return new GoogleIdentity(parts[0], parts[1].toLowerCase(), parts[2].isBlank() ? null : parts[2]);
+        return new GoogleIdentity(parts[0], parts[1].toLowerCase(), parts[2].isBlank() ? null : parts[2], java.time.Instant.now());
     }
 }

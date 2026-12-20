@@ -36,6 +36,16 @@ class WorkshopClosureHttpRequestsTest {
             assertThatThrownBy(()->WorkshopClosureHttpRequests.reauthentication(body(malformed))).isInstanceOf(WorkshopClosureHttpException.class).hasNoCause();
         assertThat(WorkshopClosureHttpRequests.reauthentication(body(reauth("x".repeat(100)))).passwordActual()).hasSize(100);
     }
+    @Test void aGoogleCredentialReplacesThePasswordAndNeverBothAtOnce() {
+        String google=reauth("x").replace("\"passwordActual\":\"x\"","\"credencialGoogle\":\""+"g".repeat(1200)+"\"");
+        var value=WorkshopClosureHttpRequests.reauthentication(body(google));
+        assertThat(value.credencialGoogle()).hasSize(1200); assertThat(value.passwordActual()).isNull();
+        assertThat(value.operationId()).isEqualTo(UUID.fromString(ID)); assertThat(value.toString()).doesNotContain("gggg");
+        String both=google.replace("\"proposito\":","\"passwordActual\":\"y\",\"proposito\":");
+        assertThatThrownBy(()->WorkshopClosureHttpRequests.reauthentication(body(both))).isInstanceOf(WorkshopClosureHttpException.class);
+        assertThatThrownBy(()->WorkshopClosureHttpRequests.reauthentication(body(google.replace("g".repeat(1200)," ")))).isInstanceOf(WorkshopClosureHttpException.class);
+        assertThatThrownBy(()->WorkshopClosureHttpRequests.reauthentication(body(google.replace("g".repeat(1200),"g".repeat(3501))))).isInstanceOf(WorkshopClosureHttpException.class);
+    }
     @Test void closureReferenceMustEqualOperationForClosingAndPhrasesAreExact() {
         String command=command("CERRAR MI TALLER");
         assertThat(WorkshopClosureHttpRequests.command(body(command)).confirmation()).isEqualTo("CERRAR MI TALLER");

@@ -13,6 +13,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRo
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.UserSecurityStateLock;
 import com.leonardorozza.mvgrreparacionesbackend.utils.jwt.JwtUtils;
+import com.leonardorozza.mvgrreparacionesbackend.auth.google.GoogleReauthentication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
@@ -51,25 +52,33 @@ public class ExportReauthenticationService {
     private final Clock clock;
     private final SecureRandom random;
     private final WorkshopClosureGate closureGate;
+    private final GoogleReauthentication google;
 
     @Autowired
     public ExportReauthenticationService(UserRepository users, UserSecurityStateLock securityState,
+            PasswordEncoder passwords, JwtUtils jwt, JdbcTemplate jdbc, Clock clock, WorkshopClosureGate closureGate,
+            GoogleReauthentication google) {
+        this(users, securityState, passwords, jwt, jdbc, clock, new SecureRandom(), closureGate, google);
+    }
+
+    public ExportReauthenticationService(UserRepository users, UserSecurityStateLock securityState,
             PasswordEncoder passwords, JwtUtils jwt, JdbcTemplate jdbc, Clock clock, WorkshopClosureGate closureGate) {
-        this(users, securityState, passwords, jwt, jdbc, clock, new SecureRandom(), closureGate);
+        this(users, securityState, passwords, jwt, jdbc, clock, new SecureRandom(), closureGate, GoogleReauthentication.NONE);
     }
 
     public ExportReauthenticationService(UserRepository users, UserSecurityStateLock securityState,
             PasswordEncoder passwords, JwtUtils jwt, JdbcTemplate jdbc, Clock clock) {
-        this(users, securityState, passwords, jwt, jdbc, clock, new SecureRandom(), new WorkshopClosureGate(jdbc));
+        this(users, securityState, passwords, jwt, jdbc, clock, new SecureRandom(), new WorkshopClosureGate(jdbc), GoogleReauthentication.NONE);
     }
 
     ExportReauthenticationService(UserRepository users, UserSecurityStateLock securityState,
             PasswordEncoder passwords, JwtUtils jwt, JdbcTemplate jdbc, Clock clock, SecureRandom random) {
-        this(users, securityState, passwords, jwt, jdbc, clock, random, new WorkshopClosureGate(jdbc));
+        this(users, securityState, passwords, jwt, jdbc, clock, random, new WorkshopClosureGate(jdbc), GoogleReauthentication.NONE);
     }
 
     private ExportReauthenticationService(UserRepository users, UserSecurityStateLock securityState,
-            PasswordEncoder passwords, JwtUtils jwt, JdbcTemplate jdbc, Clock clock, SecureRandom random, WorkshopClosureGate closureGate) {
+            PasswordEncoder passwords, JwtUtils jwt, JdbcTemplate jdbc, Clock clock, SecureRandom random, WorkshopClosureGate closureGate,
+            GoogleReauthentication google) {
         this.users = Objects.requireNonNull(users);
         this.securityState = Objects.requireNonNull(securityState);
         this.passwords = Objects.requireNonNull(passwords);
@@ -78,6 +87,7 @@ public class ExportReauthenticationService {
         this.clock = Objects.requireNonNull(clock);
         this.random = Objects.requireNonNull(random);
         this.closureGate = Objects.requireNonNull(closureGate);
+        this.google = Objects.requireNonNull(google);
     }
 
     /**
@@ -87,16 +97,28 @@ public class ExportReauthenticationService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReauthenticationGrant issue(String accessToken, String passwordActual,
             ExportReauthenticationPurpose purpose) {
+        return issue(accessToken, passwordActual, null, purpose);
+    }
+
+    /** The current password or, for an account that signs in with Google, a fresh Google credential. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ReauthenticationGrant issue(String accessToken, String passwordActual, String credencialGoogle,
+            ExportReauthenticationPurpose purpose) {
         requireWritableTransaction();
         try {
             requirePurpose(purpose);
             LockedSession session = lockSession(accessToken, purpose == ExportReauthenticationPurpose.DESCARGAR_EXPORTACION);
             boolean matches = false;
-            if (passwordActual != null && !passwordActual.isBlank() && passwordActual.length() <= 100) {
+            if (credencialGoogle != null) {
+                matches = google.confirms(session.user(), credencialGoogle);
+            } else if (passwordActual != null && !passwordActual.isBlank() && passwordActual.length() <= 100
+                    && session.user().tienePassword()) {
                 try { matches = passwords.matches(passwordActual, session.user().getPassword()); }
                 catch (IllegalArgumentException invalidPassword) { /* Reject malformed BCrypt input without exposing it. */ }
             }
-            if (!matches) throw new BadRequestException("PASSWORD_ACTUAL_INVALIDA", "La contraseña actual no es correcta.");
+            if (!matches) throw credencialGoogle != null
+                    ? new BadRequestException("GOOGLE_CONFIRMACION_INVALIDA", "No pudimos confirmar tu identidad con Google. Probá de nuevo.")
+                    : new BadRequestException("PASSWORD_ACTUAL_INVALIDA", "La contraseña actual no es correcta.");
 
             Instant createdAt = liveNow(session);
             Instant expiresAt = createdAt.plus(TTL);
@@ -202,8 +224,7 @@ public class ExportReauthenticationService {
                 || user.getTaller().getId() == null || user.getTaller().getId() <= 0
                 || !Boolean.TRUE.equals(user.getActive()) || !Boolean.TRUE.equals(user.getTaller().getActivo())
                 || user.getRole() == null || user.getTokenVersion() < 0
-                || user.getEmail() == null || user.getEmail().isBlank()
-                || user.getPassword() == null || user.getPassword().isBlank()) throw invalidSession();
+                || user.getEmail() == null || user.getEmail().isBlank()) throw invalidSession();
         Instant observedAt = clock.instant();
         var mode = WorkshopClosureAccess.mode(user, observedAt);
         try {

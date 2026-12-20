@@ -35,6 +35,19 @@ class ExportHttpRequestsTest {
         assertThatThrownBy(()->ExportHttpRequests.reauthentication(body(json))).isInstanceOf(ExportHttpException.class)
                 .hasNoCause().hasMessageNotContaining("private-password").hasMessageNotContaining("second");
     }
+    @Test void aGoogleCredentialReplacesThePasswordAndNeverBothAtOnce() {
+        var google=ExportHttpRequests.reauthentication(body("{\"credencialGoogle\":\""+"g".repeat(1200)+"\",\"proposito\":\"EXPORTAR\"}"));
+        assertThat(google.credencialGoogle()).hasSize(1200); assertThat(google.passwordActual()).isNull();
+        assertThat(google.toString()).doesNotContain("gggg");
+        assertThatThrownBy(()->ExportHttpRequests.reauthentication(body("{\"credencialGoogle\":\"x\",\"passwordActual\":\"y\",\"proposito\":\"EXPORTAR\"}")))
+                .isInstanceOf(ExportHttpException.class);
+        assertThatThrownBy(()->ExportHttpRequests.reauthentication(body("{\"credencialGoogle\":\" \",\"proposito\":\"EXPORTAR\"}")))
+                .isInstanceOf(ExportHttpException.class);
+        assertThatThrownBy(()->ExportHttpRequests.reauthentication(body("{\"credencialGoogle\":12,\"proposito\":\"EXPORTAR\"}")))
+                .isInstanceOf(ExportHttpException.class);
+        assertThatThrownBy(()->ExportHttpRequests.reauthentication(body("{\"credencialGoogle\":\""+"g".repeat(3501)+"\",\"proposito\":\"EXPORTAR\"}")))
+                .isInstanceOf(ExportHttpException.class);
+    }
     @Test void passwordLengthUsesTheExistingOneHundredCharacterContract() {
         assertThat(ExportHttpRequests.reauthentication(body("{\"passwordActual\":\""+"a".repeat(100)+"\",\"proposito\":\"DESCARGAR_EXPORTACION\"}")).passwordActual()).hasSize(100);
         assertThatThrownBy(()->ExportHttpRequests.reauthentication(body("{\"passwordActual\":\""+"a".repeat(101)+"\",\"proposito\":\"EXPORTAR\"}"))).isInstanceOf(ExportHttpException.class);

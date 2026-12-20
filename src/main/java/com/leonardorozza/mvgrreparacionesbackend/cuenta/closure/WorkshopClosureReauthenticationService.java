@@ -10,6 +10,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRo
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.UserSecurityStateLock;
 import com.leonardorozza.mvgrreparacionesbackend.utils.jwt.JwtUtils;
+import com.leonardorozza.mvgrreparacionesbackend.auth.google.GoogleReauthentication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
@@ -51,16 +52,29 @@ public class WorkshopClosureReauthenticationService {
     private final Clock clock;
     private final WorkshopClosureGate gate;
     private final SecureRandom random;
+    private final GoogleReauthentication google;
 
     @Autowired
     public WorkshopClosureReauthenticationService(UserRepository users, UserSecurityStateLock security,
+            PasswordEncoder passwords, JwtUtils jwt, JdbcTemplate jdbc, Clock clock, WorkshopClosureGate gate,
+            GoogleReauthentication google) {
+        this(users, security, passwords, jwt, jdbc, clock, gate, new SecureRandom(), google);
+    }
+
+    public WorkshopClosureReauthenticationService(UserRepository users, UserSecurityStateLock security,
             PasswordEncoder passwords, JwtUtils jwt, JdbcTemplate jdbc, Clock clock, WorkshopClosureGate gate) {
-        this(users, security, passwords, jwt, jdbc, clock, gate, new SecureRandom());
+        this(users, security, passwords, jwt, jdbc, clock, gate, new SecureRandom(), GoogleReauthentication.NONE);
     }
 
     WorkshopClosureReauthenticationService(UserRepository users, UserSecurityStateLock security,
             PasswordEncoder passwords, JwtUtils jwt, JdbcTemplate jdbc, Clock clock,
             WorkshopClosureGate gate, SecureRandom random) {
+        this(users, security, passwords, jwt, jdbc, clock, gate, random, GoogleReauthentication.NONE);
+    }
+
+    WorkshopClosureReauthenticationService(UserRepository users, UserSecurityStateLock security,
+            PasswordEncoder passwords, JwtUtils jwt, JdbcTemplate jdbc, Clock clock,
+            WorkshopClosureGate gate, SecureRandom random, GoogleReauthentication google) {
         this.users = Objects.requireNonNull(users);
         this.security = Objects.requireNonNull(security);
         this.passwords = Objects.requireNonNull(passwords);
@@ -68,6 +82,7 @@ public class WorkshopClosureReauthenticationService {
         this.jdbc = Objects.requireNonNull(jdbc);
         this.clock = Objects.requireNonNull(clock);
         this.gate = Objects.requireNonNull(gate);
+        this.google = Objects.requireNonNull(google);
         this.random = Objects.requireNonNull(random);
     }
 
@@ -99,17 +114,29 @@ public class WorkshopClosureReauthenticationService {
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public ReauthenticationGrant issue(String accessToken, String passwordActual, WorkshopClosurePurpose purpose,
             UUID operationId, UUID closureReference) {
+        return issue(accessToken, passwordActual, null, purpose, operationId, closureReference);
+    }
+
+    /** The current password or, for an account that signs in with Google, a fresh Google credential. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
+    public ReauthenticationGrant issue(String accessToken, String passwordActual, String credencialGoogle,
+            WorkshopClosurePurpose purpose, UUID operationId, UUID closureReference) {
         requireWritableReadCommitted();
         try {
             LockedSession session = lockSession(accessToken);
             Authority authority = session.authority();
             requirePurpose(authority, purpose, operationId, closureReference);
             boolean matches = false;
-            if (passwordActual != null && !passwordActual.isBlank() && passwordActual.length() <= 100) {
+            if (credencialGoogle != null) {
+                matches = google.confirms(session.user(), credencialGoogle);
+            } else if (passwordActual != null && !passwordActual.isBlank() && passwordActual.length() <= 100
+                    && session.user().tienePassword()) {
                 try { matches = passwords.matches(passwordActual, session.user().getPassword()); }
                 catch (IllegalArgumentException malformed) { /* Fail closed without retaining password diagnostics. */ }
             }
-            if (!matches) throw new BadRequestException("PASSWORD_ACTUAL_INVALIDA", "La contraseña actual no es correcta.");
+            if (!matches) throw credencialGoogle != null
+                    ? new BadRequestException("GOOGLE_CONFIRMACION_INVALIDA", "No pudimos confirmar tu identidad con Google. Probá de nuevo.")
+                    : new BadRequestException("PASSWORD_ACTUAL_INVALIDA", "La contraseña actual no es correcta.");
             requireLive(authority);
             Instant createdAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
             Instant expiresAt = createdAt.plus(TTL);
@@ -196,7 +223,7 @@ public class WorkshopClosureReauthenticationService {
                 || !Boolean.TRUE.equals(user.getActive()) || !Boolean.TRUE.equals(user.getTaller().getActivo())
                 || user.getRole() == null || user.getTokenVersion() < 0 || user.getTaller().getCierreVersion() < 0
                 || user.getEmail() == null || user.getEmail().isBlank()
-                || user.getPassword() == null || user.getPassword().isBlank()) throw invalidSession();
+                ) throw invalidSession();
         Instant now = clock.instant();
         if (!jwt.validateToken(verified, new AuthenticatedUserPrincipal(user, now))) throw invalidSession();
         if (user.getRole() != UserRole.ADMIN) throw new AccessDeniedException("La operación corresponde al titular del taller.");

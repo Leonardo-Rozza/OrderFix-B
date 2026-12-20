@@ -33,7 +33,7 @@ public class AccountAccessExitController {
         }
         PersonalAccessExitRequest input = PersonalAccessExitRequest.read(request.getInputStream());
         // The transactional service proxy commits before returning the successful HTTP result.
-        service.deactivate(principal, input.passwordActual());
+        service.deactivate(principal, input.passwordActual(), input.credencialGoogle());
         return ResponseEntity.noContent().header(HttpHeaders.CACHE_CONTROL, "private, no-store").build();
     }
 }

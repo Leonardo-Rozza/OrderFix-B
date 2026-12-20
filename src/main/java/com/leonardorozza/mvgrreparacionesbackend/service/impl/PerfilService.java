@@ -70,7 +70,7 @@ public class PerfilService {
         Taller taller = user.getTaller();
         return new PerfilResponseDTO(
                 new PerfilUsuarioDTO(user.getId(), user.getUsername(), user.getEmail(), user.getRole(),
-                        Boolean.TRUE.equals(user.getEmailVerificado())),
+                        Boolean.TRUE.equals(user.getEmailVerificado()), user.tienePassword()),
                 new PerfilTallerDTO(taller.getId(), taller.getNombre(), taller.getTelefono(),
                         taller.isEmpleadosVenCajaDelDia()),
                 accessMode

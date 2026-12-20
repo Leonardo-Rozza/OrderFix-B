@@ -31,7 +31,7 @@ public class WorkshopClosureHttpController {
     public ResponseEntity<ReauthenticationResponse> reauthenticate(HttpServletRequest request) {
         WorkshopClosureHttpRequests.actor(); WorkshopClosureHttpRequests.require(request,WorkshopClosureHttpRequests.Operation.ISSUE);
         String access=WorkshopClosureHttpRequests.accessToken(request); var input=WorkshopClosureHttpRequests.reauthentication(request);
-        var grant=reauthentication.issue(access,input.passwordActual(),input.purpose(),input.operationId(),input.reference());
+        var grant=reauthentication.issue(access,input.passwordActual(),input.credencialGoogle(),input.purpose(),input.operationId(),input.reference());
         return json(new ReauthenticationResponse(grant.token(),grant.expiresAt()));
     }
     @PostMapping(path=WorkshopClosureHttpRequests.COMMAND,consumes=MediaType.APPLICATION_JSON_VALUE,produces=MediaType.APPLICATION_JSON_VALUE)

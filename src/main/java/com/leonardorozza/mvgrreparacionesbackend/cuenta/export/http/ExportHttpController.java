@@ -36,7 +36,7 @@ public class ExportHttpController {
         String token=ExportHttpRequests.accessToken(request);
         var input=ExportHttpRequests.reauthentication(request);
         if(input.proposito()==ExportReauthenticationPurpose.EXPORTAR) service();
-        var grant=reauthentication.issue(token,input.passwordActual(),input.proposito());
+        var grant=reauthentication.issue(token,input.passwordActual(),input.credencialGoogle(),input.proposito());
         return json(HttpStatus.OK,new ReauthenticationResponse(grant.token(),input.proposito(),grant.expiresAt()));
     }
     @PostMapping(path=ExportHttpRequests.EXPORTS,produces=MediaType.APPLICATION_JSON_VALUE)
