@@ -10,6 +10,8 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -136,7 +138,7 @@ public final class RepairReadyEmailStore {
                 case UNCERTAIN -> "INCIERTO";
             };
             long delay = Math.min(3600, 30L << Math.min(Math.max(claim.attempt() - 1, 0), 7));
-            jdbc.update("""
+            int updated = jdbc.update("""
                     WITH stamp AS MATERIALIZED (SELECT clock_timestamp() AS now)
                     UPDATE public.reparacion_email_eventos ev
                        SET estado=?,lease_token=NULL,lease_until=NULL,updated_at=stamp.now,
@@ -146,7 +148,28 @@ public final class RepairReadyEmailStore {
                      WHERE ev.id=? AND ev.taller_id=? AND ev.reparacion_id=?
                        AND ev.estado='EN_CURSO' AND ev.lease_token=? AND ev.lease_until>stamp.now
                     """, state, state, state, delay, claim.id(), claim.workshopId(), claim.repairId(), claim.token());
+            if (updated == 1 && outcome == Outcome.ACCEPTED) recordNotice(claim);
         });
+    }
+
+    /**
+     * An accepted ready email counts as a customer notice, so nobody is told twice. Same transaction as the
+     * acceptance, written at most once (the partial unique index) and only while the order is still COMPLETADO.
+     * It must never make the acceptance wait or fail: the order row is locked with SKIP LOCKED, so an employee
+     * editing the order at this very moment simply decides what the customer was told (a state change moves
+     * estado_desde past this notice anyway). created_at is the local time the application writes everywhere
+     * else, so it compares with reparaciones.estado_desde.
+     */
+    private void recordNotice(Claim claim) {
+        jdbc.update("""
+                WITH locked AS MATERIALIZED (
+                    SELECT r.id, r.taller_id FROM public.reparaciones r
+                     WHERE r.id=? AND r.taller_id=? AND r.estado='COMPLETADO'
+                       FOR KEY SHARE OF r SKIP LOCKED)
+                INSERT INTO public.reparacion_avisos (taller_id, reparacion_id, estado, canal, created_at)
+                SELECT taller_id, id, 'COMPLETADO', 'EMAIL', ? FROM locked
+                ON CONFLICT DO NOTHING
+                """, claim.repairId(), claim.workshopId(), Timestamp.valueOf(LocalDateTime.now()));
     }
 
     enum Outcome { ACCEPTED, PRE_SEND_FAILURE, MISSING_EMAIL, UNCERTAIN }
