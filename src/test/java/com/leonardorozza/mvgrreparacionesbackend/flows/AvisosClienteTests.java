@@ -447,6 +447,17 @@ class AvisosClienteTests extends IntegrationTestBase {
         assertThat(fila(page, sinReparar)).isNull();
     }
 
+    @Test
+    void notifyingAgainBeforeTheSevenDaysIsNotAReminder() throws Exception {
+        Fx f = fixture();
+        long id = ordenEn(f.admin(), EstadoReparacion.COMPLETADO, hace(6));
+        avisoViejo(id, EstadoReparacion.COMPLETADO, "MANUAL", hace(6));
+
+        JsonNode otraVez = node(registrar(f.admin(), id, "WHATSAPP").andExpect(status().isCreated()));
+
+        assertThat(otraVez.at("/whatsapp/mensaje").asText()).contains("lo podés retirar").doesNotContain("sigue listo");
+    }
+
     // ------------------------------------------------------------------ access
 
     @Test

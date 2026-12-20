@@ -78,9 +78,10 @@ public class AvisoService {
         Reparacion r = reparacionRepository.findByIdAndTallerIdForUpdate(reparacionId, tallerId)
                 .orElseThrow(() -> reparacionNoEncontrada(reparacionId));
 
-        // The customer was already told in this state: this is a reminder, and it reads like one.
+        // Same rule as RECORDAR_RETIRO in the list: told about this state, and seven days went by.
+        LocalDateTime corte = AvisoReglas.corteRecordatorio(businessCalendar);
         boolean recordatorio = AvisoReglas.LISTOS.contains(r.getEstado())
-                && ultimoAviso(r).isPresent();
+                && ultimoAviso(r).filter(ultimo -> !ultimo.getCreatedAt().isAfter(corte)).isPresent();
         var whatsapp = canal == CanalAviso.WHATSAPP ? whatsappLinks.armar(r, recordatorio) : null;
         if (whatsapp != null && whatsapp.telefono().isEmpty()) {
             throw new ConflictException("CLIENTE_SIN_TELEFONO",
