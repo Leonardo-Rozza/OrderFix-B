@@ -295,6 +295,125 @@ class GananciaMensualTests extends IntegrationTestBase {
         assertThat(month(f.admin(), m.toString()).get("sinComparacion").asText()).isEqualTo("SIN_MES_ANTERIOR");
     }
 
+    // ---------------------------------------------------------------- estimated inflation
+
+    private JsonNode estimate(String token, YearMonth m, String flag) throws Exception {
+        return node(authGet("/api/ganancias?mes=" + m + (flag == null ? "" : "&inflacionEstimada=" + flag), token)
+                .andExpect(status().isOk()));
+    }
+
+    /** Closed month without its own inflation, previous month published at 1.5 and both with deliveries. */
+    private YearMonth pendingMonthWithPreviousRate(Fx f) throws Exception {
+        YearMonth m = thisMonth().minusMonths(2);
+        inflation(m, null);
+        inflation(m.minusMonths(1), "1.5");
+        delivered(f.admin(), m.minusMonths(1).atDay(10), 800000, 300000);
+        delivered(f.admin(), m.atDay(10), 900000, 310000);
+        return m;
+    }
+
+    @Test
+    void anAvailableEstimateIsOfferedButNotAppliedUnlessRequested() throws Exception {
+        Fx f = fixture();
+        YearMonth m = pendingMonthWithPreviousRate(f);
+
+        JsonNode r = estimate(f.admin(), m, null);
+
+        assertThat(r.get("comparacion").isNull()).isTrue();
+        assertThat(r.get("sinComparacion").asText()).isEqualTo("INFLACION_PENDIENTE");
+        assertThat(r.at("/estimacionDisponible/mes").asText()).isEqualTo(m.minusMonths(1).toString());
+        assertThat(r.at("/estimacionDisponible/inflacion").decimalValue()).isEqualByComparingTo("1.5");
+        assertThat(estimate(f.admin(), m, "false").get("estimacionDisponible").isNull()).isFalse();
+    }
+
+    @Test
+    void aRequestedEstimateComparesWithThePreviousMonthsRateAndSaysSo() throws Exception {
+        Fx f = fixture();
+        YearMonth m = pendingMonthWithPreviousRate(f);
+
+        JsonNode r = estimate(f.admin(), m, "true");
+
+        assertThat(r.get("sinComparacion").isNull()).isTrue();
+        assertThat(r.get("estimacionDisponible").isNull()).isTrue();
+        JsonNode c = r.get("comparacion");
+        assertThat(c.get("estimada").asBoolean()).isTrue();
+        assertThat(c.get("inflacionDe").asText()).isEqualTo(m.minusMonths(1).toString());
+        // Same figures as the contract example computed with a published 1.5 %.
+        assertThat(c.get("inflacion").decimalValue()).isEqualByComparingTo("1.5");
+        assertThat(c.at("/total/anteriorAjustado").decimalValue()).isEqualByComparingTo("812000.00");
+        assertThat(c.at("/total/variacionReal").decimalValue()).isEqualByComparingTo("10.8");
+        assertThat(c.at("/ganancia/anteriorAjustado").decimalValue()).isEqualByComparingTo("507500.00");
+        assertThat(c.at("/ganancia/variacionReal").decimalValue()).isEqualByComparingTo("16.3");
+    }
+
+    @Test
+    void aPublishedInflationIsNeverEstimatedAndTheFlagsStayFalse() throws Exception {
+        Fx f = fixture();
+        YearMonth m = pendingMonthWithPreviousRate(f);
+        inflation(m, "2");
+
+        for (String flag : new String[] {null, "true"}) {
+            JsonNode r = estimate(f.admin(), m, flag);
+            assertThat(r.get("estimacionDisponible").isNull()).isTrue();
+            assertThat(r.at("/comparacion/estimada").asBoolean()).isFalse();
+            assertThat(r.at("/comparacion/inflacionDe").isNull()).isTrue();
+            assertThat(r.at("/comparacion/inflacion").decimalValue()).isEqualByComparingTo("2");
+        }
+    }
+
+    @Test
+    void withoutThePreviousMonthsRateThereIsNothingToEstimateWith() throws Exception {
+        Fx f = fixture();
+        YearMonth m = pendingMonthWithPreviousRate(f);
+        inflation(m.minusMonths(1), null);
+
+        JsonNode r = estimate(f.admin(), m, "true");
+
+        assertThat(r.get("estimacionDisponible").isNull()).isTrue();
+        assertThat(r.get("comparacion").isNull()).isTrue();
+        assertThat(r.get("sinComparacion").asText()).isEqualTo("INFLACION_PENDIENTE");
+    }
+
+    @Test
+    void theMonthInProgressIsNeverEstimated() throws Exception {
+        Fx f = fixture();
+        YearMonth current = thisMonth();
+        inflation(current, null);
+        inflation(current.minusMonths(1), "1.5");
+        delivered(f.admin(), current.minusMonths(1).atDay(1), 800);
+        delivered(f.admin(), calendar.hoy(), 900);
+
+        for (String flag : new String[] {null, "true"}) {
+            JsonNode r = estimate(f.admin(), current, flag);
+            assertThat(r.get("estimacionDisponible").isNull()).isTrue();
+            assertThat(r.get("comparacion").isNull()).isTrue();
+            assertThat(r.get("sinComparacion").asText()).isEqualTo("MES_EN_CURSO");
+        }
+    }
+
+    @Test
+    void aRangeIgnoresTheEstimateParameter() throws Exception {
+        Fx f = fixture();
+        pendingMonthWithPreviousRate(f);
+
+        JsonNode r = node(authGet("/api/ganancias?desde=" + calendar.hoy().minusDays(40) + "&hasta="
+                + calendar.hoy().minusDays(10) + "&inflacionEstimada=true", f.admin()).andExpect(status().isOk()));
+
+        assertThat(r.get("sinComparacion").asText()).isEqualTo("RANGO");
+        assertThat(r.get("comparacion").isNull()).isTrue();
+        assertThat(r.get("estimacionDisponible").isNull()).isTrue();
+    }
+
+    @Test
+    void anInvalidEstimateFlagIsRejected() throws Exception {
+        Fx f = fixture();
+        for (String flag : new String[] {"yes", "1", ""}) {
+            JsonNode error = node(authGet("/api/ganancias?inflacionEstimada=" + flag, f.admin())
+                    .andExpect(status().isBadRequest()));
+            assertThat(error.get("code").asText()).isEqualTo("PARAMETRO_INVALIDO");
+        }
+    }
+
     // ---------------------------------------------------------------- range
 
     private JsonNode range(String token, LocalDate desde, LocalDate hasta) throws Exception {

@@ -20,13 +20,18 @@ public record GananciaMensualResponseDto(
         List<SinCosto> sinCosto,
         Anterior anterior,
         Comparacion comparacion,
-        String sinComparacion) {
+        String sinComparacion,
+        Estimacion estimacionDisponible) {
 
     public record SinCosto(Long id, String codigo, String equipo, int repuestosSinCosto) { }
 
     public record Anterior(String mes, int reparaciones, BigDecimal total, BigDecimal ganancia, int sinCosto) { }
 
-    public record Comparacion(BigDecimal inflacion, Cifra total, Cifra ganancia) { }
+    /** {@code estimada} means {@code inflacion} is the rate of {@code inflacionDe} (YYYY-MM), not the month's own. */
+    public record Comparacion(BigDecimal inflacion, boolean estimada, String inflacionDe, Cifra total, Cifra ganancia) { }
+
+    /** An estimate the caller may request: the previous month's published rate. */
+    public record Estimacion(String mes, BigDecimal inflacion) { }
 
     public record Cifra(BigDecimal anteriorAjustado, BigDecimal variacionReal) { }
 }

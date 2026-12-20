@@ -10,6 +10,7 @@ import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResp
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResponseDto.Anterior;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResponseDto.Cifra;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResponseDto.Comparacion;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResponseDto.Estimacion;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResponseDto.SinCosto;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.ComparacionInflacion;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.GananciaOrden;
@@ -53,9 +54,10 @@ public class GananciaMensualService {
      * {@code hasta}, both required together); the two are mutually exclusive. All validation happens here.
      */
     @Transactional(readOnly = true)
-    public GananciaMensualResponseDto obtener(String mes, String desde, String hasta) {
+    public GananciaMensualResponseDto obtener(String mes, String desde, String hasta, String inflacionEstimada) {
+        boolean estimar = flag(inflacionEstimada);
         if (desde == null && hasta == null) {
-            return obtenerMes(mes);
+            return obtenerMes(mes, estimar);
         }
         if (mes != null) {
             throw rangoInvalido("Elegí un mes o un rango de días, no las dos cosas a la vez.");
@@ -79,10 +81,10 @@ public class GananciaMensualService {
         Resumen resumen = resumir(tenantService.currentTallerId(), desde, hasta);
         return new GananciaMensualResponseDto(
                 null, desde, hasta, hasta.equals(businessCalendar.hoy()), resumen.reparaciones(), resumen.total(),
-                resumen.costoRepuestos(), resumen.ganancia(), resumen.sinCosto(), null, null, "RANGO");
+                resumen.costoRepuestos(), resumen.ganancia(), resumen.sinCosto(), null, null, "RANGO", null);
     }
 
-    private GananciaMensualResponseDto obtenerMes(String mesSolicitado) {
+    private GananciaMensualResponseDto obtenerMes(String mesSolicitado, boolean estimar) {
         YearMonth actual = YearMonth.from(businessCalendar.hoy());
         YearMonth mes = mesSolicitado == null ? actual : parsear(mesSolicitado, actual);
         Long tallerId = tenantService.currentTallerId();
@@ -93,6 +95,8 @@ public class GananciaMensualService {
         boolean enCurso = mes.equals(actual);
 
         BigDecimal inflacion = null;
+        String inflacionDe = null;
+        Estimacion disponible = null;
         String motivo = null;
         if (enCurso) {
             motivo = "MES_EN_CURSO";
@@ -101,13 +105,23 @@ public class GananciaMensualService {
         } else {
             inflacion = inflacionRepository.findById(mes.atDay(1)).map(i -> i.getValor()).orElse(null);
             if (inflacion == null) {
-                motivo = "INFLACION_PENDIENTE";
+                BigDecimal tasaAnterior = inflacionRepository.findById(mesAnterior.atDay(1))
+                        .map(i -> i.getValor()).orElse(null);
+                if (tasaAnterior != null && estimar) {
+                    inflacion = tasaAnterior;
+                    inflacionDe = mesAnterior.toString();
+                } else {
+                    motivo = "INFLACION_PENDIENTE";
+                    if (tasaAnterior != null) {
+                        disponible = new Estimacion(mesAnterior.toString(), tasaAnterior);
+                    }
+                }
             }
         }
 
         Comparacion comparacion = null;
         if (motivo == null) {
-            comparacion = new Comparacion(inflacion,
+            comparacion = new Comparacion(inflacion, inflacionDe != null, inflacionDe,
                     cifra(ComparacionInflacion.comparar(resumen.total(), anterior.total(), inflacion)),
                     resumen.sinCosto().isEmpty() && anterior.sinCosto().isEmpty()
                             && resumen.ganancia() != null && anterior.ganancia() != null
@@ -120,7 +134,7 @@ public class GananciaMensualService {
                 resumen.ganancia(), resumen.sinCosto(),
                 new Anterior(mesAnterior.toString(), anterior.reparaciones(), anterior.total(),
                         anterior.ganancia(), anterior.sinCosto().size()),
-                comparacion, motivo);
+                comparacion, motivo, disponible);
     }
 
     private Resumen resumir(Long tallerId, YearMonth mes) {
@@ -160,6 +174,16 @@ public class GananciaMensualService {
         } catch (DateTimeParseException invalida) {
             throw rangoInvalido("Las fechas tienen que tener el formato AAAA-MM-DD, por ejemplo 2026-11-25.");
         }
+    }
+
+    private static boolean flag(String texto) {
+        if (texto == null || texto.equals("false")) {
+            return false;
+        }
+        if (texto.equals("true")) {
+            return true;
+        }
+        throw new BadRequestException("PARAMETRO_INVALIDO", "inflacionEstimada tiene que ser true o false.");
     }
 
     private static BadRequestException rangoInvalido(String mensaje) {

@@ -1369,12 +1369,15 @@ Resumen de lo trabajado y ganado: reparaciones **entregadas** (por fecha de entr
 | GET | `/api/ganancias` | `200` mes actual |
 | GET | `/api/ganancias?mes=AAAA-MM` | `200` ese mes (desde 2020-01, no futuro) |
 | GET | `/api/ganancias?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | `200` rango de días, ambos extremos incluidos |
+| GET | `/api/ganancias?mes=AAAA-MM&inflacionEstimada=true` | `200` estima la inflación pendiente con la del mes anterior |
 
 - `mes` y el rango son excluyentes; `desde` y `hasta` van siempre juntos. Empleado con rol USER → `403`.
 - Reglas del rango: `desde <= hasta <= hoy` (hoy en hora de Argentina) y como máximo **366 días**.
-- Respuesta (igual para mes y rango): `mes`, `desde`, `hasta`, `enCurso`, `reparaciones`, `total`, `costoRepuestos`, `ganancia`, `sinCosto[]`, `anterior`, `comparacion`, `sinComparacion`.
+- Respuesta (igual para mes y rango): `mes`, `desde`, `hasta`, `enCurso`, `reparaciones`, `total`, `costoRepuestos`, `ganancia`, `sinCosto[]`, `anterior`, `comparacion`, `sinComparacion`, `estimacionDisponible`.
   - Con `mes` (o sin parámetros): `desde`/`hasta` son el primer y el último día del mes; el resto no cambia.
   - Con rango: `mes` es `null`, `enCurso` es `true` si `hasta` es hoy, `anterior` y `comparacion` son `null` y `sinComparacion` es `"RANGO"` (la comparación con el mes anterior y la inflación solo existe para un mes entero).
+- **Inflación estimada.** El INDEC publica la inflación de un mes recién a mitad del mes siguiente. Si el mes pedido está **cerrado**, tiene mes anterior con reparaciones, su inflación **no** está publicada y la del mes anterior **sí**, la respuesta trae `estimacionDisponible: {mes: "AAAA-MM", inflacion: <tasa del mes anterior>}` (el resto sigue igual: `comparacion: null`, `sinComparacion: "INFLACION_PENDIENTE"`). Con `inflacionEstimada=true` esa estimación se aplica: `comparacion` se calcula con esa tasa, `sinComparacion` es `null`, `estimacionDisponible` es `null` y `comparacion` trae `estimada: true` e `inflacionDe: "AAAA-MM"` (el mes de la tasa usada). `comparacion.estimada` (`false`) e `inflacionDe` (`null`) existen siempre que haya comparación. Nunca se estima el mes en curso (sigue `MES_EN_CURSO`), ni si la inflación del mes ya está publicada, ni sin tasa del mes anterior; con rango el parámetro se ignora y `estimacionDisponible` es `null`. Cuando se publique la inflación real, la misma consulta devuelve la comparación normal.
+- `inflacionEstimada` solo acepta `true` o `false` (ausente = `false`); otro valor → `400` `PARAMETRO_INVALIDO`.
 - Errores `400` (`code`): `RANGO_INVALIDO` (fecha mal formada, `desde` posterior a `hasta`, falta uno de los dos, o mezclado con `mes`), `RANGO_MUY_LARGO` (más de 366 días), `RANGO_FUTURO` (`hasta` posterior a hoy). Los de `mes` siguen siendo `MES_INVALIDO`, `MES_FUTURO`, `MES_MUY_ANTIGUO`.
 
 ---
