@@ -223,15 +223,16 @@ reversible del taller; es independiente de la verificación pendiente.
 
 #### `POST /api/auth/google` — entrar (o registrarse) con Google
 
-Público. Mismo límite por IP que el login (`RATE_LIMIT_GOOGLE_*`). El front usa Google Identity Services,
-recibe el ID token (`credential`) y lo manda acá; el backend lo verifica contra las claves de Google
-(firma RS256, `iss`, `aud` = nuestro client ID, `exp`, `iat`, `email_verified`). La sesión que devuelve es la
-misma que la del login con contraseña (mismo JWT, mismo refresh, mismas reglas).
+Público. Mismo límite por IP que el login (`RATE_LIMIT_GOOGLE_*`). El front dibuja su propio botón "Continuar con
+Google" y usa el token client OAuth de Google Identity Services (popup, scopes `openid email profile`), que entrega un
+**access token** (no un ID token). El backend lo verifica contra Google (`tokeninfo`: `aud`/`azp` = nuestro client ID,
+vigente, scopes `openid` + email; `userinfo`: mismo `sub`, email presente y `email_verified`). Nunca se usa el client
+secret. La sesión que devuelve es la misma que la del login con contraseña (mismo JWT, mismo refresh, mismas reglas).
 
 Request:
 ```json
 {
-  "credential": "eyJ...",              // obligatorio: ID token de Google
+  "accessToken": "ya29....",           // obligatorio: access token de Google (máx 4096)
   "nombreTaller": "CelExpress",        // opcional; solo para quien todavía no tiene cuenta (máx 120)
   "nombreAdmin": "Juan",               // opcional (máx 50); por defecto, el nombre que dio Google
   "telefonoTaller": "1133334444",      // opcional (máx 20)
@@ -249,7 +250,7 @@ Respuesta `200`, siempre con uno de dos `estado`:
 - `SESION`: la persona ya tenía cuenta (o se la acaba de crear). `emailVerificado` es siempre `true`: Google lo garantiza.
 - `REGISTRO_PENDIENTE`: no existe cuenta con esa identidad ni con ese email y el request **no** traía `nombreTaller`.
   No se creó nada. El front pide nombre del taller y aceptación legal y vuelve a llamar al mismo endpoint con
-  el **mismo** `credential` (si ya venció, repetir el botón de Google) más `nombreTaller` (+ `documentosAceptados`).
+  el **mismo** `accessToken` (si ya venció, repetir el botón de Google) más `nombreTaller` (+ `documentosAceptados`).
   Ese segundo llamado crea taller + trial de 14 días + usuario titular verificado **sin contraseña**, y devuelve `SESION`.
 - Los campos que no aplican a cada `estado` no viajan (no vienen en `null`: no están).
 - Si ya había cuenta, `nombreTaller` y los demás campos de alta se ignoran y simplemente entra.
@@ -263,7 +264,8 @@ Errores (cuerpo estándar de la sección 5; el `code` es el estable):
 
 | HTTP | `code` | Cuándo |
 |---|---|---|
-| `401` | `GOOGLE_CREDENCIAL_INVALIDA` | Token vencido, mal firmado, de otra app, email sin verificar o ilegible. Sin más detalle |
+| `401` | `GOOGLE_CREDENCIAL_INVALIDA` | Token vencido, de otra app, sin los scopes `openid`/email, email sin verificar o rechazado por Google. Sin más detalle |
+| `503` | `GOOGLE_NO_RESPONDE` | Google no respondió (inalcanzable, timeout o 5xx): "Google no respondió. Probá de nuevo en un momento." No cuenta como intento fallido; reintentar |
 | `401` | _(genérico, sin code)_ | Igual que el login: usuario desactivado o taller cerrado/inactivo |
 | `403` | `INVITACION_PENDIENTE` | Empleado con invitación sin aceptar: tiene que aceptarla desde el email |
 | `403` | `PLAN_FREE_SOLO_TITULAR` | Igual que el login: el taller volvió a FREE y entra solo el titular |
@@ -279,14 +281,14 @@ Errores (cuerpo estándar de la sección 5; el `code` es el estable):
   "Olvidé mi contraseña". Con `tienePassword: false`, mostrar en su lugar "Crear contraseña" que dispara
   `POST /api/auth/password/olvide`; el link del email crea la contraseña (`/password/reset`) y cierra las demás sesiones.
 - Donde se pide la contraseña de nuevo (exportar, cierre del taller, baja de acceso de empleado) se confirma con Google:
-  el campo `credencialGoogle` (un ID token **nuevo**, emitido hace menos de 5 minutos, de la misma cuenta de Google
+  el campo `credencialGoogle` (un access token de Google **nuevo**, pedido hace menos de 5 minutos con el popup, de la misma cuenta de Google
   vinculada) **reemplaza** a `passwordActual`; se manda uno solo de los dos, nunca ambos. Va en estos endpoints:
-  - `POST /api/cuenta/reauthenticaciones` (exportar): `{ "credencialGoogle": "eyJ...", "proposito": "EXPORTAR" | "DESCARGAR_EXPORTACION" }`
+  - `POST /api/cuenta/reauthenticaciones` (exportar): `{ "credencialGoogle": "ya29....", "proposito": "EXPORTAR" | "DESCARGAR_EXPORTACION" }`
   - `POST /api/cuenta/cierre/reauthenticaciones`: igual que con contraseña pero con `credencialGoogle` en lugar de `passwordActual`
-  - `POST /api/cuenta/baja-acceso` (empleado): `{ "credencialGoogle": "eyJ...", "confirmado": true }`
+  - `POST /api/cuenta/baja-acceso` (empleado): `{ "credencialGoogle": "ya29....", "confirmado": true }`
 
   Si la confirmación falla: `400` `GOOGLE_CONFIRMACION_INVALIDA` (con contraseña sigue siendo `PASSWORD_ACTUAL_INVALIDA`).
-  El token de Google puede ocupar hasta 3500 caracteres; el cuerpo sigue limitado a 4 KiB.
+  El token de Google puede ocupar hasta 3500 caracteres; el cuerpo sigue limitado a 4 KiB. Si Google no responde: `503` `GOOGLE_NO_RESPONDE`.
 
 #### Olvidé mi contraseña — `POST /api/auth/password/olvide` / `POST /api/auth/password/reset`
 

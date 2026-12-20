@@ -12,10 +12,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GoogleReauthenticatorTest {
     private static final Instant NOW = Instant.parse("2026-12-20T12:00:00Z");
     private final GoogleAuthProperties properties = new GoogleAuthProperties();
-    private Instant issuedAt = NOW.minusSeconds(30);
+    private Instant expiresAt = NOW.plusSeconds(3569);
     private final GoogleTokenVerifier verifier = credential -> {
         if (!credential.equals("good")) throw new GoogleCredentialInvalidException();
-        return new GoogleIdentity("sub-1", "a@x.test", "A", issuedAt);
+        return new GoogleIdentity("sub-1", "a@x.test", "A", expiresAt);
     };
     private final GoogleReauthenticator reauthenticator = new GoogleReauthenticator(properties, verifier, Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -43,9 +43,21 @@ class GoogleReauthenticatorTest {
         assertThat(reauthenticator.confirms(linked("sub-1"), null)).isFalse();
     }
 
-    @Test void rejectsACredentialOlderThanFiveMinutesSoItIsAFreshConfirmation() {
-        issuedAt = NOW.minusSeconds(6 * 60);
+    @Test void rejectsATokenWithLessThan3300SecondsLeftSoItIsAFreshConfirmation() {
+        expiresAt = NOW.plusSeconds(3299);
         assertThat(reauthenticator.confirms(linked("sub-1"), "good")).isFalse();
+    }
+
+    @Test void confirmsATokenWithExactly3300SecondsLeft() {
+        expiresAt = NOW.plusSeconds(3300);
+        assertThat(reauthenticator.confirms(linked("sub-1"), "good")).isTrue();
+    }
+
+    @Test void letsAnUnavailableGoogleThroughInsteadOfCallingItAWrongCredential() {
+        GoogleReauthenticator down = new GoogleReauthenticator(properties,
+                token -> { throw new GoogleUnavailableException(); }, Clock.fixed(NOW, ZoneOffset.UTC));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> down.confirms(linked("sub-1"), "good"))
+                .isInstanceOf(GoogleUnavailableException.class);
     }
 
     @Test void rejectsEverythingWhileGoogleSignInIsDisabled() {

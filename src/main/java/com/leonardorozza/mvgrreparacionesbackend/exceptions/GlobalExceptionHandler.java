@@ -119,6 +119,25 @@ public class GlobalExceptionHandler {
     }
 
     // ================================
+    // 503 - Google no respondió (no dice nada sobre la credencial)
+    // ================================
+    @ExceptionHandler(com.leonardorozza.mvgrreparacionesbackend.auth.google.GoogleUnavailableException.class)
+    public ResponseEntity<ApiError> handleGoogleUnavailable(
+            com.leonardorozza.mvgrreparacionesbackend.auth.google.GoogleUnavailableException ex,
+            HttpServletRequest request) {
+        ApiError error = new ApiError(
+                LocalDateTime.now(),
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                "Servicio no disponible",
+                ex.getMessage(),
+                request.getRequestURI(),
+                ex.getCode(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(error);
+    }
+
+    // ================================
     // 401 - Unauthorized
     // ================================
     @ExceptionHandler(UnauthorizedException.class)

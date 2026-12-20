@@ -10,8 +10,8 @@ import java.time.Instant;
 @Component
 public class GoogleReauthenticator implements GoogleReauthentication {
 
-    /** The ID token must have been issued this recently: it is a confirmation made now, not a stored session. */
-    static final Duration MAX_AGE = Duration.ofMinutes(5);
+    /** Google access tokens last 3599 s; one with at least this much life left was issued within about 5 minutes. */
+    static final Duration MIN_REMAINING = Duration.ofSeconds(3300);
 
     private final GoogleAuthProperties properties;
     private final GoogleTokenVerifier verifier;
@@ -31,9 +31,9 @@ public class GoogleReauthenticator implements GoogleReauthentication {
         }
         try {
             GoogleIdentity identity = verifier.verify(credencialGoogle);
-            Instant issuedAt = identity.issuedAt();
-            return user.getGoogleSub().equals(identity.sub()) && issuedAt != null
-                    && !issuedAt.isBefore(clock.instant().minus(MAX_AGE));
+            Instant expiresAt = identity.expiresAt();
+            return user.getGoogleSub().equals(identity.sub()) && expiresAt != null
+                    && !expiresAt.isBefore(clock.instant().plus(MIN_REMAINING));
         } catch (GoogleCredentialInvalidException invalid) {
             return false;
         }

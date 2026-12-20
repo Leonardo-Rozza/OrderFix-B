@@ -71,3 +71,19 @@ Decisions beyond the contract:
 
 Checks: see the final report of the writer (unit/H2 `./mvnw test`: 2488 tests; Postgres ITs listed there).
 Not verified: a real Google token against Google's live keys (needs the owner's browser; G4).
+
+### Change: access-token flow (2026-12-20, branch `feat/period-range`)
+
+Owner decision: the frontend draws its own "Continuar con Google" button and uses the Google Identity Services OAuth
+token client (popup, scopes `openid email profile`), which yields an access token, not an ID token. No client secret.
+
+- `POST /api/auth/google` body field `credential` became `accessToken`; reauth bodies keep `credencialGoogle`
+  (its value is now an access token). Responses unchanged.
+- `JwksGoogleTokenVerifier` and `com.auth0:jwks-rsa` removed; `GoogleAccessTokenVerifier` (Spring `RestClient`, 3 s
+  connect / 5 s read) calls `tokeninfo` (POST form body; `aud` and `azp` = client id, `expires_in` > 0, scopes
+  `openid` + email) then `userinfo` (Bearer; same `sub`, `email`, `email_verified` true, `name`).
+- `GoogleIdentity.issuedAt` became `expiresAt`; reauth treats a token as fresh when `expiresAt - now >= 3300 s`.
+- Any 4xx or failed check: 401 `GOOGLE_CREDENCIAL_INVALIDA`. Unreachable, timeout or 5xx: 503 `GOOGLE_NO_RESPONDE`,
+  raised before the login attempt is reserved, so it is not counted.
+- Tests: `GoogleAccessTokenVerifierTest` against a JDK `HttpServer` stub; other tests keep the fake verifier.
+

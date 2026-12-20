@@ -9,11 +9,11 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * Google ID token ({@code credential}) and, only when the person is new and already chose to sign up, the
+ * Google OAuth access token ({@code accessToken}) and, only when the person is new and already chose to sign up, the
  * same onboarding data as the regular registration. {@code nombreAdmin} defaults to the name Google gave.
  */
 public record GoogleLoginRequest(
-        @NotBlank @Size(max = 4096) String credential,
+        @NotBlank @Size(max = 4096) String accessToken,
         @Size(max = 120) String nombreTaller,
         @Size(max = 50) String nombreAdmin,
         @Size(max = 20) String telefonoTaller,

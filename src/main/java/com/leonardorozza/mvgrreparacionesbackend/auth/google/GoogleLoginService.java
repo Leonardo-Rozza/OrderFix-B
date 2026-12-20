@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import java.util.Optional;
 
 /**
- * Sign in (or sign up) with a Google ID token. The session is the usual one: Google only replaces the password.
+ * Sign in (or sign up) with a Google access token. The session is the usual one: Google only replaces the password.
  * Not transactional: linking commits first, then the session is read from committed state, like the password login.
  */
 @Service
@@ -47,7 +47,7 @@ public class GoogleLoginService {
         if (!properties.isEnabled()) {
             throw new ResourceNotFoundException("Recurso no encontrado");
         }
-        GoogleIdentity identity = verifier.verify(request.credential());
+        GoogleIdentity identity = verifier.verify(request.accessToken());
 
         // Same backoff as the password login, keyed by the (Google-verified) email and the client address.
         LoginAttemptLimiter.Reservation reservation = limiter.reserveAttempt(identity.email(), clientAddress);

@@ -6,9 +6,12 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
+
 /**
  * Sign in with Google. The client ID is public by design (it is also in the frontend); no client secret
- * is used because the ID token is verified against Google's public keys. Disabled, the endpoint answers 404.
+ * is used: the access token is checked with Google's tokeninfo and userinfo endpoints. Disabled, the endpoint
+ * answers 404. The endpoint URLs and timeouts are properties only so tests can point at a local stub.
  */
 @Getter
 @Setter
@@ -18,6 +21,10 @@ public class GoogleAuthProperties {
 
     private boolean enabled = false;
     private String clientId;
+    private String tokeninfoUrl = "https://oauth2.googleapis.com/tokeninfo";
+    private String userinfoUrl = "https://openidconnect.googleapis.com/v1/userinfo";
+    private Duration connectTimeout = Duration.ofSeconds(3);
+    private Duration readTimeout = Duration.ofSeconds(5);
 
     @PostConstruct
     void validate() {

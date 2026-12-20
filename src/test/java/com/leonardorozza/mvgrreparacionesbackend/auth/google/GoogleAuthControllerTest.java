@@ -35,7 +35,7 @@ class GoogleAuthControllerTest {
     @Test void aSessionAnswersWithTheContractFieldsOnly() throws Exception {
         when(service.login(any(), any(), any())).thenReturn(
                 new GoogleLoginResponse("SESION", "jwt", "Bearer", "a@x.test", true, null));
-        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"credential\":\"abc\"}"))
+        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"accessToken\":\"abc\"}"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.estado").value("SESION"))
@@ -48,7 +48,7 @@ class GoogleAuthControllerTest {
 
     @Test void aPendingRegistrationAnswersWithoutTokenFields() throws Exception {
         when(service.login(any(), any(), any())).thenReturn(GoogleLoginResponse.registroPendiente("a@x.test", "Ana"));
-        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"credential\":\"abc\"}"))
+        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"accessToken\":\"abc\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("REGISTRO_PENDIENTE"))
                 .andExpect(jsonPath("$.email").value("a@x.test"))
@@ -60,27 +60,35 @@ class GoogleAuthControllerTest {
     @Test void theOnboardingFieldsReachTheService() throws Exception {
         when(service.login(any(), any(), any())).thenReturn(GoogleLoginResponse.registroPendiente("a@x.test", "Ana"));
         mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content(
-                "{\"credential\":\"abc\",\"nombreTaller\":\"Taller\",\"nombreAdmin\":\"Ana\",\"telefonoTaller\":\"11\",\"documentosAceptados\":[1,2]}"))
+                "{\"accessToken\":\"abc\",\"nombreTaller\":\"Taller\",\"nombreAdmin\":\"Ana\",\"telefonoTaller\":\"11\",\"documentosAceptados\":[1,2]}"))
                 .andExpect(status().isOk());
         verify(service).login(eq(new GoogleLoginRequest("abc", "Taller", "Ana", "11", java.util.List.of(1L, 2L))), any(), any());
     }
 
     @Test void aMissingCredentialIsRejectedBeforeTheService() throws Exception {
-        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"credential\":\" \"}"))
+        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"accessToken\":\" \"}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }
 
     @Test void disabledAnswersNotFound() throws Exception {
         when(service.login(any(), any(), any())).thenThrow(new ResourceNotFoundException("Recurso no encontrado"));
-        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"credential\":\"abc\"}"))
+        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"accessToken\":\"abc\"}"))
                 .andExpect(status().isNotFound());
     }
 
     @Test void anInvalidCredentialAnswers401WithItsCode() throws Exception {
         when(service.login(any(), any(), any())).thenThrow(new GoogleCredentialInvalidException());
-        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"credential\":\"abc\"}"))
+        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"accessToken\":\"abc\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("GOOGLE_CREDENCIAL_INVALIDA"));
+    }
+
+    @Test void anUnavailableGoogleAnswers503WithItsCode() throws Exception {
+        when(service.login(any(), any(), any())).thenThrow(new GoogleUnavailableException());
+        mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content("{\"accessToken\":\"abc\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("GOOGLE_NO_RESPONDE"))
+                .andExpect(jsonPath("$.message").value("Google no respondió. Probá de nuevo en un momento."));
     }
 }

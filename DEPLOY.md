@@ -92,10 +92,12 @@ pueden recuperar. No la guardes en Git, en la imagen ni en logs.
 | Variable | Default | Alcance |
 |----------|---------|---------|
 | `GOOGLE_AUTH_ENABLED` | `true` | Con `false`, `POST /api/auth/google` responde 404 (el front oculta el botón) |
-| `GOOGLE_CLIENT_ID` | el client ID web de OrdenFix | Audiencia (`aud`) que se exige al ID token. Es público; no hay client secret. Habilitado y vacío, el backend no arranca |
+| `GOOGLE_CLIENT_ID` | el client ID web de OrdenFix | Audiencia (`aud`/`azp`) que se exige al access token. Es público; no hay client secret. Habilitado y vacío, el backend no arranca |
 
-El backend baja las claves públicas de Google (`https://www.googleapis.com/oauth2/v3/certs`) con caché y límite de pedidos:
-necesita salida a internet hacia `www.googleapis.com`.
+El backend verifica cada access token llamando a Google (`https://oauth2.googleapis.com/tokeninfo` y
+`https://openidconnect.googleapis.com/v1/userinfo`, timeouts de 3 s de conexión y 5 s de lectura): necesita salida a
+internet hacia `oauth2.googleapis.com` y `openidconnect.googleapis.com`. Si Google no responde, el endpoint contesta
+`503 GOOGLE_NO_RESPONDE`. Las URLs son propiedades (`google.auth.tokeninfo-url`, `google.auth.userinfo-url`) sólo para tests.
 
 ### Rate limiting y proxy
 

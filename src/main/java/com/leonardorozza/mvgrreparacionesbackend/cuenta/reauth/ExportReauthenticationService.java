@@ -141,6 +141,7 @@ public class ExportReauthenticationService {
             if (!liveNow(session).isBefore(expiresAt)) throw invalidProof();
             return new ReauthenticationGrant(token, expiresAt);
         } catch (BadRequestException | UnauthorizedException | AccessDeniedException
+                | com.leonardorozza.mvgrreparacionesbackend.auth.google.GoogleUnavailableException
                 | WorkshopClosureBlockedException | WorkshopClosureBusyException rejected) {
             throw rejected;
         } catch (RuntimeException failure) {
