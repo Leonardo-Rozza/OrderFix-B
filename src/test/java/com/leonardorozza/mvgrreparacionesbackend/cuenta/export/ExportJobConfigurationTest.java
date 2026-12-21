@@ -162,6 +162,46 @@ class ExportJobConfigurationTest {
             try(var download=permit.tryAcquire()) { assertThat(download).isNotNull(); }
         }
     }
+    @Test void aRequestRunsAPassWithoutWaitingForTheStartupOne() {
+        var jobs=mock(ExportJobService.class); when(jobs.nextPassIn()).thenReturn(java.util.Optional.empty());
+        try(var worker=new ExportJobConfiguration.Worker(jobs,new ExportWorkPermit())) {
+            worker.signal();
+            verify(jobs,timeout(2_000)).nextPassIn();
+            verify(jobs).runNext();
+        }
+    }
+    @Test void anIdleWorkerSchedulesNothingSoTheServiceCanSleep() {
+        var jobs=mock(ExportJobService.class); when(jobs.nextPassIn()).thenReturn(java.util.Optional.empty());
+        try(var worker=new ExportJobConfiguration.Worker(jobs,new ExportWorkPermit())) {
+            assertThat(worker.hasPlannedPass()).isTrue();
+            worker.signal();
+            verify(jobs,timeout(2_000)).nextPassIn();
+            org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(2)).until(()->!worker.hasPlannedPass());
+        }
+    }
+    @Test void pendingWorkPlansAnotherPassUntilNothingIsLeft() {
+        var jobs=mock(ExportJobService.class);
+        when(jobs.nextPassIn()).thenReturn(java.util.Optional.of(java.time.Duration.ofMillis(20)),java.util.Optional.empty());
+        try(var worker=new ExportJobConfiguration.Worker(jobs,new ExportWorkPermit())) {
+            worker.signal();
+            // Wait on nextPassIn: runNext is synchronized, so a timed verification on it would block the worker itself.
+            verify(jobs,timeout(2_000).times(2)).nextPassIn();
+            verify(jobs,times(2)).runNext();
+        }
+    }
+    @Test void aFailedPlanningQueryIsRetriedInsteadOfAbandoningTheJob() {
+        var jobs=mock(ExportJobService.class); when(jobs.nextPassIn()).thenThrow(new IllegalStateException("synthetic database failure"));
+        try(var worker=new ExportJobConfiguration.Worker(jobs,new ExportWorkPermit())) {
+            worker.signal();
+            verify(jobs,timeout(2_000)).nextPassIn();
+            org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(2)).until(worker::hasPlannedPass);
+        }
+    }
+    @Test void aSignalAfterShutdownNeverBreaksTheCommittedRequest() {
+        var worker=new ExportJobConfiguration.Worker(mock(ExportJobService.class),new ExportWorkPermit());
+        worker.close();
+        assertThatCode(worker::signal).doesNotThrowAnyException();
+    }
     private ApplicationContextRunner dependencies(JdbcTemplate jdbc) {
         return runner.withBean(ExportWorkPermit.class,ExportWorkPermit::new).withBean(JdbcTemplate.class,()->jdbc)
                 .withBean(PlatformTransactionManager.class,()->mock(PlatformTransactionManager.class))

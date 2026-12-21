@@ -16,6 +16,10 @@ El indicador sólo acepta `true`/`false` exactos. Con `true` se requieren:
 | `exports.jobs.key-versions` | Lista sin espacios de hasta ocho versiones distintas, por ejemplo `1,2`. |
 | `exports.jobs.keys.v<version>` | Clave de 32 bytes aleatorios en base64 canónica, distinta por versión. Secreto exclusivo de exportación. |
 
+En Railway son cuatro variables: `EXPORTS_JOBS_ENABLED=true`,
+`EXPORTS_JOBS_ACTIVE_KEY_VERSION=1`, `EXPORTS_JOBS_KEY_VERSIONS=1` y
+`EXPORTS_JOBS_KEYS_V1`, con el resultado de `openssl rand -base64 32`.
+
 Guardar las claves únicamente en el gestor de secretos/configuración privada del
 servidor. No se generan automáticamente ni se reutilizan claves de PIN, fotos o
 metadata legal. No se necesita otra credencial de Cloudinary: para incluir fotos se
@@ -41,8 +45,13 @@ original devuelve su estado sin consumir otra prueba ni reiniciar plazos. Consul
 recuperación internas exigen el mismo actor/taller/versión; recuperar el ZIP exige una
 prueba nueva de descarga, incluso desde otra sesión válida de ese titular.
 
-El executor dedicado inicia a los 60 segundos y ejecuta un paso por vez; entre pasos
-espera otros 60 segundos. No usa el scheduler de fotos. La reserva global en PostgreSQL
+El executor dedicado trabaja a demanda, un paso por vez. Una solicitud nueva lo activa
+apenas se confirma. Mientras quede trabajo vuelve a pasar (5 segundos para un pedido
+nuevo, 60 para un reintento) y después programa un único paso para el próximo
+vencimiento. Sin trabajos no consulta PostgreSQL, así Railway puede dormir el servicio.
+A los 60 segundos de cada arranque hace un paso que recupera lo interrumpido y purga
+lo vencido: si el servicio dormía al vencer un archivo, se purga al despertar.
+No usa el scheduler de fotos. La reserva global en PostgreSQL
 impide que otra instancia tome un trabajo mientras la reserva actual siga vigente.
 El snapshot cifrado persistido se reutiliza en reintentos; no se mezclan capturas.
 READY se confirma sólo con ZIP cifrado completo y fotos todavía autorizadas.

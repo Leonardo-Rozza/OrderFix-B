@@ -25,6 +25,7 @@ public final class ExportJobService {
     private final WorkshopExportSnapshotService snapshots;
     private final ExportArtifactCodec codec;
     private final ExportPhotoReader photos;
+    private volatile Runnable workRequested=()->{ };
 
     public record Status(UUID id,String state,Instant expiresAt,boolean reused) { }
     public ExportJobService(JdbcTemplate jdbc,PlatformTransactionManager manager,ExportReauthenticationService reauthentication,
@@ -34,9 +35,22 @@ public final class ExportJobService {
         tx=new TransactionTemplate(manager); tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED); tx.setTimeout(15);
     }
+    /** The listener runs after the request commits, never inside its transaction. */
+    void onWorkRequested(Runnable listener) { workRequested=Objects.requireNonNull(listener); }
+    /** When the worker has something to do again: new work, a retry, or the next file to purge. Empty means it can stop. */
+    Optional<Duration> nextPassIn() {
+        Long seconds=jdbc.queryForObject("""
+                SELECT ceil(min(CASE
+                    WHEN j.estado='QUEUED' AND j.intentos=0 AND EXISTS(SELECT 1 FROM public.talleres t WHERE t.id=j.taller_id AND t.activo AND t.cierre_estado='ABIERTO') THEN 5
+                    WHEN j.estado IN ('QUEUED','RUNNING') THEN 60
+                    ELSE greatest(extract(epoch FROM j.expira_en-clock_timestamp()),0)+1 END))::bigint
+                FROM public.cuenta_exportaciones j WHERE j.estado IN ('QUEUED','RUNNING','READY')
+                """,Long.class);
+        return Optional.ofNullable(seconds).map(Duration::ofSeconds);
+    }
     public Status request(String accessToken,String proof,UUID requestKey) {
         if(requestKey==null) throw new ExportPackageException(INVALID_PACKAGE);
-        return transaction(()-> {
+        Status result=transaction(()-> {
             ExportSession actor=reauthentication.authorize(accessToken);
             cleanupLocked();
             String key=ExportFile.digest(requestKey.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -59,6 +73,8 @@ public final class ExportJobService {
                     """,id,actor.userId(),actor.tallerId(),actor.tokenVersion(),actor.sessionHash(),key);
             return status(find(id),false);
         });
+        if(!result.reused()) workRequested.run();
+        return result;
     }
     /** Recovers the latest own request without storing its identifier in browser storage. */
     public Optional<Status> latest(String accessToken) {

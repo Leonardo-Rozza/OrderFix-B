@@ -88,6 +88,33 @@ class ExportJobServiceIT {
         assertThat(jdbc.queryForObject("SELECT snapshot_cipher IS NULL FROM cuenta_exportaciones WHERE id=?",Boolean.class,created.id())).isTrue();
         assertThatThrownBy(()->jobs.authorizedArchive(differentSession,download,created.id())).isInstanceOf(RuntimeException.class);
     }
+    @Test void onlyACommittedNewRequestSignalsTheWorker() {
+        var signals=new AtomicInteger(); jobs.onWorkRequested(()-> {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta_exportaciones WHERE estado='QUEUED'",Long.class)).isEqualTo(1);
+            signals.incrementAndGet();
+        });
+        String access=token(own); UUID request=UUID.randomUUID();
+        assertThatThrownBy(()->jobs.request(access,"invalid-proof",request)).isInstanceOf(RuntimeException.class);
+        assertThat(signals).hasValue(0);
+        jobs.request(access,grant(access,EXPORTAR),request);
+        assertThat(signals).hasValue(1);
+    }
+    @Test void nextPassFollowsPendingWorkThenExpiryAndStopsWhenNothingIsLeft() throws Exception {
+        assertThat(jobs.nextPassIn()).isEmpty();
+        Photo photo=photo(); PrivatePhotoService port=mock(PrivatePhotoService.class);
+        when(port.content(any(),eq(photo.repair()),eq(photo.id()))).thenThrow(new IllegalStateException("provider diagnostic"));
+        jobs=service(snapshots,port); String access=token(own); jobs.request(access,grant(access,EXPORTAR),UUID.randomUUID());
+        assertThat(jobs.nextPassIn()).hasValue(Duration.ofSeconds(5));
+        jobs.runNext(); assertThat(jobs.nextPassIn()).hasValue(Duration.ofSeconds(60));
+        jobs.runNext(); jobs.runNext(); assertThat(jobs.nextPassIn()).isEmpty();
+        jobs=service(snapshots,null); replica(()->jdbc.update("DELETE FROM reparacion_fotos_privadas"));
+        var ready=jobs.request(access,grant(access,EXPORTAR),UUID.randomUUID()); jobs.runNext();
+        assertThat(jobs.status(access,ready.id()).state()).isEqualTo("READY");
+        assertThat(jobs.nextPassIn().orElseThrow()).isBetween(Duration.ofHours(23),Duration.ofHours(24).plusSeconds(1));
+        jdbc.update("UPDATE cuenta_exportaciones SET creada_en=clock_timestamp()-INTERVAL '2 hours',expira_en=clock_timestamp()-INTERVAL '1 minute' WHERE id=?",ready.id());
+        assertThat(jobs.nextPassIn()).hasValue(Duration.ofSeconds(1));
+        jobs.runNext(); assertPurged(ready.id(),"EXPIRED"); assertThat(jobs.nextPassIn()).isEmpty();
+    }
     @Test void jobInsertFailureRollsBackTheProofConsumption() {
         String access=token(own),proof=grant(access,EXPORTAR);
         jdbc.execute("CREATE FUNCTION export_job_reject_fixture() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'SYNTHETIC_FAILURE'; END $$");
