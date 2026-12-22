@@ -19,7 +19,11 @@ The cleanup queries the database every 60 seconds. Any outbound traffic, the pri
 - Creating an intention plans a pass for its expiry; a deletion that fails remotely plans one in 60 s.
 
 ## Tasks
-- [ ] F1 On-demand cleanup and shared scheduler (delegated: 2+ non-trivial files).
+- [x] F1 On-demand cleanup and shared scheduler (delegated: 2+ non-trivial files).
+  - Commits: `ad1d95a` (shared `OnDemandWorker`), `75e1f80` (on-demand photo cleanup and docs).
+  - TDD: the new tests failed first (8 failures, 4 errors against stubs); afterwards `./mvnw test` 2520 tests, 0 failures, 0 errors, 0 skipped.
+  - The variable-name test documents existing Spring behaviour, so it had no red step.
+  - No code outside `photos` marks rows `LIMPIEZA_PENDIENTE`; closure only counts them.
 - [ ] F2 Local run from the app: upload from the repair, view, delete, and photos inside the ZIP.
 - [ ] F3 Owner: Cloudinary variables and `photos.private.enabled=true` in Railway, then a real check.
 
@@ -33,4 +37,4 @@ The cleanup queries the database every 60 seconds. Any outbound traffic, the pri
 - A failed provider deletion is retried with growing delays and never forgotten.
 
 ## Next step
-F1.
+F2.
