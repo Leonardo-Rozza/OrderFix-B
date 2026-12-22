@@ -13,8 +13,12 @@ The owner wants every repair to show how the device arrived and how it left. Tod
 - Reading is always allowed, as today. No migration.
 
 ## Tasks
-- [ ] B1 `fotosHabilitadas` in the profile (delegated writer).
-- [ ] B2 Delivery photos on a delivered repair (delegated writer).
+- [x] B1 `fotosHabilitadas` in the profile (delegated writer). Commit `a94c8d6`.
+  - RED: test compilation failed (`PerfilService` had no photo provider and the response no `fotosHabilitadas`).
+  - GREEN: `./mvnw test -Dtest='PerfilClosureAccessTests,PerfilTests,JwtRestrictedAccessTest,WorkshopClosureHttpIT,WorkshopClosureAccountHttpIT'`: 94 tests, 0 failures, 0 errors.
+- [x] B2 Delivery photos on a delivered repair (delegated writer). Commit `bed3928`. Also applies to upload and finalize, without which a creation cannot complete.
+  - RED: `./mvnw test -Dtest=PrivatePhotoServiceImplIT`: 51 tests, 1 error (`aDeliveredOrderStillAcceptsAddingAndRemovingDeliveryPhotos`, refused with the closed-order message).
+  - GREEN: same command: 51 tests, 0 failures, 0 errors.
 - [ ] B3 Full `./mvnw test` and a local run with the web.
 
 ## Constraints
@@ -22,4 +26,4 @@ TDD on (runner `./mvnw test`, PostgreSQL ITs). Conventional commits without attr
 Web side: `odd/tasks/repair-photos-section.md` in the frontend repository.
 
 ## Next step
-B1.
+B3.
