@@ -29,7 +29,7 @@ The cleanup queries the database every 60 seconds. Any outbound traffic, the pri
   - Upload, gallery and full image worked; the ZIP held the photo with the same bytes that were uploaded.
   - With storage failing, the delete answered 503 and left `LIMPIEZA_PENDIENTE`; once storage was back, the planned pass removed the object 59 s later.
   - Found and fixed in the frontend (`bb3d29f`): a session renewal closed the open gallery and cut an upload in progress.
-- [ ] F3 Owner: Cloudinary variables and `photos.private.enabled=true` in Railway, then a real check.
+- [ ] F3 Owner: R2 variables (see `photos-r2.md`) and `photos.private.enabled=true` in Railway, then a real check.
 
 ## Constraints
 - TDD (runner: `./mvnw test`, PostgreSQL ITs with Testcontainers). No migrations. Conventional commits without attribution.

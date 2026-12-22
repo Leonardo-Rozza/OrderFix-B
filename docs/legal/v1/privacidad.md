@@ -67,7 +67,7 @@ Trabajamos con proveedores que nos ayudan a prestar el servicio y solo reciben l
 - **Railway:** servidores y base de datos.
 - **Vercel:** publicación del sitio web.
 - **Resend:** envío de emails.
-- **Cloudinary:** almacenamiento de fotos, cuando se usan.
+- **Cloudflare:** almacenamiento de fotos, cuando se usan.
 - **Mercado Pago:** cobro de la suscripción PRO. Trata los datos del pago según su propia política.
 - **Sentry:** informes de errores de la aplicación, cuando está activo. Puede recibir el email de la cuenta que tuvo el error.
 - **Google Fonts:** tipografías del sitio. Recibe la dirección IP al cargar la página.

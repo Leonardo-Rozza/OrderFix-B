@@ -20,13 +20,23 @@ R2 costs far less and the app uses no image transformation. Photos were never en
 - R2 has no conditional delete. Keys are random and never overwritten, so identity is checked before and absence after.
 
 ## Tasks
-- [ ] R1 Storage, signature, configuration and tests (inline: one adapter and its test).
-- [ ] R2 Operations guide, DEPLOY and legal drafts in both repositories.
-- [ ] R3 Local run from the app against a local S3 double that verifies the signature on its own.
+- [x] R1 Storage, signature, configuration and tests (inline: one adapter and its test). Commit `ce3b433`. Red first: 40 of 78 tests failed against a stub, then all passed.
+- [x] R2 Operations guide, DEPLOY and legal drafts in both repositories (web `1917a26`).
+- [x] R3 Local run from the app against a local S3 double that verifies the signature on its own, 2026-12-22.
+  - The double accepted curl's own signature and refused a wrong secret and an anonymous request.
+  - Through the API: upload, read of the same bytes, anonymous read refused, delete, storage down during read, upload and delete, and an answer lost after storing (the retry recovered the photo, with no second copy).
+  - Phone-sized browser: add and open a photo.
+  - Not verified: real R2.
 - [ ] R4 Owner: bucket, token and Railway variables; then a real photo from a phone.
 
 ## Checks
+Full `./mvnw test`, 2026-12-22: 2571 tests, 0 failures, 0 errors, 0 skipped.
+
 TDD on, runner `./mvnw test`. RDD off in this clone by the owner's choice. Conventional commits without attribution.
 
+## Notes
+- R2 Standard storage goes from 0.015 to 0.0185 USD/GB-month for subscriptions from 2027-01-01; earlier ones keep the old rate until 2027-03-15. The first 10 GB stay free.
+- The frontend runner `scripts/run-photos-real.mjs` still offers a Cloudinary mode, but it was already unusable: `PrivatePhotoBrowserE2E` was removed in `7ee475a`.
+
 ## Next step
-R1.
+R4, after the owner approves publishing.

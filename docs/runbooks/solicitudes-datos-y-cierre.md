@@ -330,7 +330,7 @@ fotos y sus constancias; no se añaden permisos sobre `cuenta_borrado_lotes` ni 
 modifican las ACL V37. No habilitar un rol con acceso ampliado para sortear preflight.
 
 Esta configuración queda apagada en el corte. No habilita el cierre público,
-no llama a MP/Cloudinary/email y no modifica las excepciones de conservación.
+no llama a MP/R2/email y no modifica las excepciones de conservación.
 Las pruebas se ejecutan sólo con talleres sintéticos en PostgreSQL descartable.
 
 

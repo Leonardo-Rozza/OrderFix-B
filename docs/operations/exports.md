@@ -22,7 +22,7 @@ En Railway son cuatro variables: `EXPORTS_JOBS_ENABLED=true`,
 
 Guardar las claves únicamente en el gestor de secretos/configuración privada del
 servidor. No se generan automáticamente ni se reutilizan claves de PIN, fotos o
-metadata legal. No se necesita otra credencial de Cloudinary: para incluir fotos se
+metadata legal. No se necesita otra credencial de almacenamiento: para incluir fotos se
 reutiliza el servicio privado existente y su configuración, ya acreditada por separado.
 Una foto pendiente con ese servicio ausente bloquea la generación, sin omitirla.
 Este corte no modifica configuración real ni habilita el worker por defecto.
@@ -78,7 +78,7 @@ el escritor B es una herramienta separada; el worker no lo usa ni lo entrega.
 Cada paso limpia caducados/revocados, recupera reservas vencidas y purga metadata
 terminal antigua por lotes. Los cambios de usuario/taller/versión o una foto que deje
 de ser elegible vetan futuras entregas. La limpieza borra snapshot, ZIP y referencias
-de fotos de esa fila; nunca borra datos del taller ni assets Cloudinary. Se conserva
+de fotos de esa fila; nunca borra datos del taller ni fotos almacenadas. Se conserva
 estado técnico al menos siete días para replay; después queda elegible para purga,
 hasta 100 filas por paso. Las pruebas de reautenticación vencidas se purgan de a
 1.000. Apagar el worker detiene esta limpieza periódica y no ejecuta una pasada final;

@@ -17,16 +17,17 @@ La compatibilidad local V40 y sus límites de verificación se registran en el [
 
 ## Activación y configuración
 
-`photos.private.enabled=false` es el estado predeterminado. No construye el servicio, el pool ni el adapter Cloudinary; los endpoints privados devuelven 503 `FOTOS_PRIVADAS_NO_DISPONIBLES`. Apagarlo también detiene su limpieza y hace inaccesibles por esta API los archivos privados existentes, sin borrarlos. El almacenamiento y las credenciales se configuran sólo en el backend; el navegador envía bytes autenticados al backend.
+`photos.private.enabled=false` es el estado predeterminado. No construye el servicio, el pool ni el adapter de R2; los endpoints privados devuelven 503 `FOTOS_PRIVADAS_NO_DISPONIBLES`. Apagarlo también detiene su limpieza y hace inaccesibles por esta API los archivos privados existentes, sin borrarlos. El almacenamiento y las credenciales se configuran sólo en el backend; el navegador envía bytes autenticados al backend.
 
 Desde V45 el servicio usa el `DataSource` principal de la aplicación: no hay pool ni rol propios, ni
 claves de cifrado, ni dependencia del módulo de consentimiento. Claves necesarias para activar:
 
 ```properties
 photos.private.enabled=true
-photos.private.cloudinary.cloud-name=<cloud-name>
-photos.private.cloudinary.api-key=<api-key-servidor>
-photos.private.cloudinary.api-secret=<api-secret-servidor>
+photos.private.r2.account-id=<id-de-cuenta>
+photos.private.r2.bucket=<bucket-privado>
+photos.private.r2.access-key-id=<access-key-id>
+photos.private.r2.secret-access-key=<secret-access-key>
 # Opcional (default P1825D, mayor a 15 minutos)
 photos.private.retention=<duracion-ISO-8601>
 ```
@@ -43,93 +44,47 @@ En el servicio del backend:
 | Variable | Valor |
 |----------|-------|
 | `PHOTOS_PRIVATE_ENABLED` | `true` (exacto, en minúsculas) |
-| `CLOUD_NAME` | cloud name de Cloudinary |
-| `API_KEY` | API key de servidor |
-| `API_SECRET` | API secret de servidor |
+| `R2_ACCOUNT_ID` | ID de la cuenta de Cloudflare (32 caracteres hexadecimales) |
+| `R2_BUCKET` | nombre del bucket |
+| `R2_ACCESS_KEY_ID` | Access Key ID del token |
+| `R2_SECRET_ACCESS_KEY` | Secret Access Key del token |
 | `PHOTOS_PRIVATE_RETENTION` | opcional; duración ISO-8601, default `P1825D` |
 
 Los valores van sin comillas. `PHOTOS_PRIVATE_ENABLED` resuelve a `photos.private.enabled` por el
 enlace relajado de Spring (cubierto por `PrivatePhotoConfigurationTest`). Con el flag activo y alguna
 credencial vacía, la aplicación no arranca.
 
-### Credenciales del entorno y comprobación de septiembre
+### Alta en Cloudflare
 
-`application.properties` vincula `CLOUD_NAME`, `API_KEY` y `API_SECRET` con las tres
-propiedades `photos.private.cloudinary.*`. Los valores predeterminados son vacíos:
-el almacenamiento deshabilitado no necesita credenciales y la activación exige que
-sean válidas. Definir sólo propiedades llamadas `API_KEY=${API_KEY}` no configura
-el adapter, porque éste lee los nombres canónicos de fotos privadas.
+1. R2 → crear un bucket con almacenamiento estándar. No activar el acceso público (`r2.dev`) ni
+   conectarle un dominio: las fotos salen sólo por el backend. No agregar CORS ni reglas de ciclo de vida.
+2. R2 → tokens de API → crear un token con permiso **Object Read & Write**, limitado a ese bucket.
+   El secreto se muestra una sola vez; va directo a las variables de Railway.
+3. Cargar las variables, publicar y hacer el recorrido real: sacar, ver y eliminar una foto.
 
-Para configurar los valores se pueden usar variables de entorno o un archivo
-externo importado mediante `SPRING_CONFIG_IMPORT`, como indica el README. Un archivo
-`application-secret.properties` ignorado por Git no se carga por su mera presencia;
-también está excluido del JAR. Para despliegue, usar secretos del servidor. Evitar
-colocar archivos con credenciales en los recursos que se empaquetan. Esta corrección
-no cambia perfiles ni importa automáticamente otros secretos locales.
+El adapter usa el endpoint general `https://<cuenta>.r2.cloudflarestorage.com`. Un bucket creado con
+jurisdicción (UE, FedRAMP) usa otro endpoint y no funciona con esta configuración.
 
-La comprobación de las credenciales añadidas por el titular del proyecto devolvió
-HTTP 200 y `status=ok` en `GET /ping` de Cloudinary el 2026-09-12, usando el cliente
-HTTPS del sistema. No se registraron valores, cabeceras de autenticación ni cuerpo
-completo de respuesta. El primer intento con Python falló en la conexión y no se
-considera una validación. No se subió, leyó ni eliminó ningún asset.
+### Cómo guarda y borra
 
-Esta prueba acredita autenticación de Admin API y conectividad; no acredita por sí
-sola permisos efectivos de carga/borrado, privacidad de archivos, configuración de
-backups ni el recorrido completo de fotos. El flag privado y los demás requisitos
-de esta página conservan su estado; no se activa el servicio con sólo estas claves.
+- Cada carga usa `If-None-Match: *`: R2 rechaza de forma atómica pisar una clave existente. Un reintento
+  recupera la foto ya guardada, y la finalización vuelve a leerla y compara su SHA-256.
+- R2 no versiona objetos. Cada carga guarda como metadata una identidad aleatoria y su fecha
+  (`x-amz-meta-asset`, `x-amz-meta-uploaded`), que son `asset_id` y `asset_version` en la base. Un objeto
+  sin esa metadata se rechaza.
+- Una foto sólo se considera ausente si R2 responde `NoSuchKey`. Un bucket inexistente, un permiso
+  denegado o una caída son errores y conservan el trabajo pendiente.
+- El borrado comprueba la identidad, elimina y confirma la ausencia con otra consulta. R2 no ofrece
+  borrado condicional; las claves son aleatorias y no se reutilizan.
 
-Verificación local adicional: `PrivatePhotoStorageConfigurationTest`, 9 pruebas
-aprobadas con Java 21, sin fallos ni omisiones. Se comprobó que el diff versionado
-no contiene ninguno de los tres valores reales y que el archivo secreto sigue
-ignorado. No se modificó dicho archivo ni se copiaron sus secretos; se conserva
-la carga explícita por entorno/importación. Commit sin push.
+### Verificación
 
-Referencia: [Cloudinary Admin API, ping](https://cloudinary.com/documentation/admin_api#ping).
+Local, 2026-12-22: recorrido completo desde la app contra un doble de R2 que valida la firma por su
+cuenta: carga, lectura, borrado, servicio caído y respuesta perdida después de guardar. **R2 real todavía
+no se probó**; queda para cuando existan el bucket y el token.
 
-### Verificación real con imágenes sintéticas — 2026-09-12
-
-Después del ping se ejecutó `CloudinaryPrivatePhotoStorageLiveE2E` con el adapter
-productivo y la misma cuenta: **2 casos aprobados (PNG/JPEG)**. Ambos comprobaron
-carga autenticada, lectura de bytes originales, HTTP 401 anónimo al original y al
-intento de transformación, y borrado confirmado con lectura posterior `MISSING`.
-Los dos assets sintéticos quedaron eliminados; no se tocaron objetos históricos.
-
-La prueba exige `ORDENFIX_CLOUDINARY_LIVE_CHECK=synthetic-only` y la ruta privada
-`ORDENFIX_CLOUDINARY_CREDENTIALS_FILE`. Corre en un contexto que sólo construye el
-almacenamiento: no inicia la app, DB, schedulers, email ni MP y no cambia sus flags.
-Su nombre `*E2E` la excluye de las suites predeterminadas; debe seleccionarse
-explícitamente. El [acta de almacenamiento real](../plans/2026-09-12-cloudinary-almacenamiento-real-implementation.md)
-registra comandos, resultado, limpieza y límites para repetirla deliberadamente.
-
-Esto acredita el adapter con esa cuenta, no el recorrido desplegado ni la política
-de backups/CDN. El intento de transformación denegado no prueba una variante
-preexistente; el adapter no crea derivados. Continúan los requisitos operativos que
-siguen y la acreditación completa en staging.
-
-### Recorrido completo local con Cloudinary — 2026-09-19
-
-`PrivatePhotoBrowserE2E` ahora admite el modo explícito
-`ORDENFIX_PHOTOS_BROWSER_CLOUDINARY=synthetic-only`, con
-`ORDENFIX_CLOUDINARY_CREDENTIALS_FILE` apuntando al archivo privado. El runner frontend
-`npm run test:e2e:photos-real` conserva almacenamiento local por defecto. Con las dos
-variables, el mismo recorrido usa el adapter productivo y Cloudinary real; PostgreSQL
-16, usuarios y roles siguen siendo de laboratorio. No importa la configuración completa.
-
-**Cuatro casos aprobados** (escritorio/320 px × equipo nuevo/existente) acreditaron
-consentimiento, carga única, recuperación de una respuesta perdida inducida, finalización,
-lectura por titular/empleado, aislamiento entre talleres y borrado real. Los probes al
-original y al intento de transformación respondieron 401 anónimo, con asset presente.
-Las cuatro imágenes sintéticas quedaron eliminadas, sin limpieza pendiente.
-
-El decorador de ensayo limita claves a cuatro filas de esta base y verifica ausencia
-previa, bytes/identidad y limpieza exacta; no borra históricos ni prefijos. Mantiene un
-journal fuera del directorio efímero de JUnit para fallos inciertos. El modo local y 17
-pruebas de guardas también aprobaron. Email y MP permanecen apagados. La limpieza
-programada de fotos sólo opera sobre la base descartable.
-
-El [acta del recorrido completo](../plans/2026-09-19-fotos-cloudinary-browser-design.md)
-registra comandos, resultados, limpieza y límites. Esto acredita la integración local
-con el proveedor, no el rol/configuración del despliegue ni retención/backups/CDN.
+Las actas de septiembre de 2026 en `docs/plans/` corresponden al adapter anterior de Cloudinary, retirado
+antes de activar fotos en producción. No acreditan este almacenamiento.
 
 El indicador admite `true` o `false` exactos. La URL debe ser PostgreSQL TCP, sin fragmento; sus únicos parámetros admitidos son `sslmode`, `sslrootcert`, `sslcert`, `sslkey` y `sslpassword`. Usuario/contraseña no van en la URL. No hay fallback a credenciales de aplicación. Cada keyring contiene entre una y ocho versiones positivas, con claves distintas de 32 bytes; HMAC y AES tampoco pueden coincidir entre sí. Mantener las versiones históricas necesarias según la política de rotación legal existente. Usar fuentes de propiedades enumerables con los nombres canónicos anteriores; no asumir que cualquier alias de variable de entorno será descubierto como entrada del keyring.
 
@@ -191,7 +146,7 @@ borrado remoto, y esta decisión no fija la retención de futuros datos de clien
 
 Con el flag activo, crear/actualizar una reparación no puede introducir URLs legacy nuevas, duplicarlas ni cambiarles el momento. Se preserva la lectura de URLs ya existentes y su eliminación de la lista; no hay migración automática ni privatización/borrado remoto de esos objetos históricos. Con el flag apagado, permanece el comportamiento legacy anterior: el flag no es una medida para cerrar las referencias antiguas en el proveedor.
 
-El laboratorio de navegador conserva PostgreSQL y HTTP reales con almacenamiento local por defecto; los tests predeterminados del adapter usan un servidor controlado. Además del ensayo separado del 2026-09-12, la corrida opt-in del 2026-09-19 acreditó navegador → HTTP → PostgreSQL → Cloudinary real según la sección anterior. Queda repetir ese recorrido en staging con su rol/configuración reales: acceso por taller, lectura sólo vía backend, denegación anónima, borrado y reintento. La ruta de seguimiento anónimo y el resumen digital no deben recibir URLs ni IDs del proveedor. La ausencia del asset en Admin API no acredita destrucción de todas las copias de backup ni invalidación de cachés CDN. No activar MP ni transporte de email para acreditar este flujo.
+El laboratorio de navegador conserva PostgreSQL y HTTP reales con almacenamiento local por defecto; los tests predeterminados del adapter usan un servidor controlado. Queda hacer el recorrido en el entorno desplegado, con R2 y su configuración reales: acceso por taller, lectura sólo vía backend, denegación anónima, borrado y reintento. La ruta de seguimiento anónimo y el resumen digital no deben recibir URLs ni IDs del proveedor. La ausencia del objeto en R2 no acredita la destrucción de copias internas del proveedor. No activar MP ni transporte de email para acreditar este flujo.
 
 
 ### Compatibilidad con borrado operativo V37

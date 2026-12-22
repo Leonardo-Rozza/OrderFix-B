@@ -161,7 +161,7 @@ las consultas a PostgreSQL son de sólo lectura y no migran ni corrigen la base.
 Preparar **fuera del repositorio y del backup principal**, mediante la operación
 del entorno, un directorio privado 0700 y una clave binaria aleatoria de 32 bytes
 con permisos 0600. Conservar y respaldar la clave por un canal seguro independiente.
-No reutilizar JWT, claves de email, MP o Cloudinary como clave HMAC. El archivo
+No reutilizar JWT, claves de email, MP o R2 como clave HMAC. El archivo
 contiene IDs y huellas sensibles; no publicarlo ni adjuntarlo a tickets abiertos.
 
 Variables obligatorias para el proceso CLI:

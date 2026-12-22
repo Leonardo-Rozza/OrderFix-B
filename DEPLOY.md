@@ -171,12 +171,14 @@ cliente es una casilla que se guarda en la propia foto.
 | Variable | Obligatoria | Default | Para qué |
 |----------|:--:|---------|----------|
 | `PHOTOS_PRIVATE_ENABLED` | ✅ para activar | `false` | Habilita el servicio y su tarea de limpieza (`photos.private.enabled`) |
-| `CLOUD_NAME` | ✅ si está activo | — | Cloudinary: nombre de la nube |
-| `API_KEY` | ✅ si está activo | — | Cloudinary: API key de servidor |
-| `API_SECRET` | ✅ si está activo | — | Cloudinary: API secret de servidor |
+| `R2_ACCOUNT_ID` | ✅ si está activo | — | Cloudflare: ID de la cuenta (32 caracteres) |
+| `R2_BUCKET` | ✅ si está activo | — | Nombre del bucket privado de fotos |
+| `R2_ACCESS_KEY_ID` | ✅ si está activo | — | Token de R2: Access Key ID |
+| `R2_SECRET_ACCESS_KEY` | ✅ si está activo | — | Token de R2: Secret Access Key |
 | `PHOTOS_PRIVATE_RETENTION` | ⬜ | `P1825D` | Retención ISO-8601 de cada foto (mayor a 15 min); vencida, la limpieza la elimina |
 
 Apagar el flag no borra los archivos existentes: sólo los vuelve inaccesibles por la API.
+El alta del bucket y del token está en [Operación de fotos privadas](docs/operations/private-photos.md).
 
 > **Importante:** Java necesita ~512 MB de RAM. Evitá instancias de 256 MB.
 
