@@ -52,7 +52,7 @@ class WorkshopClosureEmailTemplateTest {
         }
         assertThat(content.plainText()).doesNotContain("<html", "<table", "<a ");
         assertThat(content.html()).contains("lang=\"es-AR\"", "charset=\"UTF-8\"", "max-width:600px", "width=\"600\"",
-                        "role=\"presentation\"", "Orden<span style=\"color:#0B8076;\">Fix</span>")
+                        "role=\"presentation\"", "Orden<span style=\"color:#FF6A1A;\">Fix</span>")
                 .doesNotContain("<img", "<script", "<iframe", "<form", "@import", "url(", "src=");
         var links = Pattern.compile("href=\"([^\"]+)\"").matcher(content.html()).results()
                 .map(match -> match.group(1)).toList();

@@ -15,10 +15,10 @@ public final class PresupuestoRespondidoEmailTemplate {
         String html = """
                 <!doctype html>
                 <html lang="es"><head><meta charset="UTF-8"><title>%s</title></head>
-                <body style="margin:0;padding:24px;background-color:#EEF2F6;color:#0E1726;font-family:Arial,Helvetica,sans-serif;">
-                  <div style="max-width:560px;margin:0 auto;padding:24px;background-color:#FFFFFF;border-top:4px solid #0D9488;">
+                <body style="margin:0;padding:24px;background-color:#F4F5F7;color:#14161A;font-family:Arial,Helvetica,sans-serif;">
+                  <div style="max-width:560px;margin:0 auto;padding:24px;background-color:#FFFFFF;border-top:4px solid #FF6A1A;">
                     <p style="margin:0 0 16px;font-size:16px;line-height:26px;">%s</p>
-                    <p style="margin:0;"><a href="%s" style="font-size:16px;font-weight:bold;color:#0B6F66;">Ver la reparación</a></p>
+                    <p style="margin:0;"><a href="%s" style="font-size:16px;font-weight:bold;color:#B8430A;">Ver la reparación</a></p>
                   </div>
                 </body></html>
                 """.formatted(HtmlUtils.htmlEscape(subject), HtmlUtils.htmlEscape(line), HtmlUtils.htmlEscape(link));

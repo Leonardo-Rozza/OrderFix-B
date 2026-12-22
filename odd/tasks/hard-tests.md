@@ -55,8 +55,10 @@ Scanners ran locally on clean copies of both repositories. Production was only r
 
 ## Publication (2026-12-22)
 - Backend `a5504f1` was pushed to `main`; CI passed, but the Railway deploy failed after 6 minutes and the previous version kept serving.
-- Probable cause, not confirmed because the Railway log and variables were not available: `PHOTOS_PRIVATE_ENABLED=true` without the R2 variables. The same image reproduces it locally, and starts in about 10 s without that flag.
+- Cause: `PHOTOS_PRIVATE_ENABLED=true` in Railway without the R2 variables. The same image reproduced it locally, and the deploy with only the fix (`61fcd9b`) succeeded in 55 s.
 - The application now starts with photos off when all four R2 variables are missing. An incomplete configuration still stops the start.
 
+- Web `e72d7e2` was published after the backend. Production answers 413 to a 20 KB login body, which only the new version does.
+
 ## Next step
-Publish the fix with the owner's approval. If the deploy fails again, read the Railway log. Publish the web only once the backend is up.
+The owner compares the two public example keys with Railway and creates the R2 bucket. Review the Dependabot requests one by one.
