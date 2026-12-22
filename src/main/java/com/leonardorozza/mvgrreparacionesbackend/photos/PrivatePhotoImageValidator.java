@@ -17,6 +17,12 @@ public final class PrivatePhotoImageValidator {
     public static final List<String> MIME_TYPES=List.of("image/jpeg","image/png");
     private static final long MAX_PIXELS=25_000_000;
     private static final int MAX_DIMENSION=12_000;
+    /**
+     * The whole image is decoded, but a long side only keeps one pixel in 15: a complete raster takes from 75 to
+     * 200 MB. The step is odd so the sample touches every pass of an interlaced PNG; the reader skips untouched ones.
+     */
+    private static final int STEP=15;
+    private static final int UNSAMPLED_SIDE=1024;
     private static final byte[] PNG_SIGNATURE={(byte)137,80,78,71,13,10,26,10};
     private PrivatePhotoImageValidator() { }
     public static void validate(String mime, byte[] bytes, long expectedLength, String sha) {
@@ -42,10 +48,15 @@ public final class PrivatePhotoImageValidator {
                             || (long)width*height>MAX_PIXELS) throw PrivatePhotoException.invalid();
                     final boolean[] warning={false};
                     reader.addIIOReadWarningListener((source,message)->warning[0]=true);
-                    var decoded=reader.read(0);
+                    var sampled=reader.getDefaultReadParam();
+                    int stepX=width>UNSAMPLED_SIDE?STEP:1, stepY=height>UNSAMPLED_SIDE?STEP:1;
+                    // The offset makes the last row part of the sample, so decoding reaches the end of the image.
+                    int firstRow=(height-1)%stepY;
+                    sampled.setSourceSubsampling(stepX,stepY,0,firstRow);
+                    var decoded=reader.read(0,sampled);
                     if(decoded==null) throw PrivatePhotoException.invalid();
                     try {
-                        if(warning[0] || decoded.getWidth()!=width || decoded.getHeight()!=height)
+                        if(warning[0] || decoded.getWidth()!=(width-1)/stepX+1 || decoded.getHeight()!=(height-1-firstRow)/stepY+1)
                             throw PrivatePhotoException.invalid();
                     } finally { decoded.flush(); }
                 } finally { reader.dispose(); }

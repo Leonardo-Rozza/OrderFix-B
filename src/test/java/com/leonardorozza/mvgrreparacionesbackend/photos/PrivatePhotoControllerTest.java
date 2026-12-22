@@ -174,6 +174,32 @@ class PrivatePhotoControllerTest {
                 .andExpect(content().bytes(new byte[0])).andExpect(header().string(HttpHeaders.CACHE_CONTROL,"no-store"));
         verify(service).content(principal,31,ID);verify(service).delete(principal,31,ID);
     }
+    @Test void onlyAFewPhotosAreHeldInMemoryAtOnceAndTheRestAreToldToRetry() throws Exception {
+        controller.patience=java.time.Duration.ofMillis(50);
+        var release=new java.util.concurrent.CountDownLatch(1);
+        var holding=new java.util.concurrent.CountDownLatch(PrivatePhotoController.PHOTOS_IN_MEMORY);
+        when(service.content(principal,31,ID)).thenAnswer(call->{holding.countDown();release.await();return new Content("image/png",new byte[]{9});});
+        try(var readers=java.util.concurrent.Executors.newFixedThreadPool(PrivatePhotoController.PHOTOS_IN_MEMORY)) {
+            var served=new java.util.ArrayList<java.util.concurrent.Future<?>>();
+            for(int i=0;i<PrivatePhotoController.PHOTOS_IN_MEMORY;i++) served.add(readers.submit(()->{
+                controller.content(principal,31,ID,new org.springframework.mock.web.MockHttpServletResponse());return null;}));
+            try {
+                assertThat(holding.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                var request=new ObservedRequest(new byte[]{1},1);
+                assertThatThrownBy(()->controller.upload(principal,31,ID,request))
+                        .isInstanceOfSatisfying(PrivatePhotoException.class,error->assertThat(error.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+                assertThat(request.opened).isFalse();
+                mvc.perform(get(BASE+"/fotos/"+ID+"/contenido")).andExpect(status().isServiceUnavailable())
+                        .andExpect(jsonPath("$.code").value("FOTOS_PRIVADAS_NO_DISPONIBLES"));
+                mvc.perform(post(BASE+"/cargas-foto/"+ID+"/finalizaciones")).andExpect(status().isServiceUnavailable());
+            } finally {release.countDown();}
+            for(var one:served) one.get();
+        }
+        // A failure gives its place back too.
+        doThrow(PrivatePhotoException.missing()).when(service).content(principal,31,ID);
+        for(int i=0;i<=PrivatePhotoController.PHOTOS_IN_MEMORY;i++)
+            mvc.perform(get(BASE+"/fotos/"+ID+"/contenido")).andExpect(status().isNotFound());
+    }
     @Test void inProgressKeepsRetryAfterWithoutLeakingProviderDetails() throws Exception {
         when(service.intention(principal,31,ID)).thenThrow(PrivatePhotoException.of(HttpStatus.CONFLICT,"OPERACION_EN_PROGRESO"));
         mvc.perform(get(BASE+"/cargas-foto/"+ID).accept(MediaType.TEXT_HTML))
