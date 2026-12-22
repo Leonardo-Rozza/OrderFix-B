@@ -47,6 +47,7 @@ class PrivatePhotoControllerTest {
             {"nombre":"foto-sintetica.png","mimeType":"image/png","bytes":99,"sha256":"%s","momento":"INGRESO",
              "atestacion":{"confirmada":true}}
             """.formatted("b".repeat(64));
+    private static final int LARGE_PHOTOS=PrivatePhotoController.ROOM/8;
     private static final Instant TIME=Instant.parse("2026-09-09T12:00:00Z");
     private PrivatePhotoService service;
     private ObjectProvider<PrivatePhotoService> provider;
@@ -174,14 +175,14 @@ class PrivatePhotoControllerTest {
                 .andExpect(content().bytes(new byte[0])).andExpect(header().string(HttpHeaders.CACHE_CONTROL,"no-store"));
         verify(service).content(principal,31,ID);verify(service).delete(principal,31,ID);
     }
-    @Test void onlyAFewPhotosAreHeldInMemoryAtOnceAndTheRestAreToldToRetry() throws Exception {
+    @Test void photosHaveLimitedRoomInMemoryAndTheRestAreToldToRetry() throws Exception {
         controller.patience=java.time.Duration.ofMillis(50);
         var release=new java.util.concurrent.CountDownLatch(1);
-        var holding=new java.util.concurrent.CountDownLatch(PrivatePhotoController.PHOTOS_IN_MEMORY);
+        var holding=new java.util.concurrent.CountDownLatch(LARGE_PHOTOS);
         when(service.content(principal,31,ID)).thenAnswer(call->{holding.countDown();release.await();return new Content("image/png",new byte[]{9});});
-        try(var readers=java.util.concurrent.Executors.newFixedThreadPool(PrivatePhotoController.PHOTOS_IN_MEMORY)) {
+        try(var readers=java.util.concurrent.Executors.newFixedThreadPool(LARGE_PHOTOS)) {
             var served=new java.util.ArrayList<java.util.concurrent.Future<?>>();
-            for(int i=0;i<PrivatePhotoController.PHOTOS_IN_MEMORY;i++) served.add(readers.submit(()->{
+            for(int i=0;i<LARGE_PHOTOS;i++) served.add(readers.submit(()->{
                 controller.content(principal,31,ID,new org.springframework.mock.web.MockHttpServletResponse());return null;}));
             try {
                 assertThat(holding.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
@@ -197,8 +198,29 @@ class PrivatePhotoControllerTest {
         }
         // A failure gives its place back too.
         doThrow(PrivatePhotoException.missing()).when(service).content(principal,31,ID);
-        for(int i=0;i<=PrivatePhotoController.PHOTOS_IN_MEMORY;i++)
+        for(int i=0;i<=LARGE_PHOTOS;i++)
             mvc.perform(get(BASE+"/fotos/"+ID+"/contenido")).andExpect(status().isNotFound());
+    }
+    @Test void slowDownloadsOfOrdinaryPhotosDoNotBlockTheOthers() throws Exception {
+        controller.patience=java.time.Duration.ofSeconds(5);
+        int phones=3*LARGE_PHOTOS;
+        var release=new java.util.concurrent.CountDownLatch(1);
+        var downloading=new java.util.concurrent.CountDownLatch(phones);
+        when(service.content(principal,31,ID)).thenReturn(new Content("image/jpeg",new byte[700_000]));
+        try(var readers=java.util.concurrent.Executors.newFixedThreadPool(phones)) {
+            var served=new java.util.ArrayList<java.util.concurrent.Future<?>>();
+            for(int i=0;i<phones;i++) served.add(readers.submit(()->{
+                controller.content(principal,31,ID,new org.springframework.mock.web.MockHttpServletResponse(){
+                    @Override public jakarta.servlet.ServletOutputStream getOutputStream() {
+                        downloading.countDown();
+                        try {release.await();} catch(InterruptedException interrupted) {throw new IllegalStateException(interrupted);}
+                        return super.getOutputStream();
+                    }
+                });return null;}));
+            try {assertThat(downloading.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();}
+            finally {release.countDown();}
+            for(var one:served) one.get();
+        }
     }
     @Test void inProgressKeepsRetryAfterWithoutLeakingProviderDetails() throws Exception {
         when(service.intention(principal,31,ID)).thenThrow(PrivatePhotoException.of(HttpStatus.CONFLICT,"OPERACION_EN_PROGRESO"));

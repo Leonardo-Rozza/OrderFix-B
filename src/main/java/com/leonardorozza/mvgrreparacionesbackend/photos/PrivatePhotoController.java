@@ -20,9 +20,10 @@ import static com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoDtos.
 @RequestMapping("/api/reparaciones/{repair}")
 @PreAuthorize("hasAnyRole('ADMIN','USER')")
 public class PrivatePhotoController {
-    /** Each photo takes up to 16 MB while it is handled (what arrived and what was stored); the rest wait for a place. */
-    static final int PHOTOS_IN_MEMORY=8;
-    private final Semaphore places=new Semaphore(PHOTOS_IN_MEMORY,true);
+    /** Megabytes that photos may take in memory at once, for the whole application; the rest wait for room. */
+    static final int ROOM=64;
+    private static final int LARGEST=megabytes(PrivatePhotoImageValidator.MAX_BYTES);
+    private final Semaphore room=new Semaphore(ROOM,true);
     Duration patience=Duration.ofSeconds(20);
     private final ObjectProvider<PrivatePhotoService> services;
     public PrivatePhotoController(ObjectProvider<PrivatePhotoService> services) { this.services=services; }
@@ -49,23 +50,26 @@ public class PrivatePhotoController {
         var service=service();
         // Authenticate persisted actor/tenant before consuming a potentially large body.
         service.intention(actor,repair,id);
-        if(request.getContentLengthLong()>PrivatePhotoImageValidator.MAX_BYTES) throw PrivatePhotoException.invalid();
-        takePlace();
+        long declared=request.getContentLengthLong();
+        if(declared>PrivatePhotoImageValidator.MAX_BYTES) throw PrivatePhotoException.invalid();
+        // Twice: what arrived, plus the copy being sent or read back from the storage.
+        int taken=2*(declared<0?LARGEST:megabytes(declared));
+        takeRoom(taken);
         try {
             byte[] bytes=request.getInputStream().readNBytes(PrivatePhotoImageValidator.MAX_BYTES+1);
             return response(HttpStatus.OK,service.upload(actor,repair,id,request.getContentType(),bytes));
-        } finally { places.release(); }
+        } finally { room.release(taken); }
     }
     @PostMapping("/cargas-foto/{id}/finalizaciones")
     public ResponseEntity<Photo> finish(@AuthenticationPrincipal AuthenticatedUserPrincipal actor,@PathVariable long repair,
             @PathVariable UUID id,HttpServletRequest request) throws IOException {
         if(request.getInputStream().read()!=-1) throw PrivatePhotoException.invalid();
         var service=service();
-        takePlace();
+        takeRoom(LARGEST);
         try {
             var result=service.finish(actor,repair,id);
             return response(result.reused()?HttpStatus.OK:HttpStatus.CREATED,result.value());
-        } finally { places.release(); }
+        } finally { room.release(LARGEST); }
     }
     @GetMapping("/fotos")
     public ResponseEntity<java.util.List<Photo>> photos(@AuthenticationPrincipal AuthenticatedUserPrincipal actor,@PathVariable long repair) {
@@ -75,9 +79,14 @@ public class PrivatePhotoController {
     public void content(@AuthenticationPrincipal AuthenticatedUserPrincipal actor,@PathVariable long repair,@PathVariable UUID id,
             HttpServletResponse response) throws IOException {
         var service=service();
-        takePlace();
+        int taken=LARGEST;
+        takeRoom(taken);
         try {
             var content=service.content(actor,repair,id);
+            // A slow phone only keeps the size of its own photo while it downloads.
+            int needed=megabytes(content.bytes().length);
+            room.release(taken-needed);
+            taken=needed;
             response.setHeader(HttpHeaders.CACHE_CONTROL,CacheControl.noStore().getHeaderValue());
             response.setHeader("X-Content-Type-Options","nosniff");
             response.setHeader(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=photo");
@@ -85,15 +94,16 @@ public class PrivatePhotoController {
             response.setContentLength(content.bytes().length);
             // Written here and not by the framework: the bytes stay in memory until the last one leaves.
             response.getOutputStream().write(content.bytes());
-        } finally { places.release(); }
+        } finally { room.release(taken); }
     }
     @DeleteMapping("/fotos/{id}")
     public ResponseEntity<Void> delete(@AuthenticationPrincipal AuthenticatedUserPrincipal actor,@PathVariable long repair,@PathVariable UUID id) {
         service().delete(actor,repair,id); return response(HttpStatus.NO_CONTENT,null);
     }
-    private void takePlace() {
+    private static int megabytes(long bytes) { return (int)Math.max(1,(bytes+999_999)/1_000_000); }
+    private void takeRoom(int megabytes) {
         try {
-            if(!places.tryAcquire(patience.toMillis(),TimeUnit.MILLISECONDS)) throw PrivatePhotoException.unavailable();
+            if(!room.tryAcquire(megabytes,patience.toMillis(),TimeUnit.MILLISECONDS)) throw PrivatePhotoException.unavailable();
         } catch(InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw PrivatePhotoException.unavailable();

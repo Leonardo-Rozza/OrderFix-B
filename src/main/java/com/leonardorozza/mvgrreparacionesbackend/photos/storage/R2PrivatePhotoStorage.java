@@ -1,6 +1,5 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos.storage;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.Proxy;
 import java.net.ProxySelector;
@@ -210,7 +209,8 @@ public final class R2PrivatePhotoStorage implements PrivatePhotoStorage, AutoClo
     private HttpResponse<byte[]> send(HttpRequest request, int limit, Deadline deadline) {
         CompletableFuture<HttpResponse<byte[]>> pending = null;
         try {
-            pending = client.sendAsync(request, ignored -> new LimitedBody(limit));
+            pending = client.sendAsync(request, info -> new LimitedBody(limit,
+                    info.headers().firstValueAsLong("Content-Length").orElse(-1)));
             HttpResponse<byte[]> response = pending.get(deadline.remaining(), TimeUnit.NANOSECONDS);
             deadline.remaining();
             if (response.headers().firstValue("Content-Encoding").filter(v -> !v.equalsIgnoreCase("identity")).isPresent()) {
@@ -280,10 +280,13 @@ public final class R2PrivatePhotoStorage implements PrivatePhotoStorage, AutoClo
     /** Bounded aggregation; cancellation prevents an unbounded or stalled response from accumulating. */
     private static final class LimitedBody implements HttpResponse.BodySubscriber<byte[]> {
         private final int limit;
-        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        private final long declared;
+        /** Reserved with the first bytes and at its exact size: a growing buffer took three times the photo. */
+        private byte[] bytes = EMPTY;
+        private int size;
         private final CompletableFuture<byte[]> result = new CompletableFuture<>();
         private Flow.Subscription subscription;
-        private LimitedBody(int limit) { this.limit = limit; }
+        private LimitedBody(int limit, long declared) { this.limit = limit; this.declared = declared; }
         @Override public CompletionStage<byte[]> getBody() { return result; }
         @Override public void onSubscribe(Flow.Subscription subscription) {
             this.subscription = subscription;
@@ -292,19 +295,22 @@ public final class R2PrivatePhotoStorage implements PrivatePhotoStorage, AutoClo
         @Override public void onNext(List<ByteBuffer> buffers) {
             if (result.isDone()) return;
             for (ByteBuffer buffer : buffers) {
-                if (buffer.remaining() > limit - bytes.size()) {
+                int count = buffer.remaining();
+                if (count > limit - size) {
                     subscription.cancel();
                     result.completeExceptionally(failure(UNAVAILABLE));
                     return;
                 }
-                byte[] chunk = new byte[buffer.remaining()];
-                buffer.get(chunk);
-                bytes.writeBytes(chunk);
-                Arrays.fill(chunk, (byte) 0);
+                if (count > bytes.length - size) {
+                    boolean exact = declared >= size + count && declared <= limit;
+                    bytes = Arrays.copyOf(bytes, exact ? (int) declared : Math.min(limit, 2 * (size + count)));
+                }
+                buffer.get(bytes, size, count);
+                size += count;
             }
             subscription.request(1);
         }
         @Override public void onError(Throwable error) { result.completeExceptionally(failure(UNAVAILABLE)); }
-        @Override public void onComplete() { result.complete(bytes.toByteArray()); }
+        @Override public void onComplete() { result.complete(size == bytes.length ? bytes : Arrays.copyOf(bytes, size)); }
     }
 }
