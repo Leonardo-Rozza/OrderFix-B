@@ -45,5 +45,14 @@ jobs:
       - name: Verify Docker for Testcontainers
         run: docker info
 
+      # The wrapper downloads Maven without retrying, so one network hiccup used to fail the whole run.
+      - name: Download Maven
+        run: |
+          for attempt in 1 2 3 4; do
+            ./mvnw --version && exit 0
+            sleep $((attempt * 10))
+          done
+          exit 1
+
       - name: Recovery integration tests
         run: ./mvnw --batch-mode --no-transfer-progress clean verify -Pit-heavy
