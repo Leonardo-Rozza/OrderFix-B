@@ -36,20 +36,26 @@ class PrivatePhotoStorageConfigurationTest {
             assertThat(app.getStartupFailure()).hasRootCauseInstanceOf(IllegalArgumentException.class)
                     .hasRootCauseMessage("La configuración de almacenamiento privado no es válida.");
         });
-        validContext().withPropertyValues("photos.private.cloudinary.api-secret=bad secret").run(app -> {
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"account-id=evil.example/x", "account-id=0123", "bucket=Bad_Bucket", "bucket=a/b", "bucket=",
+            "access-key-id=bad key", "secret-access-key=bad secret", "secret-access-key="})
+    void anInvalidValueStopsTheStartWithoutRevealingIt(String property) {
+        validContext().withPropertyValues("photos.private.r2." + property).run(app -> {
             assertThat(app).hasFailed();
             assertThat(app.getStartupFailure()).hasRootCauseMessage("La configuración de almacenamiento privado no es válida.");
-            assertThat(app.getStartupFailure().toString()).doesNotContain("bad secret");
+            assertThat(app.getStartupFailure().toString()).doesNotContain("bad secret", "bad key", "evil.example");
         });
     }
 
     @Test
     void enabledStorageIsCreatedWithoutNetworkAndClosedWithTheContext() {
-        CloudinaryPrivatePhotoStorage[] created = new CloudinaryPrivatePhotoStorage[1];
+        R2PrivatePhotoStorage[] created = new R2PrivatePhotoStorage[1];
         validContext().run(app -> {
             assertThat(app).hasNotFailed().hasSingleBean(PrivatePhotoStorage.class);
-            created[0] = app.getBean(CloudinaryPrivatePhotoStorage.class);
-            assertThat(created[0].toString()).isEqualTo("CloudinaryPrivatePhotoStorage[redacted]");
+            created[0] = app.getBean(R2PrivatePhotoStorage.class);
+            assertThat(created[0].toString()).isEqualTo("R2PrivatePhotoStorage[redacted]");
         });
         assertThatThrownBy(() -> created[0].find("opaque-key"))
                 .isInstanceOfSatisfying(PrivatePhotoStorageException.class,
@@ -57,17 +63,18 @@ class PrivatePhotoStorageConfigurationTest {
     }
 
     @Test
-    void explicitFixtureStorageDoesNotCreateACloudinaryClientOrRequireItsCredentials() {
+    void explicitFixtureStorageDoesNotCreateAnR2ClientOrRequireItsCredentials() {
         PrivatePhotoStorage fake = mock(PrivatePhotoStorage.class);
         context.withBean(PrivatePhotoStorage.class, () -> fake).withPropertyValues("photos.private.enabled=true").run(app -> {
             assertThat(app).hasNotFailed().hasSingleBean(PrivatePhotoStorage.class);
             assertThat(app.getBean(PrivatePhotoStorage.class)).isSameAs(fake);
-            assertThat(app).doesNotHaveBean(CloudinaryPrivatePhotoStorage.class);
+            assertThat(app).doesNotHaveBean(R2PrivatePhotoStorage.class);
         });
     }
 
     private ApplicationContextRunner validContext() {
-        return context.withPropertyValues("photos.private.enabled=true", "photos.private.cloudinary.cloud-name=synthetic-cloud",
-                "photos.private.cloudinary.api-key=123456789", "photos.private.cloudinary.api-secret=synthetic-private-secret");
+        return context.withPropertyValues("photos.private.enabled=true",
+                "photos.private.r2.account-id=0123456789abcdef0123456789abcdef", "photos.private.r2.bucket=synthetic-photos",
+                "photos.private.r2.access-key-id=synthetic0access0key", "photos.private.r2.secret-access-key=synthetic-private-secret");
     }
 }

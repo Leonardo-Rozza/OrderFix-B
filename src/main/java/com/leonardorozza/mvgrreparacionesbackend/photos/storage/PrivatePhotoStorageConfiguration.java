@@ -17,10 +17,11 @@ public class PrivatePhotoStorageConfiguration {
     @Bean(destroyMethod = "close")
     @Lazy(false)
     @ConditionalOnMissingBean(PrivatePhotoStorage.class)
-    CloudinaryPrivatePhotoStorage privatePhotoStorage(Environment environment) {
-        String prefix = "photos.private.cloudinary.";
-        return new CloudinaryPrivatePhotoStorage(environment.getProperty(prefix + "cloud-name"),
-                environment.getProperty(prefix + "api-key"), environment.getProperty(prefix + "api-secret"));
+    R2PrivatePhotoStorage privatePhotoStorage(Environment environment) {
+        String prefix = "photos.private.r2.";
+        return new R2PrivatePhotoStorage(environment.getProperty(prefix + "account-id"),
+                environment.getProperty(prefix + "bucket"), environment.getProperty(prefix + "access-key-id"),
+                environment.getProperty(prefix + "secret-access-key"));
     }
 
     public static final class Enabled implements Condition {
