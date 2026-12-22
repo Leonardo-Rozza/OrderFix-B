@@ -379,9 +379,17 @@ Plan y consumo del taller actual. Úsalo para la pantalla de Planes y el banner 
     "cobros": true,                // cobros manuales + resumen por período + resumen digital
     "empleadosMultiples": true     // agregar más de 1 usuario
   },
-  "cortesiaProHasta": null         // "2027-06-30" mientras dure un PRO de cortesía; null si no hay o ya venció
+  "cortesiaProHasta": null,        // "2027-06-30" mientras dure un PRO de cortesía; null si no hay o ya venció
+  "accesoProHasta": null,          // fecha pagada (instante), sin el margen de renovación
+  "cobroRechazado": false,         // el último cobro fue rechazado y la renovación no está cancelada
+  "margenHasta": null              // fin del margen de 3 días; ver abajo
 }
 ```
+
+**Margen de renovación:** mientras la renovación no esté cancelada, el PRO pago sigue hasta 3 días después
+de `accesoProHasta`. Una renovación cancelada termina exactamente en `accesoProHasta`. `margenHasta` viene con
+valor mientras el PRO sale de un pago, la renovación no está cancelada y el cobro fue rechazado o ya pasó la
+fecha pagada; si no, es `null`.
 
 **PRO de cortesía:** mientras `cortesiaProHasta` tenga fecha (último día incluido, hora argentina), el taller
 recibe `plan: "PRO"`, `estado: "ACTIVA"`, `funciones` completas, sin tope mensual y `soloLectura: false`,
@@ -1528,6 +1536,9 @@ export interface Suscripcion {
   reparacionesEsteMes: number; limiteReparacionesMes: number | null;
   funciones: { inventario: boolean; cobros: boolean; empleadosMultiples: boolean };
   cortesiaProHasta?: string | null;
+  accesoProHasta: string | null;
+  cobroRechazado: boolean;
+  margenHasta: string | null;
 }
 export interface Cliente {
   id: number; nombre: string; apellido: string; telefono: string; email: string | null; direccion: string | null;

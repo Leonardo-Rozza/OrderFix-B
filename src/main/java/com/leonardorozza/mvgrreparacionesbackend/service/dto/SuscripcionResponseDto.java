@@ -15,6 +15,10 @@ import java.util.Map;
  * diasRestantesPrueba = días (fechas argentinas) de hoy a fechaFinTrial: 0 el último día; null fuera del trial.
  * soloLectura = el taller no tiene acceso PRO: inventario y cobros se pueden leer pero no modificar.
  * cortesiaProHasta = last day of an active PRO courtesy (null when none or expired); its reason is never exposed.
+ * accesoProHasta = the paid date, without the renewal margin.
+ * cobroRechazado = the latest charge was rejected and the renewal is not cancelled.
+ * margenHasta = end of the 3-day margin while PRO comes from payment, the renewal is not cancelled, and either
+ * the charge was rejected or the paid date passed; otherwise null.
  */
 public record SuscripcionResponseDto(
         PlanType plan,
@@ -30,6 +34,8 @@ public record SuscripcionResponseDto(
         boolean renovacionCancelada,
         Integer diasRestantesPrueba,
         boolean soloLectura,
-        LocalDate cortesiaProHasta
+        LocalDate cortesiaProHasta,
+        boolean cobroRechazado,
+        Instant margenHasta
 ) {
 }

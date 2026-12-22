@@ -128,4 +128,55 @@ class SubscriptionEntitlementPolicyTests {
         assertThat(inactive.permiteReparaciones()).isFalse();
         assertThat(closing.permiteReparaciones()).isFalse();
     }
+
+    private static final Instant PAID_UNTIL = Instant.parse("2026-12-17T12:00:00Z");
+
+    private static com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionProviderLink link(
+            Suscripcion subscription, String status, Instant cancellationConfirmedAt) {
+        var link = com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionProviderLink.builder()
+                .id(3L).suscripcion(subscription).provider("MERCADO_PAGO").externalSubscriptionId("pre")
+                .externalReference("ref").status(status).cancellationConfirmedAt(cancellationConfirmedAt)
+                .current(true).build();
+        subscription.setProPaidProviderLink(link);
+        return link;
+    }
+
+    private static Suscripcion paid(EstadoSuscripcion estado) {
+        return Suscripcion.builder().id(1L).plan(PlanType.PRO).estado(estado).mpPreapprovalId("pre")
+                .mpExternalReference("ref").proPaidThrough(PAID_UNTIL)
+                .taller(com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller.builder()
+                        .id(2L).activo(true).cierreEstado("ABIERTO").build())
+                .build();
+    }
+
+    @Test
+    void aRenewingPaidTermKeepsProForExactlyThreeMoreDays() {
+        var subscription = paid(EstadoSuscripcion.ACTIVA);
+        var link = link(subscription, "authorized", null);
+        var margin = java.time.Duration.ofDays(3);
+        var last = policy.resolve(subscription, link, false, PAID_UNTIL.plus(margin).minusNanos(1), TODAY);
+        assertThat(last.tieneAccesoPro()).isTrue();
+        assertThat(last.accesoProHasta()).isEqualTo(PAID_UNTIL);
+        var end = policy.resolve(subscription, link, false, PAID_UNTIL.plus(margin), TODAY);
+        assertThat(end.tieneAccesoPro()).isFalse();
+        assertThat(end.plan()).isEqualTo(PlanType.FREE);
+        assertThat(end.estado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+    }
+
+    @Test
+    void aCancelledRenewalEndsExactlyOnThePaidDate() {
+        var subscription = paid(EstadoSuscripcion.ACTIVA);
+        var link = link(subscription, "canceled", PAID_UNTIL.minusSeconds(86_400));
+        assertThat(policy.resolve(subscription, link, false, PAID_UNTIL.minusNanos(1), TODAY).tieneAccesoPro()).isTrue();
+        assertThat(policy.resolve(subscription, link, false, PAID_UNTIL, TODAY).plan()).isEqualTo(PlanType.FREE);
+    }
+
+    @Test
+    void theMarginNeverBlocksAWorkshopWhoseProWasAlreadyRemoved() {
+        var subscription = paid(EstadoSuscripcion.VENCIDA);
+        var link = link(subscription, "paused", null);
+        var after = policy.resolve(subscription, link, false, PAID_UNTIL, TODAY);
+        assertThat(after.plan()).isEqualTo(PlanType.FREE);
+        assertThat(after.permiteReparaciones()).isTrue();
+    }
 }

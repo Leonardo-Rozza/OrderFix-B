@@ -109,7 +109,12 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
 - Una primera aprobación estricta del mismo vínculo actual y taller abierto
   puede establecer el período después de cancelar la renovación. No borra la
   confirmación terminal ni reactiva la programación de cobros.
-- El DTO expone `accesoProHasta` y `renovacionCancelada`; `funciones` es la
+- Mientras la renovación no esté cancelada, el acceso dura 3 días más que la
+  fecha pagada; un cobro `rejected` no lo quita antes. Cancelada, termina en la
+  fecha pagada. Reembolsos, contracargos y pausa siguen quitando el acceso al
+  momento.
+- El DTO expone `accesoProHasta` (la fecha pagada), `renovacionCancelada`,
+  `cobroRechazado` y `margenHasta`; `funciones` es la
   autoridad de acceso. Al llegar al vencimiento, lecturas, límites y checkout
   resuelven FREE/ACTIVA sin depender del cron ni borrar evidencia duradera.
 - V43 agrega cinco columnas anulables, sin defaults ni backfill. Los registros

@@ -37,10 +37,11 @@ class SuscripcionServiceTest {
     private final TenantService tenant = mock(TenantService.class);
     private final SubscriptionEntitlementService funciones = mock(SubscriptionEntitlementService.class);
     private final MercadoPagoProperties mercadoPago = new MercadoPagoProperties();
+    private final SubscriptionRenewalNoticeService notices = mock(SubscriptionRenewalNoticeService.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-09-12T12:00:00Z"),
             ZoneId.of("America/Argentina/Buenos_Aires"));
     private final SuscripcionService servicio = new SuscripcionService(
-            suscripciones, tenant, funciones, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), mercadoPago);
+            suscripciones, tenant, funciones, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), mercadoPago, notices);
     private Suscripcion suscripcion;
 
     @BeforeEach
@@ -61,6 +62,8 @@ class SuscripcionServiceTest {
             return new SubscriptionEntitlementPolicy.Entitlement(suscripcion.getPlan(), suscripcion.getEstado(),
                     null, false, pro, true);
         });
+        when(notices.resolve(org.mockito.ArgumentMatchers.eq(suscripcion), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(SubscriptionEntitlementPolicy.RenewalNotice.NONE);
         ReflectionTestUtils.setField(servicio, "freeMaxReparacionesMes", 25);
     }
 

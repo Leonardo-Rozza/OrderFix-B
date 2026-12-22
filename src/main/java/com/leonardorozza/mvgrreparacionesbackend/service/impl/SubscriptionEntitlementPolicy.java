@@ -1,11 +1,13 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionPayment;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionProviderLink;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoSuscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Objects;
@@ -13,6 +15,9 @@ import java.util.Objects;
 /** Pure, time-aware projection shared by reads, feature gates, limits and checkout. */
 @Component
 public class SubscriptionEntitlementPolicy {
+    /** Time a renewal that was not cancelled keeps PRO past the paid date while the charge arrives. */
+    public static final Duration MARGIN = Duration.ofDays(3);
+
     public boolean tieneAccesoPro(PlanType plan, EstadoSuscripcion estado) {
         // Plan/status alone can establish a trial, never payment evidence.
         return estado == EstadoSuscripcion.TRIAL;
@@ -47,12 +52,15 @@ public class SubscriptionEntitlementPolicy {
             }
             return new Entitlement(plan, state, null, renewalCanceled, true, true);
         }
-        if (paidThrough != null && !now.isBefore(paidThrough)) {
+        // The margin only lengthens a term that would still grant PRO: a paused or refunded one ends on its date.
+        boolean granting = !closureBlocked && plan == PlanType.PRO && state == EstadoSuscripcion.ACTIVA;
+        Instant until = paidThrough == null ? null
+                : granting ? accessUntil(paidThrough, current) : paidThrough;
+        if (until != null && !now.isBefore(until)) {
             return new Entitlement(PlanType.FREE, EstadoSuscripcion.ACTIVA,
                     paidThrough, renewalCanceled, false, true);
         }
-        boolean pro = !closureBlocked && plan == PlanType.PRO && state == EstadoSuscripcion.ACTIVA
-                && paidThrough != null && now.isBefore(paidThrough);
+        boolean pro = granting && until != null;
         if (plan == PlanType.PRO && state == EstadoSuscripcion.ACTIVA && !pro) {
             state = EstadoSuscripcion.VENCIDA;
         }
@@ -65,6 +73,35 @@ public class SubscriptionEntitlementPolicy {
         return isCurrentBinding(subscription, link) && paidLink != null
                 && Objects.equals(paidLink.getId(), link.getId())
                 ? subscription.getProPaidThrough() : null;
+    }
+
+    /** A cancelled renewal ends on the paid date the customer was promised; otherwise the margin applies. */
+    public static Instant accessUntil(Instant paidThrough, SubscriptionProviderLink link) {
+        return renewalStopped(link) ? paidThrough : paidThrough.plus(MARGIN);
+    }
+
+    public static boolean renewalStopped(SubscriptionProviderLink link) {
+        return link.getCancellationConfirmedAt() != null || "canceled".equalsIgnoreCase(link.getStatus())
+                || "cancelled".equalsIgnoreCase(link.getStatus());
+    }
+
+    /** What the plan screen needs to explain a late or rejected renewal. */
+    public RenewalNotice renewalNotice(Suscripcion subscription, SubscriptionProviderLink current,
+                                       SubscriptionPayment latest, Entitlement entitlement, Instant now) {
+        if (!isCurrentBinding(subscription, current) || renewalStopped(current)) {
+            return RenewalNotice.NONE;
+        }
+        boolean rejected = latest != null && "rejected".equals(latest.getPaymentStatus());
+        Instant paidThrough = entitlement.accesoProHasta();
+        boolean proFromPayment = entitlement.tieneAccesoPro() && entitlement.cortesiaProHasta() == null
+                && entitlement.estado() != EstadoSuscripcion.TRIAL && paidThrough != null;
+        Instant marginUntil = proFromPayment && (rejected || !now.isBefore(paidThrough))
+                ? paidThrough.plus(MARGIN) : null;
+        return new RenewalNotice(rejected, marginUntil);
+    }
+
+    public record RenewalNotice(boolean cobroRechazado, Instant margenHasta) {
+        public static final RenewalNotice NONE = new RenewalNotice(false, null);
     }
 
     public static boolean isCurrentBinding(Suscripcion subscription, SubscriptionProviderLink link) {

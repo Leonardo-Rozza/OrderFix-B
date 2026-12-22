@@ -339,6 +339,20 @@ public class MercadoPagoSubscriptionStateService {
         return deadline != null && clock.instant().isBefore(deadline);
     }
 
+    /** Paid term plus, while the renewal is not cancelled, the margin. */
+    private boolean hasPaidAccess(Suscripcion subscription, SubscriptionProviderLink link) {
+        Instant paidThrough = SubscriptionEntitlementPolicy.paidThrough(subscription, link);
+        return paidThrough != null
+                && clock.instant().isBefore(SubscriptionEntitlementPolicy.accessUntil(paidThrough, link));
+    }
+
+    /** A rejected charge does not remove access that is still granted; it never reopens removed access. */
+    private boolean rejectionKeepsAccess(Suscripcion subscription, SubscriptionProviderLink link,
+                                         SubscriptionPayment payment) {
+        return "rejected".equals(payment.getPaymentStatus()) && subscription.getPlan() == PlanType.PRO
+                && subscription.getEstado() == EstadoSuscripcion.ACTIVA && hasPaidAccess(subscription, link);
+    }
+
     private void retainPaidAccessOrDowngrade(Suscripcion subscription, SubscriptionProviderLink link) {
         if (!hasUnexpiredPaidTerm(subscription, link)
                 || subscription.getPlan() != PlanType.PRO || subscription.getEstado() != EstadoSuscripcion.ACTIVA) {
@@ -387,10 +401,10 @@ public class MercadoPagoSubscriptionStateService {
         String latestId = subscription.getMpLastAuthorizedPaymentId();
         SubscriptionPayment latest = latestId == null ? null
                 : paymentRepository.findByProviderAndExternalAuthorizedPaymentId(PROVIDER, latestId).orElse(null);
-        if (hasUnexpiredPaidTerm(subscription, link) && latest != null && latest.getApprovedAt() != null
+        if (hasPaidAccess(subscription, link) && latest != null && latest.getApprovedAt() != null
                 && isSuccessfulPaymentStatus(latest.getPaymentStatus(), latest.getStatusDetail())) {
             activatePro(subscription);
-        } else {
+        } else if (latest == null || !rejectionKeepsAccess(subscription, link, latest)) {
             closePreviouslyGrantedPro(subscription);
         }
     }
@@ -400,9 +414,11 @@ public class MercadoPagoSubscriptionStateService {
         String status = link.getCancellationConfirmedAt() == null ? normalize(link.getStatus()) : "canceled";
         switch (status == null ? "unknown" : status) {
             case "authorized", "canceled", "cancelled" -> {
-                if (payment.getApprovedAt() != null && hasUnexpiredPaidTerm(subscription, link)
+                if (payment.getApprovedAt() != null && hasPaidAccess(subscription, link)
                         && isSuccessfulPaymentStatus(payment.getPaymentStatus(), payment.getStatusDetail())) {
                     activatePro(subscription);
+                } else if (rejectionKeepsAccess(subscription, link, payment)) {
+                    // The date ends it: Mercado Pago retries the charge.
                 } else if (isCanceledStatus(status)) {
                     downgradeToFree(subscription);
                 } else {

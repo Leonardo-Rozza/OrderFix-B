@@ -29,6 +29,7 @@ public class SuscripcionService {
     private final SubscriptionEntitlementService entitlementService;
     private final BusinessCalendar calendar;
     private final MercadoPagoProperties mercadoPagoProperties;
+    private final SubscriptionRenewalNoticeService renewalNotices;
 
     @Value("${plan.free.max-reparaciones-mes:25}")
     private int freeMaxReparacionesMes;
@@ -50,6 +51,7 @@ public class SuscripcionService {
         Integer diasRestantesPrueba = entitlement.estado() == EstadoSuscripcion.TRIAL
                 && suscripcion.getFechaFinTrial() != null
                 ? (int) ChronoUnit.DAYS.between(hoy, suscripcion.getFechaFinTrial()) : null;
+        var renewal = renewalNotices.resolve(suscripcion, entitlement);
 
         return new SuscripcionResponseDto(
                 entitlement.plan(),
@@ -65,7 +67,9 @@ public class SuscripcionService {
                 entitlement.renovacionCancelada(),
                 diasRestantesPrueba,
                 !entitlement.tieneAccesoPro(),
-                entitlement.cortesiaProHasta()
+                entitlement.cortesiaProHasta(),
+                renewal.cobroRechazado(),
+                renewal.margenHasta()
         );
     }
 

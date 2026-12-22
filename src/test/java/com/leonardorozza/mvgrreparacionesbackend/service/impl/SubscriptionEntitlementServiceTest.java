@@ -31,6 +31,7 @@ class SubscriptionEntitlementServiceTest {
     private static final Instant EXPIRY = Instant.parse("2026-11-08T12:00:00Z");
     private final SubscriptionProviderLinkRepository links = mock(SubscriptionProviderLinkRepository.class);
     private final SuscripcionRepository subscriptions = mock(SuscripcionRepository.class);
+    private final SubscriptionPaymentRepository payments = mock(SubscriptionPaymentRepository.class);
     private final WorkshopClosureEffects effects = mock(WorkshopClosureEffects.class);
     private final TenantService tenant = mock(TenantService.class);
     private final MutableClock clock = new MutableClock(EXPIRY.minusNanos(1));
@@ -77,7 +78,7 @@ class SubscriptionEntitlementServiceTest {
 
     @Test void featureGateDtoAndRepairLimitUseTheSameDeadline() {
         var features = new PlanFeatureService(subscriptions, tenant, entitlements);
-        var dtoService = new SuscripcionService(subscriptions, tenant, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), new MercadoPagoProperties());
+        var dtoService = new SuscripcionService(subscriptions, tenant, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), new MercadoPagoProperties(), notices());
         var limits = new PlanLimitService(subscriptions, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
         ReflectionTestUtils.setField(dtoService, "freeMaxReparacionesMes", 1);
         ReflectionTestUtils.setField(limits, "freeMaxReparacionesMes", 1);
@@ -93,6 +94,37 @@ class SubscriptionEntitlementServiceTest {
         assertThatThrownBy(() -> features.requerir(PlanFeature.INVENTARIO)).isInstanceOf(PlanLimitException.class);
         assertThatThrownBy(() -> limits.registrarUsoReparacion(7L)).isInstanceOf(PlanLimitException.class);
         assertThat(subscription.getReparacionesMes()).isEqualTo(1);
+    }
+
+    @Test void planResponseExplainsALateOrRejectedRenewal() {
+        var dtoService = new SuscripcionService(subscriptions, tenant, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), new MercadoPagoProperties(), notices());
+        link.setCancellationConfirmedAt(null); link.setStatus("authorized");
+        var onTime = dtoService.miSuscripcion();
+        assertThat(onTime.cobroRechazado()).isFalse();
+        assertThat(onTime.margenHasta()).isNull();
+        clock.now = EXPIRY;
+        var late = dtoService.miSuscripcion();
+        assertThat(late.plan()).isEqualTo(PlanType.PRO);
+        assertThat(late.accesoProHasta()).isEqualTo(EXPIRY);
+        assertThat(late.cobroRechazado()).isFalse();
+        assertThat(late.margenHasta()).isEqualTo(EXPIRY.plus(Duration.ofDays(3)));
+        subscription.setMpLastAuthorizedPaymentId("invoice-2");
+        when(payments.findByProviderAndExternalAuthorizedPaymentId("MERCADO_PAGO", "invoice-2"))
+                .thenReturn(Optional.of(SubscriptionPayment.builder().paymentStatus("rejected").build()));
+        clock.now = EXPIRY.minus(Duration.ofDays(1));
+        var rejected = dtoService.miSuscripcion();
+        assertThat(rejected.cobroRechazado()).isTrue();
+        assertThat(rejected.margenHasta()).isEqualTo(EXPIRY.plus(Duration.ofDays(3)));
+        clock.now = EXPIRY.plus(Duration.ofDays(3));
+        var ended = dtoService.miSuscripcion();
+        assertThat(ended.cobroRechazado()).isTrue();
+        assertThat(ended.margenHasta()).isNull();
+        link.setCancellationConfirmedAt(EXPIRY); link.setStatus("canceled");
+        assertThat(dtoService.miSuscripcion().cobroRechazado()).isFalse();
+    }
+
+    private SubscriptionRenewalNoticeService notices() {
+        return new SubscriptionRenewalNoticeService(links, payments, new SubscriptionEntitlementPolicy(), clock);
     }
 
     @Test void expiredCancellationAllowsOrdinaryFreeRepairsBelowTheCap() {

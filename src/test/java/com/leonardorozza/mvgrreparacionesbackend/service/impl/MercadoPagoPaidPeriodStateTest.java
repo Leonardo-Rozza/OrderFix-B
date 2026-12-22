@@ -224,7 +224,7 @@ class MercadoPagoPaidPeriodStateTest {
         clock.now = clock.now.plusSeconds(1); observe("invoice-1", "charged_back", "reimbursed");
         assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
         assertThat(subscription.getProPaidThrough()).isEqualTo(EXPIRY);
-        clock.now = EXPIRY; observe("invoice-1", "charged_back", "reimbursed");
+        clock.now = EXPIRY.plus(Duration.ofDays(3)); observe("invoice-1", "charged_back", "reimbursed");
         assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
         assertThat(subscription.getProPaidThrough()).isEqualTo(EXPIRY);
     }
@@ -266,6 +266,62 @@ class MercadoPagoPaidPeriodStateTest {
         assertThatThrownBy(() -> state.applyAuthorizedPayment("invoice-1", invoice,
                 state.paymentContext("invoice-1", invoice), foreign)).isInstanceOf(PagoException.class);
         verify(payments, never()).save(any());
+    }
+
+    @Test void rejectedRenewalKeepsProWhileThePaidTermRunsAndTheMarginLasts() {
+        approve("invoice-1", APPROVED);
+        clock.now = EXPIRY.minus(Duration.ofHours(1)); rejectRenewal("invoice-2");
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+        clock.now = EXPIRY.plus(Duration.ofDays(3)).minusNanos(1);
+        state.applyPreapproval("pre-1", preapproval("authorized"));
+        assertThat(subscription.getPlan()).isEqualTo(PlanType.PRO);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+        clock.now = EXPIRY.plus(Duration.ofDays(3));
+        state.applyPreapproval("pre-1", preapproval("authorized"));
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+    }
+
+    @Test void rejectedChargeWithoutAnyPaidTermGrantsNothing() {
+        rejectRenewal("invoice-1");
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+        state.applyPreapproval("pre-1", preapproval("authorized"));
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+    }
+
+    @Test void rejectedChargeCannotReopenAccessThatARefundRemoved() {
+        approve("invoice-1", APPROVED);
+        clock.now = clock.now.plusSeconds(1); observe("invoice-1", "refunded", "refunded");
+        clock.now = EXPIRY.minusSeconds(60); rejectRenewal("invoice-2");
+        state.applyPreapproval("pre-1", preapproval("authorized"));
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+    }
+
+    @Test void cancellingWhileARejectionIsPendingKeepsProOnlyUntilThePaidDate() {
+        approve("invoice-1", APPROVED);
+        clock.now = EXPIRY.minus(Duration.ofDays(2)); rejectRenewal("invoice-2");
+        state.applyLocalCancellation(7L, state.cancellationState(7L));
+        assertThat(subscription.getPlan()).isEqualTo(PlanType.PRO);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+        clock.now = clock.now.plusSeconds(1); rejectRenewal("invoice-2");
+        state.applyPreapproval("pre-1", preapproval("canceled"));
+        assertThat(subscription.getPlan()).isEqualTo(PlanType.PRO);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+    }
+
+    @Test void cancellingDuringTheMarginEndsAccessImmediately() {
+        approve("invoice-1", APPROVED);
+        clock.now = EXPIRY.plusSeconds(3600); rejectRenewal("invoice-2");
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+        state.applyLocalCancellation(7L, state.cancellationState(7L));
+        assertThat(subscription.getPlan()).isEqualTo(PlanType.FREE);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+    }
+
+    private void rejectRenewal(String id) {
+        var billing = clock.instant().atOffset(ZoneOffset.UTC);
+        state.applyAuthorizedPayment(id, new MercadoPagoAuthorizedPaymentResponse(id, "pre-1", "ref-1", "ARS",
+                new BigDecimal("24900.00"), "recycling", "rejected", 1, billing, billing, billing,
+                new MercadoPagoAuthorizedPaymentResponse.Payment("payment-" + id, "rejected", "cc_rejected")));
     }
 
     private void approve(String id, Instant approval) {
