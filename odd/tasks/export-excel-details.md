@@ -33,7 +33,7 @@ Out of scope: library upgrades, limits of the exports, names of the photo files.
 - [x] E5 `/precios` button on one line (web)
 - [x] E6 Copy that says JSON: export page, landing, privacy draft (web)
 - [x] E8 New look for both Excel files (backend, asked by the owner on 2026-12-22: too basic, and still in the old green)
-- [ ] E7 Full checks in both repos, open a real ZIP, show it to the owner
+- [x] E7 Full checks in both repos, open a real ZIP, show it to the owner
 
 ## Checks
 TDD on (project convention). Runners: `./mvnw test`, `./mvnw clean verify -Pit-heavy`, Vitest, `scripts/e2e-docker.sh`.
@@ -53,4 +53,4 @@ Delivery: merged as one batch after the owner's yes; backend first. Native revie
 - A photo marked as stored whose file is missing from the storage makes the whole ZIP fail after three attempts (about two minutes), and it will fail every time. This is the current rule: a complete package or none. In production it can affect a workshop with photos from before R2, also while photos are off. Owner decision: deliver the ZIP without that photo and say so in the workbook, or keep the rule and clean those records.
 
 ## Next step
-Browser suite, recovery suite, then show the batch to the owner and ask to publish.
+Published on 2026-12-22 with the owner's yes: backend `5a680ea`, web `a52a5c6`. Pending: the owner decision under "Found, not changed".
