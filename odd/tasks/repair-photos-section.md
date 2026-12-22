@@ -19,11 +19,11 @@ The owner wants every repair to show how the device arrived and how it left. Tod
 - [x] B2 Delivery photos on a delivered repair (delegated writer). Commit `bed3928`. Also applies to upload and finalize, without which a creation cannot complete.
   - RED: `./mvnw test -Dtest=PrivatePhotoServiceImplIT`: 51 tests, 1 error (`aDeliveredOrderStillAcceptsAddingAndRemovingDeliveryPhotos`, refused with the closed-order message).
   - GREEN: same command: 51 tests, 0 failures, 0 errors.
-- [ ] B3 Full `./mvnw test` and a local run with the web.
+- [x] B3 Full `./mvnw test` (2522 passed) and a local run with the web, 2026-12-21. The profile flag, a delivery photo on a delivered repair and the refusal text were seen working from the app.
 
 ## Constraints
 TDD on (runner `./mvnw test`, PostgreSQL ITs). Conventional commits without attribution. Delivery strategy: ask-on-risk, one push together with the web, backend first.
 Web side: `odd/tasks/repair-photos-section.md` in the frontend repository.
 
 ## Next step
-B3.
+Publish with the web after the owner approves.
