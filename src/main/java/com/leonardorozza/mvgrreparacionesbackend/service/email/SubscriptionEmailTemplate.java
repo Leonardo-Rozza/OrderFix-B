@@ -48,7 +48,7 @@ public final class SubscriptionEmailTemplate {
 
                 %s
                 %s
-                """.formatted(subject, copy.body(), copy.button(), link, FOOTER, note).stripTrailing() + "\n";
+                """.formatted(subject, copy.body().replace('\u00A0', ' '), copy.button(), link, FOOTER, note).stripTrailing() + "\n";
         String escapedLink = escape(link);
         String noteHtml = copy.payment()
                 ? "<p style=\"margin:24px 0 0;font-size:13px;line-height:21px;color:#536175;\">" + note + "</p>" : "";
@@ -139,7 +139,7 @@ public final class SubscriptionEmailTemplate {
         return DATE.format(Objects.requireNonNull(notice.fecha(), "Notice date is required"));
     }
 
-    /** "$ 24.900", with cents only when there are any. */
+    /** "$ 24.900" with a no-break space, so the HTML never splits it; cents only when there are any. */
     private static String amount(Notice notice) {
         BigDecimal value = Objects.requireNonNull(notice.monto(), "Notice amount is required")
                 .setScale(2, RoundingMode.HALF_UP);
@@ -148,7 +148,7 @@ public final class SubscriptionEmailTemplate {
         symbols.setDecimalSeparator(',');
         String number = new DecimalFormat(value.stripTrailingZeros().scale() <= 0 ? "#,##0" : "#,##0.00", symbols)
                 .format(value);
-        return ("ARS".equals(notice.moneda()) ? "$" : notice.moneda()) + " " + number;
+        return ("ARS".equals(notice.moneda()) ? "$" : notice.moneda()) + "\u00A0" + number;
     }
 
     private static String singleLine(String value) {

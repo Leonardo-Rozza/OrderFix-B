@@ -27,7 +27,8 @@ class SubscriptionEmailTemplateTest {
         var content = render(type);
         assertThat(content.subject()).isEqualTo(subject);
         assertThat(content.plainText()).contains(body).contains(button + ":\n" + LINK);
-        assertThat(content.html()).contains(body).contains(">" + button + "</a>");
+        // The amount never splits across lines in the HTML.
+        assertThat(content.html()).contains(body.replace("$ ", "$\u00A0")).contains(">" + button + "</a>");
         assertThat(content.plainText().contains("Este aviso no es una factura.")).isEqualTo(receipt);
         assertThat(content.html().contains("Este aviso no es una factura.")).isEqualTo(receipt);
     }
