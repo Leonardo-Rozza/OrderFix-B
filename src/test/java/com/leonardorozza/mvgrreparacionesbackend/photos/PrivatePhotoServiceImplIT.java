@@ -92,12 +92,17 @@ class PrivatePhotoServiceImplIT {
         return new AuthenticatedUserPrincipal(user);
     }
     Create body(Actor actor,long repair) throws Exception {
-        return new Create("fixture.png","image/png",image.length,sha(image),MomentoFoto.INGRESO,new Attestation(true));
+        return body(MomentoFoto.INGRESO);
+    }
+    Create body(MomentoFoto moment) throws Exception {
+        return new Create("fixture.png","image/png",image.length,sha(image),moment,new Attestation(true));
     }
     Result<Intention> create(Actor actor,long repair,String key,Create body){return service.create(principal(actor),repair,key,body);}
     Intention create() throws Exception {return create(actor,repair,UUID.randomUUID().toString(),body(actor,repair)).value();}
-    Intention createIn(long order) throws Exception {return create(actor,order,UUID.randomUUID().toString(),body(actor,order)).value();}
-    Photo associateIn(long order) throws Exception {var id=createIn(order).id();service.upload(principal(actor),order,id,"image/png",image);return service.finish(principal(actor),order,id).value();}
+    Intention createIn(long order) throws Exception {return createIn(order,MomentoFoto.INGRESO);}
+    Intention createIn(long order,MomentoFoto moment) throws Exception {return create(actor,order,UUID.randomUUID().toString(),body(moment)).value();}
+    Photo associateIn(long order) throws Exception {return associateIn(order,MomentoFoto.INGRESO);}
+    Photo associateIn(long order,MomentoFoto moment) throws Exception {var id=createIn(order,moment).id();service.upload(principal(actor),order,id,"image/png",image);return service.finish(principal(actor),order,id).value();}
     Photo associate() throws Exception {var id=create().id();service.upload(principal(actor),repair,id,"image/png",image);return service.finish(principal(actor),repair,id).value();}
     long count(String table){return owner.queryForObject("SELECT count(*) FROM public."+table,Long.class);}
     String state(UUID id){return owner.queryForObject("SELECT estado FROM public.reparacion_fotos_privadas WHERE id=?",String.class,id);}
@@ -240,12 +245,14 @@ class PrivatePhotoServiceImplIT {
         assertThat(service.content(principal(employee),repair,intention.id()).bytes()).containsExactly(image);
     }
     @Test void closedOrdersFreezeTheirPhotosForAddingAndRemovingButStillAllowReading() throws Exception {
-        for (String closed : List.of("ENTREGADO","CANCELADO","ABANDONADO")) {
+        for (String closed : List.of("ENTREGADO","CANCELADO","ABANDONADO")) for (MomentoFoto moment : MomentoFoto.values()) {
+            // Delivery photos of a delivered order are the one allowed change, covered below.
+            if (closed.equals("ENTREGADO") && moment==MomentoFoto.POST_REPARACION) continue;
             long open=repair(actor);
-            var photoBefore=associateIn(open);
-            var pendingIntention=createIn(open);
+            var photoBefore=associateIn(open,moment);
+            var pendingIntention=createIn(open,moment);
             owner.update("UPDATE reparaciones SET estado=? WHERE id=?",closed,open);
-            var command=body(actor,open);
+            var command=body(moment);
 
             var added=catchThrowable(()->create(actor,open,UUID.randomUUID().toString(),command));
             code(added,"REPARACION_CERRADA");
@@ -259,6 +266,20 @@ class PrivatePhotoServiceImplIT {
             assertThat(service.photos(principal(actor),open)).extracting(Photo::id).containsExactly(photoBefore.id());
             assertThat(service.content(principal(actor),open,photoBefore.id()).bytes()).containsExactly(image);
         }
+    }
+    @Test void aDeliveredOrderStillAcceptsAddingAndRemovingDeliveryPhotos() throws Exception {
+        long order=repair(actor);
+        var before=associateIn(order,MomentoFoto.POST_REPARACION);
+        var pending=createIn(order,MomentoFoto.POST_REPARACION);
+        owner.update("UPDATE reparaciones SET estado='ENTREGADO' WHERE id=?",order);
+
+        service.upload(principal(actor),order,pending.id(),"image/png",image);
+        service.finish(principal(actor),order,pending.id());
+        var added=associateIn(order,MomentoFoto.POST_REPARACION);
+        service.delete(principal(actor),order,before.id());
+
+        assertThat(state(before.id())).isEqualTo("ELIMINADA");
+        assertThat(service.photos(principal(actor),order)).extracting(Photo::id).containsExactly(pending.id(),added.id());
     }
     @Test void retriesOfOperationsThatAlreadySucceededStillReplayOnceTheOrderIsClosed() throws Exception {
         long order=repair(actor);
@@ -301,10 +322,10 @@ class PrivatePhotoServiceImplIT {
         } finally { commit.countDown();executor.shutdownNow();closer.shutdownNow(); }
     }
     @Test void openOrdersKeepAcceptingPhotoChangesInEveryOpenState() throws Exception {
-        for (String open : List.of("INGRESADO","EN_PROCESO","COMPLETADO","LISTO_SIN_REPARAR")) {
+        for (String open : List.of("INGRESADO","EN_PROCESO","COMPLETADO","LISTO_SIN_REPARAR")) for (MomentoFoto moment : MomentoFoto.values()) {
             long id=repair(actor);
             owner.update("UPDATE reparaciones SET estado=? WHERE id=?",open,id);
-            var photo=associateIn(id);
+            var photo=associateIn(id,moment);
             service.delete(principal(actor),id,photo.id());
             assertThat(state(photo.id())).isEqualTo("ELIMINADA");
         }
