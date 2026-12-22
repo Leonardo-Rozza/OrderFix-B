@@ -25,10 +25,13 @@ public class SubscriptionEmailDispatcher implements AutoCloseable {
 
     private final SubscriptionEmailWorker worker;
     private final SubscriptionEmailStore store;
+    private final SubscriptionNoticeScan scan;
     private final OnDemandWorker scheduler;
+    private volatile boolean scanned;
 
     public SubscriptionEmailDispatcher(SubscriptionEmailWorker worker, SubscriptionEmailStore store,
-                                       SubscriptionEmailSettings settings) {
+                                       SubscriptionEmailSettings settings, SubscriptionNoticeScan scan) {
+        this.scan = scan;
         this.worker = worker;
         this.store = store;
         this.scheduler = settings.active() ? new OnDemandWorker("ordenfix-subscription-email", STARTUP_DELAY,
@@ -44,8 +47,13 @@ public class SubscriptionEmailDispatcher implements AutoCloseable {
         return scheduler != null && scheduler.hasPlannedPass();
     }
 
+    /** The first pass after startup also runs the dated scan: the host may have slept through 10:00. */
     void pass() {
         try {
+            if (!scanned) {
+                scanned = true;
+                scan.scan();
+            }
             for (int handled = 0; handled < BATCH && worker.runNext(); handled++) {
                 // One event at a time.
             }

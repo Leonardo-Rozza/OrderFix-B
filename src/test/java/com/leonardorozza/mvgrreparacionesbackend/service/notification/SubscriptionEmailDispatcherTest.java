@@ -16,8 +16,11 @@ class SubscriptionEmailDispatcherTest {
     private final SubscriptionEmailWorker worker = mock(SubscriptionEmailWorker.class);
     private final SubscriptionEmailStore store = mock(SubscriptionEmailStore.class);
 
+    private final SubscriptionNoticeScan scan = mock(SubscriptionNoticeScan.class);
+
     private SubscriptionEmailDispatcher dispatcher(boolean enabled) {
-        return new SubscriptionEmailDispatcher(worker, store, new SubscriptionEmailSettings(enabled, true, "false"));
+        return new SubscriptionEmailDispatcher(worker, store, new SubscriptionEmailSettings(enabled, true, "false"),
+                scan);
     }
 
     @Test
@@ -25,7 +28,7 @@ class SubscriptionEmailDispatcherTest {
         try (var dispatcher = dispatcher(false)) {
             dispatcher.queued(new SubscriptionEmailCapture.Queued());
             assertThat(dispatcher.hasPlannedPass()).isFalse();
-            verifyNoInteractions(worker, store);
+            verifyNoInteractions(worker, store, scan);
         }
     }
 
@@ -36,6 +39,8 @@ class SubscriptionEmailDispatcherTest {
             assertThat(dispatcher.hasPlannedPass()).isTrue();
             dispatcher.pass();
             verify(worker, times(3)).runNext();
+            dispatcher.pass();
+            verify(scan, times(1)).scan();
         }
     }
 
