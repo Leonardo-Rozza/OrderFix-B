@@ -2,6 +2,7 @@ package com.leonardorozza.mvgrreparacionesbackend.config;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.filter.JwtFilter;
 import com.leonardorozza.mvgrreparacionesbackend.config.filter.PublicEndpointRateLimitFilter;
+import com.leonardorozza.mvgrreparacionesbackend.config.filter.RequestBodyLimitFilter;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.UserDetailsServiceImpl;
 import com.leonardorozza.mvgrreparacionesbackend.utils.jwt.JwtUtils;
@@ -93,6 +94,7 @@ class SecurityHeadersTest {
     @TestConfiguration(proxyBeanMethods = false)
     @EnableWebMvc
     @Import({SecurityConfig.class, CorsConfig.class, JwtFilter.class, PublicEndpointRateLimitFilter.class,
+            RequestBodyLimitFilter.class,
             PingController.class})
     static class Fixture {
         @Bean Clock clock() {
