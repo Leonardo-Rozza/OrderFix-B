@@ -25,19 +25,27 @@ Out of scope: library upgrades, limits of the exports, names of the photo files.
 - Decimals in whole-number fields: the API rejects them instead of truncating.
 
 ## Tasks
-- [ ] E1 Workbook in the ZIP, tests, LEEME and `docs/operations/exports.md` (backend)
-- [ ] E2 Clear error for a report that is too large (backend and web)
-- [ ] E3 Whole-number fields reject decimals (backend and web)
-- [ ] E4 Ganancias amounts without cents (web)
-- [ ] E5 `/precios` button on one line (web)
-- [ ] E6 Copy that says JSON: export page, landing, privacy draft (web)
+- [x] E1 Workbook in the ZIP, tests, LEEME and `docs/operations/exports.md` (backend)
+- [x] E2 Clear error for a report that is too large (backend and web)
+- [x] E3 Whole-number fields reject decimals (backend and web)
+- [x] E3b Whole-peso amounts: `1500,50` became 150.050; cents are now dropped and the field says so (web, found while doing E3)
+- [x] E4 Ganancias amounts without cents (web)
+- [x] E5 `/precios` button on one line (web)
+- [x] E6 Copy that says JSON: export page, landing, privacy draft (web)
 - [ ] E7 Full checks in both repos, open a real ZIP, show it to the owner
 
 ## Checks
 TDD on (project convention). Runners: `./mvnw test`, `./mvnw clean verify -Pit-heavy`, Vitest, `scripts/e2e-docker.sh`.
 Delivery: merged as one batch after the owner's yes; backend first. Native review is off in both clones.
 
-## Evidence
+## Evidence (2026-12-22)
+- Backend: E3 `7881211`, E2 `ffe7980`, E1 `efea74f`. RED observed for each before the code. Full `./mvnw test`: 2630 passed.
+- Web: E4 `b7f83b4`, E3 and E3b `5e4ac07`, E5 `ae9f196`, E2 and E6 `c5ec235` and `a52a5c6`. Vitest 2849 passed; types, lint, build and release guard (46) passed.
+- Real local ZIP with the example workshop: READY in 3 s, 110 KB, four files (LEEME, workbook, one photo, manifest); every sheet read back.
+- Memory: 200,000 rows written in 3.4 s with a 256 MiB heap; the capacity probe still passes with 768 MiB (numbers in `docs/operations/exports.md`).
+
+## Found, not changed
+- A photo marked as stored whose file is missing from the storage makes the whole ZIP fail after three attempts (about two minutes), and it will fail every time. This is the current rule: a complete package or none. In production it can affect a workshop with photos from before R2, also while photos are off. Owner decision: deliver the ZIP without that photo and say so in the workbook, or keep the rule and clean those records.
 
 ## Next step
-E1.
+Browser suite, recovery suite, then show the batch to the owner and ask to publish.

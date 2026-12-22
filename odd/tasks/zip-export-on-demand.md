@@ -16,7 +16,7 @@ Out of scope: file format, limits, encryption. The global limit of four live exp
 ## Tasks
 - [x] Z1 On-demand worker, tests and `docs/operations/exports.md` (inline: one non-trivial file plus its hook).
 - [x] Z2 Local run from the API and from the redesigned screen with the example workshop: request, wait, download, open the ZIP.
-- [ ] Z3 Owner: set the four Railway variables. Then check a real ZIP in production and that the service still sleeps.
+- [ ] Z3 Owner: set the four Railway variables. Then check a real ZIP in production (done, confirmed by the owner on 2026-12-22) and that the service still sleeps (pending).
 
 ## Checks
 TDD on; runner `./mvnw test` (H2) and the export ITs with Testcontainers.
