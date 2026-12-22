@@ -6,6 +6,7 @@ import org.slf4j.MDC;
 
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ExportReauthenticationService;
 import com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoService;
+import com.leonardorozza.mvgrreparacionesbackend.shared.OnDemandWorker;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
@@ -14,7 +15,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.*;
 
 /** Opt-in: no key generation, external side effects, or jobs enabled by a default environment. */
 @Configuration(proxyBeanMethods=false)
@@ -44,48 +44,26 @@ public class ExportJobConfiguration {
         service.onWorkRequested(worker::signal);
         return worker;
     }
-    /**
-     * Runs on demand: a committed request, a pending retry or the next expiry. It never polls while idle, because any
-     * outbound traffic keeps the hosting service awake. The startup pass recovers what a restart interrupted.
-     */
+    /** Runs on demand: a committed request, a pending retry or the next expiry. */
     static final class Worker implements AutoCloseable {
         private static final Duration STARTUP_DELAY=Duration.ofSeconds(60);
         private static final Duration PLANNING_RETRY=Duration.ofSeconds(60);
-        private final ScheduledExecutorService executor=Executors.newSingleThreadScheduledExecutor(runnable->{
-            Thread thread=new Thread(runnable,"ordenfix-export-worker"); thread.setDaemon(true); return thread;
-        });
         private final ExportJobService service;
         private final ExportWorkPermit permit;
-        private ScheduledFuture<?> planned;
+        private final OnDemandWorker scheduler;
         Worker(ExportJobService service,ExportWorkPermit permit) {
             this.service=service; this.permit=permit;
-            plan(STARTUP_DELAY);
+            scheduler=new OnDemandWorker("ordenfix-export-worker",STARTUP_DELAY,PLANNING_RETRY,this::runPass,service::nextPassIn);
         }
-        void signal() { plan(Duration.ZERO); }
-        synchronized boolean hasPlannedPass() { return planned!=null; }
-        /** Keeps a single planned pass: the earliest one asked for. */
-        private synchronized void plan(Duration delay) {
-            if(executor.isShutdown()) return;
-            if(planned!=null) {
-                if(planned.getDelay(TimeUnit.MILLISECONDS)<=delay.toMillis()) return;
-                planned.cancel(false);
-            }
-            planned=executor.schedule(this::runAndPlan,delay.toMillis(),TimeUnit.MILLISECONDS);
-        }
-        private void runAndPlan() {
-            // Cleared before the pass, so a request that arrives meanwhile plans its own.
-            synchronized(this) { planned=null; }
-            runPass();
-            try { service.nextPassIn().ifPresent(this::plan); }
-            catch(RuntimeException failure) { plan(PLANNING_RETRY); }
-        }
+        void signal() { scheduler.planWithin(Duration.ZERO); }
+        boolean hasPlannedPass() { return scheduler.hasPlannedPass(); }
         void runPass() {
             try (var lease=permit.tryAcquire()) {
                 if(lease==null) return;
                 try { service.runNext(); } catch(RuntimeException failure) { warnUnexpectedFailure(); }
             }
         }
-        @Override public synchronized void close() { executor.shutdownNow(); }
+        @Override public void close() { scheduler.close(); }
     }
     public static final class Enabled implements Condition {
         @Override public boolean matches(ConditionContext context,AnnotatedTypeMetadata metadata) {
