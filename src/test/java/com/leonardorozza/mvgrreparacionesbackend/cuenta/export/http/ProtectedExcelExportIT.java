@@ -174,7 +174,7 @@ class ProtectedExcelExportIT {
         }
         String proof = grant(access);
 
-        rejected(proof, ExportPackageException.Code.CAPACITY_EXCEEDED);
+        rejected(proof, ExportPackageException.Code.REPORT_TOO_LARGE);
         assertThat(generations.get()).isZero();
         used(proof, false);
 
@@ -194,7 +194,7 @@ class ProtectedExcelExportIT {
                 """, Boolean.class, own.repairId())).isTrue();
         String proof = grant(access);
 
-        rejected(proof, ExportPackageException.Code.CAPACITY_EXCEEDED);
+        rejected(proof, ExportPackageException.Code.REPORT_TOO_LARGE);
         assertThat(generations.get()).isZero();
         used(proof, false);
 

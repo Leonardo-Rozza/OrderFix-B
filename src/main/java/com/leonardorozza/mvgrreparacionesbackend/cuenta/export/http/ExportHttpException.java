@@ -17,5 +17,7 @@ final class ExportHttpException extends RuntimeException {
     static ExportHttpException unauthorized() { return new ExportHttpException(HttpStatus.UNAUTHORIZED,"SESION_NO_VALIDA","Se requiere una sesión válida."); }
     static ExportHttpException forbidden() { return new ExportHttpException(HttpStatus.FORBIDDEN,"EXPORTACION_NO_PERMITIDA","La exportación corresponde al titular del taller con email verificado."); }
     static ExportHttpException missing() { return new ExportHttpException(HttpStatus.NOT_FOUND,"EXPORTACION_NO_ENCONTRADA","No se encontró la exportación solicitada."); }
+    /** Waiting does not help: the same report will not fit later either. */
+    static ExportHttpException reportTooLarge() { return new ExportHttpException(HttpStatus.UNPROCESSABLE_CONTENT,"EXPORTACION_DEMASIADO_GRANDE","El reporte de este período tiene más datos de los que entran en un Excel. Elegí un período más corto o descargá el respaldo ZIP."); }
     static ExportHttpException limited(long seconds) { return new ExportHttpException(HttpStatus.TOO_MANY_REQUESTS,"EXPORTACION_LIMITE","Esperá un momento antes de volver a intentar la exportación.",Math.max(1,seconds)); }
 }

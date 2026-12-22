@@ -151,7 +151,7 @@ class ProtectedExcelExportServiceTest {
         var f = new Fixture();
         f.footprint(new ProtectedExcelExportService.Footprint(50_001, 20, true));
 
-        assertCode(f, ExportPackageException.Code.CAPACITY_EXCEEDED);
+        assertCode(f, ExportPackageException.Code.REPORT_TOO_LARGE);
 
         verifyNoInteractions(f.excel);
         verify(f.jdbc).queryForObject(anyString(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), any(Object[].class));
@@ -162,7 +162,7 @@ class ProtectedExcelExportServiceTest {
         var f = new Fixture();
         f.footprint(new ProtectedExcelExportService.Footprint(1, ProtectedExcelExportService.MAX_SOURCE_BYTES / 2 + 1, true));
 
-        assertCode(f, ExportPackageException.Code.CAPACITY_EXCEEDED);
+        assertCode(f, ExportPackageException.Code.REPORT_TOO_LARGE);
 
         verifyNoInteractions(f.excel);
         verify(f.jdbc, times(2)).queryForObject(anyString(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), any(Object[].class));
@@ -215,7 +215,7 @@ class ProtectedExcelExportServiceTest {
         var f = new Fixture();
         f.service = new ProtectedExcelExportService(f.reauth, f.excel, f.jdbc, f.manager, 3);
 
-        assertCode(f, ExportPackageException.Code.CAPACITY_EXCEEDED);
+        assertCode(f, ExportPackageException.Code.REPORT_TOO_LARGE);
 
         assertThat(f.bytes).containsOnly((byte) 0);
         verify(f.manager).rollback(f.status);

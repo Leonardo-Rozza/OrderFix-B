@@ -43,6 +43,7 @@ public class ExportHttpExceptionHandler {
         if(failure instanceof ExportPackageException export) return switch(export.code()) {
             case ACCESS_DENIED -> ExportHttpException.missing();
             case CAPACITY_EXCEEDED -> ExportHttpException.limited(60);
+            case REPORT_TOO_LARGE -> ExportHttpException.reportTooLarge();
             case INVALID_PACKAGE -> new ExportHttpException(HttpStatus.CONFLICT,"EXPORTACION_NO_DISPONIBLE","La exportación todavía no está lista o ya no está disponible.");
             case INCONSISTENT_RELATION,INVALID_EVIDENCE,UNAVAILABLE -> ExportHttpException.unavailable();
         };

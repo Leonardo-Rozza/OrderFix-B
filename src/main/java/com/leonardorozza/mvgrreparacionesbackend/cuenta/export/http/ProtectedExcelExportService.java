@@ -199,7 +199,7 @@ public class ProtectedExcelExportService {
     }
 
     private static ExportPackageException denied() { return new ExportPackageException(ExportPackageException.Code.ACCESS_DENIED); }
-    private static ExportPackageException capacity() { return new ExportPackageException(ExportPackageException.Code.CAPACITY_EXCEEDED); }
+    private static ExportPackageException capacity() { return new ExportPackageException(ExportPackageException.Code.REPORT_TOO_LARGE); }
     private static ExportPackageException unavailable() { return new ExportPackageException(ExportPackageException.Code.UNAVAILABLE); }
     /** Dated column bounding a category to the chosen period; {@code date} when it is a DATE rather than a timestamp. */
     private record Periodo(String column, boolean date) { }
