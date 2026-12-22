@@ -8,11 +8,19 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+        # Spring Boot changes many libraries at once: it gets its own request.
+        exclude-patterns: ["org.springframework.boot*"]
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 3
+    ignore:
+      # The Java version is chosen by hand and the build and run images must match.
+      - dependency-name: "maven"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
