@@ -73,6 +73,8 @@ como omitido en `ExportWorkbookLayout`; agregar uno sin decidirlo rompe una prue
 más de 15 dígitos van como texto, porque Excel los redondea; las horas con zona, en hora argentina.
 Las filas se escriben directo a la salida (`DeferredSXSSFWorkbook`): el escritor habitual de POI
 deja archivos temporales en claro.
+Los estilos, enlaces y el logo se crean antes que las filas, porque ese escritor los guarda primero.
+Los colores de los dos Excel (el del ZIP y el reporte operativo) salen de `ExcelBrand`.
 
 Cifrado, descifrado autenticado, ZIP y JDBC mantienen buffers/copias proporcionales al
 contenido. Antes de activar el recorrido público, acreditar memoria del proceso y
@@ -209,7 +211,7 @@ fila, con estos resultados locales:
 Repetido el 2026-12-22 con los datos en Excel: 12 entradas, 117.459.359 bytes de contenido y
 117.494.162 de ciphertext. Con 768 MiB, 17,5–18,0 s y RSS máximo de 973.783.040–988.545.024 B; con
 1 GiB, 18,1 s y 1.191.739.392 B. Aparte, un Excel de 200.000 filas (cuatro hojas de 50.000) se armó en
-3,4 s con 256 MiB de heap y pesó 7,7 MB.
+4,4 s con 256 MiB de heap y pesó 12,0 MB.
 
 Son observaciones de procesos separados, no una relación monotónica ni una promesa
 para producción. RSS no representa toda la huella de macOS y no incluye PostgreSQL

@@ -54,7 +54,7 @@ class ExportServiceTest {
     private static final LocalDateTime REGISTRO = LocalDateTime.of(2026, 9, 11, 14, 37, 42);
     /** Column header row (0-based); the report info sits above it and the data starts right below. */
     private static final int ENCABEZADO = 3;
-    private static final String ARS = "\"ARS\" #,##0.00;[Red]\"ARS\" -#,##0.00";
+    private static final String PESOS = "\"$\" #,##0.00;[Red]\"$\" -#,##0.00";
     private static final String TOTAL_ORDENES = "Total (sin canceladas ni abandonadas)";
     private static final String TOTAL_COBROS = "Total cobrado (sin anulados)";
     private final ClienteRepository clientes = mock(ClienteRepository.class);
@@ -448,10 +448,10 @@ class ExportServiceTest {
     void currencyCellsUseTheArgentinePesoFormat() throws Exception {
         configurarDatosSinteticos();
         try (XSSFWorkbook libro = abrir(servicio.exportarExcel(todo))) {
-            assertThat(fila(libro.getSheet("Órdenes"), 1).getCell(10).getCellStyle().getDataFormatString()).isEqualTo(ARS);
-            assertThat(fila(libro.getSheet("Cobros"), 1).getCell(2).getCellStyle().getDataFormatString()).isEqualTo(ARS);
-            assertThat(fila(libro.getSheet("Presupuestos"), 1).getCell(4).getCellStyle().getDataFormatString()).isEqualTo(ARS);
-            assertThat(libro.getSheet("Cobros").getRow(ENCABEZADO + 4).getCell(2).getCellStyle().getDataFormatString()).isEqualTo(ARS);
+            assertThat(fila(libro.getSheet("Órdenes"), 1).getCell(10).getCellStyle().getDataFormatString()).isEqualTo(PESOS);
+            assertThat(fila(libro.getSheet("Cobros"), 1).getCell(2).getCellStyle().getDataFormatString()).isEqualTo(PESOS);
+            assertThat(fila(libro.getSheet("Presupuestos"), 1).getCell(4).getCellStyle().getDataFormatString()).isEqualTo(PESOS);
+            assertThat(libro.getSheet("Cobros").getRow(ENCABEZADO + 4).getCell(2).getCellStyle().getDataFormatString()).isEqualTo(PESOS);
         }
     }
 
@@ -525,6 +525,21 @@ class ExportServiceTest {
                 .thenReturn(List.<Object[]>of(new Object[]{201L, new BigDecimal("30000.25")}));
     }
 
+    @Test
+    void usaLosColoresDeLaAplicacion() throws Exception {
+        configurarDatosSinteticos();
+        try (XSSFWorkbook libro = abrir(servicio.exportarExcel(todo))) {
+            for (var hoja : libro) {
+                XSSFSheet actual = (XSSFSheet) hoja;
+                assertThat(actual.getRow(0).getCell(1).getCellStyle().getFillForegroundXSSFColor().getARGBHex()).isEqualTo("FF16171A");
+                assertThat(actual.getRow(ENCABEZADO).getCell(0).getCellStyle().getFillForegroundXSSFColor().getARGBHex()).isEqualTo("FFFF6A1A");
+            }
+            XSSFSheet cobros = libro.getSheet("Cobros");
+            assertThat(libro.getFontAt(cobros.getRow(ENCABEZADO + 1).getCell(2).getCellStyle().getFontIndex()).getStrikeout()).isFalse();
+            assertThat(libro.getFontAt(cobros.getRow(ENCABEZADO + 2).getCell(2).getCellStyle().getFontIndex()).getStrikeout()).isTrue();
+        }
+    }
+
     private Reparacion orden(long id, String numero, Cliente cliente, String marca, String modelo, BigDecimal total) {
         Equipo equipo = Equipo.builder().cliente(cliente).marca(marca).modelo(modelo).build();
         return Reparacion.builder().id(id).numeroOrden(numero).equipo(equipo)
@@ -575,7 +590,7 @@ class ExportServiceTest {
 
     private void comprobarImporte(Cell celda, double esperado) {
         comprobarNumero(celda, esperado);
-        assertThat(celda.getCellStyle().getDataFormatString()).contains("ARS", "0.00");
+        assertThat(celda.getCellStyle().getDataFormatString()).contains("$", "0.00");
     }
 
     private void comprobarFecha(Cell celda, LocalDateTime esperada, String formato) {

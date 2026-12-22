@@ -32,6 +32,7 @@ Out of scope: library upgrades, limits of the exports, names of the photo files.
 - [x] E4 Ganancias amounts without cents (web)
 - [x] E5 `/precios` button on one line (web)
 - [x] E6 Copy that says JSON: export page, landing, privacy draft (web)
+- [x] E8 New look for both Excel files (backend, asked by the owner on 2026-12-22: too basic, and still in the old green)
 - [ ] E7 Full checks in both repos, open a real ZIP, show it to the owner
 
 ## Checks
@@ -43,6 +44,10 @@ Delivery: merged as one batch after the owner's yes; backend first. Native revie
 - Web: E4 `b7f83b4`, E3 and E3b `5e4ac07`, E5 `ae9f196`, E2 and E6 `c5ec235` and `a52a5c6`. Vitest 2849 passed; types, lint, build and release guard (46) passed.
 - Real local ZIP with the example workshop: READY in 3 s, 110 KB, four files (LEEME, workbook, one photo, manifest); every sheet read back.
 - Memory: 200,000 rows written in 3.4 s with a 256 MiB heap; the capacity probe still passes with 768 MiB (numbers in `docs/operations/exports.md`).
+- E8: shared palette in `ExcelBrand`; cover with logo, sheets grouped by topic and links both ways; coloured states, `$` amounts, voided payments struck through with a new Estado column, internal numbers in grey. The operating report uses the same colours and `$` instead of ARS.
+- E8 measured: 200,000 rows in 4.4 s with a 256 MiB heap, 12.0 MB (before: 3.4 s, 7.7 MB). Every cell is painted because phone previews show nothing where there is no cell.
+- E8 seen: both real local files in macOS Quick Look, which draws no strikethrough (covered by tests). Not opened in Microsoft Excel or Google Sheets.
+- E8 checks: full `./mvnw test` 2634 passed; capacity probe passed with 768 MiB.
 
 ## Found, not changed
 - A photo marked as stored whose file is missing from the storage makes the whole ZIP fail after three attempts (about two minutes), and it will fail every time. This is the current rule: a complete package or none. In production it can affect a workshop with photos from before R2, also while photos are off. Owner decision: deliver the ZIP without that photo and say so in the workbook, or keep the rule and clean those records.

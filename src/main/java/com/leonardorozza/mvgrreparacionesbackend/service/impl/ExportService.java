@@ -4,6 +4,8 @@ import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Cobro;
+import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExcelBrand;
+import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExcelBrand.Tone;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.persistence.Equipo;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Presupuesto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
@@ -21,7 +23,6 @@ import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
-import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFFont;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
@@ -182,6 +183,7 @@ public class ExportService {
             fecha(r, 17, rep.getGarantiaFin());
             texto(r, 18, rep.getCodigoSeguimiento());
             estilizarFila(r, estilos, columnas);
+            if (rep.getEstado() != null) r.getCell(8).setCellStyle(estilos.tono(Tone.of(rep.getEstado())));
         }
         terminarHoja(hoja, fila - 1, columnas);
         filaTotales(hoja, estilos, fila + 1, TOTAL_ORDENES, 9,
@@ -226,6 +228,8 @@ public class ExportService {
             texto(r, 8, c.getMotivoAnulacion());
             texto(r, 9, c.getObservaciones());
             estilizarFila(r, estilos, columnas);
+            r.getCell(5).setCellStyle(estilos.tono(c.estaAnulado() ? Tone.RED : Tone.GREEN));
+            if (c.estaAnulado()) r.getCell(2).setCellStyle(estilos.monedaAnulada(r.getRowNum()));
         }
         terminarHoja(hoja, fila - 1, columnas);
         filaTotales(hoja, estilos, fila + 1, TOTAL_COBROS, 1, Map.of(2, totalActivos));
@@ -248,6 +252,7 @@ public class ExportService {
             fechaHora(r, 5, p.getValidoHasta());
             fechaHora(r, 6, p.getFechaRespuesta());
             estilizarFila(r, estilos, columnas);
+            r.getCell(3).setCellStyle(estilos.tono(Tone.of(p.getEstadoEfectivo())));
         }
         // Un presupuesto no es plata recibida: sin fila de totales.
         terminarHoja(hoja, fila - 1, columnas);
@@ -290,11 +295,11 @@ public class ExportService {
         hoja.getHeader().setLeft("&BOrdenFix · " + nombre);
         hoja.getFooter().setCenter("&8Informativo, sin validez fiscal. Cobros registrados por el taller.");
         hoja.getFooter().setRight("&8&P / &N");
-        ((SXSSFSheet) hoja).setTabColor(color("0B6F66"));
+        ((SXSSFSheet) hoja).setTabColor(ExcelBrand.color(ExcelBrand.ORANGE));
 
-        infoFila(hoja, 0, cabecera.taller(), estilos.titulo, 26);
-        infoFila(hoja, 1, cabecera.generado(), estilos.detalle, 18);
-        infoFila(hoja, 2, cabecera.periodo(), estilos.detalle, 18);
+        infoFila(hoja, 0, cabecera.taller(), estilos.titulo, 34, columnas.length);
+        infoFila(hoja, 1, cabecera.generado(), estilos.detalle, 20, columnas.length);
+        infoFila(hoja, 2, cabecera.periodo(), estilos.detalle, 20, columnas.length);
 
         Row header = hoja.createRow(FILA_ENCABEZADO);
         header.setHeightInPoints(36);
@@ -318,12 +323,11 @@ public class ExportService {
         return hoja;
     }
 
-    private void infoFila(Sheet hoja, int indice, String texto, CellStyle estilo, int alto) {
+    private void infoFila(Sheet hoja, int indice, String texto, CellStyle estilo, int alto, int columnas) {
         Row fila = hoja.createRow(indice);
         fila.setHeightInPoints(alto);
-        Cell celda = fila.createCell(0);
-        celda.setCellValue(texto == null ? "" : texto);
-        celda.setCellStyle(estilo);
+        for (int col = 0; col < columnas; col++) fila.createCell(col).setCellStyle(estilo);
+        fila.getCell(0).setCellValue(texto == null ? "" : texto);
     }
 
     /**
@@ -349,7 +353,7 @@ public class ExportService {
     }
 
     private enum Formato {
-        TEXTO("@"), ENTERO("0"), MONEDA("\"ARS\" #,##0.00;[Red]\"ARS\" -#,##0.00"),
+        TEXTO("@"), ENTERO("0"), MONEDA("\"$\" #,##0.00;[Red]\"$\" -#,##0.00"),
         FECHA("dd/mm/yyyy"), FECHA_HORA("dd/mm/yyyy hh:mm");
 
         private final String patron;
@@ -379,61 +383,29 @@ public class ExportService {
         private final Map<Formato, CellStyle[]> cuerpo = new EnumMap<>(Formato.class);
         /** Variantes con quotePrefix, creadas bajo demanda: a lo sumo una por formato y banda. */
         private final Map<Formato, CellStyle[]> cuerpoProtegido = new EnumMap<>(Formato.class);
+        private final Map<Tone, CellStyle> tonos = new EnumMap<>(Tone.class);
+        private final CellStyle[] anulada = new CellStyle[2];
+        private XSSFFont tachada;
         private final XSSFWorkbook libro;
 
         private Estilos(XSSFWorkbook wb) {
             libro = wb;
-            XSSFFont fuente = wb.createFont();
-            fuente.setFontName("Arial");
-            fuente.setFontHeightInPoints((short) 11);
-            fuente.setColor(color("0E1726"));
-            XSSFFont titulo = wb.createFont();
-            titulo.setFontName("Arial");
-            titulo.setFontHeightInPoints((short) 11);
-            titulo.setBold(true);
-            titulo.setColor(color("FFFFFF"));
-            XSSFCellStyle header = wb.createCellStyle();
-            header.setFont(titulo);
-            header.setFillForegroundColor(color("0B6F66"));
-            header.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            header.setVerticalAlignment(VerticalAlignment.CENTER);
-            header.setAlignment(HorizontalAlignment.LEFT);
-            header.setIndention((short) 1);
+            XSSFFont fuente = ExcelBrand.font(wb, 11, false, ExcelBrand.INK);
+            XSSFFont negrita = ExcelBrand.font(wb, 11, true, ExcelBrand.INK);
+            XSSFCellStyle header = relleno(wb, negrita, ExcelBrand.ORANGE);
             header.setWrapText(true);
             encabezado = header;
-
-            XSSFFont nombreTaller = wb.createFont();
-            nombreTaller.setFontName("Arial");
-            nombreTaller.setFontHeightInPoints((short) 16);
-            nombreTaller.setBold(true);
-            nombreTaller.setColor(color("0B6F66"));
-            XSSFCellStyle tituloEstilo = wb.createCellStyle();
-            tituloEstilo.setFont(nombreTaller);
-            tituloEstilo.setVerticalAlignment(VerticalAlignment.CENTER);
-            this.titulo = tituloEstilo;
-
-            XSSFFont gris = wb.createFont();
-            gris.setFontName("Arial");
-            gris.setFontHeightInPoints((short) 10);
-            gris.setColor(color("5B6577"));
-            XSSFCellStyle detalleEstilo = wb.createCellStyle();
-            detalleEstilo.setFont(gris);
-            detalleEstilo.setVerticalAlignment(VerticalAlignment.CENTER);
-            this.detalle = detalleEstilo;
+            titulo = relleno(wb, ExcelBrand.font(wb, 18, true, ExcelBrand.WHITE), ExcelBrand.INK);
+            detalle = relleno(wb, ExcelBrand.font(wb, 10, false, ExcelBrand.ON_INK), ExcelBrand.INK);
 
             DataFormat formatos = wb.createDataFormat();
-            XSSFFont negrita = wb.createFont();
-            negrita.setFontName("Arial");
-            negrita.setFontHeightInPoints((short) 11);
-            negrita.setBold(true);
-            negrita.setColor(color("0E1726"));
             XSSFCellStyle etiquetaTotal = wb.createCellStyle();
             etiquetaTotal.setFont(negrita);
             etiquetaTotal.setAlignment(HorizontalAlignment.RIGHT);
             etiquetaTotal.setVerticalAlignment(VerticalAlignment.CENTER);
             etiquetaTotal.setBorderTop(BorderStyle.MEDIUM);
-            etiquetaTotal.setTopBorderColor(color("0B6F66"));
-            etiquetaTotal.setFillForegroundColor(color("E6F2F0"));
+            etiquetaTotal.setTopBorderColor(ExcelBrand.color(ExcelBrand.ORANGE));
+            etiquetaTotal.setFillForegroundColor(ExcelBrand.color(ExcelBrand.ORANGE_SOFT));
             etiquetaTotal.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             totalEtiqueta = etiquetaTotal;
             XSSFCellStyle monedaTotal = wb.createCellStyle();
@@ -447,17 +419,58 @@ public class ExportService {
                     XSSFCellStyle estilo = wb.createCellStyle();
                     estilo.setFont(fuente);
                     estilo.setDataFormat(formatos.getFormat(formato.patron));
-                    estilo.setFillForegroundColor(color(banda == 0 ? "FFFFFF" : "F6F8FB"));
+                    estilo.setFillForegroundColor(ExcelBrand.color(banda == 0 ? ExcelBrand.WHITE : ExcelBrand.BAND));
                     estilo.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-                    estilo.setVerticalAlignment(VerticalAlignment.TOP);
+                    estilo.setVerticalAlignment(VerticalAlignment.CENTER);
                     estilo.setAlignment(formato == Formato.MONEDA || formato == Formato.ENTERO
                             ? HorizontalAlignment.RIGHT : HorizontalAlignment.LEFT);
                     estilo.setIndention((short) 1);
+                    estilo.setBorderBottom(BorderStyle.THIN);
+                    estilo.setBottomBorderColor(ExcelBrand.color(ExcelBrand.LINE));
                     estilo.setWrapText(formato == Formato.TEXTO);
                     filas[banda] = estilo;
                 }
                 cuerpo.put(formato, filas);
             }
+        }
+
+        private static XSSFCellStyle relleno(XSSFWorkbook wb, XSSFFont fuente, String fondo) {
+            XSSFCellStyle estilo = wb.createCellStyle();
+            estilo.setFont(fuente);
+            estilo.setFillForegroundColor(ExcelBrand.color(fondo));
+            estilo.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            estilo.setVerticalAlignment(VerticalAlignment.CENTER);
+            estilo.setAlignment(HorizontalAlignment.LEFT);
+            estilo.setIndention((short) 1);
+            return estilo;
+        }
+
+        /** Los mismos colores que las etiquetas de estado en pantalla. */
+        private CellStyle tono(Tone tono) {
+            return tonos.computeIfAbsent(tono, ignored -> {
+                XSSFCellStyle estilo = relleno(libro, ExcelBrand.font(libro, 10, true, tono.text), tono.fill);
+                estilo.setVerticalAlignment(VerticalAlignment.CENTER);
+                estilo.setWrapText(true);
+                estilo.setBorderBottom(BorderStyle.THIN);
+                estilo.setBottomBorderColor(ExcelBrand.color(ExcelBrand.LINE));
+                return estilo;
+            });
+        }
+
+        /** Importe de un cobro anulado: tachado, para que no se confunda con uno válido. */
+        private CellStyle monedaAnulada(int fila) {
+            int banda = (fila - PRIMERA_FILA_DATOS) % 2;
+            if (anulada[banda] == null) {
+                if (tachada == null) {
+                    tachada = ExcelBrand.font(libro, 11, false, ExcelBrand.MUTED);
+                    tachada.setStrikeout(true);
+                }
+                XSSFCellStyle estilo = libro.createCellStyle();
+                estilo.cloneStyleFrom(cuerpo.get(Formato.MONEDA)[banda]);
+                estilo.setFont(tachada);
+                anulada[banda] = estilo;
+            }
+            return anulada[banda];
         }
 
         private CellStyle celda(Formato formato, int fila) {
@@ -476,10 +489,6 @@ public class ExportService {
             }
             return variantes[banda];
         }
-    }
-
-    private static XSSFColor color(String rgb) {
-        return new XSSFColor(java.util.HexFormat.of().parseHex(rgb), null);
     }
 
     /** Pone el filtro sobre encabezado + datos y los anchos de columna. */
@@ -501,12 +510,12 @@ public class ExportService {
                 cell.setCellStyle(estilos.celda(columnas[i].formato(), row.getRowNum()));
             }
             if (cell.getCellType() == CellType.STRING) {
-                lineas = Math.max(lineas, lineasTexto(cell.getStringCellValue(), columnas[i].ancho()));
+                lineas = Math.max(lineas, ExcelBrand.lines(cell.getStringCellValue(), columnas[i].ancho()));
             }
         }
         // POI no calcula el alto de texto envuelto. Se reserva aire y se respeta
         // el máximo de Excel; el valor completo sigue disponible en la celda.
-        row.setHeightInPoints(Math.min(409, Math.max(30, lineas * 15 + 10)));
+        row.setHeightInPoints(Math.min(409, Math.max(24, lineas * 15 + 8)));
     }
 
     /**
@@ -520,16 +529,6 @@ public class ExportService {
         if (sinEspacios.isEmpty()) return false;
         char inicial = sinEspacios.charAt(0);
         return inicial == '=' || inicial == '+' || inicial == '-' || inicial == '@';
-    }
-
-    private int lineasTexto(String texto, int ancho) {
-        int lineas = 0;
-        int disponibles = Math.max(1, ancho - 3);
-        for (String linea : texto.split("\\R", -1)) {
-            // Margen para palabras completas y caracteres más anchos que el promedio.
-            lineas += Math.max(1, (int) Math.ceil(linea.length() / (disponibles * 0.85)));
-        }
-        return lineas;
     }
 
     private void texto(Row fila, int col, String valor) {

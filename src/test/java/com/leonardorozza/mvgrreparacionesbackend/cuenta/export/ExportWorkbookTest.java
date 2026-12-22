@@ -28,10 +28,10 @@ class ExportWorkbookTest {
     void theFirstSheetNamesTheWorkshopAndListsWhatTheFileHas() throws Exception {
         byte[] workbook = workbook(workshopData());
 
-        assertThat(ExportWorkbookReader.sheets(workbook)).containsExactly("Contenido", "Taller", "Usuarios", "Clientes", "Equipos",
-                "Reparaciones", "Presupuestos", "Ítems de presupuestos", "Cobros", "Fotos");
+        assertThat(ExportWorkbookReader.sheets(workbook)).containsExactly("Contenido", "Reparaciones", "Clientes", "Equipos",
+                "Presupuestos", "Ítems de presupuestos", "Fotos", "Cobros", "Taller", "Usuarios");
         assertThat(ExportWorkbookReader.text(workbook)).contains("Taller Sur", "Datos al 12/09/2026 12:00");
-        var contents = ExportWorkbookReader.rows(workbook, "Contenido", 3);
+        var contents = ExportWorkbookReader.rows(workbook, "Contenido", 4);
         assertThat(contents).contains(
                 Map.of("Hoja", "Clientes", "Registros", "2", "Qué tiene", "Nombre y datos de contacto de cada cliente"),
                 Map.of("Hoja", "Inventario", "Registros", "0", "Qué tiene", "Artículos, stock, precios y costos"));
@@ -71,6 +71,51 @@ class ExportWorkbookTest {
     }
 
     @Test
+    void theContentsLinkToEverySheetAndBack() throws Exception {
+        try (var book = ExportWorkbookReader.open(workbook(workshopData()))) {
+            var targets = book.getSheet("Contenido").getHyperlinkList().stream().map(link -> link.getAddress()).toList();
+            for (int index = 1; index < book.getNumberOfSheets(); index++) {
+                var sheet = book.getSheetAt(index);
+                assertThat(targets).contains("'" + sheet.getSheetName() + "'!A1");
+                assertThat(sheet.getHyperlinkList()).singleElement()
+                        .satisfies(link -> assertThat(link.getAddress()).isEqualTo("'Contenido'!A1"));
+            }
+            assertThat(targets).hasSize(book.getNumberOfSheets() - 1);
+        }
+    }
+
+    @Test
+    void looksLikeTheApplication() throws Exception {
+        try (var book = ExportWorkbookReader.open(workbook(workshopData()))) {
+            assertThat(book.getAllPictures()).hasSize(1);
+            var orders = book.getSheet("Reparaciones");
+            assertThat(orders.isDisplayGridlines()).isFalse();
+            assertThat(fill(orders.getRow(0).getCell(0))).isEqualTo("FF16171A");
+            assertThat(fill(cellAt(orders, "Estado", 0))).isEqualTo("FFFF6A1A");
+            // Internal numbers stay in the file without competing with the data.
+            assertThat(fill(cellAt(orders, "ID", 0))).isEqualTo("FFEFEEEA");
+            assertThat(fill(cellAt(orders, "Estado", 1))).isEqualTo("FF" + ExcelBrand.Tone.VIOLET.fill);
+            assertThat(fill(cellAt(orders, "Estado", 2))).isEqualTo("FF" + ExcelBrand.Tone.BLUE.fill);
+            assertThat(cellAt(book.getSheet("Cobros"), "Monto", 1).getCellStyle().getDataFormatString()).startsWith("\"$\"");
+        }
+    }
+
+    @Test
+    void aVoidedPaymentCannotBeTakenForAValidOne() throws Exception {
+        var data = new HashMap<>(workshopData());
+        data.put("cobros", "[{\"id\":\"31\",\"monto\":\"100.00\",\"anulado_at\":null},{\"id\":\"32\",\"monto\":\"200.00\",\"anulado_at\":\"2026-09-11T10:00:00\"}]");
+        byte[] workbook = workbook(data);
+
+        assertThat(ExportWorkbookReader.rows(workbook, "Cobros")).extracting(row -> row.get("Estado")).containsExactly("Activo", "Anulado");
+        try (var book = ExportWorkbookReader.open(workbook)) {
+            var payments = book.getSheet("Cobros");
+            assertThat(font(book, cellAt(payments, "Monto", 1)).getStrikeout()).isFalse();
+            assertThat(font(book, cellAt(payments, "Monto", 2)).getStrikeout()).isTrue();
+            assertThat(cellAt(payments, "Monto", 2).getNumericCellValue()).isEqualTo(200);
+        }
+    }
+
+    @Test
     void numbersExcelCannotHoldExactlyStayAsText() throws Exception {
         var data = new HashMap<>(workshopData());
         data.put("clientes", "[{\"id\":\"9007199254740993\",\"nombre\":\"Ana\"}]");
@@ -85,7 +130,7 @@ class ExportWorkbookTest {
     @Test
     void customerTextNeverBecomesAFormula() throws Exception {
         try (var book = ExportWorkbookReader.open(workbook(workshopData()))) {
-            var name = book.getSheet("Clientes").getRow(2).getCell(0);
+            var name = book.getSheet("Clientes").getRow(ExportWorkbookReader.HEADING_ROW + 2).getCell(0);
             assertThat(name.getCellType()).isEqualTo(CellType.STRING);
             assertThat(name.getStringCellValue()).isEqualTo("=HYPERLINK(\"http://x\")");
             assertThat(name.getCellStyle().getQuotePrefixed()).isTrue();
@@ -152,10 +197,22 @@ class ExportWorkbookTest {
     }
 
     private static org.apache.poi.ss.usermodel.Cell cell(org.apache.poi.ss.usermodel.Sheet sheet, String heading) {
-        for (var candidate : sheet.getRow(0)) {
-            if (candidate.getStringCellValue().equals(heading)) return sheet.getRow(1).getCell(candidate.getColumnIndex());
+        for (var candidate : sheet.getRow(ExportWorkbookReader.HEADING_ROW)) {
+            if (candidate.getStringCellValue().equals(heading)) return sheet.getRow(ExportWorkbookReader.HEADING_ROW + 1).getCell(candidate.getColumnIndex());
         }
         throw new AssertionError("No column " + heading);
+    }
+
+    private static org.apache.poi.xssf.usermodel.XSSFCell cellAt(org.apache.poi.xssf.usermodel.XSSFSheet sheet, String heading, int row) {
+        return sheet.getRow(ExportWorkbookReader.HEADING_ROW + row).getCell(cell(sheet, heading).getColumnIndex());
+    }
+
+    private static String fill(org.apache.poi.xssf.usermodel.XSSFCell cell) {
+        return cell.getCellStyle().getFillForegroundXSSFColor().getARGBHex();
+    }
+
+    private static org.apache.poi.xssf.usermodel.XSSFFont font(org.apache.poi.xssf.usermodel.XSSFWorkbook book, org.apache.poi.xssf.usermodel.XSSFCell cell) {
+        return book.getFontAt(cell.getCellStyle().getFontIndex());
     }
 
     private static byte[] workbook(Map<String, String> data) {

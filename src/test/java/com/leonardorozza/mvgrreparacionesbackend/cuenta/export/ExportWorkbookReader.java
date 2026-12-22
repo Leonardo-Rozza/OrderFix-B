@@ -16,6 +16,9 @@ import java.util.stream.StreamSupport;
 
 /** Reads the exported workbook the way a person sees it: formatted text under each heading. */
 public final class ExportWorkbookReader {
+    /** Title and links sit above the headings of every data sheet. */
+    static final int HEADING_ROW = 2;
+
     private ExportWorkbookReader() { }
 
     public static List<String> sheets(byte[] workbook) throws IOException {
@@ -33,7 +36,7 @@ public final class ExportWorkbookReader {
             var rows = new ArrayList<Map<String, String>>();
             for (int index = headingRow + 1; index <= sheet.getLastRowNum(); index++) {
                 var values = new LinkedHashMap<String, String>();
-                for (int column = 0; column < headings.getLastCellNum(); column++) {
+                for (int column = headings.getFirstCellNum(); column < headings.getLastCellNum(); column++) {
                     values.put(headings.getCell(column).getStringCellValue(), formatter.formatCellValue(sheet.getRow(index).getCell(column)));
                 }
                 rows.add(values);
@@ -43,7 +46,7 @@ public final class ExportWorkbookReader {
     }
 
     public static List<Map<String, String>> rows(byte[] workbook, String sheetName) throws IOException {
-        return rows(workbook, sheetName, 0);
+        return rows(workbook, sheetName, HEADING_ROW);
     }
 
     /** Every visible text of the workbook, to assert what is and is not in it. */
