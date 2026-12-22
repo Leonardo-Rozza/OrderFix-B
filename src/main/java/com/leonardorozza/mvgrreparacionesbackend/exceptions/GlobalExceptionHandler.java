@@ -441,6 +441,17 @@ public class GlobalExceptionHandler {
     }
 
     // ================================
+    // 400 - Parámetro mal escrito en la dirección (por ejemplo "?=")
+    // ================================
+    @ExceptionHandler(org.apache.tomcat.util.http.InvalidParameterException.class)
+    public ResponseEntity<ApiError> handleMalformedParameter(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiError(
+                LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(), "Parámetro inválido",
+                "La dirección tiene un parámetro mal escrito.", request.getRequestURI(),
+                "PARAMETRO_INVALIDO", null));
+    }
+
+    // ================================
     // 400 - Body JSON ilegible o enum inválido en el cuerpo
     // ================================
     @ExceptionHandler(HttpMessageNotReadableException.class)

@@ -41,9 +41,17 @@ These numbers do not describe production, whose machine and database are differe
 
 ## Known and left as is
 - A workshop over 50,000 rows gets "Esperá un momento" for the whole Excel, although waiting does not help; choosing a period does.
-- Swagger is readable by any signed-in user; consider turning it off in production.
 - Decimals sent to integer fields are truncated.
 - A repair can hold several original quotes pending at the same time.
+
+## Security round (2026-12-22)
+Scanners ran locally on clean copies of both repositories. Production was only read: two header requests and one anonymous request for the API document (403).
+- **Libraries:** Trivy found known vulnerabilities in Tomcat, Spring, Jackson, the PostgreSQL driver and others. Spring Boot 4.0.6 → 4.0.11 and Jackson 2 2.22.1 → 2.22.4 leave none in the packaged application. In the web, `npm audit fix` leaves none in production libraries; Vitest 3 and jsdom keep alerts whose fix is a new major version. They only run on development and CI machines.
+- **Secrets (Gitleaks, whole history):** 32 matches: test values, document examples and false positives. Two public values must not be in use in production: `DEVICE_CREDENTIALS_ENCRYPTION_KEY` in `src/test/resources/application.properties` and the `jwt.secret` example in `mvgr_readme.md`. The owner has to compare them.
+- **Code (Semgrep):** no findings in application code. GitHub Actions are referenced by tag instead of commit.
+- **ZAP active scan (local, signed in, 107 operations, about 25,800 requests per run):** found one defect: a nameless query parameter (`?=`) answered 500 in listings; it now answers 400. The last run had no 500. The only 502 is Mercado Pago, which is off locally. It covers one role and example identifiers; isolation and roles rest on the tests above.
+- **API documentation** is off unless `API_DOCS_ENABLED=true`. **Dependabot** opens grouped monthly updates; its security alerts are a repository setting, still off.
+- An error for a request that only accepts an image answers an empty 403. The web never sends such requests.
 
 ## Next step
 Publish with the photo storage after the owner's approval.
