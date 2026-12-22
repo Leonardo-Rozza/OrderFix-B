@@ -17,7 +17,7 @@ La compatibilidad local V40 y sus límites de verificación se registran en el [
 
 ## Activación y configuración
 
-`photos.private.enabled=false` es el estado predeterminado. No construye el servicio, el pool ni el adapter Cloudinary; los endpoints privados devuelven 503 `FOTOS_PRIVADAS_NO_DISPONIBLES`. Apagarlo también detiene su tarea de limpieza y hace inaccesibles por esta API los archivos privados existentes, sin borrarlos. El almacenamiento y las credenciales se configuran sólo en el backend; el navegador envía bytes autenticados al backend.
+`photos.private.enabled=false` es el estado predeterminado. No construye el servicio, el pool ni el adapter Cloudinary; los endpoints privados devuelven 503 `FOTOS_PRIVADAS_NO_DISPONIBLES`. Apagarlo también detiene su limpieza y hace inaccesibles por esta API los archivos privados existentes, sin borrarlos. El almacenamiento y las credenciales se configuran sólo en el backend; el navegador envía bytes autenticados al backend.
 
 Desde V45 el servicio usa el `DataSource` principal de la aplicación: no hay pool ni rol propios, ni
 claves de cifrado, ni dependencia del módulo de consentimiento. Claves necesarias para activar:
@@ -35,6 +35,22 @@ La atestación ("Confirmo que el cliente autorizó registrar fotos de su equipo.
 `atestacion.confirmada=true` junto con un `Idempotency-Key` UUID y se guarda en la fila de la foto
 (`atestacion_confirmada_en`, actor en `user_id`). La reutilización de una clave con otro contenido
 responde 409 `IDEMPOTENCY_KEY_REUTILIZADA`; sin confirmación responde 422 `ATESTACION_REQUERIDA`.
+
+### Variables de Railway para activar
+
+En el servicio del backend:
+
+| Variable | Valor |
+|----------|-------|
+| `PHOTOS_PRIVATE_ENABLED` | `true` (exacto, en minúsculas) |
+| `CLOUD_NAME` | cloud name de Cloudinary |
+| `API_KEY` | API key de servidor |
+| `API_SECRET` | API secret de servidor |
+| `PHOTOS_PRIVATE_RETENTION` | opcional; duración ISO-8601, default `P1825D` |
+
+Los valores van sin comillas. `PHOTOS_PRIVATE_ENABLED` resuelve a `photos.private.enabled` por el
+enlace relajado de Spring (cubierto por `PrivatePhotoConfigurationTest`). Con el flag activo y alguna
+credencial vacía, la aplicación no arranca.
 
 ### Credenciales del entorno y comprobación de septiembre
 
@@ -133,7 +149,9 @@ La acreditación del despliegue real (rol, backups, CDN) sigue pendiente.
 
 Una intención vence 15 minutos después de crearse; admite sólo JPEG/PNG de hasta 8.000.000 bytes, con dimensiones/hash/contenido decodificado comprobados. Hay un máximo de 100 intenciones no eliminadas por reparación. El objeto recibe una identidad aleatoria persistida antes de contactar al proveedor. Un ACK perdido puede dejar el objeto real presente; se reutilizan la misma intención, clave y manifiesto para recuperarlo, sin sustituirlos por una carga nueva.
 
-La aplicación tiene `@EnableScheduling`; con el flag activo, la tarea espera 60 segundos al arrancar y otros 60 después de terminar cada pase. Cada pase selecciona como máximo diez filas vencidas, fallidas, expiradas o pendientes de limpieza, y omite leases todavía vigentes. Un cursor en memoria por instancia recorre el orden `(confirmado_en,id)` y avanza también ante fallos; cuando no quedan candidatos posteriores vuelve al comienzo. Cada pase procesa una sola página; el regreso puede hacer una segunda consulta limitada. Reiniciar la instancia reinicia el cursor sin alterar las filas ni sus controles transaccionales. Los leases de upload/finalización vencen a los dos minutos. También se elimina el archivo asociado al alcanzar `retener_hasta`. El borrado lógico terminal conserva la intención y su vínculo de evidencia legal. Limpia la identidad del asset en la foto, pero V35 la conserva en el objetivo de eliminación cuando pudo acreditarse. No purga el ledger legal.
+La limpieza corre a demanda, sin sondeo periódico, para que un servicio inactivo pueda suspenderse (misma planificación compartida con el ZIP de exportación). Hace un pase 60 segundos después de arrancar, que recupera lo que un reinicio o una suspensión dejó pendiente, y después planifica un solo pase para el próximo momento que surge de los datos: vencimiento de una intención, fin de un lease o fin de la retención (con un segundo de margen, reloj de la base). Sin filas pendientes no planifica nada. Crear una intención planifica un pase a los 15 minutos; un borrado que falla después de confirmar su objetivo, a los 60 segundos. Con el servicio suspendido no se ejecuta nada: el trabajo vencido se procesa en el siguiente arranque.
+
+Cada pase selecciona como máximo diez filas vencidas, fallidas, expiradas o pendientes de limpieza, y omite leases todavía vigentes. Un cursor en memoria por instancia recorre el orden `(confirmado_en,id)` y avanza también ante fallos; cuando no quedan candidatos posteriores vuelve al comienzo. Mientras queden candidatos por delante, o la vuelta haya limpiado algo, el siguiente pase llega en 5 segundos. Una vuelta completa sin limpiar nada espera 60 segundos y duplica la espera en cada vuelta igual, hasta 6 horas; cualquier limpieza la reinicia y la espera nunca demora una fila que vence antes. Cada pase procesa una sola página; el regreso puede hacer una segunda consulta limitada. Reiniciar la instancia reinicia el cursor y las esperas sin alterar las filas ni sus controles transaccionales. Los leases de upload/finalización vencen a los dos minutos. También se elimina el archivo asociado al alcanzar `retener_hasta`. El borrado lógico terminal conserva la intención y su vínculo de evidencia legal. Limpia la identidad del asset en la foto, pero V35 la conserva en el objetivo de eliminación cuando pudo acreditarse. No purga el ledger legal.
 
 DELETE y cleanup confirman un objetivo durable antes de cualquier borrado remoto.
 Si se descubre un objeto cuya identidad no se había guardado, se acreditan clave,
@@ -153,7 +171,7 @@ certifica backups, CDN, fotos legacy o eliminación de todo el taller.
 
 Un fallo conserva `LIMPIEZA_PENDIENTE` y el objetivo con su identidad para reintentar. El borrado de la reparación se bloquea mientras haya objetos pendientes y devuelve 409 `FOTOS_PRIVADAS_PENDIENTES`, indicando que primero deben eliminarse sus fotos.
 
-El proceso actual no expone una operación HTTP administrativa de limpieza ni métricas de la cola; captura los fallos del pase sin registrar diagnósticos del proveedor. No promete borrado en el segundo exacto de vencimiento. Los fallos permanentes conservan su identidad y vuelven a intentarse en la siguiente vuelta del cursor; no bloquean el avance hacia candidatos posteriores. No borrar filas/identidades manualmente para ocultar un fallo remoto.
+El proceso actual no expone una operación HTTP administrativa de limpieza ni métricas de la cola; captura los fallos del pase sin registrar diagnósticos del proveedor. No promete borrado en el segundo exacto de vencimiento. Los fallos permanentes conservan su identidad y vuelven a intentarse en vueltas posteriores del cursor, con la espera creciente descrita arriba; no bloquean el avance hacia candidatos posteriores. No borrar filas/identidades manualmente para ocultar un fallo remoto.
 
 Un taller restringido deja de admitir nuevas intenciones, lectura y finalización de
 fotos. La limpieza conserva su ejecución y los límites de los guards anteriores.
@@ -189,6 +207,6 @@ con huellas V37 separadas de los contratos anteriores.
 
 ## Señal de fallo inesperado del worker
 
-`PRIVATE_PHOTO_CLEANUP_UNEXPECTED_FAILURE` es un WARN estático cuando una excepción inesperada llega al wrapper de la limpieza de fotos privadas. No contiene excepción, identificadores, payload ni MDC. La ejecución conserva sus flags, cadencia y estado durable; no agrega un reintento inmediato.
+`PRIVATE_PHOTO_CLEANUP_UNEXPECTED_FAILURE` es un WARN estático cuando una excepción inesperada llega al wrapper de la limpieza de fotos privadas. No contiene excepción, identificadores, payload ni MDC. La ejecución conserva sus flags y estado durable; no agrega un reintento inmediato: el siguiente pase se planifica con la espera creciente.
 
 Ante esta señal, revisar la configuración habilitada, la salud del servicio y el estado persistido mediante los procedimientos existentes, sin forzar reintentos ni registrar datos privados. No representa una alerta externa configurada ni acredita el resultado de un trabajo individual. La emisión es best effort: también puede fallar si falla el logging. La ausencia del aviso no demuestra que el worker esté habilitado o sano.

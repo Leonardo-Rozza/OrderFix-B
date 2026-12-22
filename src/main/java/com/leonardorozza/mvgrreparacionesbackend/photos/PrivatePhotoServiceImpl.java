@@ -13,9 +13,12 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import static com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoDtos.*;
 
@@ -25,6 +28,15 @@ import static com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoDtos.
  */
 public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
     static final int MAX_PHOTOS_PER_REPAIR = 100;
+    private static final Duration CONTINUE = Duration.ofSeconds(5);
+    private static final Duration FIRST_BACKOFF = Duration.ofSeconds(60);
+    private static final Duration MAX_BACKOFF = Duration.ofHours(6);
+    private static final Duration FAILED_DELETION_RETRY = Duration.ofSeconds(60);
+    /** The intention lifetime set by {@code create}, plus the margin that keeps the pass from arriving early. */
+    private static final Duration EXPIRY_PASS = Duration.ofMinutes(15).plusSeconds(1);
+    /** The single eligibility rule, shared by the pass and by the planning of the next one. */
+    private static final String ELIGIBLE = "(lease_hasta IS NULL OR lease_hasta<statement_timestamp()) AND "
+            + "(estado IN ('EXPIRADA','FALLIDA','LIMPIEZA_PENDIENTE') OR (estado IN ('AUTORIZADA','SUBIDA') AND expira_en<=statement_timestamp()) OR retener_hasta<=statement_timestamp())";
     private static final Pattern SHA256 = Pattern.compile("^[0-9a-f]{64}$");
     private static final Pattern MIME = Pattern.compile("^image/(jpeg|png)$");
 
@@ -34,6 +46,11 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
     private final PrivatePhotoDeletionStore deletions;
     private final long retentionSeconds;
     private CleanupCursor cleanupCursor;
+    private volatile Consumer<Duration> cleanupPlanner = delay -> { };
+    // Cleanup pacing, kept in memory and guarded by this instance: a restart simply looks again.
+    private boolean passToEvaluate, passBroke, roundCleaned;
+    private int idleRounds;
+    private Duration pause = CONTINUE;
 
     public PrivatePhotoServiceImpl(JdbcTemplate jdbc, PlatformTransactionManager manager, PrivatePhotoStorage storage, long retentionSeconds) {
         if (retentionSeconds <= 900 || retentionSeconds > 315_360_000) throw new IllegalArgumentException("La configuración de fotos privadas es inválida.");
@@ -63,7 +80,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
         if (input.atestacion() == null || !input.atestacion().confirmada()) throw PrivatePhotoException.required();
         requireShape(input);
         try {
-            return tx(principal, repair, actor -> {
+            Result<Intention> result = tx(principal, repair, actor -> {
                 lockActor(actor, true);
                 lockRepair(actor, repair, true);
                 List<Row> replay = jdbc.query(SELECT + " WHERE taller_id=? AND idempotency_key=?", (rs, n) -> row(rs), actor.tallerId(), idempotency.toString());
@@ -92,6 +109,8 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
                 jdbc.execute("SET CONSTRAINTS ALL IMMEDIATE");
                 return new Result<>(view(load(id, actor, repair, false)), false);
             });
+            if (!result.reused()) planCleanup(EXPIRY_PASS);
+            return result;
         } catch (DuplicateKeyException race) {
             // A concurrent actor of the same workshop used the same key.
             throw PrivatePhotoException.of(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUTILIZADA");
@@ -200,22 +219,82 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             return new DeletionWork(found, target);
         });
         if (work.target() == null) return; // Historical ELIMINADA rows are never given invented receipts.
-        Removal observation = removeObject(work);
-        tx(principal, repair, actor -> {
-            deletions.admit(actor.tallerId());
-            lockActor(actor, false);
-            completeDeletion(work.row(), observation);
-            return Boolean.TRUE;
-        });
+        try {
+            Removal observation = removeObject(work);
+            tx(principal, repair, actor -> {
+                deletions.admit(actor.tallerId());
+                lockActor(actor, false);
+                completeDeletion(work.row(), observation);
+                return Boolean.TRUE;
+            });
+        } catch (RuntimeException failure) {
+            // The durable target is committed: the cleanup has to retry it.
+            planCleanup(FAILED_DELETION_RETRY);
+            throw failure;
+        }
+    }
+
+    @Override public void onCleanupNeeded(Consumer<Duration> planner) { cleanupPlanner = Objects.requireNonNull(planner); }
+
+    private void planCleanup(Duration delay) {
+        try { cleanupPlanner.accept(delay); }
+        catch (RuntimeException failure) { /* planning never fails the request; the startup pass recovers it */ }
+    }
+
+    /**
+     * Rows eligible now are either failures or pages not reached yet: keep moving while some remain ahead of the
+     * cursor, and back off once a whole round cleaned nothing. A row due later is never delayed by that backoff.
+     */
+    @Override public synchronized Optional<Duration> nextCleanupIn() {
+        CleanupCursor cursor = cleanupCursor;
+        Pending pending = system(() -> jdbc.queryForObject("""
+                SELECT statement_timestamp() AS ahora, bool_or(lista) AS listas,
+                       bool_or(lista AND (confirmado_en,id)>(?,?)) AS por_delante, min(momento) FILTER (WHERE NOT lista) AS proximo
+                FROM (SELECT confirmado_en, id, (%s) AS lista,
+                             GREATEST(CASE WHEN estado IN ('EXPIRADA','FALLIDA','LIMPIEZA_PENDIENTE') THEN NULL
+                                           WHEN estado IN ('AUTORIZADA','SUBIDA') THEN LEAST(expira_en,retener_hasta)
+                                           ELSE retener_hasta END, lease_hasta) AS momento
+                      FROM public.reparacion_fotos_privadas WHERE estado<>'ELIMINADA') filas
+                """.formatted(ELIGIBLE),
+                (rs, n) -> new Pending(instant(rs, "ahora"), rs.getBoolean("listas"), rs.getBoolean("por_delante"), instant(rs, "proximo")),
+                OffsetDateTime.ofInstant(cursor == null ? Instant.EPOCH : cursor.confirmedAt(), ZoneOffset.UTC),
+                cursor == null ? new UUID(0, 0) : cursor.id()));
+        Optional<Duration> later = Optional.ofNullable(pending.next())
+                // One second of margin, so the pass does not arrive just before the row becomes eligible.
+                .map(moment -> Duration.between(pending.now(), moment).plusSeconds(1))
+                .map(delay -> delay.isNegative() ? Duration.ZERO : delay);
+        if (!pending.ready()) return later;
+        if (passToEvaluate) {
+            passToEvaluate = false;
+            if (passBroke || (!pending.ahead() && !roundCleaned)) {
+                Duration backoff = FIRST_BACKOFF.multipliedBy(1L << idleRounds);
+                if (backoff.compareTo(MAX_BACKOFF) < 0) { pause = backoff; idleRounds++; }
+                else pause = MAX_BACKOFF;
+            } else pause = CONTINUE;
+        }
+        Duration retry = pause;
+        return Optional.of(later.filter(delay -> delay.compareTo(retry) < 0).orElse(retry));
     }
 
     @Override public synchronized int cleanup() {
+        passToEvaluate = true;
+        passBroke = true;
         CleanupCursor previous = cleanupCursor;
         List<Row> candidates = system(() -> {
-            List<Row> page = cleanupPage(previous);
-            return page.isEmpty() && previous != null ? cleanupPage(null) : page;
+            if (previous != null) {
+                List<Row> page = cleanupPage(previous);
+                if (!page.isEmpty()) return page;
+            }
+            roundCleaned = false; // the cursor starts over: a new round of pages
+            return cleanupPage(null);
         });
-        if (candidates.isEmpty()) { cleanupCursor = null; return 0; }
+        if (candidates.isEmpty()) {
+            cleanupCursor = null;
+            passBroke = false;
+            idleRounds = 0;
+            pause = CONTINUE;
+            return 0;
+        }
         // Advance even when every storage operation fails. A process restart safely begins at the first page.
         Row last = candidates.getLast();
         cleanupCursor = new CleanupCursor(last.confirmedAt(), last.id());
@@ -243,16 +322,21 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
                 cleaned++;
             } catch (RuntimeException failure) { /* retain the durable target and exact identity for the next bounded pass */ }
         }
+        if (cleaned > 0) {
+            roundCleaned = true;
+            idleRounds = 0;
+            pause = CONTINUE;
+        }
+        passBroke = false;
         return cleaned;
     }
 
     private List<Row> cleanupPage(CleanupCursor after) {
-        String eligible = SELECT + " WHERE estado<>'ELIMINADA' AND (lease_hasta IS NULL OR lease_hasta<statement_timestamp()) AND "
-                + "(estado IN ('EXPIRADA','FALLIDA','LIMPIEZA_PENDIENTE') OR (estado IN ('AUTORIZADA','SUBIDA') AND expira_en<=statement_timestamp()) OR retener_hasta<=statement_timestamp())";
+        String eligible = SELECT + " WHERE estado<>'ELIMINADA' AND " + ELIGIBLE;
         String order = " ORDER BY confirmado_en,id LIMIT 10";
         return after == null ? jdbc.query(eligible + order, (rs, n) -> row(rs))
                 : jdbc.query(eligible + " AND (confirmado_en,id)>(?,?)" + order, (rs, n) -> row(rs),
-                    OffsetDateTime.ofInstant(after.confirmedAt(), java.time.ZoneOffset.UTC), after.id());
+                    OffsetDateTime.ofInstant(after.confirmedAt(), ZoneOffset.UTC), after.id());
     }
 
     /** All external deletion paths use this committed target; no storage I/O occurs in a JDBC transaction. */
@@ -471,6 +555,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
     }
     private record CleanupCursor(Instant confirmedAt, UUID id) { }
     private record Lease(Row row, UUID token) { }
+    private record Pending(Instant now, boolean ready, boolean ahead, Instant next) { }
     @FunctionalInterface private interface Work<T> { T run(Actor actor); }
     @FunctionalInterface private interface SystemWork<T> { T run(); }
 

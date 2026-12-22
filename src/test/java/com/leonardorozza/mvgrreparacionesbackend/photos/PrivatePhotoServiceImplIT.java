@@ -412,6 +412,10 @@ class PrivatePhotoServiceImplIT {
         assertThat(service.cleanup()).isZero();
         assertThat(storage.deleteAttempts).containsExactlyElementsOf(keys.subList(0,10));
         assertThat(owner.queryForObject("SELECT count(*) FROM reparacion_fotos_privadas WHERE estado='LIMPIEZA_PENDIENTE'",Long.class)).isEqualTo(11);
+        // Rows are still ahead of the cursor, so the next page follows quickly; a whole idle round then backs off.
+        assertThat(service.nextCleanupIn()).contains(CONTINUE);
+        assertThat(service.cleanup()).isZero();
+        assertThat(service.nextCleanupIn()).contains(Duration.ofSeconds(60));
     }
 
     private Map<String,Object> deletion(UUID id) {
@@ -689,6 +693,107 @@ class PrivatePhotoServiceImplIT {
         for(int index=0;index<100;index++)create();
         code(catchThrowable(this::create),"FOTO_LIMITE_ALCANZADO");
         assertThat(count("reparacion_fotos_privadas")).isEqualTo(100);
+    }
+
+    private static final Duration CONTINUE=Duration.ofSeconds(5);
+
+    /** Moves persisted deadlines so that the row becomes eligible one second from now. */
+    private void dueInOneSecond(String assignments,UUID id) {
+        fixture(()->owner.update("UPDATE reparacion_fotos_privadas SET "+assignments+" WHERE id=?",id));
+    }
+    private void passAtThePlannedMomentFindsTheRow(UUID id) throws Exception {
+        Duration next=service.nextCleanupIn().orElseThrow();
+        assertThat(next).isBetween(Duration.ofSeconds(1),Duration.ofMillis(2_100));
+        assertThat(service.cleanup()).isZero();
+        Thread.sleep(next.toMillis());
+        assertThat(service.cleanup()).isEqualTo(1);
+        assertThat(state(id)).isEqualTo("ELIMINADA");
+    }
+    @Test void nothingIsPlannedWithoutLivePhotos() throws Exception {
+        assertThat(service.nextCleanupIn()).isEmpty();
+        var id=create().id();service.delete(principal(actor),repair,id);
+        assertThat(service.nextCleanupIn()).isEmpty();
+    }
+    @Test void anIntentionIsDueAtItsExpiryAndAnAssociatedPhotoOnlyAtTheEndOfRetention() throws Exception {
+        create();
+        assertThat(service.nextCleanupIn().orElseThrow()).isBetween(Duration.ofMinutes(14),Duration.ofMinutes(15).plusSeconds(1));
+        owner.execute("TRUNCATE public.reparacion_fotos_privadas CASCADE");
+        associate();
+        assertThat(service.nextCleanupIn().orElseThrow()).isBetween(Duration.ofDays(29),Duration.ofDays(30).plusSeconds(1));
+    }
+    @Test void aPassAtTheExpiryMomentFindsTheAbandonedIntention() throws Exception {
+        var id=create().id();
+        dueInOneSecond("expira_en=statement_timestamp()+INTERVAL '1 second'",id);
+        passAtThePlannedMomentFindsTheRow(id);
+    }
+    @Test void aPassAtTheRetentionMomentFindsTheAssociatedPhoto() throws Exception {
+        var id=associate().id();
+        dueInOneSecond("expira_en=confirmado_en+INTERVAL '1 microsecond',retener_hasta=statement_timestamp()+INTERVAL '1 second'",id);
+        passAtThePlannedMomentFindsTheRow(id);
+    }
+    @Test void aLeaseDefersTheMomentUntilItEnds() throws Exception {
+        var id=create().id();
+        dueInOneSecond("expira_en=confirmado_en+INTERVAL '1 microsecond',lease_id=gen_random_uuid(),lease_hasta=statement_timestamp()+INTERVAL '1 second'",id);
+        passAtThePlannedMomentFindsTheRow(id);
+    }
+    private UUID failingDeletion() throws Exception {
+        var id=associate().id();
+        storage.permanentDeleteFailures.add("ordenfix-private/"+id);
+        code(catchThrowable(()->service.delete(principal(actor),repair,id)),"FOTOS_PRIVADAS_NO_DISPONIBLES");
+        return id;
+    }
+    @Test void failuresBackOffDoublingUpToSixHoursAndAnyCleanedPhotoResetsIt() throws Exception {
+        var id=failingDeletion();
+        assertThat(service.nextCleanupIn()).contains(CONTINUE); // first look
+        for(long seconds : new long[]{60,120,240,480,960,1920,3840,7680,15360,21600,21600}) {
+            assertThat(service.cleanup()).isZero();
+            assertThat(service.nextCleanupIn()).contains(Duration.ofSeconds(seconds));
+            assertThat(service.nextCleanupIn()).as("asking again is not another failure").contains(Duration.ofSeconds(seconds));
+        }
+        // A backoff never delays a row whose own moment comes earlier.
+        var waiting=create().id();
+        assertThat(service.nextCleanupIn().orElseThrow()).isBetween(Duration.ofMinutes(14),Duration.ofMinutes(15).plusSeconds(1));
+        owner.update("UPDATE reparacion_fotos_privadas SET estado='EXPIRADA' WHERE id=?",waiting);
+        assertThat(service.cleanup()).isEqualTo(1);
+        assertThat(service.nextCleanupIn()).contains(CONTINUE);
+        assertThat(service.cleanup()).isZero();
+        assertThat(service.nextCleanupIn()).contains(Duration.ofSeconds(60));
+        storage.permanentDeleteFailures.clear();
+        assertThat(service.cleanup()).isEqualTo(1);
+        assertThat(service.nextCleanupIn()).isEmpty();
+        confirmed(id);
+    }
+    @Test void aPassThatBreaksBacksOffInsteadOfLooping() throws Exception {
+        var jdbc=org.mockito.Mockito.spy(owner);
+        var broken=new PrivatePhotoServiceImpl(jdbc,new DataSourceTransactionManager(owner.getDataSource()),storage,30L*24*3600);
+        owner.update("UPDATE reparacion_fotos_privadas SET estado='EXPIRADA' WHERE id=?",create().id());
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DataRetrievalFailureException("synthetic"))
+                .when(jdbc).query(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<Object>>any());
+        code(catchThrowable(broken::cleanup),"FOTOS_PRIVADAS_NO_DISPONIBLES");
+        assertThat(broken.nextCleanupIn()).contains(Duration.ofSeconds(60));
+    }
+    @Test void creatingAnIntentionPlansItsExpiryOnceAndAFailedDeletionPlansARetry() throws Exception {
+        List<Duration> planned=new ArrayList<>();
+        service.onCleanupNeeded(planned::add);
+        String key=UUID.randomUUID().toString();var command=body(actor,repair);
+        create(actor,repair,key,command);
+        assertThat(planned).containsExactly(Duration.ofMinutes(15).plusSeconds(1));
+        create(actor,repair,key,command);
+        assertThat(planned).hasSize(1);
+        var photo=associate();planned.clear();
+        storage.failDelete.set(true);
+        code(catchThrowable(()->service.delete(principal(actor),repair,photo.id())),"FOTOS_PRIVADAS_NO_DISPONIBLES");
+        assertThat(planned).containsExactly(Duration.ofSeconds(60));
+        planned.clear();
+        service.delete(principal(actor),repair,photo.id());
+        assertThat(planned).isEmpty();
+    }
+    @Test void aFailingPlannerNeverFailsTheRequest() throws Exception {
+        var calls=new AtomicInteger();
+        service.onCleanupNeeded(delay->{calls.incrementAndGet();throw new IllegalStateException("synthetic planner failure");});
+        var photo=associate();storage.failDelete.set(true);
+        code(catchThrowable(()->service.delete(principal(actor),repair,photo.id())),"FOTOS_PRIVADAS_NO_DISPONIBLES");
+        assertThat(calls.get()).isEqualTo(2);
     }
 
     static final class MemoryStorage implements PrivatePhotoStorage {

@@ -22,6 +22,7 @@ class PrivatePhotoConfigurationTest {
     private Map<String, String> previousMdc;
     private ListAppender<ILoggingEvent> signals;
     private TurboFilter rejectingFilter;
+    private final java.util.List<PrivatePhotoConfiguration.Cleanup> workers = new java.util.ArrayList<>();
 
     @BeforeEach void captureSignals() {
         previousMdc = MDC.getCopyOfContextMap();
@@ -40,6 +41,7 @@ class PrivatePhotoConfigurationTest {
     }
 
     @AfterEach void restoreLogging() {
+        workers.forEach(PrivatePhotoConfiguration.Cleanup::close);
         if (rejectingFilter != null) signalLogger.getLoggerContext().getTurboFilterList().remove(rejectingFilter);
         signalLogger.detachAppender(signals);
         signals.stop();
@@ -55,7 +57,7 @@ class PrivatePhotoConfigurationTest {
             throw new IllegalStateException("private@example.invalid", new IllegalArgumentException("provider-secret"));
         }).thenReturn(0);
         MDC.put("synthetic-secret", "private-token");
-        var worker = new PrivatePhotoConfiguration.Cleanup(service);
+        var worker = cleanup(service);
         assertThatCode(worker::run).doesNotThrowAnyException();
         assertThat(MDC.get("synthetic-secret")).isEqualTo("private-token");
         worker.run();
@@ -88,7 +90,7 @@ class PrivatePhotoConfigurationTest {
         rejectingFilter.start();
         signalLogger.getLoggerContext().addTurboFilter(rejectingFilter);
         MDC.put("synthetic-secret", "private-token");
-        var worker = new PrivatePhotoConfiguration.Cleanup(service);
+        var worker = cleanup(service);
         assertThatCode(worker::run).doesNotThrowAnyException();
         assertThatCode(worker::run).doesNotThrowAnyException();
         assertThat(attempts.get()).isEqualTo(2);
@@ -98,18 +100,52 @@ class PrivatePhotoConfigurationTest {
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(ints = {0, 1})
-    void successIsSilentAndConstructionPreservesTheSchedule(int cleaned) throws Exception {
+    void successIsSilentAndOnlyAStartupPassIsPlannedWithoutPolling(int cleaned) {
         var service = mock(PrivatePhotoService.class);
         when(service.cleanup()).thenReturn(cleaned);
-        var worker = new PrivatePhotoConfiguration.Cleanup(service);
+        var worker = cleanup(service);
         verifyNoInteractions(service);
+        assertThat(worker.hasPlannedPass()).isTrue();
         worker.run();
         assertThat(signals.list).isEmpty();
         verify(service).cleanup();
-        var schedule = PrivatePhotoConfiguration.Cleanup.class.getDeclaredMethod("run")
-                .getAnnotation(org.springframework.scheduling.annotation.Scheduled.class);
-        assertThat(schedule.fixedDelay()).isEqualTo(60_000);
-        assertThat(schedule.initialDelay()).isEqualTo(60_000);
+        assertThat(PrivatePhotoConfiguration.Cleanup.class.getDeclaredMethods())
+                .noneMatch(method -> method.isAnnotationPresent(org.springframework.scheduling.annotation.Scheduled.class));
+    }
+
+    @Test void aRequestedPassRunsAndAnIdleCleanupPlansNothingElse() {
+        var service = mock(PrivatePhotoService.class);
+        when(service.nextCleanupIn()).thenReturn(java.util.Optional.empty());
+        try (var worker = new PrivatePhotoConfiguration().privatePhotoCleanup(service)) {
+            @SuppressWarnings("unchecked")
+            org.mockito.ArgumentCaptor<java.util.function.Consumer<java.time.Duration>> planner =
+                    org.mockito.ArgumentCaptor.forClass(java.util.function.Consumer.class);
+            verify(service).onCleanupNeeded(planner.capture());
+            planner.getValue().accept(java.time.Duration.ZERO);
+            verify(service, timeout(2_000)).nextCleanupIn();
+            verify(service).cleanup();
+            org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(2)).until(() -> !worker.hasPlannedPass());
+        }
+    }
+
+    @Test void theRailwayVariableNameEnablesThePhotoBeans() {
+        var environment = new org.springframework.core.env.SystemEnvironmentPropertySource(
+                org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                Map.of("PHOTOS_PRIVATE_ENABLED", "true"));
+        runner().withInitializer(context -> context.getEnvironment().getPropertySources()
+                        .replace(environment.getName(), environment))
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(PrivatePhotoService.class)
+                            .hasSingleBean(PrivatePhotoConfiguration.Cleanup.class);
+                    // The storage and repair conditions read the same canonical name from the environment.
+                    assertThat(context.getEnvironment().getProperty("photos.private.enabled")).isEqualTo("true");
+                });
+    }
+
+    private PrivatePhotoConfiguration.Cleanup cleanup(PrivatePhotoService service) {
+        var worker = new PrivatePhotoConfiguration.Cleanup(service);
+        workers.add(worker);
+        return worker;
     }
 
     private org.springframework.boot.test.context.runner.ApplicationContextRunner runner() {

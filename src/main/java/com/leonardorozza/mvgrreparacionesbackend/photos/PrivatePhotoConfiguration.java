@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
 import com.leonardorozza.mvgrreparacionesbackend.photos.storage.PrivatePhotoStorage;
+import com.leonardorozza.mvgrreparacionesbackend.shared.OnDemandWorker;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,7 +14,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import javax.sql.DataSource;
 import java.time.Duration;
-import org.springframework.scheduling.annotation.Scheduled;
 
 @Configuration(proxyBeanMethods=false)
 @ConditionalOnProperty(name="photos.private.enabled",havingValue="true")
@@ -26,15 +26,28 @@ public class PrivatePhotoConfiguration {
         manager.setRollbackOnCommitFailure(false);
         return new PrivatePhotoServiceImpl(new JdbcTemplate(dataSource), manager, storage, Duration.parse(retention).getSeconds());
     }
-    @Bean Cleanup privatePhotoCleanup(PrivatePhotoService service) { return new Cleanup(service); }
-    static final class Cleanup {
+    @Bean(destroyMethod="close") Cleanup privatePhotoCleanup(PrivatePhotoService service) {
+        Cleanup cleanup = new Cleanup(service);
+        service.onCleanupNeeded(cleanup::planWithin);
+        return cleanup;
+    }
+    /** Runs on demand: a new intention, a failed deletion or the next expiry. It never polls while idle. */
+    static final class Cleanup implements AutoCloseable {
+        private static final Duration STARTUP_DELAY = Duration.ofSeconds(60);
+        private static final Duration PLANNING_RETRY = Duration.ofSeconds(60);
         private final PrivatePhotoService service;
-        Cleanup(PrivatePhotoService service) { this.service=service; }
-        @Scheduled(fixedDelay=60_000,initialDelay=60_000)
+        private final OnDemandWorker scheduler;
+        Cleanup(PrivatePhotoService service) {
+            this.service=service;
+            scheduler = new OnDemandWorker("ordenfix-photo-cleanup", STARTUP_DELAY, PLANNING_RETRY, this::run, service::nextCleanupIn);
+        }
+        void planWithin(Duration delay) { scheduler.planWithin(delay); }
+        boolean hasPlannedPass() { return scheduler.hasPlannedPass(); }
         void run() {
             // Each pass is bounded and preserves pending identities for the next attempt.
             try { service.cleanup(); } catch(RuntimeException failure) { warnUnexpectedFailure(); }
         }
+        @Override public void close() { scheduler.close(); }
     }
     private static void warnUnexpectedFailure() {
         var context = MDC.getCopyOfContextMap();
