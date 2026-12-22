@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery;
 
+import com.leonardorozza.mvgrreparacionesbackend.photos.storage.PhotosWithoutStorageEnvironmentPostProcessor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,8 +37,10 @@ class RecoveryCheckpointJarIT {
             assertThat(factoryEntry).isNotNull();
             var factories = new Properties();
             try (var source = jar.getInputStream(factoryEntry)) { factories.load(source); }
-            assertThat(factories.getProperty("org.springframework.boot.EnvironmentPostProcessor"))
-                    .isEqualTo(RecoveryQuarantineEnvironmentPostProcessor.class.getName());
+            // The barrier goes first: nothing else prepares the environment of a quarantined application.
+            assertThat(factories.getProperty("org.springframework.boot.EnvironmentPostProcessor").split(","))
+                    .containsExactly(RecoveryQuarantineEnvironmentPostProcessor.class.getName(),
+                            PhotosWithoutStorageEnvironmentPostProcessor.class.getName());
         }
     }
 

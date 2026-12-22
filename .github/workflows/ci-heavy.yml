@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - "src/main/resources/db/migration/**"
+      - "src/main/resources/META-INF/**"
       - "src/main/java/**/cuenta/recovery/**"
       - "src/main/java/**/cuenta/closure/**"
       - "src/test/java/**/cuenta/recovery/**"
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - "src/main/resources/db/migration/**"
+      - "src/main/resources/META-INF/**"
       - "src/main/java/**/cuenta/recovery/**"
       - "src/main/java/**/cuenta/closure/**"
       - "src/test/java/**/cuenta/recovery/**"
