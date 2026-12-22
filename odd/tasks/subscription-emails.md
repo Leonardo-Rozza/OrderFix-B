@@ -63,10 +63,10 @@ Payment emails end with: "Este aviso no es una factura." The word "plata" never 
 - One flag, `ordenfix.suscripciones.email.enabled` (default false), plus `mail.enabled` and the recovery quarantine. With the flag off nothing is captured, scanned or sent.
 
 ## Tasks
-- [ ] S1 Margin in the policy, state service and response fields.
-- [ ] S2 The eight templates over one layout.
-- [ ] S3 V64, capture on real transitions, delivery worker.
-- [ ] S4 Dated notices scan.
+- [x] S1 Margin in the policy, state service and response fields. `c481636`. Red first: 40 tests, 4 failures; green afterwards.
+- [x] S2 The eight templates over one layout. `0c96f27`. `SubscriptionEmailTemplateTest` 12/12; template and tests were written together, no red observed.
+- [x] S3 V64, capture on real transitions, delivery worker. `dc58dae`. PostgreSQL ITs: delivery 8/8, flag off 1/1; decisions 5/5. Written together with the code, no behavioural red observed.
+- [x] S4 Dated notices scan. `6fe7fb2`. Red first against an empty scan (8 tests, 5 failures); green 8/8.
 - [ ] S5 Web: rejected charge and margin in the plan screen (web repository, `feat/subscription-emails`).
 - [ ] S6 Local run with simulated payments and a rendered image of every email for the owner.
 
@@ -84,4 +84,4 @@ Route: delegated (2+ non-trivial files per task), one writer per repository. Del
 - With nothing pending the worker makes no query between daily scans.
 
 ## Next step
-S1.
+S5.
