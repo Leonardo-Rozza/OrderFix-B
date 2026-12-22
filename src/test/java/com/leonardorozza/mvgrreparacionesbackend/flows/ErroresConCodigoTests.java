@@ -142,6 +142,18 @@ class ErroresConCodigoTests extends IntegrationTestBase {
     }
 
     @Test
+    void unaCantidadConDecimalesSeRechazaEnVezDeRecortarse() throws Exception {
+        String t = registrar("Taller Enteros", "enteros@test.com");
+
+        JsonNode error = error(authPost("/api/inventario", t,
+                json(Map.of("nombre", "Pin", "stock", 2.5, "precio", 100.5))), 400, "CUERPO_INVALIDO");
+
+        assertThat(error.get("message").asText()).isEqualTo("El campo stock tiene que ser un número entero, sin decimales.");
+        authPost("/api/inventario", t, json(Map.of("nombre", "Pin", "stock", 2, "precio", 100.5)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void elTopeDelPlanTieneCodigo() throws Exception {
         String t = registrar("Taller Plan", "plan-cod@test.com");
         configurarSuscripcion(t, com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType.FREE,

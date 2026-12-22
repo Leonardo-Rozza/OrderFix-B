@@ -22,6 +22,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -462,13 +463,22 @@ public class GlobalExceptionHandler {
                 LocalDateTime.now(),
                 HttpStatus.BAD_REQUEST.value(),
                 "Solicitud inválida",
-                "El cuerpo de la solicitud es inválido o tiene un formato incorrecto.",
+                mensajeDeCuerpoInvalido(ex),
                 request.getRequestURI(),
                 "CUERPO_INVALIDO",
                 null
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    private static String mensajeDeCuerpoInvalido(HttpMessageNotReadableException ex) {
+        if (ex.getCause() instanceof MismatchedInputException causa
+                && (causa.getTargetType() == Integer.class || causa.getTargetType() == int.class)
+                && !causa.getPath().isEmpty() && causa.getPath().getLast().getPropertyName() != null) {
+            return "El campo " + causa.getPath().getLast().getPropertyName() + " tiene que ser un número entero, sin decimales.";
+        }
+        return "El cuerpo de la solicitud es inválido o tiene un formato incorrecto.";
     }
 
     // ================================
