@@ -60,5 +60,10 @@ Scanners ran locally on clean copies of both repositories. Production was only r
 
 - Web `e72d7e2` was published after the backend. Production answers 413 to a 20 KB login body, which only the new version does.
 
+## Dependabot review (2026-12-22)
+None of the 12 requests was merged. The GitHub actions are updated in local branches, so their requests close by themselves once published.
+- **Wait, its own task:** Spring Boot 4.2 (its request fails: Jackson 2 no longer writes dates where our filters use it), the web group of 20 (the new React lint rules find 8 errors), Apache POI 6, `@hookform/resolvers` 7, `globals` 17.
+- **Refuse:** Java 25 and Maven with Java 27. The Java version is chosen by hand, the same for building and running.
+
 ## Next step
 The owner compares the two public example keys with Railway and creates the R2 bucket. Review the Dependabot requests one by one.
