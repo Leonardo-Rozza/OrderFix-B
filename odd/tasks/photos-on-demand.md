@@ -24,7 +24,11 @@ The cleanup queries the database every 60 seconds. Any outbound traffic, the pri
   - TDD: the new tests failed first (8 failures, 4 errors against stubs); afterwards `./mvnw test` 2520 tests, 0 failures, 0 errors, 0 skipped.
   - The variable-name test documents existing Spring behaviour, so it had no red step.
   - No code outside `photos` marks rows `LIMPIEZA_PENDIENTE`; closure only counts them.
-- [ ] F2 Local run from the app: upload from the repair, view, delete, and photos inside the ZIP.
+- [x] F2 Local run from the app: upload from the repair, view, delete, and photos inside the ZIP.
+  - Phone-sized browser against the local API, with files on disk standing in for Cloudinary, 2026-12-21. Cloudinary itself was not exercised.
+  - Upload, gallery and full image worked; the ZIP held the photo with the same bytes that were uploaded.
+  - With storage failing, the delete answered 503 and left `LIMPIEZA_PENDIENTE`; once storage was back, the planned pass removed the object 59 s later.
+  - Found and fixed in the frontend (`bb3d29f`): a session renewal closed the open gallery and cut an upload in progress.
 - [ ] F3 Owner: Cloudinary variables and `photos.private.enabled=true` in Railway, then a real check.
 
 ## Constraints
@@ -37,4 +41,4 @@ The cleanup queries the database every 60 seconds. Any outbound traffic, the pri
 - A failed provider deletion is retried with growing delays and never forgotten.
 
 ## Next step
-F2.
+F3, after the owner approves publishing both repositories.
