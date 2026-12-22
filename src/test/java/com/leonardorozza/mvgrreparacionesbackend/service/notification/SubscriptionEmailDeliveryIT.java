@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 
 import static com.leonardorozza.mvgrreparacionesbackend.service.email.SubscriptionEmailType.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
@@ -171,6 +172,19 @@ class SubscriptionEmailDeliveryIT extends SubscriptionBillingFixture {
         // The rejection is no longer true once the retry was approved.
         for (int i = 0; i < 4; i++) assertThat(worker.runNext()).isTrue();
         assertThat(state("COBRO_RECHAZADO")).isEqualTo("DESCARTADO");
+    }
+
+    @Test
+    void aRetryWithANewPaymentIsAcceptedOnlyWhileTheInvoiceWasRejected() {
+        Instant billing = now().minus(Duration.ofDays(2));
+        reject("in-retry", billing, billing);
+        approve("in-retry", billing, now().minusSeconds(60), "payment-retry");
+        assertThat(jdbc.queryForMap("SELECT external_payment_id, payment_status FROM subscription_payments"
+                + " WHERE external_authorized_payment_id='in-retry'"))
+                .containsEntry("external_payment_id", "payment-retry").containsEntry("payment_status", "approved");
+        assertThatThrownBy(() -> jdbc.update("UPDATE subscription_payments SET external_payment_id='payment-other'"
+                + " WHERE external_authorized_payment_id='in-retry'"))
+                .hasMessageContaining("approved payment identity is immutable");
     }
 
     @Test

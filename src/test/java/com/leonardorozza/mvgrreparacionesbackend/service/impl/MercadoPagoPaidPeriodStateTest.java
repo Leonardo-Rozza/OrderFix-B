@@ -203,6 +203,18 @@ class MercadoPagoPaidPeriodStateTest {
         assertThat(ledger.get("invoice-1").getApprovedAt()).isEqualTo(APPROVED);
     }
 
+    @Test void aRetriedChargeMayReplaceItsRejectedPayment() {
+        observe("invoice-1", "rejected", "cc_rejected");
+        clock.now = clock.now.plusSeconds(60);
+        var retried = invoice("invoice-1", "approved", "accredited", "payment-retry");
+        var verified = evidence.verify(retried, actual("payment-retry", APPROVED), "invoice-1", "pre-1", "ref-1");
+        state.applyAuthorizedPayment("invoice-1", retried, state.paymentContext("invoice-1", retried), verified);
+        assertThat(ledger.get("invoice-1").getExternalPaymentId()).isEqualTo("payment-retry");
+        assertThat(subscription.getPlan()).isEqualTo(PlanType.PRO);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+        assertThat(subscription.getProPaidThrough()).isEqualTo(EXPIRY);
+    }
+
     @Test void distinctApprovedTermsUseTheirOwnCalendarMonthNotAnAccumulatedMonth() {
         approve("invoice-1", APPROVED);
         Instant secondApproval = APPROVED.plus(Duration.ofDays(12)); clock.now = secondApproval.plusSeconds(1);

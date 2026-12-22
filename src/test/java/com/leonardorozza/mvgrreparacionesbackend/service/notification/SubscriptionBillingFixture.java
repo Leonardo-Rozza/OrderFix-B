@@ -62,8 +62,12 @@ abstract class SubscriptionBillingFixture {
     }
 
     void approve(String invoiceId, Instant billing, Instant approvedAt) {
-        var invoice = invoice(invoiceId, "approved", "accredited", billing);
-        var evidence = new ApprovedPaymentEvidence(invoiceId, preapproval, reference, "payment-" + invoiceId,
+        approve(invoiceId, billing, approvedAt, "payment-" + invoiceId);
+    }
+
+    void approve(String invoiceId, Instant billing, Instant approvedAt, String paymentId) {
+        var invoice = invoice(invoiceId, "approved", "accredited", billing, paymentId);
+        var evidence = new ApprovedPaymentEvidence(invoiceId, preapproval, reference, paymentId,
                 approvedAt, new BigDecimal("24900.00"), "ARS");
         state.applyAuthorizedPayment(invoiceId, invoice, state.paymentContext(invoiceId, invoice), evidence);
     }
@@ -76,11 +80,12 @@ abstract class SubscriptionBillingFixture {
                         "payment-" + invoiceId, "rejected", "cc_rejected")));
     }
 
-    MercadoPagoAuthorizedPaymentResponse invoice(String id, String status, String detail, Instant billing) {
+    MercadoPagoAuthorizedPaymentResponse invoice(String id, String status, String detail, Instant billing,
+                                                 String paymentId) {
         var at = billing.atOffset(ZoneOffset.UTC);
         return new MercadoPagoAuthorizedPaymentResponse(id, preapproval, reference, "ARS", new BigDecimal("24900.00"),
                 "processed", status, 0, at, at, OffsetDateTime.now(ZoneOffset.UTC),
-                new MercadoPagoAuthorizedPaymentResponse.Payment("payment-" + id, status, detail));
+                new MercadoPagoAuthorizedPaymentResponse.Payment(paymentId, status, detail));
     }
 
     MercadoPagoPreapprovalResponse preapprovalResponse(String status) {

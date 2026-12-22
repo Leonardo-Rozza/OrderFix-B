@@ -157,7 +157,10 @@ public class MercadoPagoSubscriptionStateService {
                 .findByProviderAndExternalAuthorizedPaymentIdForUpdate(PROVIDER, dataId)
                 .orElse(null);
         MercadoPagoAuthorizedPaymentResponse.Payment remotePayment = response.payment();
-        if (existing != null && existing.getExternalPaymentId() != null
+        // Mercado Pago retries a rejected charge on the same invoice, possibly as a new payment.
+        boolean retryable = existing != null && existing.getApprovedAt() == null
+                && "rejected".equals(existing.getPaymentStatus());
+        if (existing != null && !retryable && existing.getExternalPaymentId() != null
                 && !existing.getExternalPaymentId().equals(remotePayment.id())) {
             throw new PagoException("La factura recurrente cambió de payment asociado.");
         }
