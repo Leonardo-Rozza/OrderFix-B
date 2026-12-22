@@ -7,10 +7,12 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.UnauthorizedExceptio
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
+import com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoService;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.perfil.PerfilResponseDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.perfil.PerfilTallerDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.perfil.PerfilUsuarioDTO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +26,7 @@ public class PerfilService {
     private final UserRepository userRepository;
     private final TenantService tenantService;
     private final Clock clock;
+    private final ObjectProvider<PrivatePhotoService> photoServices;
 
     @Transactional(readOnly = true)
     public PerfilResponseDTO obtener(AuthenticatedUserPrincipal principal) {
@@ -73,7 +76,8 @@ public class PerfilService {
                         Boolean.TRUE.equals(user.getEmailVerificado()), user.tienePassword()),
                 new PerfilTallerDTO(taller.getId(), taller.getNombre(), taller.getTelefono(),
                         taller.isEmpleadosVenCajaDelDia()),
-                accessMode
+                accessMode,
+                photoServices.getIfAvailable() != null
         );
     }
 }

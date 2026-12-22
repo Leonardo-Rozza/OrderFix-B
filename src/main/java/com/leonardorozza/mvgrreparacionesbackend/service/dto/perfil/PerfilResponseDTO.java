@@ -5,6 +5,7 @@ import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureA
 public record PerfilResponseDTO(
         PerfilUsuarioDTO usuario,
         PerfilTallerDTO taller,
-        WorkshopClosureAccess.Mode accesoTaller
+        WorkshopClosureAccess.Mode accesoTaller,
+        boolean fotosHabilitadas
 ) {
 }

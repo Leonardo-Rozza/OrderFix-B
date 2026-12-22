@@ -23,6 +23,8 @@ class PerfilTests extends IntegrationTestBase {
         String token = registrar("CelExpress", "perfil-admin@test.com");
 
         JsonNode perfil = node(authGet("/api/perfil", token).andExpect(status().isOk()));
+        assertThat(perfil.at("/fotosHabilitadas").isBoolean()).isTrue();
+        assertThat(perfil.at("/fotosHabilitadas").asBoolean()).isFalse();
 
         JsonNode usuario = perfil.get("usuario");
         assertThat(usuario.get("id").asLong()).isPositive();

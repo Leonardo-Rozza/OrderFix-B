@@ -9,9 +9,11 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
+import com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.ObjectProvider;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -28,7 +30,9 @@ class PerfilClosureAccessTests {
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
     private final UserRepository users = mock(UserRepository.class);
     private final TenantService tenant = mock(TenantService.class);
-    private final PerfilService service = new PerfilService(users, tenant, CLOCK);
+    @SuppressWarnings("unchecked")
+    private final ObjectProvider<PrivatePhotoService> photos = mock(ObjectProvider.class);
+    private final PerfilService service = new PerfilService(users, tenant, CLOCK, photos);
 
     @Test
     void operativeAccountProfileRemainsAvailableWithoutAnOperationalGate() {
@@ -53,6 +57,19 @@ class PerfilClosureAccessTests {
         assertThat(profile.taller().id()).isEqualTo(7L);
         assertThat(profile.accesoTaller()).isEqualTo(WorkshopClosureAccess.Mode.RESTRICTED);
         verify(tenant, never()).currentTallerId();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void profileReportsPhotosEnabledOnlyWhenThePhotoServiceExists(boolean restricted) {
+        User user = actor(UserRole.ADMIN);
+        if (restricted) restrict(user.getTaller());
+        var principal = currentIdentity(user);
+
+        assertThat(service.obtener(principal).fotosHabilitadas()).isFalse();
+
+        when(photos.getIfAvailable()).thenReturn(mock(PrivatePhotoService.class));
+        assertThat(service.obtener(principal).fotosHabilitadas()).isTrue();
     }
 
     @ParameterizedTest
@@ -104,7 +121,7 @@ class PerfilClosureAccessTests {
         restrict(user.getTaller());
         var principal = currentIdentity(user);
         var end = user.getTaller().getCierreReversibleHasta().toInstant();
-        var later = new PerfilService(users, tenant, Clock.fixed(end, ZoneOffset.UTC));
+        var later = new PerfilService(users, tenant, Clock.fixed(end, ZoneOffset.UTC), photos);
         assertThat(principal.isWorkshopRestricted()).isTrue();
 
         assertThatThrownBy(() -> later.obtener(principal)).isExactlyInstanceOf(UnauthorizedException.class)
