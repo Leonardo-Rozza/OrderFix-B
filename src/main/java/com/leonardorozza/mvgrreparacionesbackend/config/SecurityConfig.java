@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.config.filter.JwtFilter;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.http.ExportHttpGuardFilter;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.http.WorkshopClosureHttpGuardFilter;
 import com.leonardorozza.mvgrreparacionesbackend.config.filter.PublicEndpointRateLimitFilter;
+import com.leonardorozza.mvgrreparacionesbackend.config.filter.RequestBodyLimitFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -46,6 +47,7 @@ public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
     private final PublicEndpointRateLimitFilter publicEndpointRateLimitFilter;
+    private final RequestBodyLimitFilter requestBodyLimitFilter;
     private final UserDetailsService userDetailsService;
 
     @Bean
@@ -86,7 +88,9 @@ public class SecurityConfig {
                 )
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(publicEndpointRateLimitFilter, JwtFilter.class);
+                .addFilterBefore(publicEndpointRateLimitFilter, JwtFilter.class)
+                // A refused body still spends the public limit.
+                .addFilterAfter(requestBodyLimitFilter, PublicEndpointRateLimitFilter.class);
         exportGuard.ifAvailable(filter -> http.addFilterAfter(filter, JwtFilter.class));
         closureGuard.ifAvailable(filter -> http.addFilterAfter(filter, JwtFilter.class));
         return http.build();

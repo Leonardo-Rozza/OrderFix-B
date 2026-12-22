@@ -53,4 +53,6 @@ ENV TZ=America/Argentina/Buenos_Aires
 
 # MaxRAMPercentage=75: en una instancia de 512 MB el default de la JVM (25%)
 # deja un heap de ~128 MB, demasiado chico para Spring Boot.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-Duser.timezone=America/Argentina/Buenos_Aires", "-jar", "app.jar"]
+#
+# ExitOnOutOfMemoryError: sin memoria la JVM queda viva pero sin responder; al salir, la plataforma la reinicia.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-XX:+ExitOnOutOfMemoryError", "-Duser.timezone=America/Argentina/Buenos_Aires", "-jar", "app.jar"]

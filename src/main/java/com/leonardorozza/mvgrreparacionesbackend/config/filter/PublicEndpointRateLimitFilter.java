@@ -9,8 +9,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.server.PathContainer;
-import org.springframework.http.server.RequestPath;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -86,7 +84,7 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
     }
 
     private Policy policy(HttpServletRequest request) {
-        String path = routedPath(request);
+        String path = RoutedPath.of(request);
         if ("GET".equals(request.getMethod()) && isPublicConsentDocument(path)) {
             return new Policy("public-consent-documents", properties.getPublicTrackingRead());
         }
@@ -126,17 +124,7 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
     }
 
     private static boolean isPersonalAccessExit(HttpServletRequest request) {
-        return "POST".equals(request.getMethod()) && AccountAccessExitController.PATH.equals(routedPath(request));
-    }
-
-    /** The path as Spring MVC matches it. The raw URI would let "/api/auth/%6Cogin" reach the login without a limit. */
-    private static String routedPath(HttpServletRequest request) {
-        var path = new StringBuilder();
-        for (PathContainer.Element element : RequestPath.parse(request.getRequestURI(), request.getContextPath())
-                .pathWithinApplication().elements()) {
-            path.append(element instanceof PathContainer.PathSegment segment ? segment.valueToMatch() : element.value());
-        }
-        return path.toString();
+        return "POST".equals(request.getMethod()) && AccountAccessExitController.PATH.equals(RoutedPath.of(request));
     }
 
     private String clientAddress(HttpServletRequest request) {
