@@ -231,7 +231,7 @@ aparece en el JAR.
 La clave `DEVICE_CREDENTIALS_ENCRYPTION_KEY` es independiente, codificada en Base64 y de 32 bytes; debe
 mantenerse disponible durante la migración de credenciales existentes.
 
-Flyway crea/actualiza el esquema solo. Swagger queda en `/swagger-ui.html` (detrás de auth).
+Flyway crea/actualiza el esquema solo. Swagger viene apagado; con `API_DOCS_ENABLED=true` queda en `/swagger-ui.html` (detrás de auth).
 
 ### Verificación
 
