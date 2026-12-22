@@ -1,2 +1,3 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoveryQuarantineEnvironmentPostProcessor
+com.leonardorozza.mvgrreparacionesbackend.cuenta.recovery.RecoveryQuarantineEnvironmentPostProcessor,\
+com.leonardorozza.mvgrreparacionesbackend.photos.storage.PhotosWithoutStorageEnvironmentPostProcessor

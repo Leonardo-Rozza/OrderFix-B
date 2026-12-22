@@ -177,6 +177,9 @@ cliente es una casilla que se guarda en la propia foto.
 | `R2_SECRET_ACCESS_KEY` | ✅ si está activo | — | Token de R2: Secret Access Key |
 | `PHOTOS_PRIVATE_RETENTION` | ⬜ | `P1825D` | Retención ISO-8601 de cada foto (mayor a 15 min); vencida, la limpieza la elimina |
 
+Con el flag en `true` y las cuatro variables `R2_*` vacías, la app arranca con las fotos apagadas y lo avisa en el
+log. Si falta sólo alguna o es inválida, no arranca.
+
 Apagar el flag no borra los archivos existentes: sólo los vuelve inaccesibles por la API.
 El alta del bucket y del token está en [Operación de fotos privadas](docs/operations/private-photos.md).
 
