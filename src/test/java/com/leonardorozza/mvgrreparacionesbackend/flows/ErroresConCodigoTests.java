@@ -107,6 +107,34 @@ class ErroresConCodigoTests extends IntegrationTestBase {
     }
 
     @Test
+    void malformedRequestsAnswer400InsteadOfAnInternalError() throws Exception {
+        String t = registrar("Taller Raro", "raro@test.com");
+        long r = ingreso(t, "1155500390").at("/reparacion/id").asLong();
+
+        error(authGet("/api/reparaciones/estado", t), 400, "PARAMETRO_INVALIDO");
+        error(authGet("/api/reparaciones/estado?estado=", t), 400, "PARAMETRO_INVALIDO");
+        error(authGet("/api/clientes/ ", t), 400, "PARAMETRO_INVALIDO");
+        error(authGet("/api/clientes?page=2147483647&size=2000", t), 400, "PAGINA_INVALIDA");
+        error(authGet("/api/clientes?sort=id;drop", t), 400, "ORDEN_INVALIDO");
+        error(authGet("/api/caja?desde=2026-01-01&hasta=+999999999-12-31", t), 400, "FECHA_INVALIDA");
+        error(authPost("/api/reparaciones/" + r + "/presupuestos", t, "{\"items\":[null]}"), 400, "VALIDACION_FALLIDA");
+    }
+
+    @Test
+    void aWarrantyOverTenYearsIsRejectedBeforeItBlocksTheDelivery() throws Exception {
+        String t = registrar("Taller Garantia", "garantia-larga@test.com");
+        long equipo = ingreso(t, "1155500391").get("equipoId").asLong();
+
+        error(authPost("/api/reparaciones", t, json(Map.of("equipoId", equipo, "descripcionProblema", "x",
+                "garantiaDias", 3651))), 400, "VALIDACION_FALLIDA");
+        authPost("/api/reparaciones", t, json(Map.of("equipoId", equipo, "descripcionProblema", "x",
+                "garantiaDias", 3650))).andExpect(status().isCreated());
+        error(authPost("/api/reparaciones/ingreso-rapido", t, json(Map.of("clienteNombre", "B",
+                "clienteTelefono", "1155500392", "equipoMarca", "M", "equipoModelo", "X",
+                "descripcionProblema", "x", "garantiaDias", 3651))), 400, "VALIDACION_FALLIDA");
+    }
+
+    @Test
     void parametrosYCuerposInvalidosTienenCodigo() throws Exception {
         String t = registrar("Taller Params", "params@test.com");
         error(authGet("/api/reparaciones/estado?estado=NO_EXISTE", t), 400, "PARAMETRO_INVALIDO");

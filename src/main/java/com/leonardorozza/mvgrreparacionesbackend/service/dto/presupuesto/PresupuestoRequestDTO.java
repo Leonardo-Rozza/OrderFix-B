@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -16,7 +17,7 @@ public class PresupuestoRequestDTO {
     @NotEmpty
     @Size(max = 50, message = "Un presupuesto admite hasta 50 ítems.")
     @Valid
-    private List<ItemPresupuestoDTO> items;
+    private List<@NotNull(message = "El ítem no puede estar vacío.") ItemPresupuestoDTO> items;
 
     @Size(max = 1000)
     private String observaciones;

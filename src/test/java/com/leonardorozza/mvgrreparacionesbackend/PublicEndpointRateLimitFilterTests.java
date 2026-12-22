@@ -4,6 +4,8 @@ import com.leonardorozza.mvgrreparacionesbackend.config.filter.PublicEndpointRat
 import com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -38,6 +40,25 @@ class PublicEndpointRateLimitFilterTests {
         assertThat(limited.getStatus()).isEqualTo(429);
         assertThat(limited.getHeader("Retry-After")).isEqualTo("60");
         assertThat(limited.getContentAsString()).contains("Demasiadas solicitudes");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"POST,/api/auth/%6Cogin", "POST,/api/%61uth/login", "POST,/api/auth/%72egister",
+            "POST,/api/auth/%70assword/olvide", "GET,/api/%73eguimiento/ABCD2345",
+            "POST,/api/pagos/%77ebhook", "GET,/api/legales/%64ocumentos", "POST,/api/cuenta/%62aja-acceso"})
+    void anEncodedPathReachesTheSameRouteSoItSpendsTheSameLimit(String method, String encoded) throws Exception {
+        RateLimitProperties properties = new RateLimitProperties();
+        var one = new RateLimitProperties.Limit(1, Duration.ofMinutes(1));
+        properties.setLogin(one);
+        properties.setRegister(one);
+        properties.setAccountRecovery(one);
+        properties.setPublicTrackingRead(one);
+        properties.setMercadoPagoWebhook(one);
+        var target = new PublicEndpointRateLimitFilter(properties, new MutableClock());
+        String plain = java.net.URLDecoder.decode(encoded, java.nio.charset.StandardCharsets.UTF_8);
+
+        assertThat(run(target, request(method, plain, "10.0.8.1")).getStatus()).isEqualTo(200);
+        assertThat(run(target, request(method, encoded, "10.0.8.1")).getStatus()).isEqualTo(429);
     }
 
     @Test

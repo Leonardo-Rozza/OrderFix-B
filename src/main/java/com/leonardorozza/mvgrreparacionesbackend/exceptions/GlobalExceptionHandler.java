@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MissingRequestValueException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -429,6 +430,17 @@ public class GlobalExceptionHandler {
     }
 
     // ================================
+    // 400 - Falta un parámetro, header o parte de la ruta (o llegó en blanco)
+    // ================================
+    @ExceptionHandler(MissingRequestValueException.class)
+    public ResponseEntity<ApiError> handleMissingValue(MissingRequestValueException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiError(
+                LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(), "Parámetro inválido",
+                "Falta un dato obligatorio en la solicitud.", request.getRequestURI(),
+                "PARAMETRO_INVALIDO", null));
+    }
+
+    // ================================
     // 400 - Body JSON ilegible o enum inválido en el cuerpo
     // ================================
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -510,13 +522,33 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(org.springframework.dao.InvalidDataAccessApiUsageException.class)
     public ResponseEntity<ApiError> handleInvalidDataAccess(
             org.springframework.dao.InvalidDataAccessApiUsageException ex, HttpServletRequest request) {
-        if (request.getParameter("sort") != null && isUnknownSortProperty(ex)) {
+        if (isOutOfRangePage(request)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiError(
+                    LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(), "Parámetro inválido",
+                    "La página pedida no existe.", request.getRequestURI(),
+                    "PAGINA_INVALIDA", null));
+        }
+        if (hasInvalidSortExpression(request)
+                || (request.getParameter("sort") != null && isUnknownSortProperty(ex))) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiError(
                     LocalDateTime.now(), HttpStatus.BAD_REQUEST.value(), "Parámetro inválido",
                     "No se puede ordenar por ese campo.", request.getRequestURI(),
                     "ORDEN_INVALIDO", null));
         }
         return handleGeneralError(ex, request);
+    }
+
+    /** Beyond this page the offset of the largest page size no longer fits in an int. */
+    private static boolean isOutOfRangePage(HttpServletRequest request) {
+        String page = request.getParameter("page");
+        return page != null && page.matches("[0-9]{7,10}") && Long.parseLong(page) > 1_000_000;
+    }
+
+    /** Spring Data refuses anything that is not a plain property path, such as "id;drop". */
+    private static boolean hasInvalidSortExpression(HttpServletRequest request) {
+        String[] sorts = request.getParameterValues("sort");
+        return sorts != null && java.util.Arrays.stream(sorts)
+                .anyMatch(sort -> !sort.matches("[A-Za-z0-9_.,]*"));
     }
 
     /** Spring Data wraps Hibernate's unresolved sort path (or its own PropertyReferenceException). */

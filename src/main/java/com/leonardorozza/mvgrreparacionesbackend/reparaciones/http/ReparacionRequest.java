@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.reparaciones.CuentaVinculada;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -50,7 +51,7 @@ public record ReparacionRequest(
         /** Fecha/hora de conformidad de entrega (opcional; si no, se setea al pasar a ENTREGADO). */
         LocalDateTime fechaConformidadEntrega,
         /** Días de garantía (opcional; si no, el default del backend al entregar). */
-        @Min(0) Integer garantiaDias,
+        @Min(0) @Max(value = 3650, message = "La garantía máxima es de 3650 días.") Integer garantiaDias,
         @Size(max = 1000) String garantiaCondiciones
 ) {
 

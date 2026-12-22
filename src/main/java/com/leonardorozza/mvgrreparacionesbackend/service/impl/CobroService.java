@@ -157,6 +157,9 @@ public class CobroService {
         // Días del negocio (Argentina), no del reloj del servidor: un cobro a las 22:30 es del día en curso.
         LocalDate d = desde != null ? desde : businessCalendar.hoy();
         LocalDate h = hasta != null ? hasta : businessCalendar.hoy();
+        if (d.getYear() < 1 || h.getYear() > 9999) {
+            throw new BadRequestException("FECHA_INVALIDA", "Revisá las fechas del período.");
+        }
         exigirAccesoACaja(tallerId, d, h);
 
         List<Cobro> cobros = cobroRepository.findByTallerIdAndAnuladoAtIsNullAndCreatedAtBetween(

@@ -5,6 +5,7 @@ import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoTipo;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.TelefonoValido;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -57,7 +58,7 @@ public record IngresoRapidoRequest(
         Boolean clienteConoceCredenciales,
         /** Técnico asignado: solo lo puede fijar el titular, igual que al editar. */
         Long tecnicoId,
-        @Min(0) Integer garantiaDias,
+        @Min(0) @Max(value = 3650, message = "La garantía máxima es de 3650 días.") Integer garantiaDias,
         @Size(max = 1000) String garantiaCondiciones
 ) {
 
