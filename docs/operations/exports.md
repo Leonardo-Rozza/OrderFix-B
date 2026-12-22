@@ -66,6 +66,14 @@ READY se confirma sólo con ZIP cifrado completo y fotos todavía autorizadas.
 | ZIP completo hasta 128 MiB de contenido; ciphertext hasta 140 MiB | Incluye manifiesto y fotos. No es un formato de streaming de memoria constante. |
 | 24 horas desde solicitud, acortadas por retención de fotos | No se extiende por reintento, replay o descarga. |
 
+El paquete lleva `LEEME.txt`, `datos-del-taller.xlsx`, el QR de cobro, las fotos y `manifest.json`
+(`ordenfix-export/2`). El snapshot cifrado conserva el JSON exacto de B y es la fuente del Excel:
+se convierte recién al armar el ZIP y no viaja en él. Cada campo exportado es una columna o figura
+como omitido en `ExportWorkbookLayout`; agregar uno sin decidirlo rompe una prueba. Los números de
+más de 15 dígitos van como texto, porque Excel los redondea; las horas con zona, en hora argentina.
+Las filas se escriben directo a la salida (`DeferredSXSSFWorkbook`): el escritor habitual de POI
+deja archivos temporales en claro.
+
 Cifrado, descifrado autenticado, ZIP y JDBC mantienen buffers/copias proporcionales al
 contenido. Antes de activar el recorrido público, acreditar memoria del proceso y
 espacio PostgreSQL con estos topes y la concurrencia permitida. C no crea archivos
@@ -134,7 +142,8 @@ JSON estricto hasta 4 KiB, sin propiedades duplicadas, coerción, cuerpo residua
 profundidad excesiva; contraseña de 1–100 caracteres, sin recortarla. UUID y headers
 son únicos y canónicos. No se admiten query parameters o cuerpos no previstos.
 Errores sanitizados: 400 solicitud/contraseña/prueba inválida; 403 permiso; 404 recurso
-ajeno/inexistente; 409 archivo no disponible; 429 límite con Retry-After; 503 función
+ajeno/inexistente; 409 archivo no disponible; 422 reporte Excel que no entra en sus límites
+(esperar no ayuda, se sugiere otro período); 429 límite con Retry-After; 503 función
 apagada/fallo temporal; 413 cuerpo excesivo y 415 tipo de contenido no admitido.
 Una contraseña incorrecta no invalida el login. Respuestas sensibles usan no-store
 y nosniff; los archivos son respuestas directas, sin enlaces públicos permanentes.
@@ -196,6 +205,11 @@ fila, con estos resultados locales:
 | 768 MiB | 22,57 s | 822.362.112 B | 928.698.496 B |
 | 1 GiB | 17,46 s | 791.855.104 B | 1.176.392.384 B |
 | 2 GiB | 16,98 s | 1.249.460.224 B | 2.058.033.344 B |
+
+Repetido el 2026-12-22 con los datos en Excel: 12 entradas, 117.459.359 bytes de contenido y
+117.494.162 de ciphertext. Con 768 MiB, 17,5–18,0 s y RSS máximo de 973.783.040–988.545.024 B; con
+1 GiB, 18,1 s y 1.191.739.392 B. Aparte, un Excel de 200.000 filas (cuatro hojas de 50.000) se armó en
+3,4 s con 256 MiB de heap y pesó 7,7 MB.
 
 Son observaciones de procesos separados, no una relación monotónica ni una promesa
 para producción. RSS no representa toda la huella de macOS y no incluye PostgreSQL

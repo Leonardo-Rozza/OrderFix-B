@@ -1,0 +1,193 @@
+package com.leonardorozza.mvgrreparacionesbackend.cuenta.export;
+
+import org.apache.poi.ss.usermodel.CellType;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class ExportWorkbookTest {
+    private static final UUID PHOTO = UUID.fromString("94b802ed-6e74-4eac-ad14-e9d8cdd513df");
+    private static final UUID GONE = UUID.fromString("3bb3e6df-9946-4e15-a450-fb6d0311634e");
+
+    @Test
+    void theFirstSheetNamesTheWorkshopAndListsWhatTheFileHas() throws Exception {
+        byte[] workbook = workbook(workshopData());
+
+        assertThat(ExportWorkbookReader.sheets(workbook)).containsExactly("Contenido", "Taller", "Usuarios", "Clientes", "Equipos",
+                "Reparaciones", "Presupuestos", "Ítems de presupuestos", "Cobros", "Fotos");
+        assertThat(ExportWorkbookReader.text(workbook)).contains("Taller Sur", "Datos al 12/09/2026 12:00");
+        var contents = ExportWorkbookReader.rows(workbook, "Contenido", 3);
+        assertThat(contents).contains(
+                Map.of("Hoja", "Clientes", "Registros", "2", "Qué tiene", "Nombre y datos de contacto de cada cliente"),
+                Map.of("Hoja", "Inventario", "Registros", "0", "Qué tiene", "Artículos, stock, precios y costos"));
+    }
+
+    @Test
+    void relationsReadAsNamesAndKeepTheirIds() throws Exception {
+        byte[] workbook = workbook(workshopData());
+
+        assertThat(ExportWorkbookReader.rows(workbook, "Equipos").getFirst())
+                .containsEntry("Tipo", "PC de escritorio").containsEntry("Cliente", "Ana Pérez").containsEntry("ID cliente", "5");
+        assertThat(ExportWorkbookReader.rows(workbook, "Reparaciones").getFirst())
+                .containsEntry("N° de orden", "ORD-2026-0042").containsEntry("Cliente", "Ana Pérez").containsEntry("Equipo", "Lenovo M70")
+                .containsEntry("Técnico", "lucia").containsEntry("Estado", "Esperando repuesto").containsEntry("Mojado", "Sí")
+                .containsEntry("Trabajo en placa", "No").containsEntry("Precio final", "").containsEntry("ID equipo", "7");
+        // An order without a number still gets a reference.
+        assertThat(ExportWorkbookReader.rows(workbook, "Reparaciones").get(1)).containsEntry("N° de orden", "#12");
+        assertThat(ExportWorkbookReader.rows(workbook, "Cobros").getFirst())
+                .containsEntry("Orden", "ORD-2026-0042").containsEntry("Cliente", "Ana Pérez").containsEntry("Método", "Transferencia")
+                .containsEntry("Anulado por", "lucia");
+        assertThat(ExportWorkbookReader.rows(workbook, "Ítems de presupuestos").getFirst())
+                .containsEntry("Orden", "ORD-2026-0042").containsEntry("Tipo", "Mano de obra");
+    }
+
+    @Test
+    void amountsAndDatesAreRealNumbersAndDatesInArgentineTime() throws Exception {
+        try (var book = ExportWorkbookReader.open(workbook(workshopData()))) {
+            var payments = book.getSheet("Cobros");
+            assertThat(cell(payments, "Monto").getCellType()).isEqualTo(CellType.NUMERIC);
+            assertThat(cell(payments, "Monto").getNumericCellValue()).isEqualTo(48000.5);
+            // Stored without a zone: kept as is.
+            assertThat(cell(payments, "Fecha").getLocalDateTimeCellValue()).isEqualTo(LocalDateTime.of(2026, 9, 10, 10, 11, 12));
+            // Stored as an instant: 15:30 UTC is 12:30 at the workshop.
+            assertThat(cell(book.getSheet("Fotos"), "Asociada el").getLocalDateTimeCellValue()).isEqualTo(LocalDateTime.of(2026, 9, 11, 12, 30));
+            assertThat(cell(book.getSheet("Reparaciones"), "Ingreso").getLocalDateTimeCellValue()).isEqualTo(LocalDateTime.of(2026, 9, 10, 0, 0));
+        }
+    }
+
+    @Test
+    void numbersExcelCannotHoldExactlyStayAsText() throws Exception {
+        var data = new HashMap<>(workshopData());
+        data.put("clientes", "[{\"id\":\"9007199254740993\",\"nombre\":\"Ana\"}]");
+        data.put("subscription_payments", "[{\"id\":\"1\",\"amount\":\"12345678901234567.89\"}]");
+
+        byte[] workbook = workbook(data);
+
+        assertThat(ExportWorkbookReader.rows(workbook, "Clientes").getFirst()).containsEntry("ID", "9007199254740993");
+        assertThat(ExportWorkbookReader.rows(workbook, "Pagos de suscripción").getFirst()).containsEntry("Importe", "12345678901234567.89");
+    }
+
+    @Test
+    void customerTextNeverBecomesAFormula() throws Exception {
+        try (var book = ExportWorkbookReader.open(workbook(workshopData()))) {
+            var name = book.getSheet("Clientes").getRow(2).getCell(0);
+            assertThat(name.getCellType()).isEqualTo(CellType.STRING);
+            assertThat(name.getStringCellValue()).isEqualTo("=HYPERLINK(\"http://x\")");
+            assertThat(name.getCellStyle().getQuotePrefixed()).isTrue();
+        }
+    }
+
+    @Test
+    void photosPointToTheirFileOrSayWhyItIsMissing() throws Exception {
+        var photos = ExportWorkbookReader.rows(workbook(workshopData()), "Fotos");
+
+        assertThat(photos.getFirst()).containsEntry("Orden", "ORD-2026-0042").containsEntry("Momento", "Ingreso")
+                .containsEntry("Archivo en el ZIP", "archivos/fotos/" + PHOTO + ".png");
+        assertThat(photos.get(1)).containsEntry("Orden", "ORD-2026-0042").containsEntry("Archivo en el ZIP", "No está en el ZIP");
+    }
+
+    @Test
+    void noFieldOfTheExportIsLeftOutWithoutADecision() {
+        var column = Pattern.compile("\\b[a-z]\\.([a-z_]+)");
+        for (var query : ExportBusinessCatalog.queries()) {
+            var fields = new TreeSet<String>();
+            String select = query.sql().substring(0, query.sql().indexOf("_relaciones_validas"));
+            // The relation check starts at the first EXISTS or literal; what comes before is the exported projection.
+            var matcher = column.matcher(select.split("\\(|EXISTS|TRUE", 2)[0]);
+            while (matcher.find()) fields.add(matcher.group(1));
+            assertThat(fields).as(query.category()).isNotEmpty();
+            assertThat(new TreeSet<>(ExportWorkbookLayout.coveredFields(query.category()))).as(query.category()).isEqualTo(fields);
+        }
+    }
+
+    @Test
+    void customerDataNeverTouchesTheDisk(@TempDir Path temporary) throws Exception {
+        String previous = System.getProperty("java.io.tmpdir");
+        System.setProperty("java.io.tmpdir", temporary.toString());
+        try {
+            var rows = new ArrayList<String>();
+            for (int id = 1; id <= 5_000; id++) rows.add("{\"id\":\"" + id + "\",\"nombre\":\"Cliente " + id + "\"}");
+            var data = new HashMap<>(workshopData());
+            data.put("clientes", "[" + String.join(",", rows) + "]");
+            var before = modified(temporary);
+            assertThat(ExportWorkbookReader.rows(workbook(data), "Clientes")).hasSize(5_000);
+            assertThat(modified(temporary)).isEqualTo(before);
+        } finally {
+            System.setProperty("java.io.tmpdir", previous);
+        }
+    }
+
+    @Test
+    void theSameDataGivesTheSameBytes() throws Exception {
+        byte[] first = workbook(workshopData());
+        // Entry times have a precision of two seconds.
+        Thread.sleep(2_100);
+        assertThat(workbook(workshopData())).isEqualTo(first);
+    }
+
+    @Test
+    void aWorkbookOverTheLimitReportsCapacityInsteadOfAnUnreadableFile() {
+        assertThatThrownBy(() -> ExportWorkbook.write(snapshot(workshopData()), 4_096))
+                .isInstanceOfSatisfying(ExportPackageException.class,
+                        failure -> assertThat(failure.code()).isEqualTo(ExportPackageException.Code.CAPACITY_EXCEEDED));
+    }
+
+    private static List<Object> modified(Path directory) throws Exception {
+        return List.of(Files.getLastModifiedTime(directory), Files.list(directory).toList());
+    }
+
+    private static org.apache.poi.ss.usermodel.Cell cell(org.apache.poi.ss.usermodel.Sheet sheet, String heading) {
+        for (var candidate : sheet.getRow(0)) {
+            if (candidate.getStringCellValue().equals(heading)) return sheet.getRow(1).getCell(candidate.getColumnIndex());
+        }
+        throw new AssertionError("No column " + heading);
+    }
+
+    private static byte[] workbook(Map<String, String> data) {
+        return ExportWorkbook.write(snapshot(data), WorkshopExportSnapshotService.MAX_BYTES);
+    }
+
+    private static ExportSnapshot snapshot(Map<String, String> data) {
+        var files = new ArrayList<ExportFile>();
+        for (String path : ExportArtifactSnapshotCodec.requiredPaths()) {
+            if (path.equals("LEEME.txt")) continue;
+            String json = data.getOrDefault(path.substring("datos/".length(), path.length() - ".json".length()), "[]");
+            int records = json.equals("[]") ? 0 : json.split("\\},\\{").length;
+            files.add(new ExportFile(path, "application/json", records, json.getBytes(StandardCharsets.UTF_8)));
+        }
+        files.add(new ExportFile("LEEME.txt", "text/plain", -1, new byte[0]));
+        return new ExportSnapshot(3, 1, Instant.parse("2026-09-12T15:00:00Z"), files,
+                List.of(new ExportSnapshot.PendingPhoto(PHOTO, "archivos/fotos/" + PHOTO + ".png", "a".repeat(64), 16)));
+    }
+
+    private static Map<String, String> workshopData() {
+        return Map.of(
+                "talleres", "[{\"id\":\"1\",\"nombre\":\"Taller Sur\",\"activo\":true,\"recargo\":\"40.00\"}]",
+                "users", "[{\"id\":\"3\",\"username\":\"lucia\",\"role\":\"ADMIN\",\"active\":true}]",
+                "clientes", "[{\"id\":\"5\",\"nombre\":\"Ana\",\"apellido\":\"Pérez\"},{\"id\":\"6\",\"nombre\":\"=HYPERLINK(\\\"http://x\\\")\",\"apellido\":null}]",
+                "equipos", "[{\"id\":\"7\",\"marca\":\"Lenovo\",\"modelo\":\"M70\",\"tipo\":\"PC_ESCRITORIO\",\"cliente_id\":\"5\"}]",
+                "reparaciones", "[{\"id\":\"11\",\"numero_orden\":\"ORD-2026-0042\",\"estado\":\"ESPERANDO_REPUESTO\",\"equipo_id\":\"7\",\"tecnico_id\":\"3\","
+                        + "\"mojado\":true,\"trabajo_en_placa\":false,\"precio_final\":null,\"fecha_ingreso\":\"2026-09-10\"},"
+                        + "{\"id\":\"12\",\"numero_orden\":null,\"estado\":\"INGRESADO\",\"equipo_id\":\"7\"}]",
+                "presupuestos", "[{\"id\":\"21\",\"reparacion_id\":\"11\",\"tipo\":\"ORIGINAL\",\"estado\":\"PENDIENTE\",\"total\":\"100.00\"}]",
+                "presupuesto_items", "[{\"presupuesto_id\":\"21\",\"descripcion\":\"Cambio de fuente\",\"cantidad\":1,\"tipo_item\":\"MANO_DE_OBRA\"}]",
+                "cobros", "[{\"id\":\"31\",\"reparacion_id\":\"11\",\"monto\":\"48000.50\",\"metodo\":\"TRANSFERENCIA\",\"created_at\":\"2026-09-10T10:11:12\",\"anulado_por_id\":\"3\"}]",
+                "fotos_privadas", "[{\"id\":\"" + PHOTO + "\",\"reparacion_original_id\":\"11\",\"momento\":\"INGRESO\",\"asociada_en\":\"2026-09-11T15:30:00Z\",\"archivo_estado\":\"INCLUIDA\"},"
+                        + "{\"id\":\"" + GONE + "\",\"reparacion_original_id\":\"11\",\"momento\":\"INGRESO\",\"archivo_estado\":\"NO_DISPONIBLE_EN_SNAPSHOT\"}]");
+    }
+}

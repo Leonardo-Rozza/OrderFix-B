@@ -97,7 +97,7 @@ class ExportBrowserE2E {
                 assertThat(ExportFile.digest(excelBytes)).isEqualTo(row.path("excelSha256").asText());
                 Map<String,byte[]> files=unzip(zipBytes);
                 assertThat(json.readTree(files.get("manifest.json")).path("exportacion_integral_completa").asBoolean()).isTrue();
-                assertThat(new String(files.get("datos/clientes.json"),StandardCharsets.UTF_8)).contains(own).doesNotContain(foreign);
+                assertThat(ExportWorkbookReader.text(files.get("datos-del-taller.xlsx"))).contains(own).doesNotContain(foreign);
                 try(var workbook=new XSSFWorkbook(new ByteArrayInputStream(excelBytes))) {
                     var text=new StringBuilder(); workbook.getSheet("Clientes").forEach(r->r.forEach(cell->text.append(cell.toString())));
                     assertThat(text.toString()).contains(own).doesNotContain(foreign);

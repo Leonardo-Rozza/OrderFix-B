@@ -16,7 +16,7 @@ public final class ExportFile {
     private final byte[] content;
     private final String sha256;
     ExportFile(String path, String mediaType, long records, byte[] content) {
-        if (path == null || !path.matches("(?:datos/[a-z_]+\\.json|documentos/[0-9a-f-]{36}\\.md|archivos/qr-cobro\\.png|LEEME\\.txt)") || records < -1) {
+        if (path == null || !path.matches("(?:datos/[a-z_]+\\.json|documentos/[0-9a-f-]{36}\\.md|archivos/qr-cobro\\.png|LEEME\\.txt|datos-del-taller\\.xlsx)") || records < -1) {
             throw new ExportPackageException(ExportPackageException.Code.INVALID_PACKAGE);
         }
         this.path = path;

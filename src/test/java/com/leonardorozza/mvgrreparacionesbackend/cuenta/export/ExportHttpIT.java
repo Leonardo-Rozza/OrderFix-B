@@ -94,7 +94,7 @@ class ExportHttpIT {
                 .andReturn().getResponse().getContentAsByteArray();
         used(download,true); var entries=unzip(bytes);
         assertThat(json.readTree(entries.get("manifest.json")).path("exportacion_integral_completa").asBoolean()).isTrue();
-        assertThat(new String(entries.get("datos/clientes.json"),StandardCharsets.UTF_8)).contains("HTTP_OWN_CUSTOMER");
+        assertThat(ExportWorkbookReader.text(entries.get("datos-del-taller.xlsx"))).contains("HTTP_OWN_CUSTOMER");
         archive(access,download,id).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REAUTENTICACION_INVALIDA"));
         archive(access,grant(access,"DESCARGAR_EXPORTACION"),id).andExpect(status().isOk());
     }

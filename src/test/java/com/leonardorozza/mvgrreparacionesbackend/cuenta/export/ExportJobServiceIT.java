@@ -82,7 +82,7 @@ class ExportJobServiceIT {
         byte[] archive=jobs.authorizedArchive(differentSession,download,created.id()); assertUsed(download,true);
         var files=unzip(archive);
         assertThat(JSON.readTree(files.get("manifest.json")).path("exportacion_integral_completa").asBoolean()).isTrue();
-        assertThat(new String(files.get("datos/clientes.json"),StandardCharsets.UTF_8)).contains("CAPTURED_CUSTOMER");
+        assertThat(ExportWorkbookReader.text(files.get("datos-del-taller.xlsx"))).contains("CAPTURED_CUSTOMER");
         assertThat(new String(jdbc.queryForObject("SELECT archive_cipher FROM cuenta_exportaciones WHERE id=?",byte[].class,created.id()),StandardCharsets.ISO_8859_1))
                 .doesNotContain("CAPTURED_CUSTOMER",PASSWORD,access,download);
         assertThat(jdbc.queryForObject("SELECT snapshot_cipher IS NULL FROM cuenta_exportaciones WHERE id=?",Boolean.class,created.id())).isTrue();
@@ -172,7 +172,7 @@ class ExportJobServiceIT {
         jobs=service(captures,port); jobs.runNext();
         verify(captures,times(1)).capture(own.user(),own.workshop(),0);
         var files=unzip(jobs.authorizedArchive(access,grant(access,DESCARGAR_EXPORTACION),job.id()));
-        assertThat(new String(files.get("datos/clientes.json"),StandardCharsets.UTF_8)).contains("CAPTURED_CUSTOMER").doesNotContain("CHANGED_AFTER_CAPTURE");
+        assertThat(ExportWorkbookReader.text(files.get("datos-del-taller.xlsx"))).contains("CAPTURED_CUSTOMER").doesNotContain("CHANGED_AFTER_CAPTURE");
         assertThat(files.get("archivos/fotos/"+photo.id()+".png")).containsExactly(photo.bytes());
         assertThat(jobs.status(access,job.id()).expiresAt()).isBefore(Instant.now().plusSeconds(3605));
     }
@@ -338,7 +338,7 @@ class ExportJobServiceIT {
         assertThat(jobs.status(restrictedAccess,job.id()).expiresAt()).isEqualTo(originalExpiry);
         assertThat(jdbc.queryForObject("SELECT archive_cipher FROM cuenta_exportaciones WHERE id=?",byte[].class,job.id())).containsExactly(originalCipher);
         String proof=grant(restrictedAccess,DESCARGAR_EXPORTACION);
-        assertThat(unzip(jobs.authorizedArchive(restrictedAccess,proof,job.id()))).containsKeys("manifest.json","datos/clientes.json");
+        assertThat(unzip(jobs.authorizedArchive(restrictedAccess,proof,job.id()))).containsKeys("manifest.json","datos-del-taller.xlsx");
         assertUsed(proof,true);
         assertThatThrownBy(()->grant(restrictedAccess,EXPORTAR))
                 .isInstanceOf(com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureBlockedException.class);

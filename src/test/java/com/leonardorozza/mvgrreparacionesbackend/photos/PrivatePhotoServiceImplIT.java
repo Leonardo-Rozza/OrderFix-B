@@ -8,6 +8,7 @@ import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.*;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExportArtifactCodec;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExportPackageException;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExportPhotoReader;
+import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.ExportWorkbookReader;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.WorkshopExportSnapshotService;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
@@ -209,7 +210,7 @@ class PrivatePhotoServiceImplIT {
         var manifest=mapper.readTree(entries.get("manifest.json"));
         assertThat(manifest.path("exportacion_integral_completa").asBoolean()).isTrue();
         assertThat(manifest.path("archivos_pendientes").isEmpty()).isTrue();
-        assertThat(mapper.readTree(entries.get("datos/fotos_privadas.json")).get(0).path("archivo_estado").asText()).isEqualTo("INCLUIDA");
+        assertThat(ExportWorkbookReader.rows(entries.get("datos-del-taller.xlsx"),"Fotos").getFirst()).containsEntry("Archivo en el ZIP",photoPath);
         assertThat(checkpoints.get()).isGreaterThanOrEqualTo(2);
         assertThat(storage.uploads.get()).isEqualTo(1);
         assertThat(state(photo.id())).isEqualTo("ASOCIADA");

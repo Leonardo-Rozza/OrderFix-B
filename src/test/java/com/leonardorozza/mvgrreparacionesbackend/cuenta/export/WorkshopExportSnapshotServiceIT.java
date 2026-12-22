@@ -159,6 +159,15 @@ class WorkshopExportSnapshotServiceIT {
         assertThat(categories.get("suscripciones").size()).isEqualTo(1);
         assertThat(categories.get("subscription_payments").size()).isEqualTo(1);
 
+        categories.forEach((category, rows) -> {
+            if (ExportWorkbookLayout.CATEGORIES_WITHOUT_SHEET.contains(category)) return;
+            for (JsonNode row : rows) assertThat(ExportWorkbookLayout.coveredFields(category)).as(category).containsAll(row::fieldNames);
+        });
+        byte[] workbook = ExportWorkbook.write(snapshot, WorkshopExportSnapshotService.MAX_BYTES);
+        assertThat(ExportWorkbookReader.sheets(workbook)).contains("Clientes", "Reparaciones", "Cobros", "Suscripción", "Avisos a clientes");
+        assertThat(ExportWorkbookReader.text(workbook)).contains(own.marker() + " cliente", "ORD-2026-0042")
+                .doesNotContain(foreign.marker(), "PASSWORD_CANARY", "PIN_CANARY", "PATTERN_CANARY", own.tracking());
+
         JsonNode customer = categories.get("clientes").get(0);
         assertThat(customer.path("id").isTextual()).isTrue();
         assertThat(customer.path("id").asText()).isEqualTo(Long.toString(own.cliente()));

@@ -53,7 +53,7 @@ class ExportArtifactCodecTest {
         assertThat(manifest.path("exportacion_integral_completa").asBoolean()).isTrue();
         assertThat(manifest.path("archivos_pendientes").isEmpty()).isTrue();
         assertThat(manifest.path("taller_id").asText()).isEqualTo(Long.toString(TALLER));
-        assertThat(manifest.path("archivos").size()).isEqualTo(snapshot.files().size() + 1);
+        assertThat(manifest.path("archivos").size()).isEqualTo(4);
         Set<String> paths = new HashSet<>();
         for (var file : manifest.path("archivos")) {
             String path = file.path("ruta").asText(); paths.add(path);
@@ -64,14 +64,14 @@ class ExportArtifactCodecTest {
         paths.add("manifest.json"); assertThat(entries.keySet()).isEqualTo(paths);
         assertThat(entries.get("archivos/fotos/" + PHOTO + ".png")).containsExactly(PNG);
         assertThat(entries.keySet()).noneMatch(path -> path.startsWith("documentos/"));
-        assertThat(new String(entries.get("datos/aceptaciones_propias.json"), StandardCharsets.UTF_8)).isEqualTo("[]");
+        assertThat(entries.keySet()).containsExactlyInAnyOrder("LEEME.txt", "datos-del-taller.xlsx", "archivos/qr-cobro.png", "archivos/fotos/" + PHOTO + ".png", "manifest.json");
         assertThat(manifest.path("alcance").asText()).doesNotContain("legal");
         assertThat(new String(entries.get("LEEME.txt"), StandardCharsets.UTF_8)).doesNotContain("legal").doesNotContain("Markdown");
         assertThat(entries.get("archivos/qr-cobro.png")).containsExactly(PNG);
         assertThat(new String(entries.get("LEEME.txt"), StandardCharsets.UTF_8)).contains("No hay archivos pendientes").doesNotContain("PENDIENTE_C");
-        var photoRows = JSON.readTree(entries.get("datos/fotos_privadas.json"));
-        assertThat(photoRows.get(0).path("archivo_estado").asText()).isEqualTo("INCLUIDA");
-        assertThat(photoRows.get(1).path("archivo_estado").asText()).isEqualTo("NO_DISPONIBLE_EN_SNAPSHOT");
+        var photoRows = ExportWorkbookReader.rows(entries.get("datos-del-taller.xlsx"), "Fotos");
+        assertThat(photoRows.get(0)).containsEntry("Archivo en el ZIP", "archivos/fotos/" + PHOTO + ".png");
+        assertThat(photoRows.get(1)).containsEntry("Archivo en el ZIP", "No está en el ZIP");
         assertThat(manifest.path("exclusiones").toString()).contains("legacy").contains("PIN").doesNotContain("pendientes del corte C");
         assertThat(JSON.readTree(bytes(file(snapshot, "datos/fotos_privadas.json"))).get(0).path("archivo_estado").asText()).isEqualTo("PENDIENTE_C");
         assertThat(bytes(file(codec.decryptSnapshot(CONTEXT, original), "LEEME.txt"))).containsExactly("Preparación B incompleta".getBytes(StandardCharsets.UTF_8));
