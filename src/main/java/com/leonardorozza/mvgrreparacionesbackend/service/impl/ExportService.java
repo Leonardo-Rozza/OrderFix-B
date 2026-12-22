@@ -18,10 +18,11 @@ import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.EstadoCuentaOr
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.streaming.SXSSFSheet;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFFont;
-import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,6 +63,7 @@ public class ExportService {
     /** Filas 0-2: taller, momento de generación y período. La fila 3 es el encabezado de columnas. */
     private static final int FILA_ENCABEZADO = 3;
     private static final int PRIMERA_FILA_DATOS = FILA_ENCABEZADO + 1;
+    private static final int FILAS_EN_MEMORIA = 100;
     private static final DateTimeFormatter MOMENTO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final String TOTAL_ORDENES = "Total (sin canceladas ni abandonadas)";
     private static final String TOTAL_COBROS = "Total cobrado (sin anulados)";
@@ -79,10 +81,13 @@ public class ExportService {
         Cabecera cabecera = new Cabecera(taller.getNombre(),
                 "Generado el " + MOMENTO.format(businessCalendar.ahora()), "Período: " + rango.etiqueta());
 
-        try (XSSFWorkbook wb = new XSSFWorkbook()) {
-            Estilos estilos = new Estilos(wb);
-            wb.getProperties().getCoreProperties().setTitle("OrdenFix — reporte operativo");
-            wb.getProperties().getCoreProperties().setDescription(ALCANCE);
+        // Las filas ya escritas pasan a un archivo temporal comprimido, que se borra al cerrar: con el libro entero en
+        // memoria, la descarga de un solo taller grande podía agotar la de toda la aplicación.
+        try (XSSFWorkbook libro = new XSSFWorkbook();
+             SXSSFWorkbook wb = new SXSSFWorkbook(libro, FILAS_EN_MEMORIA, true)) {
+            Estilos estilos = new Estilos(libro);
+            libro.getProperties().getCoreProperties().setTitle("OrdenFix — reporte operativo");
+            libro.getProperties().getCoreProperties().setDescription(ALCANCE);
 
             hojaClientes(wb, estilos, cabecera.conPeriodo("Clientes: lista completa, sin filtro de período"),
                     clienteRepository.findAllByTallerIdOrderByApellidoAscNombreAscIdAsc(tallerId));
@@ -109,6 +114,8 @@ public class ExportService {
     private void hojaClientes(Workbook wb, Estilos estilos, Cabecera cabecera, List<Cliente> clientes) {
         Sheet hoja = nuevaHoja(wb, "Clientes", estilos, cabecera,
                 "ID", "Nombre", "Apellido", "Teléfono", "Email", "Dirección");
+        Columna[] columnas = {
+                col(10, Formato.ENTERO), col(24), col(24), col(23), col(36), col(44)};
         int fila = PRIMERA_FILA_DATOS;
         for (Cliente c : clientes) {
             Row r = hoja.createRow(fila++);
@@ -118,9 +125,9 @@ public class ExportService {
             texto(r, 3, c.getTelefono());
             texto(r, 4, c.getEmail());
             texto(r, 5, c.getDireccion());
+            estilizarFila(r, estilos, columnas);
         }
-        terminarHoja(hoja, estilos, fila - 1,
-                col(10, Formato.ENTERO), col(24), col(24), col(23), col(36), col(44));
+        terminarHoja(hoja, fila - 1, columnas);
     }
 
     private void hojaOrdenes(Workbook wb, Estilos estilos, Cabecera cabecera, List<Reparacion> reparaciones) {
@@ -136,6 +143,11 @@ public class ExportService {
         BigDecimal totalCobrado = BigDecimal.ZERO;
         BigDecimal totalPendiente = BigDecimal.ZERO;
         BigDecimal totalExcedente = BigDecimal.ZERO;
+        Columna[] columnas = {
+                col(19), col(17, Formato.FECHA), col(30), col(23), col(28), col(24), col(23),
+                col(48), col(24), col(23), col(22, Formato.MONEDA), col(22, Formato.MONEDA),
+                col(22, Formato.MONEDA), col(22, Formato.MONEDA), col(19), col(23),
+                col(17, Formato.FECHA), col(17, Formato.FECHA), col(28)};
         int fila = PRIMERA_FILA_DATOS;
         for (Reparacion rep : reparaciones) {
             Cliente cliente = rep.getEquipo().getCliente();
@@ -169,12 +181,9 @@ public class ExportService {
             fecha(r, 16, rep.getFechaEntrega());
             fecha(r, 17, rep.getGarantiaFin());
             texto(r, 18, rep.getCodigoSeguimiento());
+            estilizarFila(r, estilos, columnas);
         }
-        terminarHoja(hoja, estilos, fila - 1,
-                col(19), col(17, Formato.FECHA), col(30), col(23), col(28), col(24), col(23),
-                col(48), col(24), col(23), col(22, Formato.MONEDA), col(22, Formato.MONEDA),
-                col(22, Formato.MONEDA), col(22, Formato.MONEDA), col(19), col(23),
-                col(17, Formato.FECHA), col(17, Formato.FECHA), col(28));
+        terminarHoja(hoja, fila - 1, columnas);
         filaTotales(hoja, estilos, fila + 1, TOTAL_ORDENES, 9,
                 Map.of(10, totalGeneral, 11, totalCobrado, 12, totalPendiente, 13, totalExcedente));
     }
@@ -199,6 +208,9 @@ public class ExportService {
                 "Fecha", "N° orden", "Monto", "Método de cobro", "Referencia", "Estado",
                 "Anulado el", "Anulado por", "Motivo de anulación", "Observaciones");
         BigDecimal totalActivos = BigDecimal.ZERO;
+        Columna[] columnas = {
+                col(23, Formato.FECHA_HORA), col(19), col(22, Formato.MONEDA), col(23),
+                col(30), col(17), col(23, Formato.FECHA_HORA), col(23), col(44), col(48)};
         int fila = PRIMERA_FILA_DATOS;
         for (Cobro c : cobros) {
             if (!c.estaAnulado() && c.getMonto() != null) totalActivos = totalActivos.add(c.getMonto());
@@ -213,16 +225,18 @@ public class ExportService {
             texto(r, 7, c.getAnuladoPor() != null ? c.getAnuladoPor().getUsername() : null);
             texto(r, 8, c.getMotivoAnulacion());
             texto(r, 9, c.getObservaciones());
+            estilizarFila(r, estilos, columnas);
         }
-        terminarHoja(hoja, estilos, fila - 1,
-                col(23, Formato.FECHA_HORA), col(19), col(22, Formato.MONEDA), col(23),
-                col(30), col(17), col(23, Formato.FECHA_HORA), col(23), col(44), col(48));
+        terminarHoja(hoja, fila - 1, columnas);
         filaTotales(hoja, estilos, fila + 1, TOTAL_COBROS, 1, Map.of(2, totalActivos));
     }
 
     private void hojaPresupuestos(Workbook wb, Estilos estilos, Cabecera cabecera, List<Presupuesto> presupuestos) {
         Sheet hoja = nuevaHoja(wb, "Presupuestos", estilos, cabecera,
                 "Fecha", "N° orden", "Tipo de presupuesto", "Estado de presupuesto", "Total", "Válido hasta", "Respondido");
+        Columna[] columnas = {
+                col(23, Formato.FECHA_HORA), col(19), col(24), col(24), col(22, Formato.MONEDA),
+                col(23, Formato.FECHA_HORA), col(23, Formato.FECHA_HORA)};
         int fila = PRIMERA_FILA_DATOS;
         for (Presupuesto p : presupuestos) {
             Row r = hoja.createRow(fila++);
@@ -233,11 +247,10 @@ public class ExportService {
             numero(r, 4, p.getTotal());
             fechaHora(r, 5, p.getValidoHasta());
             fechaHora(r, 6, p.getFechaRespuesta());
+            estilizarFila(r, estilos, columnas);
         }
         // Un presupuesto no es plata recibida: sin fila de totales.
-        terminarHoja(hoja, estilos, fila - 1,
-                col(23, Formato.FECHA_HORA), col(19), col(24), col(24), col(22, Formato.MONEDA),
-                col(23, Formato.FECHA_HORA), col(23, Formato.FECHA_HORA));
+        terminarHoja(hoja, fila - 1, columnas);
     }
 
     // ---- helpers ----
@@ -277,7 +290,7 @@ public class ExportService {
         hoja.getHeader().setLeft("&BOrdenFix · " + nombre);
         hoja.getFooter().setCenter("&8Informativo, sin validez fiscal. Cobros registrados por el taller.");
         hoja.getFooter().setRight("&8&P / &N");
-        ((XSSFSheet) hoja).setTabColor(color("0B6F66"));
+        ((SXSSFSheet) hoja).setTabColor(color("0B6F66"));
 
         infoFila(hoja, 0, cabecera.taller(), estilos.titulo, 26);
         infoFila(hoja, 1, cabecera.generado(), estilos.detalle, 18);
@@ -301,7 +314,7 @@ public class ExportService {
         Comment nota = hoja.createDrawingPatriarch().createCellComment(anchor);
         nota.setAuthor("OrdenFix");
         nota.setString(helper.createRichTextString(ALCANCE));
-        header.getCell(0).setCellComment(nota);
+        nota.setAddress(FILA_ENCABEZADO, 0);
         return hoja;
     }
 
@@ -469,30 +482,31 @@ public class ExportService {
         return new XSSFColor(java.util.HexFormat.of().parseHex(rgb), null);
     }
 
-    /** Estiliza las filas de datos {@code PRIMERA_FILA_DATOS..ultimaFilaDatos} y pone el filtro sobre encabezado + datos. */
-    private void terminarHoja(Sheet hoja, Estilos estilos, int ultimaFilaDatos, Columna... columnas) {
+    /** Pone el filtro sobre encabezado + datos y los anchos de columna. */
+    private void terminarHoja(Sheet hoja, int ultimaFilaDatos, Columna... columnas) {
         hoja.setAutoFilter(new CellRangeAddress(FILA_ENCABEZADO, ultimaFilaDatos, 0, columnas.length - 1));
         for (int i = 0; i < columnas.length; i++) {
             hoja.setColumnWidth(i, columnas[i].ancho() * 256);
         }
-        for (int fila = PRIMERA_FILA_DATOS; fila <= ultimaFilaDatos; fila++) {
-            Row row = hoja.getRow(fila);
-            int lineas = 1;
-            for (int i = 0; i < columnas.length; i++) {
-                Cell cell = row.getCell(i, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
-                if (cell.getCellType() == CellType.STRING && empiezaComoFormula(cell.getStringCellValue())) {
-                    cell.setCellStyle(estilos.celdaProtegida(columnas[i].formato(), fila));
-                } else {
-                    cell.setCellStyle(estilos.celda(columnas[i].formato(), fila));
-                }
-                if (cell.getCellType() == CellType.STRING) {
-                    lineas = Math.max(lineas, lineasTexto(cell.getStringCellValue(), columnas[i].ancho()));
-                }
+    }
+
+    /** Va apenas se completa la fila: una fila que ya pasó al archivo temporal no se puede volver a tocar. */
+    private void estilizarFila(Row row, Estilos estilos, Columna... columnas) {
+        int lineas = 1;
+        for (int i = 0; i < columnas.length; i++) {
+            Cell cell = row.getCell(i, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
+            if (cell.getCellType() == CellType.STRING && empiezaComoFormula(cell.getStringCellValue())) {
+                cell.setCellStyle(estilos.celdaProtegida(columnas[i].formato(), row.getRowNum()));
+            } else {
+                cell.setCellStyle(estilos.celda(columnas[i].formato(), row.getRowNum()));
             }
-            // POI no calcula el alto de texto envuelto. Se reserva aire y se respeta
-            // el máximo de Excel; el valor completo sigue disponible en la celda.
-            row.setHeightInPoints(Math.min(409, Math.max(30, lineas * 15 + 10)));
+            if (cell.getCellType() == CellType.STRING) {
+                lineas = Math.max(lineas, lineasTexto(cell.getStringCellValue(), columnas[i].ancho()));
+            }
         }
+        // POI no calcula el alto de texto envuelto. Se reserva aire y se respeta
+        // el máximo de Excel; el valor completo sigue disponible en la celda.
+        row.setHeightInPoints(Math.min(409, Math.max(30, lineas * 15 + 10)));
     }
 
     /**
