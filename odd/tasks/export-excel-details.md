@@ -55,4 +55,4 @@ Delivery: merged as one batch after the owner's yes; backend first. Native revie
 - E9 seen locally: two photos, one with its file lost; READY at the first attempt with the other photo inside. Export and photo suites: 312 passed; full `./mvnw test`: 2635; heavy suite: 39.
 
 ## Next step
-E1 to E8 published on 2026-12-22 with the owner's yes: backend `5a680ea`, web `a52a5c6`. E9 (backend only) waits for the owner's yes to publish.
+None. E1 to E8 published on 2026-12-22 (backend `5a680ea`, web `a52a5c6`) and E9 the same day (backend `59400a3`), each with the owner's yes.
