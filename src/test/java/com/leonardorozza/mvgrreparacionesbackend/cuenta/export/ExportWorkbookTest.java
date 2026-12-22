@@ -187,7 +187,7 @@ class ExportWorkbookTest {
 
     @Test
     void aWorkbookOverTheLimitReportsCapacityInsteadOfAnUnreadableFile() {
-        assertThatThrownBy(() -> ExportWorkbook.write(snapshot(workshopData()), 4_096))
+        assertThatThrownBy(() -> ExportWorkbook.write(snapshot(workshopData()), java.util.Set.of(), 4_096))
                 .isInstanceOfSatisfying(ExportPackageException.class,
                         failure -> assertThat(failure.code()).isEqualTo(ExportPackageException.Code.CAPACITY_EXCEEDED));
     }
@@ -216,7 +216,7 @@ class ExportWorkbookTest {
     }
 
     private static byte[] workbook(Map<String, String> data) {
-        return ExportWorkbook.write(snapshot(data), WorkshopExportSnapshotService.MAX_BYTES);
+        return ExportWorkbook.write(snapshot(data), java.util.Set.of(), WorkshopExportSnapshotService.MAX_BYTES);
     }
 
     private static ExportSnapshot snapshot(Map<String, String> data) {

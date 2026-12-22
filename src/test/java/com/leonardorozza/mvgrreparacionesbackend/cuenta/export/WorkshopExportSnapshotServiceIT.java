@@ -163,7 +163,7 @@ class WorkshopExportSnapshotServiceIT {
             if (ExportWorkbookLayout.CATEGORIES_WITHOUT_SHEET.contains(category)) return;
             for (JsonNode row : rows) assertThat(ExportWorkbookLayout.coveredFields(category)).as(category).containsAll(row::fieldNames);
         });
-        byte[] workbook = ExportWorkbook.write(snapshot, WorkshopExportSnapshotService.MAX_BYTES);
+        byte[] workbook = ExportWorkbook.write(snapshot, java.util.Set.of(), WorkshopExportSnapshotService.MAX_BYTES);
         assertThat(ExportWorkbookReader.sheets(workbook)).contains("Clientes", "Reparaciones", "Cobros", "Suscripción", "Avisos a clientes");
         assertThat(ExportWorkbookReader.text(workbook)).contains(own.marker() + " cliente", "ORD-2026-0042")
                 .doesNotContain(foreign.marker(), "PASSWORD_CANARY", "PIN_CANARY", "PATTERN_CANARY", own.tracking());

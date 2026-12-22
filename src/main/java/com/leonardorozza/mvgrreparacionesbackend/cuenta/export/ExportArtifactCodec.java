@@ -36,6 +36,10 @@ public final class ExportArtifactCodec {
             if (id == null || content == null || content.length < 12 || content.length > 8_000_000) throw invalid();
             this.id = id; this.content = content.clone();
         }
+        private PhotoFile(UUID id) { this.id = Objects.requireNonNull(id); this.content = new byte[0]; }
+        /** The photo is registered but its stored file no longer exists. */
+        public static PhotoFile missing(UUID id) { return new PhotoFile(id); }
+        public boolean isMissing() { return content.length == 0; }
         public UUID id() { return id; }
         public byte[] content() { return content.clone(); }
         int size() { return content.length; }

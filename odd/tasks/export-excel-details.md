@@ -33,6 +33,7 @@ Out of scope: library upgrades, limits of the exports, names of the photo files.
 - [x] E5 `/precios` button on one line (web)
 - [x] E6 Copy that says JSON: export page, landing, privacy draft (web)
 - [x] E8 New look for both Excel files (backend, asked by the owner on 2026-12-22: too basic, and still in the old green)
+- [x] E9 Deliver the ZIP when a photo has lost its file (backend)
 - [x] E7 Full checks in both repos, open a real ZIP, show it to the owner
 
 ## Checks
@@ -49,8 +50,9 @@ Delivery: merged as one batch after the owner's yes; backend first. Native revie
 - E8 seen: both real local files in macOS Quick Look, which draws no strikethrough (covered by tests). Not opened in Microsoft Excel or Google Sheets.
 - E8 checks: full `./mvnw test` 2634 passed; capacity probe passed with 768 MiB.
 
-## Found, not changed
-- A photo marked as stored whose file is missing from the storage makes the whole ZIP fail after three attempts (about two minutes), and it will fail every time. This is the current rule: a complete package or none. In production it can affect a workshop with photos from before R2, also while photos are off. Owner decision: deliver the ZIP without that photo and say so in the workbook, or keep the rule and clean those records.
+## Decided by the owner on 2026-12-22
+- E9: a photo marked as stored whose file no longer exists made the whole ZIP fail every time. Now the ZIP is delivered without it, marked in the workbook, LEEME and manifest. Only a confirmed absence counts: an outage, a missing bucket, a changed file or photos turned off still stop the export and are retried, so existing photos are never left out by accident.
+- E9 seen locally: two photos, one with its file lost; READY at the first attempt with the other photo inside. Export and photo suites: 312 passed; full `./mvnw test`: 2635; heavy suite: 39.
 
 ## Next step
-Published on 2026-12-22 with the owner's yes: backend `5a680ea`, web `a52a5c6`. Pending: the owner decision under "Found, not changed".
+E1 to E8 published on 2026-12-22 with the owner's yes: backend `5a680ea`, web `a52a5c6`. E9 (backend only) waits for the owner's yes to publish.

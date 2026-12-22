@@ -192,7 +192,13 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
     @Override public Content content(AuthenticatedUserPrincipal principal, long repair, UUID id) {
         Row row = tx(principal, repair, actor -> { lockActor(actor, false); Row found = load(id, actor, repair, false); requireAssociated(found); return found; });
         try {
-            StoredAsset asset = storage.find(row.key()).orElseThrow(PrivatePhotoException::unavailable);
+            var found = storage.find(row.key());
+            if (found.isEmpty()) {
+                // A deletion in progress also removes the file: only a photo that is still associated has lost it.
+                tx(principal, repair, actor -> { lockActor(actor, false); requireAssociated(load(id, actor, repair, false)); return Boolean.TRUE; });
+                throw PrivatePhotoException.fileMissing();
+            }
+            StoredAsset asset = found.get();
             accredit(asset, row);
             if (!Objects.equals(asset.assetId(), row.assetId()) || !Objects.equals(asset.version(), row.version())) throw PrivatePhotoException.unavailable();
             byte[] bytes = storage.read(asset, PrivatePhotoImageValidator.MAX_BYTES);

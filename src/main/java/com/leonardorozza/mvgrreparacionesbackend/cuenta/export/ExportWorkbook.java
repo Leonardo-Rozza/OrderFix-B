@@ -48,19 +48,22 @@ final class ExportWorkbook {
     private static final int EXACT_DIGITS = 15;
 
     private final ExportSnapshot snapshot;
+    private final Set<UUID> missingPhotos;
     private final Map<String, ExportFile> data = new HashMap<>();
     private final Map<Reference, Map<String, String>> names = new EnumMap<>(Reference.class);
 
-    private ExportWorkbook(ExportSnapshot snapshot) {
+    private ExportWorkbook(ExportSnapshot snapshot, Set<UUID> missingPhotos) {
         this.snapshot = snapshot;
+        this.missingPhotos = missingPhotos;
         for (var file : snapshot.files()) data.put(file.path(), file);
         for (var reference : Reference.values()) names.put(reference, new HashMap<>());
     }
 
-    static byte[] write(ExportSnapshot snapshot, int maximumBytes) {
+    /** {@code missingPhotos}: photos of the snapshot whose stored file no longer exists. */
+    static byte[] write(ExportSnapshot snapshot, Set<UUID> missingPhotos, int maximumBytes) {
         var output = new ExportBuffer(maximumBytes);
         try {
-            new ExportWorkbook(snapshot).write(output);
+            new ExportWorkbook(snapshot, missingPhotos).write(output);
             return output.toByteArray();
         } catch (IOException | RuntimeException failure) {
             throw output.exceeded() ? ExportArtifactCodec.capacity() : ExportArtifactCodec.invalid();
@@ -277,7 +280,7 @@ final class ExportWorkbook {
     }
 
     private void readNames() throws IOException {
-        for (var photo : snapshot.pendingPhotos()) names.get(Reference.PHOTO_FILE).put(photo.id().toString(), photo.path());
+        for (var photo : snapshot.pendingPhotos()) if (!missingPhotos.contains(photo.id())) names.get(Reference.PHOTO_FILE).put(photo.id().toString(), photo.path());
         name("users", Reference.USER, row -> text(row, "username"));
         name("articulos", Reference.ITEM, row -> text(row, "nombre"));
         name("clientes", Reference.CUSTOMER, row -> (text(row, "nombre") + " " + text(row, "apellido")).strip());

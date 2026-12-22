@@ -24,7 +24,11 @@ Guardar las claves únicamente en el gestor de secretos/configuración privada d
 servidor. No se generan automáticamente ni se reutilizan claves de PIN, fotos o
 metadata legal. No se necesita otra credencial de almacenamiento: para incluir fotos se
 reutiliza el servicio privado existente y su configuración, ya acreditada por separado.
-Una foto pendiente con ese servicio ausente bloquea la generación, sin omitirla.
+Una foto pendiente con ese servicio ausente, o un almacenamiento que no responde, bloquea la
+generación y se reintenta, sin omitirla. Si el almacenamiento confirma que el archivo no existe
+(`NoSuchKey`), el ZIP se entrega igual: la hoja Fotos la marca "No está en el ZIP", LEEME dice cuántas
+faltan, y el manifiesto las enumera en `fotos_sin_archivo` con `exportacion_integral_completa=false`.
+El log avisa la cantidad; si son muchas de golpe, revisar que el bucket configurado sea el correcto.
 Este corte no modifica configuración real ni habilita el worker por defecto.
 
 Para rotar, agregar primero la nueva versión conservando las anteriores y cambiar

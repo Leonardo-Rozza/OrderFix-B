@@ -216,6 +216,24 @@ class PrivatePhotoServiceImplIT {
         assertThat(state(photo.id())).isEqualTo("ASOCIADA");
     }
 
+    @Test void onlyAnAbsentFileIsReportedAsMissingAndAnOutageStillStopsTheExport() throws Exception {
+        owner.update("UPDATE users SET email_verificado=true WHERE id=?",actor.userId());
+        var photo=associate();
+        var snapshots=new WorkshopExportSnapshotService(owner,new DataSourceTransactionManager(owner.getDataSource()));
+        var snapshot=snapshots.capture(actor.userId(),actor.tallerId(),actor.tokenVersion());
+        byte[] stored=storage.assets.remove("ordenfix-private/"+photo.id());
+
+        var files=new ExportPhotoReader(()->service).read(snapshot,actor.tokenVersion(),()->{});
+        assertThat(files).singleElement().satisfies(file->{assertThat(file.id()).isEqualTo(photo.id());assertThat(file.isMissing()).isTrue();});
+        // People looking at the photo still get the usual answer.
+        code(catchThrowable(()->service.content(principal(actor),repair,photo.id())),"FOTOS_PRIVADAS_NO_DISPONIBLES");
+
+        stored[stored.length-1]^=1;storage.assets.put("ordenfix-private/"+photo.id(),stored);
+        assertThatThrownBy(()->new ExportPhotoReader(()->service).read(snapshot,actor.tokenVersion(),()->{}))
+                .isInstanceOfSatisfying(ExportPackageException.class,failure->assertThat(failure.code()).isEqualTo(ExportPackageException.Code.UNAVAILABLE));
+        assertThatThrownBy(()->new ExportPhotoReader(()->null).read(snapshot,actor.tokenVersion(),()->{})).isInstanceOf(ExportPackageException.class);
+    }
+
     @Test void deletingAPhotoAfterTheSnapshotVetoesExportThroughTheRealReadProtocol() throws Exception {
         owner.update("UPDATE users SET email_verificado=true WHERE id=?",actor.userId());
         var photo=associate();

@@ -38,7 +38,7 @@ final class ExportArtifactArchiveWriter {
             entre el taller y sus clientes ni emite comprobantes fiscales.
 
             manifest.json es para uso técnico: enumera cada archivo con su tamaño y SHA-256, para
-            comprobar que el paquete está completo. No hay archivos pendientes.
+            comprobar que el paquete está completo.%s
             """;
     private static final List<String> EXCLUSIONS = List.of(
             "Contraseñas, PIN/patrón y material de cifrado", "Tokens y código de seguimiento",
@@ -58,8 +58,11 @@ final class ExportArtifactArchiveWriter {
                 if (photo == null || photos.putIfAbsent(photo.id(), photo) != null) throw ExportArtifactCodec.invalid();
             }
             long photoBytes = 0;
+            List<ExportSnapshot.PendingPhoto> included = new ArrayList<>(); Set<UUID> missing = new LinkedHashSet<>();
             for (var expected : snapshot.pendingPhotos()) {
                 var actual = photos.get(expected.id());
+                if (actual != null && actual.isMissing()) { missing.add(expected.id()); continue; }
+                included.add(expected);
                 if (actual == null || actual.size() != expected.bytes()) throw ExportArtifactCodec.invalid();
                 byte[] bytes = actual.content();
                 try {
@@ -70,22 +73,22 @@ final class ExportArtifactArchiveWriter {
             }
             verifyPhotoMetadata(snapshot);
             List<ExportFile> files = new ArrayList<>(); long contentBytes = photoBytes;
-            files.add(new ExportFile("LEEME.txt", "text/plain; charset=utf-8", -1, README.getBytes(StandardCharsets.UTF_8)));
-            files.add(new ExportFile(ExportWorkbook.PATH, ExportWorkbook.MEDIA_TYPE, -1, ExportWorkbook.write(snapshot, WorkshopExportSnapshotService.MAX_BYTES)));
+            files.add(new ExportFile("LEEME.txt", "text/plain; charset=utf-8", -1, README.formatted(completeness(missing.size())).getBytes(StandardCharsets.UTF_8)));
+            files.add(new ExportFile(ExportWorkbook.PATH, ExportWorkbook.MEDIA_TYPE, -1, ExportWorkbook.write(snapshot, missing, WorkshopExportSnapshotService.MAX_BYTES)));
             // The snapshot's JSON is the workbook's source and stays inside; documents and the QR go as they are.
             for (var file : snapshot.files()) if (!file.path().startsWith("datos/") && !file.path().equals("LEEME.txt")) files.add(file);
             for (var file : files) {
                 contentBytes += file.size();
                 if (contentBytes > ExportArtifactCodec.MAX_ARCHIVE_CONTENT_BYTES) throw ExportArtifactCodec.capacity();
             }
-            byte[] manifest = manifest(snapshot, files);
+            byte[] manifest = manifest(snapshot, files, included, missing);
             if (manifest.length > ExportArtifactCodec.MAX_ARCHIVE_CONTENT_BYTES - contentBytes) throw ExportArtifactCodec.capacity();
             var output = new ExportBuffer(ExportArtifactCodec.MAX_CIPHERTEXT_BYTES - 128);
             try (var zip = new ZipOutputStream(output, StandardCharsets.UTF_8)) {
                 for (var file : files) {
                     entry(zip, file.path()); file.writeTo(zip); zip.closeEntry();
                 }
-                for (var expected : snapshot.pendingPhotos()) {
+                for (var expected : included) {
                     entry(zip, expected.path()); byte[] bytes = photos.get(expected.id()).content();
                     try { zip.write(bytes); } finally { Arrays.fill(bytes, (byte) 0); }
                     zip.closeEntry();
@@ -97,6 +100,14 @@ final class ExportArtifactArchiveWriter {
             if (failure instanceof ExportPackageException known) throw known;
             throw ExportArtifactCodec.invalid();
         }
+    }
+
+    private static String completeness(int missing) {
+        if (missing == 0) return " No hay archivos pendientes.";
+        return "\n\n" + (missing == 1
+                ? "Falta 1 foto: su archivo ya no existe en OrdenFix y no se puede recuperar.\nEn la hoja Fotos figura"
+                : "Faltan " + missing + " fotos: sus archivos ya no existen en OrdenFix y no se pueden recuperar.\nEn la hoja Fotos figuran")
+                + " como \"No está en el ZIP\". El resto de los datos está completo.";
     }
 
     /** Every row must agree with the images about to be included, and the other way round. */
@@ -130,11 +141,11 @@ final class ExportArtifactArchiveWriter {
         } finally { Arrays.fill(bytes, (byte) 0); }
     }
 
-    private static byte[] manifest(ExportSnapshot snapshot, List<ExportFile> files) throws IOException {
+    private static byte[] manifest(ExportSnapshot snapshot, List<ExportFile> files, List<ExportSnapshot.PendingPhoto> included, Set<UUID> missing) throws IOException {
         var output = new ExportBuffer(MAX_MANIFEST_BYTES);
         try (var json = JSON.createGenerator(output)) {
             json.writeStartObject(); json.writeStringField("formato", "ordenfix-export/2");
-            json.writeStringField("fase", "PAQUETE_COMPLETO"); json.writeBooleanField("exportacion_integral_completa", true);
+            json.writeStringField("fase", "PAQUETE_COMPLETO"); json.writeBooleanField("exportacion_integral_completa", missing.isEmpty());
             json.writeStringField("alcance", "Datos del taller y fotos privadas disponibles y autorizadas; las exclusiones se detallan abajo.");
             json.writeStringField("observado_en", snapshot.observedAt().toString());
             json.writeStringField("taller_id", Long.toString(snapshot.tallerId())); json.writeStringField("solicitante_id", Long.toString(snapshot.actorId()));
@@ -145,13 +156,14 @@ final class ExportArtifactArchiveWriter {
                 if (file.records() >= 0) json.writeNumberField("registros", file.records());
                 json.writeEndObject();
             }
-            for (var photo : snapshot.pendingPhotos()) {
+            for (var photo : included) {
                 json.writeStartObject(); json.writeStringField("ruta", photo.path());
                 json.writeStringField("foto_id", photo.id().toString());
                 json.writeStringField("tipo", photo.path().endsWith(".png") ? "image/png" : "image/jpeg");
                 json.writeNumberField("bytes", photo.bytes()); json.writeStringField("sha256", photo.sha256()); json.writeEndObject();
             }
             json.writeEndArray(); json.writeArrayFieldStart("archivos_pendientes"); json.writeEndArray();
+            json.writeArrayFieldStart("fotos_sin_archivo"); for (var id : missing) json.writeString(id.toString()); json.writeEndArray();
             json.writeArrayFieldStart("exclusiones"); for (var exclusion : EXCLUSIONS) json.writeString(exclusion);
             json.writeEndArray(); json.writeEndObject();
         }

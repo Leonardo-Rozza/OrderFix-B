@@ -52,6 +52,7 @@ class ExportArtifactCodecTest {
         assertThat(manifest.path("fase").asText()).isEqualTo("PAQUETE_COMPLETO");
         assertThat(manifest.path("exportacion_integral_completa").asBoolean()).isTrue();
         assertThat(manifest.path("archivos_pendientes").isEmpty()).isTrue();
+        assertThat(manifest.path("fotos_sin_archivo").isArray() && manifest.path("fotos_sin_archivo").isEmpty()).isTrue();
         assertThat(manifest.path("taller_id").asText()).isEqualTo(Long.toString(TALLER));
         assertThat(manifest.path("archivos").size()).isEqualTo(4);
         Set<String> paths = new HashSet<>();
@@ -75,6 +76,19 @@ class ExportArtifactCodecTest {
         assertThat(manifest.path("exclusiones").toString()).contains("legacy").contains("PIN").doesNotContain("pendientes del corte C");
         assertThat(JSON.readTree(bytes(file(snapshot, "datos/fotos_privadas.json"))).get(0).path("archivo_estado").asText()).isEqualTo("PENDIENTE_C");
         assertThat(bytes(file(codec.decryptSnapshot(CONTEXT, original), "LEEME.txt"))).containsExactly("Preparación B incompleta".getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test void aPhotoWithoutAStoredFileIsReportedInsteadOfBlockingTheRestOfTheBackup() throws Exception {
+        var codec = codec();
+        var entries = unzip(codec.decryptArchive(CONTEXT, codec.archive(CONTEXT, snapshot(true), List.of(ExportArtifactCodec.PhotoFile.missing(PHOTO)))));
+
+        assertThat(entries.keySet()).containsExactlyInAnyOrder("LEEME.txt", "datos-del-taller.xlsx", "archivos/qr-cobro.png", "manifest.json");
+        assertThat(ExportWorkbookReader.rows(entries.get("datos-del-taller.xlsx"), "Fotos").getFirst()).containsEntry("Archivo en el ZIP", "No está en el ZIP");
+        assertThat(new String(entries.get("LEEME.txt"), StandardCharsets.UTF_8)).contains("Falta 1 foto").doesNotContain("No hay archivos pendientes");
+        var manifest = JSON.readTree(entries.get("manifest.json"));
+        assertThat(manifest.path("exportacion_integral_completa").asBoolean()).isFalse();
+        assertThat(manifest.path("fotos_sin_archivo")).singleElement().satisfies(id -> assertThat(id.asText()).isEqualTo(PHOTO.toString()));
+        assertThat(manifest.path("archivos").size()).isEqualTo(3);
     }
 
     @Test void emptyPhotoSetStillProducesACompleteScopedArchiveAndGeneratedStableZipBytes() throws Exception {

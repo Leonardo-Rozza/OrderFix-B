@@ -184,6 +184,14 @@ class ExportJobServiceIT {
         assertThat(jdbc.queryForObject("SELECT intentos FROM cuenta_exportaciones WHERE id=?",Integer.class,job.id())).isEqualTo(3);
         assertThat(jobs.request(access,grant(access,EXPORTAR),UUID.randomUUID()).state()).isEqualTo("QUEUED");
     }
+    @Test void aPhotoWhoseFileNoLongerExistsDoesNotKeepTheWorkshopWithoutItsBackup() throws Exception {
+        Photo photo=photo(); PrivatePhotoService port=mock(PrivatePhotoService.class);
+        when(port.content(any(),eq(photo.repair()),eq(photo.id()))).thenThrow(PrivatePhotoException.fileMissing());
+        jobs=service(snapshots,port); String access=token(own); var job=jobs.request(access,grant(access,EXPORTAR),UUID.randomUUID());
+        jobs.runNext(); assertThat(jobs.status(access,job.id()).state()).isEqualTo("READY");
+        var files=unzip(jobs.authorizedArchive(access,grant(access,DESCARGAR_EXPORTACION),job.id()));
+        assertThat(files).containsKey("datos-del-taller.xlsx").doesNotContainKey("archivos/fotos/"+photo.id()+".png");
+    }
     @Test void revokedQueuedJobIsNeverCaptured() {
         var captures=spy(snapshots); jobs=service(captures,null); String access=token(own);
         var job=jobs.request(access,grant(access,EXPORTAR),UUID.randomUUID()); jdbc.update("UPDATE users SET active=false WHERE id=?",own.user());
