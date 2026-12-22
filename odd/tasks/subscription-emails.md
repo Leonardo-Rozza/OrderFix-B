@@ -67,8 +67,10 @@ Payment emails end with: "Este aviso no es una factura." The word "plata" never 
 - [x] S2 The eight templates over one layout. `0c96f27`. `SubscriptionEmailTemplateTest` 12/12; template and tests were written together, no red observed.
 - [x] S3 V64, capture on real transitions, delivery worker. `dc58dae`. PostgreSQL ITs: delivery 8/8, flag off 1/1; decisions 5/5. Written together with the code, no behavioural red observed.
 - [x] S4 Dated notices scan. `6fe7fb2`. Red first against an empty scan (8 tests, 5 failures); green 8/8.
-- [ ] S5 Web: rejected charge and margin in the plan screen (web repository, `feat/subscription-emails`).
-- [ ] S6 Local run with simulated payments and a rendered image of every email for the owner.
+- [x] S5 Web: rejected charge and margin in the plan screen (web repository, `feat/subscription-emails`). `7919ddc`. Red first (5 tests).
+- [x] S6 Local run with simulated payments and a rendered image of every email for the owner. Local fakes of Mercado Pago and the mail provider, signed webhooks, a copy of the review database. First payment, renewal, rejection, retry and cancellation came from webhooks and the app; the two ending notices from dates moved in the database. Eight emails, one each, also across a restart.
+- [x] S7 Defect found on the way, older than this work: a retried charge that arrives as a new payment was refused by the service and by the V43 trigger. `228c477` accepts it only while the stored payment is rejected and was never approved (V65). Red first in a unit test and a PostgreSQL IT.
+- [x] S8 The amount no longer splits across lines in the HTML. `aa8b68d`. Red first.
 
 Route: delegated (2+ non-trivial files per task), one writer per repository. Delivery: local branch, published with the owner's yes.
 
@@ -83,5 +85,10 @@ Route: delegated (2+ non-trivial files per task), one writer per repository. Del
 - With the flag off, behaviour is the same as before apart from the margin.
 - With nothing pending the worker makes no query between daily scans.
 
+## Observed
+- Email table queries in the local run: one pass at startup, then none for the minute watched.
+- Not verified: delivery through the real Resend account, the 10:00 run, and whether Mercado Pago really changes the payment id on a retry.
+- For the launch checklist: with `MP_ENABLED=true`, `MercadoPagoEventRetryScheduler` queries the database every 5 minutes, so the hosting no longer sleeps.
+
 ## Next step
-S5.
+Publish with the owner's yes: backend first, then the web. `SUBSCRIPTION_EMAILS_ENABLED` stays off until payments are activated.
