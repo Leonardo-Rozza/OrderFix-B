@@ -564,6 +564,18 @@ public class GlobalExceptionHandler {
     }
 
     // ================================
+    // 409 - Dos operaciones simultáneas sobre los mismos datos
+    // ================================
+    @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
+    public ResponseEntity<ApiError> handleSimultaneousChange(
+            org.springframework.dao.ConcurrencyFailureException ex, HttpServletRequest request) {
+        log.warn("Conflicto entre operaciones simultáneas en {} ({}).", request.getRequestURI(),
+                ex.getClass().getSimpleName());
+        return integrity(HttpStatus.CONFLICT, "CAMBIO_SIMULTANEO",
+                "Alguien cambió estos datos al mismo tiempo. Actualizá la pantalla e intentá nuevamente.", request);
+    }
+
+    // ================================
     // 500 - Excepciones no controladas
     // ================================
     @ExceptionHandler(Exception.class)
