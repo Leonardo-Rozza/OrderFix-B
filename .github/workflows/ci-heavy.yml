@@ -45,7 +45,14 @@ jobs:
       - name: Verify Docker for Testcontainers
         run: docker info
 
-      # The wrapper downloads Maven without retrying, so one network hiccup used to fail the whole run.
+      # setup-java caches the libraries but not Maven itself; a refused download used to fail the whole run.
+      - name: Cache Maven
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ runner.os }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+
+      # Downloads only when the cache is empty.
       - name: Download Maven
         run: |
           for attempt in 1 2 3 4; do
