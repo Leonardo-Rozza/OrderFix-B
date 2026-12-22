@@ -174,6 +174,7 @@ public final class WorkshopClosureDeletionInventory {
         PROVIDER_LINKS(Category.SUBSCRIPTIONS_AND_EFFECTS, "subscription_provider_links l JOIN public.suscripciones s ON s.id=l.suscripcion_id WHERE s.taller_id=?"),
         UNSETTLED_PROVIDER_LINKS(Category.SUBSCRIPTIONS_AND_EFFECTS, "subscription_provider_links l JOIN public.suscripciones s ON s.id=l.suscripcion_id WHERE s.taller_id=? AND lower(btrim(coalesce(l.status,''))) NOT IN ('canceled','cancelled')"),
         SUBSCRIPTION_PAYMENTS(Category.SUBSCRIPTIONS_AND_EFFECTS, "subscription_payments p JOIN public.suscripciones s ON s.id=p.suscripcion_id WHERE s.taller_id=?"),
+        SUBSCRIPTION_EMAIL_EVENTS(Category.SUBSCRIPTIONS_AND_EFFECTS, "suscripcion_email_eventos WHERE taller_id=?"),
         CLOSURE_EFFECTS(Category.SUBSCRIPTIONS_AND_EFFECTS, "cuenta_cierre_efectos WHERE taller_id=?"),
         UNCONFIRMED_RENEWAL_EFFECTS(Category.SUBSCRIPTIONS_AND_EFFECTS, "cuenta_cierre_efectos WHERE taller_id=? AND tipo IN ('CANCELAR_RENOVACION','REVISAR_RENOVACION') AND estado<>'CONFIRMADO'"),
         UNCERTAIN_EFFECTS(Category.SUBSCRIPTIONS_AND_EFFECTS, "cuenta_cierre_efectos WHERE taller_id=? AND estado='INCIERTO'"),

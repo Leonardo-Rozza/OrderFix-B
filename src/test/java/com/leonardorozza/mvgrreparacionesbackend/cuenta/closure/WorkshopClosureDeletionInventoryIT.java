@@ -68,7 +68,7 @@ class WorkshopClosureDeletionInventoryIT {
         assertThat(report.closureReference()).isEqualTo(reference);
         for (Metric metric : List.of(Metric.CUSTOMERS, Metric.EQUIPMENT, Metric.REPAIRS, Metric.CUSTOMER_NOTICES, Metric.PARTS,
                 Metric.BUDGETS, Metric.BUDGET_ITEMS, Metric.LEGACY_PHOTO_ROWS, Metric.AUTH_TOKENS,
-                Metric.SUBSCRIPTIONS, Metric.PROVIDER_LINKS, Metric.SUBSCRIPTION_PAYMENTS))
+                Metric.SUBSCRIPTIONS, Metric.PROVIDER_LINKS, Metric.SUBSCRIPTION_PAYMENTS, Metric.SUBSCRIPTION_EMAIL_EVENTS))
             assertThat(report.count(metric)).as(metric.name()).isEqualTo(1);
         assertThat(report.count(Metric.USERS)).isEqualTo(2);
         assertThat(report.count(Metric.ACTIVE_USERS)).isEqualTo(2);
@@ -291,6 +291,8 @@ class WorkshopClosureDeletionInventoryIT {
                 INSERT INTO subscription_payments(suscripcion_id,provider,external_authorized_payment_id,amount,currency,created_at,updated_at)
                 VALUES(?,'MERCADO_PAGO',?,10,'ARS',clock_timestamp(),clock_timestamp())
                 """, actor.subscription(), marker);
+        jdbc.update("INSERT INTO suscripcion_email_eventos(id,taller_id,tipo,clave) VALUES(?,?,'PRO_ACTIVADO',?)",
+                UUID.randomUUID(), workshop, marker);
     }
     private static UUID close(Actor actor) {
         UUID reference = UUID.randomUUID();

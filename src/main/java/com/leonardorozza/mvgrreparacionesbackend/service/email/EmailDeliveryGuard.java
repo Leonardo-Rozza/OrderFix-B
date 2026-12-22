@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Shared durable admission, followed by an in-process, recipient-bound single-use SMTP permit. */
 @Service
 public class EmailDeliveryGuard {
-    public enum Channel { ACCOUNT, REPAIR, CLOSURE }
+    public enum Channel { ACCOUNT, REPAIR, CLOSURE, SUBSCRIPTION }
     public enum Reason { ADMITTED, DISABLED, DAILY_LIMIT, COOLDOWN, UNAVAILABLE }
     public record Admission(Reason reason, Permit permit) {
         public boolean admitted() { return reason == Reason.ADMITTED && permit != null; }

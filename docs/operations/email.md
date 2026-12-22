@@ -564,3 +564,33 @@ retiene para validación local `InternetAddress`, no como un transporte alternat
 Las pruebas de configuración no siguen imports privados ni usan claves reales.
 Activar el proveedor, desplegar y comprobar entrega en una casilla son pasos
 separados; esta limpieza no los ejecuta ni los acredita.
+
+## Avisos del plan al dueño del taller
+
+`SUBSCRIPTION_EMAILS_ENABLED=false` por defecto (`ordenfix.suscripciones.email.enabled`).
+Sólo actúa con el flag, `MAIL_ENABLED=true` y sin cuarentena de recuperación; si falta
+alguno no se captura, no se recorre ni se envía nada.
+
+Cada aviso es una fila de `suscripcion_email_eventos`, creada en la misma transacción que
+cambia la suscripción y única por taller, tipo y clave. No guarda destinatario ni cuerpo.
+Sólo se avisan hechos de los últimos 7 días, así que volver a conciliar facturas viejas no
+envía nada, y encender el flag no anuncia la historia.
+
+| Tipo | Cuándo |
+| --- | --- |
+| `PRO_ACTIVADO` / `PAGO_RECIBIDO` / `PRO_RECUPERADO` | Cobro aprobado: el primero, uno posterior sin problemas, o uno después de un rechazo o de haber perdido PRO. |
+| `COBRO_RECHAZADO` | Un cobro vigente pasa a rechazado (uno por factura). |
+| `RENOVACION_CANCELADA` | Primera confirmación de la baja con el mes pago en curso. |
+| `PRO_POR_TERMINAR` / `PRO_TERMINADO` / `PRUEBA_POR_TERMINAR` | Recorrido al arrancar y todos los días a las 10:00 (`app.business-zone`). |
+
+El envío usa un worker bajo demanda, sin consultas periódicas: corre al confirmar una
+captura, al vencer un reintento o un lease, y una vez después de arrancar. Antes de enviar
+se vuelve a comprobar que el aviso siga siendo cierto; si no, queda `DESCARTADO`.
+
+| Estado | Significado |
+| --- | --- |
+| `ACEPTADO` | El proveedor aceptó el pedido; no acredita entrega en la casilla. |
+| `FALLO_PREVIO` | No salió (cooldown, cupo diario, fallo de preparación). Se reintenta con espera de 60 s a 6 h, hasta 10 intentos. |
+| `INCIERTO` | Pudo haber salido. No se reenvía. |
+| `SIN_EMAIL` | El taller no tiene dueño activo con email (verificado, en el aviso de prueba). |
+| `DESCARTADO` | Dejó de ser cierto, o el taller está cerrado o en cierre. |

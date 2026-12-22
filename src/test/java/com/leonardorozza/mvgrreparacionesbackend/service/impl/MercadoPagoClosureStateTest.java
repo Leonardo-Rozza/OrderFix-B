@@ -30,7 +30,7 @@ class MercadoPagoClosureStateTest {
             subscriptions,links,new MercadoPagoProperties(),clock,gate,effects,
             new SubscriptionEntitlementService(links,new SubscriptionEntitlementPolicy(),effects,clock,new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC)));
     private final MercadoPagoSubscriptionStateService observations=new MercadoPagoSubscriptionStateService(
-            links,payments,subscriptions,validator,clock,effects,new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
+            links,payments,subscriptions,validator,clock,effects,new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), mock(com.leonardorozza.mvgrreparacionesbackend.service.notification.SubscriptionEmailCapture.class));
 
     @Test void blockedCheckoutDoesNotReadOrMutateSubscriptionState() {
         var denied=new WorkshopClosureBlockedException();
