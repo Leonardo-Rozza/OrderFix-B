@@ -28,6 +28,7 @@ R2 costs far less and the app uses no image transformation. Photos were never en
   - Phone-sized browser: add and open a photo.
   - Not verified: real R2.
 - [ ] R4 Owner: bucket, token and Railway variables; then a real photo from a phone.
+  - 2026-12-23: bucket, token and variables set, backend healthy. The owner saved a real photo from an iPhone in production and opened it from the repair (screenshot, "Guardada el 23 de dic de 2026, 23:03"). Deleting a saved photo is still unconfirmed; the owner tests that and several photos after the move to Cloudflare.
 
 ## Checks
 Full `./mvnw test`, 2026-12-22: 2571 tests, 0 failures, 0 errors, 0 skipped.
@@ -39,4 +40,4 @@ TDD on, runner `./mvnw test`. RDD off in this clone by the owner's choice. Conve
 - The frontend runner `scripts/run-photos-real.mjs` still offers a Cloudinary mode, but it was already unusable: `PrivatePhotoBrowserE2E` was removed in `7ee475a`.
 
 ## Next step
-R4, after the owner approves publishing.
+R4: the owner confirms deleting a saved photo.
