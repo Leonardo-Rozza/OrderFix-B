@@ -1,6 +1,6 @@
 # Product report (Números > Productos)
 
-Status: reopened 2026-12-24 after the owner's review, not published. Owner authorized building it the same day. Publishing needs a separate yes.
+Status: second round built and checked 2026-12-24, not published. Owner authorized building it the same day. Publishing needs a separate yes.
 Branches: `feat/reporte-productos` in both repos, on top of `feat/ventas-mostrador` (built, not published).
 
 ## Problem and outcome
@@ -51,7 +51,7 @@ plus a short summary the owner sends to the workshop's own WhatsApp.
 - [x] P5 Web: Productos tab with filters, figures, charts and lists
 - [x] P6 Web: WhatsApp summary
 - [x] P7 Full checks in both repos, computer and phone walkthrough, docs
-- [ ] P8 Audit of the numbers (owner, 2026-12-24: "no mostrar un dato que no esté respaldado"). Found, reading the code:
+- [x] P8 Audit of the numbers (owner, 2026-12-24: "no mostrar un dato que no esté respaldado"). Found, reading the code:
   - Compared with a period in which the workshop did not record sales yet, the percentage is false. Voided sales also
     counted as the start of the history.
   - A period in progress was compared with whole days: on day 2 at 9 am it always looked like a fall.
@@ -61,10 +61,15 @@ plus a short summary the owner sends to the workshop's own WhatsApp.
   - "Does not move" asked how old the article was, not how long it had been in stock.
   - "Sin categoría" in the chart left loose items out, but its filter brought them in.
   - Percentages over a handful of sales, and profit rankings with half the costs missing, looked like facts.
-- [ ] P9 "Comprá ya" becomes a recommendation with a priority: the decision is the workshop's
-- [ ] P10 WhatsApp: no preview. It asks, naming the month, and opens the chat with 3 to 5 figures
-- [ ] P11 "Cómo se calculan estos números" on the screen, and the clause in the draft terms
-- [ ] P12 Test that adds everything up by another path, full checks, walkthrough
+- [x] P9 "Comprá ya" becomes a recommendation with a priority: the decision is the workshop's
+- [x] P10 WhatsApp: no preview. It asks, naming the month, and opens the chat with 3 to 5 figures
+- [x] P11 "Cómo se calculan estos números" on the screen, and the clause in the draft terms
+  Commits: backend `375a740`, `dc887a6`, `1f806b2`; web `5b7aa86`, `3d3fd89`, `69407e7`.
+  Accepted decisions: high priority = at its minimum or the date to order is today or past, medium = within 7 days,
+  low = later, up to 30 days. Percentages need 10 sales in both periods; the weekday average needs 21 whole days.
+  Gotcha: `REPEATABLE_READ` on a read-only transaction is rejected by `WorkshopClosureGate` (503), and only on
+  PostgreSQL. Seen in the walkthrough, not by the H2 tests; `ReporteCuadraPostgresIT` covers it now.
+- [x] P12 Test that adds everything up by another path, full checks, walkthrough
 
 TDD on. Runners: `./mvnw test`, `./mvnw clean verify`, `npx vitest run`, `scripts/e2e-docker.sh`.
 Native review is off clone-local in both repos. Delivery: one batch with Ventas, after the owner's yes.
@@ -83,6 +88,16 @@ Native review is off clone-local in both repos. Delivery: one batch with Ventas,
 - Walkthrough with sample sales on computer (dark and light) and at 390 px. Polished there: `5d9f829`, `59fb5cc`.
 - Not checked: a real iPhone, and whether WhatsApp opens the chat with your own number from the `wa.me` link.
 
+- P8 to P12: `ReporteCuadraTests` makes 120 random sales and adds them up apart: report, filters, Ganancias and Cobros
+  match to the cent, on H2 and on PostgreSQL. Backend `clean verify` 2697 unit + 914 integration, 0 failures, 10 skipped;
+  `-Pit-heavy` 39. Web Vitest 2992, release script 46, types, lint, build. Browser: 301 of 302; the one failure looked
+  for the old name of a button, fixed in `890b434`, and the report specs pass (7). The whole browser run was not repeated:
+  only that spec changed after it.
+- Walkthrough on PostgreSQL with sample sales: both periods checked against plain SQL.
+- Not checked: a real iPhone, and whether WhatsApp opens the chat with your own number.
+
 ## Next step
 
-P8 to P12, then ask the owner again before publishing with Ventas.
+Ask the owner before publishing with Ventas. Then, on its own branch: ask for the unit cost when stock comes in
+(accepted by the owner 2026-12-24: optional, starts from the last cost, admin only). An Excel import of articles is
+being evaluated; open question: only name and cost, or also stock and sale price.
