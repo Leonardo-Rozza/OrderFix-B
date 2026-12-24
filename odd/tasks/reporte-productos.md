@@ -1,7 +1,7 @@
 # Product report (Números > Productos)
 
-Status: second round built and checked 2026-12-24, not published. Owner authorized building it the same day. Publishing needs a separate yes.
-Branches: `feat/reporte-productos` in both repos, on top of `feat/ventas-mostrador` (built, not published).
+Status: Published 2026-12-24 with the owner's yes (backend `ce8d95f`, web `890b434`, CI green in both; the backend image build was run again because Maven Central answered 429).
+Branches: `feat/reporte-productos` in both repos, on top of `feat/ventas-mostrador` (published with it).
 
 ## Problem and outcome
 

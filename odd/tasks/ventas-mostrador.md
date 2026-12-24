@@ -1,6 +1,6 @@
 # Counter sales (Ventas), stage 1 of sales + expenses + cash closing
 
-Status: built and checked on 2026-12-24, not published. Owner authorized stage 1 the same day. Publishing needs a separate yes.
+Status: Published 2026-12-24 with the owner's yes (backend `ce8d95f`, web `890b434`, CI green in both; the backend image build was run again because Maven Central answered 429).
 Branches: `feat/ventas-mostrador` in both repos.
 
 ## Problem and outcome
