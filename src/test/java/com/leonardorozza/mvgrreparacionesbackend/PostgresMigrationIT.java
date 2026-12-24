@@ -96,6 +96,9 @@ class PostgresMigrationIT {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private com.leonardorozza.mvgrreparacionesbackend.reportes.ReporteRepository reporteRepository;
+
     @Test
     void appliesAllMigrationsFromScratchAndValidatesJpaSchema() {
         assertThat(flyway.info().pending()).isEmpty();
@@ -585,6 +588,37 @@ class PostgresMigrationIT {
         }
         jdbcTemplate.update("UPDATE talleres SET dolar_propio = 9999.99, dolar_propio_fecha = DATE '2026-12-18',"
                 + " recargo = 1000 WHERE id = ?", tallerId);
+    }
+
+    @Test
+    void lasConsultasDelReporteDeProductosCorrenEnPostgres() {
+        Long taller = jdbcTemplate.queryForObject(
+                "INSERT INTO talleres (nombre) VALUES ('Taller reporte') RETURNING id", Long.class);
+        Long articulo = jdbcTemplate.queryForObject("INSERT INTO articulos (taller_id, nombre, categoria, precio, stock, "
+                + "stock_minimo, activo) VALUES (?, 'Funda', 'Fundas', 100, 7, 0, TRUE) RETURNING id", Long.class, taller);
+        jdbcTemplate.update("INSERT INTO movimientos_stock (taller_id, articulo_id, tipo, delta, stock_resultante, created_at) "
+                + "VALUES (?, ?, 'REPUESTO_AGREGADO', -3, 7, now())", taller, articulo);
+        Long venta = jdbcTemplate.queryForObject("INSERT INTO ventas (taller_id, numero, total, operacion_id, vendedor_nombre, "
+                + "created_at) VALUES (?, 1, 300, ?, 'V', now()) RETURNING id", Long.class, taller, java.util.UUID.randomUUID());
+        jdbcTemplate.update("INSERT INTO venta_items (venta_id, taller_id, posicion, articulo_id, nombre, cantidad, precio) "
+                + "VALUES (?, ?, 0, ?, 'Funda', 2, 100), (?, ?, 1, NULL, 'Suelto', 1, 100)", venta, taller, articulo, venta, taller);
+        var desde = java.time.LocalDateTime.now().minusDays(2);
+        var hasta = desde.plusDays(4);
+
+        assertThat(reporteRepository.lineasVendidas(taller, desde, hasta))
+                .extracting("nombre", "categoria", "cantidad").containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("Funda", "Fundas", 2),
+                        org.assertj.core.groups.Tuple.tuple("Suelto", null, 1));
+        assertThat(reporteRepository.uso(taller, java.util.Set.of(
+                com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoMovimientoStock.REPUESTO_AGREGADO), desde, hasta))
+                .singleElement().extracting("delta").isEqualTo(-3L);
+        assertThat(reporteRepository.articulosActivos(taller)).hasSize(1);
+        assertThat(reporteRepository.movimientosDesde(taller, desde)).hasSize(1);
+        assertThat(reporteRepository.primeraVenta(taller)).isAfter(desde);
+
+        // V67: a blank category would be a second way of having none.
+        assertThatThrownBy(() -> jdbcTemplate.update("UPDATE articulos SET categoria = ' ' WHERE id = ?", articulo))
+                .rootCause().hasMessageContaining("articulos_categoria_no_vacia");
     }
 
     @Test

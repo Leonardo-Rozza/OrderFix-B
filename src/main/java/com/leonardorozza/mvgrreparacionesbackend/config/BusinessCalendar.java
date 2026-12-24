@@ -51,6 +51,16 @@ public class BusinessCalendar {
         return dia.atStartOfDay(zone).withZoneSameInstant(storageZone).toLocalDateTime();
     }
 
+    /** The business day of a stored LocalDateTime: the inverse of {@link #inicioDelDia}. */
+    public LocalDate diaDe(LocalDateTime guardado) {
+        return guardado.atZone(storageZone).withZoneSameInstant(zone).toLocalDate();
+    }
+
+    /** Now, expressed like the stored LocalDateTimes, to measure how long ago one of them was. */
+    public LocalDateTime ahoraGuardado() {
+        return LocalDateTime.now(clock.withZone(storageZone));
+    }
+
     public ZoneId zone() {
         return zone;
     }
