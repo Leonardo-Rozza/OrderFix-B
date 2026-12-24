@@ -301,9 +301,9 @@ class ArticuloDolarTests extends IntegrationTestBase {
                 .andExpect(status().isCreated());
 
         // Update: the stored cost, in whichever currency, stays.
-        put(f.employee(), inDollars, body("En dólares", 1500, 1, 99, true)).andExpect(status().isOk());
-        put(f.employee(), inPesos, body("En pesos", 1500, 1, 99, true)).andExpect(status().isOk());
-        put(f.employee(), inPesos, body("En pesos", 1500, null, null, true)).andExpect(status().isOk());
+        put(f.employee(), inDollars, body("En dólares", 1000, 1, 99, true)).andExpect(status().isOk());
+        put(f.employee(), inPesos, body("En pesos", 1000, 1, 99, true)).andExpect(status().isOk());
+        put(f.employee(), inPesos, body("En pesos", 1000, null, null, true)).andExpect(status().isOk());
 
         assertThat(storedCostUsd(inDollars)).isEqualByComparingTo("10");
         assertThat(storedCost(inDollars)).isNull();

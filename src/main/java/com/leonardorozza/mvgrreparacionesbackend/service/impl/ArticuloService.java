@@ -81,6 +81,7 @@ public class ArticuloService {
     public ArticuloResponseDTO actualizar(Long id, ArticuloRequestDTO request) {
         planFeatureService.requerir(PlanFeature.INVENTARIO);
         Articulo a = obtenerEntidadForUpdate(id);
+        exigirPrecioDelTitular(a, request.getPrecio());
         a.setNombre(request.getNombre());
         a.setDescripcion(request.getDescripcion());
         a.setSku(request.getSku());
@@ -96,6 +97,14 @@ public class ArticuloService {
         a.setStockMinimo(request.getStockMinimo() != null ? request.getStockMinimo() : 0);
         // El stock NO se cambia acá: se ajusta con /ajuste para dejar trazabilidad.
         return toDTO(articuloRepository.save(a), enUso(a.getId()), contexto());
+    }
+
+    /** Said instead of ignored: whoever typed the new price has to know that it was not stored. */
+    private static void exigirPrecioDelTitular(Articulo a, BigDecimal precio) {
+        if (!RolActual.esAdmin() && precio != null && precio.compareTo(a.getPrecio()) != 0) {
+            throw new BadRequestException("PRECIO_SOLO_TITULAR",
+                    "Solo el titular del taller puede cambiar el precio de venta. Cerrá el artículo y volvé a abrirlo.");
+        }
     }
 
     /**

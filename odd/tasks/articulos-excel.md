@@ -23,6 +23,8 @@ typed in another screen, so it is forgotten and the profit is false.
   price only if asked. Its stock is never touched: uploading a file twice cannot double it.
 - The suggested price only raises a sale price, never lowers it: with the answer remembered, a workshop that sells above
   its markup would lose margin without seeing it. A price written in the file is used as it is.
+- Only the owner of the workshop (the one ADMIN) changes a sale price; the server refuses it from an employee, in the
+  article form too. A price never changes without being shown first: how much, in percent, and the button says it.
 - A cost or price of zero means "not known", because a cost of zero would make up a profit.
 - Repeated, archived or ambiguous articles and numbers that cannot be read are left out, with the row and the reason.
 - `.xlsx` only, 1 MB, 2000 rows. The three steps read the same file on the server; no rows travel back from the browser.

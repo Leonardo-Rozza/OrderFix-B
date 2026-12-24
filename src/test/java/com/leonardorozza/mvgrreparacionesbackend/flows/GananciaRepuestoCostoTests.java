@@ -427,10 +427,10 @@ class GananciaRepuestoCostoTests extends IntegrationTestBase {
         Fx f = fixture();
         long id = article(f.admin(), "Pieza", 700);
 
-        authPut("/api/inventario/" + id, f.employee(), json(Map.of("nombre", "Pieza B", "precio", 1200)))
+        authPut("/api/inventario/" + id, f.employee(), json(Map.of("nombre", "Pieza B", "precio", 1000)))
                 .andExpect(status().isOk());
         JsonNode response = node(authPut("/api/inventario/" + id, f.employee(),
-                json(Map.of("nombre", "Pieza C", "precio", 1300, "costo", 1))).andExpect(status().isOk()));
+                json(Map.of("nombre", "Pieza C", "precio", 1000, "costo", 1))).andExpect(status().isOk()));
 
         assertThat(response.get("costo").isNull()).isTrue();
         JsonNode stored = node(authGet("/api/inventario/" + id, f.admin()));

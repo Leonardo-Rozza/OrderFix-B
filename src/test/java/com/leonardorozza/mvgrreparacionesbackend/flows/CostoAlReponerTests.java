@@ -62,6 +62,31 @@ class CostoAlReponerTests extends IntegrationTestBase {
     }
 
     @Test
+    void onlyTheOwnerChangesASalePrice() throws Exception {
+        String t = taller(40);
+        long id = funda(t);
+        String email = "precio-" + UUID.randomUUID() + "@test.com";
+        authPost("/api/usuarios", t, json(Map.of("username", "Empleado", "email", email, "password", "secret123")))
+                .andExpect(status().isCreated());
+        verificarEmail(email);
+        String empleado = login(email, "secret123");
+
+        JsonNode error = node(authPut("/api/inventario/" + id, empleado, json(Map.of("nombre", "Otra", "precio", 9000)))
+                .andExpect(status().isBadRequest()));
+        assertThat(error.get("code").asText()).isEqualTo("PRECIO_SOLO_TITULAR");
+        authPut("/api/inventario/" + id, empleado, json(Map.of("nombre", "Funda lisa", "precio", 7000))).andExpect(status().isOk());
+        sumar(empleado, id, Map.of("costo", 6000, "cambiarPrecio", true));
+
+        JsonNode a = node(authGet("/api/inventario/" + id, t));
+        assertThat(a.get("nombre").asText()).isEqualTo("Funda lisa");
+        assertThat(a.get("stock").asInt()).isEqualTo(13);
+        assertThat(a.get("precio").decimalValue()).isEqualByComparingTo("7000");
+        assertThat(a.get("costo").decimalValue()).isEqualByComparingTo("5000");
+        assertThat(node(authPut("/api/inventario/" + id, t, json(Map.of("nombre", "Funda", "precio", 9000, "costo", 5000)))
+                .andExpect(status().isOk())).get("precio").decimalValue()).isEqualByComparingTo("9000");
+    }
+
+    @Test
     void withoutACostNothingElseChanges() throws Exception {
         String t = taller(40);
         JsonNode a = sumar(t, funda(t), Map.of("cambiarPrecio", true));
