@@ -135,6 +135,17 @@ class ExportWorkbookTest {
     }
 
     @Test
+    void whatWentOutHasItsOwnSheet() throws Exception {
+        var data = new HashMap<>(workshopData());
+        data.put("salidas", "[{\"id\":\"51\",\"fecha\":\"2026-09-10\",\"monto\":\"8000.00\",\"metodo\":\"MERCADOPAGO\",\"categoria\":\"SERVICIOS\",\"detalle\":\"Luz\",\"registrada_por_nombre\":\"Ana\",\"anulada_at\":\"2026-09-11T10:00:00\",\"motivo_anulacion\":\"Repetida\"}]");
+
+        assertThat(ExportWorkbookReader.rows(workbook(data), "Salidas").getFirst())
+                .containsEntry("Categoría", "Alquiler, servicios e impuestos").containsEntry("Método", "Mercado Pago")
+                .containsEntry("Detalle", "Luz").containsEntry("Registrada por", "Ana").containsEntry("Estado", "Anulada")
+                .containsEntry("Motivo de anulación", "Repetida");
+    }
+
+    @Test
     void numbersExcelCannotHoldExactlyStayAsText() throws Exception {
         var data = new HashMap<>(workshopData());
         data.put("clientes", "[{\"id\":\"9007199254740993\",\"nombre\":\"Ana\"}]");

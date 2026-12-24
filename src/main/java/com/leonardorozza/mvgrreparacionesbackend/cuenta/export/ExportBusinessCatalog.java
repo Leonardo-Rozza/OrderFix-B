@@ -168,6 +168,14 @@ public final class ExportBusinessCatalog {
                      WHERE i.taller_id = ?
                      ORDER BY i.venta_id, i.posicion
                     """),
+            new ExportQuery("salidas", """
+                    SELECT s.id, s.taller_id, s.fecha, s.monto, s.metodo, s.categoria, s.detalle,
+                           s.registrada_por_nombre, s.created_at, s.anulada_at, s.anulada_por_nombre,
+                           s.motivo_anulacion, TRUE AS _relaciones_validas
+                      FROM public.salidas s
+                     WHERE s.taller_id = ?
+                     ORDER BY s.fecha, s.id
+                    """),
             new ExportQuery("suscripciones", """
                     SELECT s.id, s.taller_id, s.plan, s.estado, s.fecha_inicio,
                            s.fecha_fin_trial, s.proximo_cobro, s.consumo_mes,

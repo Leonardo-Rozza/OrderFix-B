@@ -5,6 +5,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.Estado
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MetodoPago;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoPresupuesto;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
+import com.leonardorozza.mvgrreparacionesbackend.salidas.persistence.CategoriaSalida;
 
 /** Textos legibles (castellano rioplatense) para los valores internos que muestra el Excel. */
 final class EtiquetasExport {
@@ -30,6 +31,17 @@ final class EtiquetasExport {
             case TARJETA -> "Tarjeta";
             case MERCADOPAGO -> "MercadoPago";
             case OTRO -> "Otro";
+        };
+    }
+
+    static String categoriaSalida(CategoriaSalida categoria) {
+        return switch (categoria) {
+            case MERCADERIA -> "Mercadería y repuestos";
+            case ENVIOS -> "Envíos";
+            case SERVICIOS -> "Alquiler, servicios e impuestos";
+            case SUELDOS -> "Sueldos y adelantos";
+            case RETIRO -> "Retiro del titular";
+            case OTRO -> "Otro gasto";
         };
     }
 

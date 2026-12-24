@@ -45,7 +45,7 @@ class WorkshopOperationalDeletionIT {
                    (outcome->>'receiptId')::uuid AS receipt_id FROM result
             """;
     private static final List<String> OPERATIONAL = List.of("presupuesto_items", "presupuestos", "cobros",
-            "repuestos", "reparacion_avisos", "reparaciones", "equipos", "clientes", "articulos");
+            "repuestos", "reparacion_avisos", "reparaciones", "equipos", "clientes", "articulos", "salidas");
     static DriverManagerDataSource source;
     static JdbcTemplate jdbc, restricted;
     static DataSourceTransactionManager manager, restrictedManager;
@@ -125,6 +125,21 @@ class WorkshopOperationalDeletionIT {
         assertNoContext();
     }
 
+    @Test void expensesOnlyLeaveThroughAnAuthorizedErasureAndAClosingWorkshopCannotWriteThem() {
+        for (int i = 0; i < 26; i++) expense(own);
+        Actor foreign = actor(); expense(foreign);
+        assertSqlState(() -> jdbc.update("UPDATE salidas SET taller_id=? WHERE taller_id=?", foreign.taller(), own.taller()), "P0033");
+        close(own, closure, dbNow().minusDays(8));
+        assertSqlState(() -> expense(own), "P0033");
+        assertSqlState(() -> jdbc.update("UPDATE salidas SET detalle='x' WHERE taller_id=?", own.taller()), "P0033");
+        assertThat(sql(Category.SALIDAS).deleted()).isEqualTo(25);
+        assertThat(sql(Category.SALIDAS).deleted()).isEqualTo(1);
+        assertThat(sql(Category.SALIDAS).status()).isEqualTo(Status.EMPTY);
+        assertThat(count("salidas", own)).isZero();
+        assertThat(count("salidas", foreign)).isEqualTo(1);
+        assertNoContext();
+    }
+
     @Test void indistinguishableBudgetItemsAreStillBoundedToTwentyFiveExactRows() {
         Graph graph = graph(own);
         for (int i = 1; i < 26; i++) item(graph.budget());
@@ -154,7 +169,7 @@ class WorkshopOperationalDeletionIT {
             assertThat(result.remaining()).as(category.name()).isFalse();
         }
         for (String table : OPERATIONAL) assertThat(count(table, own)).as(table).isZero();
-        assertThat(count("cuenta_borrado_lotes", own)).isEqualTo(8);
+        assertThat(count("cuenta_borrado_lotes", own)).isEqualTo(Category.values().length);
         assertNoContext();
     }
 
@@ -483,26 +498,26 @@ class WorkshopOperationalDeletionIT {
         assertNoContext();
     }
 
-    @Test void workerFinishesEightCategoriesWhileKeepingQrIdentityClosureAndSubscriptionEvidence() {
+    @Test void workerFinishesEveryCategoryWhileKeepingQrIdentityClosureAndSubscriptionEvidence() {
         graph(own); subscriptionEvidence(own);
         jdbc.update("INSERT INTO taller_qr_cobro(taller_id,png,sha256) VALUES(?,?,?)", own.taller(), new byte[]{1}, "0".repeat(64));
         Actor foreign = actor(); graph(foreign);
         close(own, closure, dbNow().minusDays(8));
         String retained = retained(own), qr = rows("taller_qr_cobro", "taller_id=?", own.taller());
         String foreignBefore = fingerprint(foreign);
-        var result = worker(jdbc, 8).run(own.taller(), closure);
+        var result = worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure);
         assertThat(result.state()).isEqualTo(WorkshopOperationalDeletionWorker.State.NO_PENDING_ROWS);
-        assertThat(result.attempts()).isEqualTo(8);
+        assertThat(result.attempts()).isEqualTo(Category.values().length);
         assertThat(result.observed().hasRows()).isFalse();
         assertThat(result.observed().photosPending()).isFalse();
         for (String table : OPERATIONAL) assertThat(count(table, own)).as(table).isZero();
-        assertThat(count("cuenta_borrado_lotes", own)).isEqualTo(8);
-        assertThat(receiptTotal()).isEqualTo(8);
+        assertThat(count("cuenta_borrado_lotes", own)).isEqualTo(Category.values().length);
+        assertThat(receiptTotal()).isEqualTo(Category.values().length);
         assertThat(retained(own)).isEqualTo(retained);
         assertThat(rows("taller_qr_cobro", "taller_id=?", own.taller())).isEqualTo(qr);
         assertThat(fingerprint(foreign)).isEqualTo(foreignBefore);
         String complete = fingerprint(own);
-        var repeated = worker(jdbc, 8).run(own.taller(), closure);
+        var repeated = worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure);
         assertThat(repeated.state()).isEqualTo(WorkshopOperationalDeletionWorker.State.NO_PENDING_ROWS);
         assertThat(repeated.attempts()).isZero();
         assertThat(fingerprint(own)).isEqualTo(complete);
@@ -510,7 +525,7 @@ class WorkshopOperationalDeletionIT {
         assertNoContext();
     }
 
-    @ParameterizedTest @ValueSource(ints = {1, 2, 8})
+    @ParameterizedTest @ValueSource(ints = {1, 2, WorkshopOperationalDeletionWorker.MAX_BATCHES})
     void workerHonorsItsBudgetAndANewInstanceResumesFromCommittedProgress(int budget) {
         for (int i = 0; i < 25 * budget + 1; i++) article(own);
         close(own, closure, dbNow().minusDays(8));
@@ -531,7 +546,7 @@ class WorkshopOperationalDeletionIT {
     @Test void lostResponseAfterTheLastCommitIsResolvedByFreshObservationWithoutAnotherMutation() {
         article(own); close(own, closure, dbNow().minusDays(8));
         AtomicInteger attempts = new AtomicInteger();
-        var result = worker(lostCommitResponse(attempts), 8).run(own.taller(), closure);
+        var result = worker(lostCommitResponse(attempts), WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure);
         assertThat(result.state()).isEqualTo(WorkshopOperationalDeletionWorker.State.NO_PENDING_ROWS);
         assertThat(result.attempts()).isEqualTo(1);
         assertThat(attempts).hasValue(1);
@@ -539,7 +554,7 @@ class WorkshopOperationalDeletionIT {
         assertThat(count("cuenta_borrado_lotes", own)).isEqualTo(1);
         assertThat(receiptTotal()).isEqualTo(1);
         String committed = fingerprint(own);
-        assertThat(worker(jdbc, 8).run(own.taller(), closure).attempts()).isZero();
+        assertThat(worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure).attempts()).isZero();
         assertThat(fingerprint(own)).isEqualTo(committed);
         assertNoContext();
     }
@@ -548,14 +563,14 @@ class WorkshopOperationalDeletionIT {
         for (int i = 0; i < 26; i++) article(own);
         close(own, closure, dbNow().minusDays(8));
         AtomicInteger attempts = new AtomicInteger();
-        var uncertain = worker(lostCommitResponse(attempts), 8).run(own.taller(), closure);
+        var uncertain = worker(lostCommitResponse(attempts), WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure);
         assertThat(uncertain.state()).isEqualTo(WorkshopOperationalDeletionWorker.State.RETRY_LATER);
         assertThat(uncertain.attempts()).isEqualTo(1);
         assertThat(attempts).hasValue(1);
         assertThat(uncertain.observed().remaining()).containsEntry(Category.ARTICULOS, 1L);
         assertThat(count("cuenta_borrado_lotes", own)).isEqualTo(1);
         assertThat(receiptTotal()).isEqualTo(25);
-        var resumed = worker(jdbc, 8).run(own.taller(), closure);
+        var resumed = worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure);
         assertThat(resumed.state()).isEqualTo(WorkshopOperationalDeletionWorker.State.NO_PENDING_ROWS);
         assertThat(resumed.attempts()).isEqualTo(1);
         assertThat(receiptTotal()).isEqualTo(26);
@@ -584,7 +599,7 @@ class WorkshopOperationalDeletionIT {
         assertThat(receiptTotal()).isEqualTo(25);
         assertThat(retained(own)).isEqualTo(retained);
         assertNoContext();
-        assertThat(worker(jdbc, 8).run(own.taller(), closure).state())
+        assertThat(worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure).state())
                 .isEqualTo(WorkshopOperationalDeletionWorker.State.NO_PENDING_ROWS);
         assertThat(receiptTotal()).isEqualTo(26);
     }
@@ -597,12 +612,12 @@ class WorkshopOperationalDeletionIT {
         article(own);
         close(own, closure, dbNow().minusDays(8));
         String before = fingerprint(own);
-        var blocked = worker(jdbc, 8).run(own.taller(), closure);
+        var blocked = worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure);
         assertThat(blocked.state()).isEqualTo(WorkshopOperationalDeletionWorker.State.DEPENDENCIES_PENDING);
         assertThat(blocked.attempts()).isEqualTo(1);
         assertThat(blocked.observed().remaining()).containsEntry(Category.REPARACIONES, 2L);
         assertThat(fingerprint(own)).isEqualTo(before);
-        assertThat(worker(jdbc, 8).run(own.taller(), closure).state())
+        assertThat(worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure).state())
                 .isEqualTo(WorkshopOperationalDeletionWorker.State.DEPENDENCIES_PENDING);
         assertThat(fingerprint(own)).isEqualTo(before);
         assertNoContext();
@@ -614,7 +629,7 @@ class WorkshopOperationalDeletionIT {
                 graph.repair(), "https://synthetic.invalid/legacy-photo-not-contacted.png");
         close(own, closure, dbNow().minusDays(8));
         String before = fingerprint(own);
-        var blocked = worker(jdbc, 8).run(own.taller(), closure);
+        var blocked = worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure);
         assertThat(blocked.state()).isEqualTo(WorkshopOperationalDeletionWorker.State.PHOTOS_PENDING);
         assertThat(blocked.attempts()).isZero();
         assertThat(blocked.observed().photosPending()).isTrue();
@@ -625,7 +640,7 @@ class WorkshopOperationalDeletionIT {
     @Test void workerWaitsForTheSevenDayWindowWithoutWritingEvenWhenThereAreNoRows() {
         close(own, closure, dbNow());
         String before = fingerprint(own);
-        var waiting = worker(jdbc, 8).run(own.taller(), closure);
+        var waiting = worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure);
         assertThat(waiting.state()).isEqualTo(WorkshopOperationalDeletionWorker.State.WAITING_GRACE);
         assertThat(waiting.attempts()).isZero();
         assertThat(waiting.observed().graceExpired()).isFalse();
@@ -635,7 +650,7 @@ class WorkshopOperationalDeletionIT {
     }
 
     @Test void workerNeverDeclaresAnOpenForeignOrRestoredReferenceComplete() {
-        var worker = worker(jdbc, 8);
+        var worker = worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES);
         workerReject(() -> worker.run(own.taller(), closure), WorkshopOperationalDeletionWorker.Rejected.Code.UNAVAILABLE);
         Actor foreign = actor(); UUID foreignClosure = UUID.randomUUID();
         close(foreign, foreignClosure, dbNow().minusDays(8));
@@ -667,7 +682,7 @@ class WorkshopOperationalDeletionIT {
         new TransactionTemplate(manager).executeWithoutResult(status -> workerReject(() -> enabled.run(own.taller(), closure),
                 WorkshopOperationalDeletionWorker.Rejected.Code.CALLER_TRANSACTION));
         assertThatThrownBy(() -> new WorkshopOperationalDeletionWorker(progress, deletion, true, 0)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new WorkshopOperationalDeletionWorker(progress, deletion, true, 9)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new WorkshopOperationalDeletionWorker(progress, deletion, true, WorkshopOperationalDeletionWorker.MAX_BATCHES + 1)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test void concurrentWorkersLeaveOnlyDurableDisjointBatchesAndAFreshInvocationFinishes() throws Exception {
@@ -696,7 +711,7 @@ class WorkshopOperationalDeletionIT {
         }
         assertThat(receiptTotal()).isBetween(1L, 51L);
         assertThat(receiptTotal() + count("articulos", own)).isEqualTo(51);
-        var resumed = worker(jdbc, 8).run(own.taller(), closure);
+        var resumed = worker(jdbc, WorkshopOperationalDeletionWorker.MAX_BATCHES).run(own.taller(), closure);
         assertThat(resumed.state()).isEqualTo(WorkshopOperationalDeletionWorker.State.NO_PENDING_ROWS);
         assertThat(receiptTotal()).isEqualTo(51);
         assertThat(count("cuenta_borrado_lotes", own)).isEqualTo(3);
@@ -833,6 +848,10 @@ class WorkshopOperationalDeletionIT {
                 sale, actor.taller(), article);
         jdbc.update("INSERT INTO cobros(taller_id,venta_id,monto,metodo) VALUES(?,?,10,'EFECTIVO')", actor.taller(), sale);
     }
+    private void expense(Actor actor) {
+        jdbc.update("INSERT INTO salidas(taller_id,operacion_id,fecha,monto,metodo,categoria,registrada_por_id,registrada_por_nombre,created_at) VALUES(?,gen_random_uuid(),CURRENT_DATE,10,'EFECTIVO','ENVIOS',?,'Synthetic',CURRENT_TIMESTAMP)",
+                actor.taller(), actor.user());
+    }
     private void item(long budget) {
         jdbc.update("INSERT INTO presupuesto_items(presupuesto_id,descripcion,cantidad,precio_unitario) VALUES(?,'Identical synthetic item',1,10)", budget);
     }
@@ -843,6 +862,7 @@ class WorkshopOperationalDeletionIT {
         jdbc.update("INSERT INTO cobros(taller_id,reparacion_id,monto,metodo) VALUES(?,?,10,'EFECTIVO')", actor.taller(), repair);
         jdbc.update("INSERT INTO repuestos(taller_id,reparacion_id,articulo_id,nombre,precio) VALUES(?,?,?,'Synthetic spare',10)", actor.taller(), repair, article);
         jdbc.update("INSERT INTO reparacion_avisos(taller_id,reparacion_id,estado,canal,created_at) VALUES(?,?,'RECIBIDO','MANUAL',CURRENT_TIMESTAMP)", actor.taller(), repair);
+        expense(actor);
         return new Graph(client, equipment, repair, article, budget);
     }
     private void consentEvidence(Actor actor) {

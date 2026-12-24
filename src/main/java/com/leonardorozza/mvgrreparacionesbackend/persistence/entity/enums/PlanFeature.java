@@ -8,6 +8,7 @@ public enum PlanFeature {
     INVENTARIO("inventario"),
     COBROS("cobros"),
     VENTAS("ventas"),
+    SALIDAS("salidas"),
     EMPLEADOS_MULTIPLES("empleadosMultiples");
 
     private final String key;

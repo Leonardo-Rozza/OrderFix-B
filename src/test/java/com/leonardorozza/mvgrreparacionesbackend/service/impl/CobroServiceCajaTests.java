@@ -8,6 +8,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerRe
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.CobroInvariantPolicy;
+import com.leonardorozza.mvgrreparacionesbackend.salidas.SalidaService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,7 @@ class CobroServiceCajaTests {
     @Mock private PlanFeatureService planFeatureService;
     @Mock private CobroInvariantPolicy cobroInvariantPolicy;
     @Mock private TallerRepository tallerRepository;
+    @Mock private SalidaService salidaService;
 
     @BeforeEach
     void actAsAdmin() {
@@ -61,7 +63,7 @@ class CobroServiceCajaTests {
                 Clock.fixed(Instant.parse("2026-12-15T01:30:00Z"), ZoneOffset.UTC),
                 "America/Argentina/Buenos_Aires", ZoneOffset.UTC);
         return new CobroService(cobroRepository, reparacionRepository, tallerQrCobroRepository, userRepository,
-                tenantService, planFeatureService, cobroInvariantPolicy, calendar, tallerRepository);
+                tenantService, planFeatureService, cobroInvariantPolicy, calendar, tallerRepository, salidaService);
     }
 
     @Test

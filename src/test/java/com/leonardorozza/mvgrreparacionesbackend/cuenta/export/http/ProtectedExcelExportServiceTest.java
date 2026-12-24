@@ -55,7 +55,7 @@ class ProtectedExcelExportServiceTest {
         order.verify(f.reauth).authorize("access");
         order.verify(f.jdbc).queryForObject(anyString(), eq(Boolean.class), eq(2L));
         order.verify(f.reauth).consume("access", "proof", ExportReauthenticationPurpose.DESCARGAR_EXPORTACION);
-        order.verify(f.jdbc, times(10)).queryForObject(anyString(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), any(Object[].class));
+        order.verify(f.jdbc, times(11)).queryForObject(anyString(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), any(Object[].class));
         order.verify(f.excel).exportarExcel(any());
         order.verify(f.reauth).authorize("access");
         order.verify(f.manager).commit(f.status);
@@ -74,8 +74,9 @@ class ProtectedExcelExportServiceTest {
         f.service.download("access", "proof", TODO);
 
         var sql = ArgumentCaptor.forClass(String.class);
-        verify(f.jdbc, times(10)).queryForObject(sql.capture(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), any(Object[].class));
-        assertThat(sql.getAllValues()).noneMatch(statement -> statement.contains("fecha_ingreso >= ?") || statement.contains("created_at >= ?"));
+        verify(f.jdbc, times(11)).queryForObject(sql.capture(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), any(Object[].class));
+        assertThat(sql.getAllValues()).noneMatch(statement -> statement.contains("fecha_ingreso >= ?") || statement.contains("created_at >= ?")
+                || statement.contains("q.fecha >= ?"));
     }
 
     @Test void monthlyPreflightCountsOnlyTheDatedRowsOfThePeriodWithTheirBounds() {
@@ -85,9 +86,12 @@ class ProtectedExcelExportServiceTest {
 
         var sql = ArgumentCaptor.forClass(String.class);
         var arguments = ArgumentCaptor.forClass(Object[].class);
-        verify(f.jdbc, times(10)).queryForObject(sql.capture(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), arguments.capture());
+        verify(f.jdbc, times(11)).queryForObject(sql.capture(), Fixture.<ProtectedExcelExportService.Footprint>mapper(), arguments.capture());
         var statements = sql.getAllValues();
         // reparaciones filters by fecha de ingreso (DATE); cobros and presupuestos by creation timestamp.
+        int salidas = indexOf(statements, "public.salidas q");
+        assertThat(statements.get(salidas)).contains("q.fecha >= ? AND q.fecha < ?");
+        assertThat(arguments.getAllValues().get(salidas)).contains(DICIEMBRE.desde(), DICIEMBRE.hasta());
         int reparaciones = indexOf(statements, "public.reparaciones q");
         assertThat(statements.get(reparaciones)).contains("q.fecha_ingreso >= ? AND q.fecha_ingreso < ?");
         assertThat(withoutLimit(arguments.getAllValues().get(reparaciones))).containsExactly(

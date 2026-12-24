@@ -23,6 +23,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRep
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerQrCobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
+import com.leonardorozza.mvgrreparacionesbackend.salidas.SalidaService;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.cobro.*;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.CobroInvariantPolicy;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.EstadoCuentaOrden;
@@ -58,6 +59,7 @@ public class CobroService {
     private final CobroInvariantPolicy cobroInvariantPolicy;
     private final BusinessCalendar businessCalendar;
     private final TallerRepository tallerRepository;
+    private final SalidaService salidaService;
 
     public CobroResponseDTO registrar(Long reparacionId, CobroRequestDTO request) {
         planFeatureService.requerir(PlanFeature.COBROS);
@@ -179,7 +181,8 @@ public class CobroService {
         }
 
         List<CobroResponseDTO> dtos = cobros.stream().map(this::toDTO).toList();
-        return new CajaResumenDTO(d, h, total, cobros.size(), porMetodo, dtos);
+        return new CajaResumenDTO(d, h, total, cobros.size(), porMetodo, dtos,
+                RolActual.esAdmin() ? salidaService.resumen(d, h) : null);
     }
 
     /**

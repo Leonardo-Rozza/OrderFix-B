@@ -21,13 +21,13 @@ final class ExportArtifactArchiveWriter {
 
             Tus datos están en datos-del-taller.xlsx, que se abre con Excel, Google Sheets o
             LibreOffice. La primera hoja dice qué tiene cada una: clientes, equipos, reparaciones,
-            presupuestos, cobros, ventas, inventario y el resto. Las hojas sin registros no aparecen.
+            presupuestos, cobros, ventas, salidas, inventario y el resto. Las hojas sin registros no aparecen.
 
             Las fotos están en archivos/fotos. La hoja Fotos indica a qué orden pertenece cada una.
             El QR de cobro, si cargaste uno, está en archivos.
 
             Son los datos registrados en la fecha que figura en la primera hoja. Incluyen los
-            registros inactivos y los cobros anulados. Los números de más de 15 dígitos están como
+            registros inactivos y los cobros, ventas y salidas anulados. Los números de más de 15 dígitos están como
             texto, porque Excel los redondea.
 
             No se incluyen contraseñas, PIN o patrón, códigos de seguimiento, claves internas ni las

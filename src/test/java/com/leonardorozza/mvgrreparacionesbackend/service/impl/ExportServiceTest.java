@@ -19,6 +19,9 @@ import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.ClienteRep
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.PresupuestoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
+import com.leonardorozza.mvgrreparacionesbackend.salidas.persistence.CategoriaSalida;
+import com.leonardorozza.mvgrreparacionesbackend.salidas.persistence.Salida;
+import com.leonardorozza.mvgrreparacionesbackend.salidas.persistence.SalidaRepository;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DateUtil;
@@ -61,13 +64,15 @@ class ExportServiceTest {
     private final ClienteRepository clientes = mock(ClienteRepository.class);
     private final ReparacionRepository reparaciones = mock(ReparacionRepository.class);
     private final CobroRepository cobros = mock(CobroRepository.class);
+    private final SalidaRepository salidas = mock(SalidaRepository.class);
     private final PresupuestoRepository presupuestos = mock(PresupuestoRepository.class);
     private final TenantService tenant = mock(TenantService.class);
     // 18/12/2026 14:35 in Buenos Aires; timestamps are stored in UTC, like a Railway JVM.
     private final BusinessCalendar calendario = new BusinessCalendar(
             Clock.fixed(Instant.parse("2026-12-18T17:35:00Z"), ZoneOffset.UTC),
             "America/Argentina/Buenos_Aires", ZoneOffset.UTC);
-    private final ExportService servicio = new ExportService(clientes, reparaciones, cobros, presupuestos, tenant, calendario);
+    private final ExportService servicio = new ExportService(
+            clientes, reparaciones, cobros, presupuestos, salidas, tenant, calendario);
     private final RangoExport todo = RangoExport.todo(LocalDate.of(2026, 12, 18));
 
     @ParameterizedTest
@@ -128,11 +133,46 @@ class ExportServiceTest {
     }
 
     @Test
-    void tallerVacioConservaCuatroHojasEncabezadosYFiltrosSinFilasArtificiales() throws Exception {
+    void lasSalidasTienenSuHojaYLasAnuladasNoSuman() throws Exception {
+        configurarTallerVacio();
+        Salida compra = salida(CategoriaSalida.MERCADERIA, "18500.50", "Módulo A32");
+        Salida anulada = salida(CategoriaSalida.OTRO, "999", "=HYPERLINK(\"http://x\")");
+        anulada.anular(REGISTRO.plusHours(2), User.builder().username("Titular de prueba").build(), "Cargada dos veces");
+        when(salidas.findAllByTallerIdOrderByFechaAscIdAsc(TALLER_ID)).thenReturn(List.of(compra, anulada));
+
+        try (XSSFWorkbook libro = abrir(servicio.exportarExcel(todo))) {
+            XSSFSheet hoja = libro.getSheet("Salidas");
+            comprobarHoja(hoja, 2, 10, "A4:J6");
+            Row primera = fila(hoja, 1);
+            comprobarFecha(primera.getCell(0), INGRESO.atStartOfDay(), "dd/MM/yyyy");
+            comprobarTexto(primera.getCell(1), "Mercadería y repuestos");
+            assertThat(primera.getCell(2).getNumericCellValue()).isEqualTo(18500.5);
+            comprobarTexto(primera.getCell(3), "Efectivo");
+            comprobarTexto(primera.getCell(4), "Módulo A32");
+            comprobarTexto(primera.getCell(5), "Activa");
+            comprobarTexto(primera.getCell(6), "Ana");
+            Row segunda = fila(hoja, 2);
+            comprobarTexto(segunda.getCell(5), "Anulada");
+            comprobarTexto(segunda.getCell(8), "Titular de prueba");
+            comprobarTexto(segunda.getCell(9), "Cargada dos veces");
+            assertThat(segunda.getCell(4).getCellType()).isEqualTo(CellType.STRING);
+            Row total = hoja.getRow(ENCABEZADO + 4);
+            comprobarTexto(total.getCell(0), "Total de salidas (sin anuladas)");
+            assertThat(total.getCell(2).getNumericCellValue()).isEqualTo(18500.5);
+        }
+    }
+
+    private static Salida salida(CategoriaSalida categoria, String monto, String detalle) {
+        return Salida.builder().fecha(INGRESO).categoria(categoria).monto(new BigDecimal(monto)).metodo(MetodoPago.EFECTIVO)
+                .detalle(detalle).registradaPorNombre("Ana").createdAt(REGISTRO).build();
+    }
+
+    @Test
+    void tallerVacioConservaSusHojasEncabezadosYFiltrosSinFilasArtificiales() throws Exception {
         configurarTallerVacio();
 
         try (XSSFWorkbook libro = abrir(servicio.exportarExcel(todo))) {
-            assertThat(libro.getNumberOfSheets()).isEqualTo(4);
+            assertThat(libro.getNumberOfSheets()).isEqualTo(5);
             comprobarHoja(libro.getSheet("Clientes"), 0, 6, "A4:F4");
             comprobarHoja(libro.getSheet("Órdenes"), 0, 19, "A4:S4");
             comprobarHoja(libro.getSheet("Cobros"), 0, 10, "A4:J4");
@@ -141,6 +181,8 @@ class ExportServiceTest {
             assertThat(libro.getSheetName(1)).isEqualTo("Órdenes");
             assertThat(libro.getSheetName(2)).isEqualTo("Cobros");
             assertThat(libro.getSheetName(3)).isEqualTo("Presupuestos");
+            comprobarHoja(libro.getSheet("Salidas"), 0, 10, "A4:J4");
+            assertThat(libro.getSheetName(4)).isEqualTo("Salidas");
             // No artificial data rows; the sheets that carry totals show zeros, the others end at the header.
             assertThat(libro.getSheet("Clientes").getLastRowNum()).isEqualTo(ENCABEZADO);
             assertThat(libro.getSheet("Presupuestos").getLastRowNum()).isEqualTo(ENCABEZADO);
@@ -235,7 +277,7 @@ class ExportServiceTest {
         }
 
         try (XSSFWorkbook libro = abrir(archivo)) {
-            assertThat(libro.getNumberOfSheets()).isEqualTo(4);
+            assertThat(libro.getNumberOfSheets()).isEqualTo(5);
             comprobarHoja(libro.getSheet("Clientes"), 3, 6, "A4:F7");
             comprobarHoja(libro.getSheet("Órdenes"), 3, 19, "A4:S7");
             comprobarHoja(libro.getSheet("Cobros"), 2, 10, "A4:J6");

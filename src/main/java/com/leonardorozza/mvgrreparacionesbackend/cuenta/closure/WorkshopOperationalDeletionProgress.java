@@ -15,7 +15,7 @@ import java.util.UUID;
 
 import static com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopOperationalDeletionService.Category;
 
-/** Fresh observation of V37's eight categories; never proof of complete account erasure. */
+/** Fresh observation of V37's categories; never proof of complete account erasure. */
 @Service
 public final class WorkshopOperationalDeletionProgress {
     // Same photo conditions as V37. Alias t is the permanent workshop anchor in each query.
@@ -39,6 +39,7 @@ public final class WorkshopOperationalDeletionProgress {
                    (SELECT count(*) FROM public.equipos WHERE taller_id=t.id) AS equipos,
                    (SELECT count(*) FROM public.clientes WHERE taller_id=t.id) AS clientes,
                    (SELECT count(*) FROM public.articulos WHERE taller_id=t.id) AS articulos,
+                   (SELECT count(*) FROM public.salidas WHERE taller_id=t.id) AS salidas,
                    %s AS photos_pending
               FROM public.talleres t JOIN public.cuenta_cierres h
                 ON h.referencia=t.cierre_referencia AND h.taller_id=t.id
@@ -103,7 +104,7 @@ public final class WorkshopOperationalDeletionProgress {
         }
     }
 
-    /** Counts concern only the eight V37 categories; identity, QR and retained evidence are excluded. */
+    /** Counts concern only the V37 categories; identity, QR and retained evidence are excluded. */
     public record Snapshot(long tallerId, UUID closureReference, long generation, Instant observedAt,
                            Instant reversibleUntil, Map<Category, Long> remaining, boolean photosPending) {
         public Snapshot {

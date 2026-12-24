@@ -16,6 +16,8 @@ import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.ClienteRep
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CobroRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.PresupuestoRepository;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.ReparacionRepository;
+import com.leonardorozza.mvgrreparacionesbackend.salidas.persistence.Salida;
+import com.leonardorozza.mvgrreparacionesbackend.salidas.persistence.SalidaRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.EstadoCuentaOrden;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.*;
@@ -41,7 +43,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reporte operativo del taller actual: Clientes, Órdenes, Cobros y Presupuestos.
+ * Reporte operativo del taller actual: Clientes, Órdenes, Cobros, Presupuestos y Salidas.
  * Disponible para su titular en cualquier plan. No es una exportación integral
  * ni un comprobante fiscal; los cobros describen registros manuales del taller.
  */
@@ -49,7 +51,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ExportService {
 
-    private static final String ALCANCE = "Reporte operativo de clientes, órdenes, cobros y presupuestos. "
+    private static final String ALCANCE = "Reporte operativo de clientes, órdenes, cobros, presupuestos y salidas. "
             + "No incluye todas las categorías de datos ni archivos del taller. "
             + "Los cobros son registros manuales de pagos recibidos fuera de OrdenFix; "
             + "no acreditan pagos verificados por la app. Documento informativo, sin validez fiscal.";
@@ -58,6 +60,7 @@ public class ExportService {
     private final ReparacionRepository reparacionRepository;
     private final CobroRepository cobroRepository;
     private final PresupuestoRepository presupuestoRepository;
+    private final SalidaRepository salidaRepository;
     private final TenantService tenantService;
     private final BusinessCalendar businessCalendar;
 
@@ -68,6 +71,7 @@ public class ExportService {
     private static final DateTimeFormatter MOMENTO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final String TOTAL_ORDENES = "Total (sin canceladas ni abandonadas)";
     private static final String TOTAL_COBROS = "Total cobrado (sin anulados)";
+    private static final String TOTAL_SALIDAS = "Total de salidas (sin anuladas)";
 
     private record Cabecera(String taller, String generado, String periodo) {
         Cabecera conPeriodo(String texto) {
@@ -103,6 +107,10 @@ public class ExportService {
                     ? presupuestoRepository.findAllByTallerIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByIdAsc(
                             tallerId, rango.desdeHora(), rango.hastaHora())
                     : presupuestoRepository.findAllByTallerIdOrderByIdAsc(tallerId));
+            hojaSalidas(wb, estilos, cabecera, rango.acotado()
+                    ? salidaRepository.findAllByTallerIdAndFechaGreaterThanEqualAndFechaLessThanOrderByFechaAscIdAsc(
+                            tallerId, rango.desde(), rango.hasta())
+                    : salidaRepository.findAllByTallerIdOrderByFechaAscIdAsc(tallerId));
 
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             wb.write(out);
@@ -256,6 +264,36 @@ public class ExportService {
         }
         // Un presupuesto no es plata recibida: sin fila de totales.
         terminarHoja(hoja, fila - 1, columnas);
+    }
+
+    private void hojaSalidas(Workbook wb, Estilos estilos, Cabecera cabecera, List<Salida> salidas) {
+        Sheet hoja = nuevaHoja(wb, "Salidas", estilos, cabecera,
+                "Fecha", "Categoría", "Monto", "Método", "Detalle", "Estado",
+                "Registrada por", "Anulada el", "Anulada por", "Motivo de anulación");
+        BigDecimal totalActivas = BigDecimal.ZERO;
+        Columna[] columnas = {
+                col(17, Formato.FECHA), col(32), col(22, Formato.MONEDA), col(23), col(48), col(17), col(23),
+                col(23, Formato.FECHA_HORA), col(23), col(44)};
+        int fila = PRIMERA_FILA_DATOS;
+        for (Salida s : salidas) {
+            if (!s.estaAnulada()) totalActivas = totalActivas.add(s.getMonto());
+            Row r = hoja.createRow(fila++);
+            fecha(r, 0, s.getFecha());
+            texto(r, 1, EtiquetasExport.categoriaSalida(s.getCategoria()));
+            numero(r, 2, s.getMonto());
+            texto(r, 3, EtiquetasExport.metodo(s.getMetodo()));
+            texto(r, 4, s.getDetalle());
+            texto(r, 5, s.estaAnulada() ? "Anulada" : "Activa");
+            texto(r, 6, s.getRegistradaPorNombre());
+            fechaHora(r, 7, s.getAnuladaAt());
+            texto(r, 8, s.getAnuladaPorNombre());
+            texto(r, 9, s.getMotivoAnulacion());
+            estilizarFila(r, estilos, columnas);
+            r.getCell(5).setCellStyle(estilos.tono(s.estaAnulada() ? Tone.RED : Tone.GREEN));
+            if (s.estaAnulada()) r.getCell(2).setCellStyle(estilos.monedaAnulada(r.getRowNum()));
+        }
+        terminarHoja(hoja, fila - 1, columnas);
+        filaTotales(hoja, estilos, fila + 1, TOTAL_SALIDAS, 1, Map.of(2, totalActivas));
     }
 
     // ---- helpers ----

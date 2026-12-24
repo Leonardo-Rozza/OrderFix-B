@@ -140,7 +140,7 @@ class WorkshopExportSnapshotServiceIT {
         assertThat(categories.keySet()).contains(
                 "talleres", "users", "clientes", "equipos", "reparaciones", "repuestos",
                 "articulos", "presupuestos", "presupuesto_items", "cobros", "suscripciones",
-                "subscription_payments", "reparacion_avisos", "ventas", "venta_items");
+                "subscription_payments", "reparacion_avisos", "ventas", "venta_items", "salidas");
         assertThat(categories.get("ventas").size()).isZero();
         assertThat(categories.get("venta_items").size()).isZero();
         assertThat(categories.get("reparacion_avisos").size()).isEqualTo(1);
@@ -299,6 +299,23 @@ class WorkshopExportSnapshotServiceIT {
 
         owner.update("UPDATE venta_items SET articulo_id = ? WHERE venta_id = ?", foreign.articulo(), sale);
         assertFailure("INCONSISTENT_RELATION", this::capture);
+    }
+
+    @Test
+    void exportsWhatWentOutOfTheWorkshop() throws Exception {
+        for (Scope seed : List.of(own, foreign)) {
+            owner.update("""
+                    INSERT INTO salidas(taller_id,operacion_id,fecha,monto,metodo,categoria,detalle,registrada_por_id,registrada_por_nombre,created_at)
+                    VALUES(?,gen_random_uuid(),DATE '2026-12-01',70.5,'EFECTIVO','OTRO',?,?,'Lucia',CURRENT_TIMESTAMP)
+                    """, seed.taller(), "Detalle " + seed.taller(), seed.employee());
+        }
+        JsonNode rows = categories(capture()).get("salidas");
+        assertThat(rows.size()).isEqualTo(1);
+        assertThat(rows.get(0).path("detalle").asText()).isEqualTo("Detalle " + own.taller());
+        assertThat(rows.get(0).path("monto").asText()).isEqualTo("70.50");
+        assertThat(rows.get(0).path("fecha").asText()).isEqualTo("2026-12-01");
+        assertThat(rows.get(0).has("operacion_id")).isFalse();
+        assertThat(ExportWorkbookLayout.coveredFields("salidas")).containsAll(rows.get(0)::fieldNames);
     }
 
     private long sale(Scope seed, long article) {

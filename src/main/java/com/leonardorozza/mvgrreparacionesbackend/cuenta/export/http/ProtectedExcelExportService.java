@@ -74,6 +74,8 @@ public class ProtectedExcelExportService {
             estimate("presupuestos", "LEFT JOIN public.reparaciones r ON r.id = q.reparacion_id", "q.taller_id = ?",
                     "r.id IS NOT NULL AND r.taller_id = q.taller_id", false, new Periodo("q.created_at", false),
                     "estado", "tipo", "observaciones"),
+            estimate("salidas", "", "q.taller_id = ?", "true", false, new Periodo("q.fecha", true),
+                    "metodo", "categoria", "detalle", "registrada_por_nombre", "anulada_por_nombre", "motivo_anulacion"),
             estimate("repuestos", "LEFT JOIN public.reparaciones r ON r.id = q.reparacion_id",
                     "(q.taller_id = ? OR r.taller_id = ?)",
                     "q.reparacion_id IS NULL OR (r.id IS NOT NULL AND r.taller_id = q.taller_id)", true,

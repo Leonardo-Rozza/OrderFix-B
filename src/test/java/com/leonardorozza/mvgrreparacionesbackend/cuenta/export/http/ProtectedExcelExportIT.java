@@ -109,7 +109,7 @@ class ProtectedExcelExportIT {
         byte[] ownBytes = download(own, access, proof);
         used(proof, true);
         try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(ownBytes))) {
-            assertThat(sheetNames(workbook)).containsExactly("Clientes", "Órdenes", "Cobros", "Presupuestos");
+            assertThat(sheetNames(workbook)).containsExactly("Clientes", "Órdenes", "Cobros", "Presupuestos", "Salidas");
             assertThat(workbook.getSheet("Clientes").getLastRowNum()).isEqualTo(4);
             assertThat(workbook.getSheet("Clientes").getRow(4).getCell(0).getNumericCellValue()).isEqualTo(own.customerId());
             assertThat(workbook.getSheet("Órdenes").getRow(4).getCell(10).getNumericCellValue()).isEqualTo(120);
@@ -117,6 +117,7 @@ class ProtectedExcelExportIT {
             assertThat(workbook.getSheet("Órdenes").getRow(4).getCell(12).getNumericCellValue()).isEqualTo(95);
             assertThat(workbook.getSheet("Cobros").getLastRowNum()).isEqualTo(7);
             assertThat(workbook.getSheet("Presupuestos").getLastRowNum()).isEqualTo(4);
+            assertThat(workbook.getSheet("Salidas").getRow(4).getCell(2).getNumericCellValue()).isEqualTo(70);
             assertThat(text(workbook)).contains(own.marker(), "Cobro activo", "Anulado sintético", "Anulado");
             assertThat(text(workbook)).doesNotContain(other.marker(), PASSWORD, access, proof);
             assertThat(workbook.getProperties().getCoreProperties().getDescription()).contains("Reporte operativo", "sin validez fiscal");
@@ -143,6 +144,7 @@ class ProtectedExcelExportIT {
             assertThat(workbook.getSheet("Órdenes").getLastRowNum()).isEqualTo(5);
             assertThat(workbook.getSheet("Cobros").getLastRowNum()).isEqualTo(5);
             assertThat(workbook.getSheet("Presupuestos").getLastRowNum()).isEqualTo(3);
+            assertThat(workbook.getSheet("Salidas").getLastRowNum()).isEqualTo(5);
             assertThat(workbook.getSheet("Órdenes").getRow(5).getCell(10).getNumericCellValue()).isZero();
         }
         used(proof, true);
@@ -156,6 +158,7 @@ class ProtectedExcelExportIT {
             assertThat(workbook.getSheet("Órdenes").getRow(4).getCell(10).getNumericCellValue()).isEqualTo(120);
             assertThat(workbook.getSheet("Cobros").getLastRowNum()).isEqualTo(7);
             assertThat(workbook.getSheet("Presupuestos").getLastRowNum()).isEqualTo(4);
+            assertThat(workbook.getSheet("Salidas").getRow(4).getCell(2).getNumericCellValue()).isEqualTo(70);
         }
     }
 
@@ -300,6 +303,10 @@ class ProtectedExcelExportIT {
                 INSERT INTO cobros(reparacion_id,taller_id,monto,metodo,observaciones,created_at,anulado_at,anulado_por_id,motivo_anulacion)
                 VALUES(?,?,30,'TRANSFERENCIA','Anulado sintético',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?,'Corrección')
                 """, repair, workshop, user);
+        jdbc.update("""
+                INSERT INTO salidas(taller_id,operacion_id,fecha,monto,metodo,categoria,detalle,registrada_por_id,registrada_por_nombre,created_at)
+                VALUES(?,gen_random_uuid(),CURRENT_DATE,70,'EFECTIVO','ENVIOS',?,?,'Fixture',CURRENT_TIMESTAMP)
+                """, workshop, marker, user);
         long budget = jdbc.queryForObject("""
                 INSERT INTO presupuestos(reparacion_id,taller_id,estado,tipo,total,created_at)
                 VALUES(?,?,'PENDIENTE','ORIGINAL',120,CURRENT_TIMESTAMP) RETURNING id
