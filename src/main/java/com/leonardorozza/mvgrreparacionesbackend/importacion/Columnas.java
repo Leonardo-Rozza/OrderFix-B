@@ -15,14 +15,14 @@ import java.util.regex.Pattern;
 record Columnas(int filaTitulos, Propuesta propuesta) {
 
     /** Column index of each piece of data, null when it was not recognized. {@code dolares}: the cost title says so. */
-    record Propuesta(Integer nombre, Integer costo, Integer stock, Integer precio, Integer codigo, Integer categoria,
+    record Propuesta(Integer nombre, List<Integer> sumarAlNombre, Integer costo, Integer stock, Integer precio, Integer codigo, Integer categoria,
                      boolean dolares) {
 
-        private static final Propuesta NINGUNA = new Propuesta(null, null, null, null, null, null, false);
+        private static final Propuesta NINGUNA = new Propuesta(null, List.of(), null, null, null, null, null, false);
     }
 
     /** Price lists start with the name of the business, the date, a phone… */
-    private static final int FILAS_A_MIRAR = 15;
+    private static final int FILAS_A_MIRAR = 30;
     private static final int LARGO_TITULO = 40;
 
     private static final Pattern OTRA_COSA = Pattern.compile(
@@ -35,6 +35,7 @@ record Columnas(int filaTitulos, Propuesta propuesta) {
     private static final Pattern CATEGORIA = Pattern.compile("(categorias?|rubros?|familia|grupo)\\b.*");
     private static final Pattern NOMBRE = Pattern.compile("(nombre|articulos?|productos?|items?|mercaderia|repuestos?)\\b.*");
     private static final Pattern DESCRIPCION = Pattern.compile("(descripcion|detalle)\\b.*");
+    private static final Pattern MARCA_O_MODELO = Pattern.compile("(marca|modelo)s?\\b.*");
     private static final Pattern DOLARES = Pattern.compile(".*\\b(usd|us|u s|dolar|dolares)\\b.*");
 
     static Columnas de(PlanillaExcel planilla) {
@@ -71,6 +72,7 @@ record Columnas(int filaTitulos, Propuesta propuesta) {
     private static Propuesta proponer(List<String> titulos) {
         Integer nombre = null, descripcion = null, costo = null, stock = null, venta = null, precio = null;
         Integer codigo = null, categoria = null;
+        List<Integer> marcaYModelo = new ArrayList<>();
         for (int i = 0; i < titulos.size(); i++) {
             String t = titulos.get(i);
             if (t.isEmpty() || OTRA_COSA.matcher(t).matches()) continue;
@@ -80,12 +82,14 @@ record Columnas(int filaTitulos, Propuesta propuesta) {
             else if (PRECIO.matcher(t).matches()) precio = primera(precio, i);
             else if (STOCK.matcher(t).matches()) stock = primera(stock, i);
             else if (CATEGORIA.matcher(t).matches()) categoria = primera(categoria, i);
+            else if (MARCA_O_MODELO.matcher(t).matches()) marcaYModelo.add(i);
             else if (NOMBRE.matcher(t).matches()) nombre = primera(nombre, i);
             else if (DESCRIPCION.matcher(t).matches()) descripcion = primera(descripcion, i);
         }
         // A lone "Precio" is the sale price in the workshop's file and the cost in the supplier's: not ours to decide.
         Integer precioVenta = venta != null ? venta : costo != null ? precio : null;
-        return new Propuesta(nombre != null ? nombre : descripcion, costo, stock, precioVenta, codigo, categoria,
+        Integer articulo = nombre != null ? nombre : descripcion;
+        return new Propuesta(articulo, articulo == null ? List.of() : marcaYModelo.stream().limit(3).toList(), costo, stock, precioVenta, codigo, categoria,
                 costo != null && DOLARES.matcher(titulos.get(costo)).matches());
     }
 

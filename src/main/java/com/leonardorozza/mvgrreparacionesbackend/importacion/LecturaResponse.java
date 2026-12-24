@@ -13,7 +13,8 @@ public record LecturaResponse(List<String> hojas, int hoja, int filas, List<Colu
     public record Columna(int indice, String titulo, List<String> ejemplos) {
     }
 
-    public record Propuesta(Integer nombre, Integer costo, Integer stock, Integer precio, Integer codigo,
+    /** @param sumarAlNombre brand and model when they are in columns of their own */
+    public record Propuesta(Integer nombre, List<Integer> sumarAlNombre, Integer costo, Integer stock, Integer precio, Integer codigo,
                             Integer categoria, OpcionesImportacion.Moneda moneda) {
     }
 }

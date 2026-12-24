@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 /**
  * What the person confirmed about the file. Columns are indexes from 0; one that is null is not in the file.
  *
+ * @param sumarAlNombre columns that complete the name, in order: "Módulo" + "Samsung" + "A14"
  * @param moneda        currency of the cost column; sale prices are always in pesos
  * @param cambiarPrecio the one answer for every article that already exists
  * @param omitir        Excel numbers of the rows left out by the person, only used when storing
@@ -22,6 +23,7 @@ import java.util.stream.Stream;
 public record OpcionesImportacion(
         @NotNull @PositiveOrZero Integer hoja,
         @NotNull(message = "Decinos en qué columna está el artículo.") @PositiveOrZero @Max(PlanillaExcel.MAX_COLUMNAS - 1) Integer nombre,
+        @Size(max = 3) List<@NotNull @PositiveOrZero @Max(PlanillaExcel.MAX_COLUMNAS - 1) Integer> sumarAlNombre,
         @PositiveOrZero @Max(PlanillaExcel.MAX_COLUMNAS - 1) Integer costo,
         @PositiveOrZero @Max(PlanillaExcel.MAX_COLUMNAS - 1) Integer stock,
         @PositiveOrZero @Max(PlanillaExcel.MAX_COLUMNAS - 1) Integer precio,
@@ -34,10 +36,15 @@ public record OpcionesImportacion(
     public enum Moneda { ARS, USD }
 
     void exigirColumnasDistintas() {
-        List<Integer> usadas = Stream.of(nombre, costo, stock, precio, codigo, categoria).filter(Objects::nonNull).toList();
+        List<Integer> usadas = Stream.concat(Stream.of(nombre, costo, stock, precio, codigo, categoria).filter(Objects::nonNull),
+                columnasDelNombre().stream()).toList();
         if (new HashSet<>(usadas).size() != usadas.size()) {
             throw new BadRequestException("EXCEL_COLUMNAS", "Elegiste la misma columna para dos datos distintos.");
         }
+    }
+
+    List<Integer> columnasDelNombre() {
+        return sumarAlNombre == null ? List.of() : sumarAlNombre;
     }
 
     Set<Integer> omitidas() {

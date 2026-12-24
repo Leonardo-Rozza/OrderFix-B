@@ -77,7 +77,10 @@ record PlanillaExcel(List<String> hojas, int hoja, List<Fila> filas) {
                 if (++entradas > MAX_ENTRADAS) throw ilegible();
                 for (int leidos; (leidos = zip.read(buffer)) != -1; ) {
                     total += leidos;
-                    if (total > MAX_DESCOMPRIMIDO) throw ilegible();
+                    if (total > MAX_DESCOMPRIMIDO) {
+                        throw new BadRequestException("EXCEL_ILEGIBLE",
+                                "El archivo es demasiado pesado por dentro. Copiá solo tu lista a un Excel nuevo y subí ese.");
+                    }
                 }
             }
         }
@@ -88,7 +91,12 @@ record PlanillaExcel(List<String> hojas, int hoja, List<Fila> filas) {
             throws IOException, OpenXML4JException, SAXException, XMLStreamException {
         try (OPCPackage paquete = OPCPackage.open(new ByteArrayInputStream(archivo))) {
             var textos = new ReadOnlySharedStringsTable(paquete, false);
-            var hojas = (XSSFReader.SheetIterator) new XSSFReader(paquete).getSheetsData();
+            var lector = new XSSFReader(paquete);
+            FormatosDeCelda formatos;
+            try (InputStream estilos = lector.getStylesData()) {
+                formatos = FormatosDeCelda.leer(estilos);
+            }
+            var hojas = (XSSFReader.SheetIterator) lector.getSheetsData();
             List<String> nombres = new ArrayList<>();
             List<Fila> filas = List.of();
             int leida = -1;
@@ -97,7 +105,7 @@ record PlanillaExcel(List<String> hojas, int hoja, List<Fila> filas) {
                     int indice = nombres.size();
                     nombres.add(hojas.getSheetName());
                     if (hojaElegida == null ? filas.isEmpty() : hojaElegida == indice) {
-                        filas = leerFilas(contenido, textos);
+                        filas = leerFilas(contenido, textos, formatos);
                         leida = indice;
                     }
                 }
@@ -113,13 +121,15 @@ record PlanillaExcel(List<String> hojas, int hoja, List<Fila> filas) {
         }
     }
 
-    private static List<Fila> leerFilas(InputStream contenido, ReadOnlySharedStringsTable textos) throws XMLStreamException {
+    private static List<Fila> leerFilas(InputStream contenido, ReadOnlySharedStringsTable textos, FormatosDeCelda formatos)
+            throws XMLStreamException {
         List<Fila> filas = new ArrayList<>();
         // POI's factory has external entities and DTDs turned off.
         XMLStreamReader xml = XMLHelper.newXMLInputFactory().createXMLStreamReader(contenido);
         int numero = 0;
         int columna = -1;
         String tipo = null;
+        String estilo = null;
         StringBuilder valor = new StringBuilder();
         List<Object> celdas = new ArrayList<>();
         while (xml.hasNext()) {
@@ -136,6 +146,7 @@ record PlanillaExcel(List<String> hojas, int hoja, List<Fila> filas) {
                         String r = xml.getAttributeValue(null, "r");
                         columna = r == null ? columna + 1 : new CellReference(r).getCol();
                         tipo = xml.getAttributeValue(null, "t");
+                        estilo = xml.getAttributeValue(null, "s");
                         valor.setLength(0);
                     }
                     case "v", "t" -> valor.append(xml.getElementText());
@@ -143,6 +154,7 @@ record PlanillaExcel(List<String> hojas, int hoja, List<Fila> filas) {
                 }
             } else if (evento == XMLStreamConstants.END_ELEMENT && xml.getLocalName().equals("c")) {
                 Object leido = convertir(tipo, valor.toString(), textos);
+                if (leido instanceof BigDecimal numerico) leido = formatos.mostrar(numerico, estilo);
                 if (leido != null && columna >= 0 && columna < MAX_COLUMNAS) {
                     while (celdas.size() <= columna) celdas.add(null);
                     celdas.set(columna, leido);
@@ -166,6 +178,9 @@ record PlanillaExcel(List<String> hojas, int hoja, List<Fila> filas) {
             BigDecimal numero = new BigDecimal(valor.strip()).round(PRECISION).stripTrailingZeros();
             if (Math.abs((long) numero.scale()) > 400) throw new NumberFormatException(); // beyond any Excel number
             return numero.scale() < 0 ? numero.setScale(0) : numero;
+        }
+        if (tipo.equals("b")) {
+            return valor.strip().equals("1") ? "VERDADERO" : "FALSO"; // it would read as a cost of $ 1
         }
         String texto = tipo.equals("s") ? textos.getItemAt(Integer.parseInt(valor.strip())).getString() : valor;
         return Textos.limpiarEspacios(texto.replace('\u00a0', ' '));

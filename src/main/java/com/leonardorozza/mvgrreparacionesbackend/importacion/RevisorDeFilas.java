@@ -12,8 +12,10 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
@@ -26,6 +28,10 @@ final class RevisorDeFilas {
     private static final BigDecimal MAXIMO_USD = new BigDecimal("9999.99");
     private static final BigDecimal MAXIMO_STOCK = BigDecimal.valueOf(1_000_000);
     private static final Pattern ERROR_DE_EXCEL = Pattern.compile("#(N/A|N/D|REF!|¡REF!|VALUE!|¡VALOR!|NAME\\?|¿NOMBRE\\?|DIV/0!|¡DIV/0!|NULL!|NUM!)");
+
+    /** What Excel makes of "10.5" or "12-5" when it takes them for a day. */
+    private static final Pattern FECHA = Pattern.compile("fecha|\\d{2}/\\d{2}/\\d{4}");
+    private static final Pattern TOTAL = Pattern.compile("sub ?total(es)?\\b.*|total(es)?( general| final| stock| costos?| inventario)?\\s*:?");
 
     /** @param existente the stored article, null when the row is a new one or has a problem */
     record Decision(RevisionResponse.Fila fila, Articulo existente, String codigo, String categoria) {
@@ -45,6 +51,8 @@ final class RevisorDeFilas {
     /** Spelling in use of each category, so "baterias" joins the "Baterías" that already exists. */
     private final Map<String, String> categorias = new HashMap<>();
     private final Map<Object, Integer> vistas = new HashMap<>();
+    /** The costs in dollars say so in their cell, so a lone "$" among them is pesos. */
+    private boolean dolaresEscritos;
 
     RevisorDeFilas(OpcionesImportacion opciones, PreciosContexto precios, List<Articulo> articulos) {
         this.opciones = opciones;
@@ -62,14 +70,19 @@ final class RevisorDeFilas {
 
     List<Decision> revisar(PlanillaExcel planilla) {
         int titulos = Columnas.de(planilla).filaTitulos();
+        dolaresEscritos = planilla.filas().stream().filter(f -> f.numero() > titulos)
+                .anyMatch(f -> NumeroEscrito.diceDolares(f.celda(opciones.costo())));
         return planilla.filas().stream().filter(f -> f.numero() > titulos).map(this::decidir).toList();
     }
 
     private Decision decidir(PlanillaExcel.Fila fila) {
-        String nombre = fila.texto(opciones.nombre());
+        String nombre = nombre(fila);
         try {
-            if (nombre == null || ERROR_DE_EXCEL.matcher(nombre).matches()) {
+            if (nombre == null) {
                 throw new Problema("Falta el nombre del artículo.");
+            }
+            if (TOTAL.matcher(clave(nombre)).matches()) {
+                throw new Problema("Parece el total de la lista, no un artículo.");
             }
             String codigo = texto(fila, opciones.codigo(), 60, "El código");
             if (nombre.length() > 120) {
@@ -87,12 +100,13 @@ final class RevisorDeFilas {
     }
 
     private Decision nuevo(PlanillaExcel.Fila fila, String nombre, String codigo, BigDecimal costo) {
-        String categoria = texto(fila, opciones.categoria(), 40, "La categoría");
+        String escrito = texto(fila, opciones.categoria(), 40, "La categoría");
+        String categoria = escrito;
         BigDecimal delArchivo = monto(fila, opciones.precio(), "precio de venta", MAXIMO_PESOS);
         int stock = stock(fila);
         BigDecimal precio = delArchivo != null ? delArchivo : sugerido(costo);
         if (categoria != null) {
-            categoria = categorias.computeIfAbsent(clave(categoria), k -> fila.texto(opciones.categoria()));
+            categoria = categorias.computeIfAbsent(clave(categoria), k -> escrito);
         }
         boolean usd = opciones.moneda() == Moneda.USD;
         return new Decision(new RevisionResponse.Fila(fila.numero(), Estado.NUEVO, nombre, usd ? null : costo,
@@ -157,13 +171,42 @@ final class RevisorDeFilas {
         return PrecioSugerido.calcular(enPesos, precios.recargo());
     }
 
+    /** Brand and model complete the name unless it already says them. */
+    private String nombre(PlanillaExcel.Fila fila) {
+        String nombre = conLetras(fila.texto(opciones.nombre()));
+        if (nombre == null) return null;
+        StringBuilder completo = new StringBuilder(nombre);
+        for (Integer columna : opciones.columnasDelNombre()) {
+            String parte = conLetras(fila.texto(columna));
+            if (parte != null && !(" " + clave(completo.toString()) + " ").contains(" " + clave(parte) + " ")) {
+                completo.append(' ').append(parte);
+            }
+        }
+        return completo.toString();
+    }
+
+    /** Null for what says nothing: an Excel error, "-----", "***". */
+    private static String conLetras(String texto) {
+        return texto == null || ERROR_DE_EXCEL.matcher(texto).matches()
+                || texto.codePoints().noneMatch(Character::isLetterOrDigit) ? null : texto;
+    }
+
     /** Zero is "not known": a cost of zero would turn the whole price into profit. */
-    private static BigDecimal monto(PlanillaExcel.Fila fila, Integer columna, String que, BigDecimal maximo) {
-        BigDecimal valor = numero(fila, columna, que);
+    private BigDecimal monto(PlanillaExcel.Fila fila, Integer columna, String que, BigDecimal maximo) {
+        boolean usd = maximo.equals(MAXIMO_USD);
+        Object celda = fila.celda(columna);
+        if (!usd && NumeroEscrito.diceDolares(celda)) {
+            throw new Problema("El " + que + " está en dólares (" + recortado(fila.texto(columna)) + ") y "
+                    + (que.equals("costo") ? "elegiste pesos." : "va en pesos."));
+        }
+        if (usd && (NumeroEscrito.dicePesos(celda) || dolaresEscritos && NumeroEscrito.soloSigno(celda))) {
+            throw new Problema("El costo está en pesos (" + recortado(fila.texto(columna)) + ") y elegiste dólares.");
+        }
+        BigDecimal valor = numero(fila, columna, que, usd ? NumeroEscrito::leer : NumeroEscrito::leerPesos);
         if (valor == null) return null;
         if (valor.signum() < 0) throw new Problema("El " + que + " no puede ser negativo.");
         if (valor.compareTo(maximo) > 0) {
-            throw new Problema(maximo.equals(MAXIMO_USD)
+            throw new Problema(usd
                     ? "El costo es muy alto para estar en dólares. ¿No está en pesos?" : "El " + que + " es demasiado alto.");
         }
         BigDecimal redondeado = valor.setScale(2, RoundingMode.HALF_UP);
@@ -171,7 +214,7 @@ final class RevisorDeFilas {
     }
 
     private int stock(PlanillaExcel.Fila fila) {
-        BigDecimal valor = numero(fila, opciones.stock(), "stock");
+        BigDecimal valor = numero(fila, opciones.stock(), "stock", NumeroEscrito::leerCantidad);
         if (valor == null) return 0;
         if (valor.signum() < 0) throw new Problema("El stock no puede ser negativo.");
         if (valor.compareTo(MAXIMO_STOCK) > 0) throw new Problema("El stock es demasiado alto.");
@@ -179,22 +222,30 @@ final class RevisorDeFilas {
         return valor.intValueExact();
     }
 
-    private static BigDecimal numero(PlanillaExcel.Fila fila, Integer columna, String que) {
+    private static BigDecimal numero(PlanillaExcel.Fila fila, Integer columna, String que, Function<Object, BigDecimal> leer) {
         try {
-            return NumeroEscrito.leer(fila.celda(columna));
+            return leer.apply(fila.celda(columna));
         } catch (NumberFormatException e) {
             String escrito = fila.texto(columna);
-            throw new Problema("No entendimos el " + que + ": «"
-                    + (escrito.length() > 30 ? escrito.substring(0, 30) + "…" : escrito) + "».");
+            throw new Problema(FECHA.matcher(escrito).matches()
+                    ? "Excel guardó el " + que + " como una fecha (" + escrito + "). Escribilo de nuevo como número."
+                    : "No entendimos el " + que + ": «" + recortado(escrito) + "».");
         }
     }
 
     private static String texto(PlanillaExcel.Fila fila, Integer columna, int maximo, String que) {
-        String valor = fila.texto(columna);
+        String valor = conLetras(fila.texto(columna));
+        if (valor != null && FECHA.matcher(valor).matches()) {
+            throw new Problema("Excel guardó como una fecha (" + valor + ") lo que va en " + que.toLowerCase(Locale.ROOT) + ".");
+        }
         if (valor != null && valor.length() > maximo) {
             throw new Problema(que + " es muy largo: entran hasta " + maximo + " letras.");
         }
         return valor;
+    }
+
+    private static String recortado(String texto) {
+        return texto.length() > 30 ? texto.substring(0, 30) + "…" : texto;
     }
 
     private static boolean iguales(BigDecimal a, BigDecimal b) {

@@ -31,8 +31,8 @@ public class ImportacionArticulosService {
                 .filter(f -> f.numero() == columnas.filaTitulos()).findFirst().orElse(null);
         Columnas.Propuesta p = columnas.propuesta();
         return new LecturaResponse(planilla.hojas(), planilla.hoja(), datos.size(), describir(titulos, datos),
-                new LecturaResponse.Propuesta(p.nombre(), p.costo(), p.stock(), p.precio(), p.codigo(), p.categoria(),
-                        p.dolares() ? Moneda.USD : Moneda.ARS));
+                new LecturaResponse.Propuesta(p.nombre(), p.sumarAlNombre(), p.costo(), p.stock(), p.precio(), p.codigo(), p.categoria(),
+                        p.dolares() || casiTodoEnDolares(datos, p.costo()) ? Moneda.USD : Moneda.ARS));
     }
 
     public RevisionResponse revisar(MultipartFile archivo, OpcionesImportacion opciones) {
@@ -58,6 +58,12 @@ public class ImportacionArticulosService {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** The title may not say it, but the cells do: "US$ 12". */
+    private static boolean casiTodoEnDolares(List<PlanillaExcel.Fila> datos, Integer costo) {
+        List<Object> costos = datos.stream().map(f -> f.celda(costo)).filter(Objects::nonNull).toList();
+        return costos.stream().filter(NumeroEscrito::diceDolares).count() * 2 > costos.size();
     }
 
     private static List<LecturaResponse.Columna> describir(PlanillaExcel.Fila titulos, List<PlanillaExcel.Fila> datos) {

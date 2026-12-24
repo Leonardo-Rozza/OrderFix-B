@@ -138,6 +138,56 @@ class ImportacionArticulosTests extends IntegrationTestBase {
     }
 
     @Test
+    void aListWrittenInDollarsIsProposedInDollarsAndItsPesosAreNotTakenForThem() throws Exception {
+        String t = taller();
+        byte[] archivo = Excel.con(TITULOS, new Object[]{"Módulo", "US$ 22,5"}, new Object[]{"Pin", "u$s 4"},
+                new Object[]{"Flex", "$ 3.500"}, new Object[]{"Glass", "900 pesos"}, new Object[]{"Tapa", "USD 6"});
+        assertThat(ok(enviar(t, "/lectura", archivo, null)).at("/propuesta/moneda").asText()).isEqualTo("USD");
+        JsonNode r = ok(enviar(t, "/revision", archivo, columnas("moneda", "USD")));
+        assertThat(r.get("filas").findValuesAsText("estado")).containsExactly("NUEVO", "NUEVO", "PROBLEMA", "PROBLEMA", "NUEVO");
+        assertThat(r.at("/filas/0/costoUsd").decimalValue()).isEqualByComparingTo("22.5");
+        assertThat(r.at("/filas/2/motivo").asText()).isEqualTo("El costo está en pesos ($ 3.500) y elegiste dólares.");
+        // Without the sign in any cell, the person's answer is what counts.
+        assertThat(ok(enviar(t, "/revision", Excel.con(TITULOS, new Object[]{"Módulo", "$ 22,5"}), columnas("moneda", "USD")))
+                .at("/filas/0/costoUsd").decimalValue()).isEqualByComparingTo("22.5");
+    }
+
+    /** A real list: almost nothing in it can be used, and nothing doubtful gets in. */
+    @Test
+    void fromAMessOnlyWhatIsClearIsStored() throws Exception {
+        String t = taller();
+        byte[] archivo = Excel.con(new Object[]{"LISTA NUEVA (la buena)"}, new Object[]{},
+                new Object[]{"Repuesto", "Marca", "Modelo", "Costo", "P. venta", "Stock"},
+                new Object[]{"Módulo", "Samsung", "A14", "$ 48,500", "92000 pesos", "3 u."},
+                new Object[]{"Módulo", "Samsung", "A15", "consultar"},
+                new Object[]{"Módulo Samsung A16", "Samsung", "A16", 1000, 3000, "sin stock"},
+                new Object[]{"Módulo", "Motorola", "G32", "US$ 20", 9000, 1},
+                new Object[]{"Módulo", "Motorola", "G54", 1000, "USD 20", 1},
+                new Object[]{"Módulo", "Motorola", "E22", "1500/1800", 9000, 1},
+                new Object[]{"-----", "***", "#N/A"},
+                new Object[]{"#REF!", "LG", "K40", 5},
+                new Object[]{"TOTAL", null, null, 4820000, 9100000, 512},
+                new Object[]{"Subtotal módulos:", null, null, 300});
+        Map<String, Object> opciones = columnas("costo", 3, "precio", 4, "stock", 5, "codigo", null, "categoria", null,
+                "sumarAlNombre", List.of(1, 2));
+        JsonNode r = ok(enviar(t, "/revision", archivo, opciones));
+        assertThat(r.get("filas").findValuesAsText("estado")).containsExactly("NUEVO", "PROBLEMA", "NUEVO", "PROBLEMA",
+                "PROBLEMA", "PROBLEMA", "PROBLEMA", "PROBLEMA", "PROBLEMA", "PROBLEMA");
+        List<String> motivos = r.get("filas").findValuesAsText("motivo");
+        assertThat(motivos.get(3)).isEqualTo("El costo está en dólares (US$ 20) y elegiste pesos.");
+        assertThat(motivos.get(4)).isEqualTo("El precio de venta está en dólares (USD 20) y va en pesos.");
+        assertThat(motivos.get(8)).contains("total");
+        assertThat(ok(enviar(t, "", archivo, opciones)).get("nuevos").asInt()).isEqualTo(2);
+        JsonNode a14 = articulo(t, "A14");
+        assertThat(a14.get("nombre").asText()).isEqualTo("Módulo Samsung A14");
+        assertThat(a14.get("costo").decimalValue()).isEqualByComparingTo("48500");
+        assertThat(a14.get("precio").decimalValue()).isEqualByComparingTo("92000");
+        assertThat(a14.get("stock").asInt()).isEqualTo(3);
+        assertThat(articulo(t, "A16").get("nombre").asText()).isEqualTo("Módulo Samsung A16");
+        assertThat(ok(enviar(t, "", archivo, opciones)).get("iguales").asInt()).isEqualTo(2);
+    }
+
+    @Test
     void onePriceAnswerCoversTheWholeFile() throws Exception {
         String t = taller();
         crear(t, Map.of("nombre", "Cable", "precio", 2000, "costo", 1000, "stock", 7));
