@@ -5,7 +5,10 @@ import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
 
 import java.util.Objects;
 
-/** Product and category of the report; with nothing chosen everything passes. */
+/**
+ * Product and category of the report; with nothing chosen everything passes. A loose item is not an article without a
+ * category: the charts show them apart.
+ */
 record FiltroReporte(Long articuloId, String categoria, boolean sinCategoria) {
 
     FiltroReporte {
@@ -18,6 +21,6 @@ record FiltroReporte(Long articuloId, String categoria, boolean sinCategoria) {
     boolean acepta(Long articulo, String suCategoria) {
         return (articuloId == null || articuloId.equals(articulo))
                 && (categoria == null || Objects.equals(categoria, suCategoria))
-                && (!sinCategoria || suCategoria == null);
+                && (!sinCategoria || articulo != null && suCategoria == null);
     }
 }

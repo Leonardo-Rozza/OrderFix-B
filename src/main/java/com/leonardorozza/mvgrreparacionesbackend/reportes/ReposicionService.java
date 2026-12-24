@@ -10,6 +10,7 @@ import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosContexto
 import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -24,7 +25,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ReposicionService {
 
-    /** History needed to say that a product does not move. */
+    /** Days on the shelf needed to say that a product does not move. */
     static final int DIAS_QUIETO = 30;
     private static final int DEMORA_MAXIMA = 90;
     private static final int QUIETOS_LISTADOS = 100;
@@ -35,7 +36,8 @@ public class ReposicionService {
     private final BusinessCalendar calendar;
     private final InicioHistorial inicioHistorial;
 
-    @Transactional(readOnly = true)
+    /** One snapshot for all its queries: a sale made meanwhile cannot be in the stock and not in the history. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReposicionResponse obtener(int demora, FiltroReporte filtro) {
         if (demora < 0 || demora > DEMORA_MAXIMA) {
             throw new BadRequestException("PARAMETRO_INVALIDO", "La demora del proveedor tiene que estar entre 0 y 90 días.");
@@ -79,7 +81,7 @@ public class ReposicionService {
                 masAdelante++;
             }
             if (sePuedenVerQuietos && articulo.stock() > 0 && noSeMovio(suyos)
-                    && Reposicion.dias(desde, ahora) >= DIAS_QUIETO) {
+                    && Reposicion.diasConStock(articulo.stock(), suyos, desde, ahora) >= DIAS_QUIETO) {
                 quietos.add(new Quieto(articulo.id(), articulo.nombre(), articulo.categoria(), articulo.stock(),
                         por(costo, articulo.stock())));
             }
@@ -96,7 +98,8 @@ public class ReposicionService {
                 (int) comprar.stream().filter(compra -> compra.costo() == null).count(),
                 sePuedenVerQuietos ? null : quietosDesde,
                 quietos.stream().limit(QUIETOS_LISTADOS).toList(), quietos.size(),
-                sumar(quietos.stream().map(Quieto::costo).toList()));
+                sumar(quietos.stream().map(Quieto::costo).toList()),
+                (int) quietos.stream().filter(quieto -> quieto.costo() == null).count());
     }
 
     /** Units taken out by hand also count as movement: some workshops discount this way what they sell. */
@@ -109,7 +112,7 @@ public class ReposicionService {
         return new Compra(a.id(), a.nombre(), a.categoria(), a.stock(), a.stockMinimo(),
                 conRitmo ? Motivo.RITMO : Motivo.MINIMO, r.unidades(),
                 conRitmo ? BigDecimal.valueOf(r.porDia() * Reposicion.DIAS_COBERTURA).setScale(1, RoundingMode.HALF_UP) : null,
-                r.seAcaba(), conRitmo ? r.comprarEl() : hoy, r.cantidad(),
+                r.seAcaba(), conRitmo ? r.comprarEl() : hoy, r.prioridad(hoy), r.cantidad(),
                 r.cantidad() == null ? null : por(costo, r.cantidad()));
     }
 

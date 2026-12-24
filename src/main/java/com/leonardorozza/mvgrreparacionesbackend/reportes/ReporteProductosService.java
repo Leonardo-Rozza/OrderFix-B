@@ -8,10 +8,13 @@ import com.leonardorozza.mvgrreparacionesbackend.reportes.ReporteRepository.Uso;
 import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 
 /** What sells most and least in a period. ADMIN only; the caller enforces the role. */
@@ -24,11 +27,20 @@ public class ReporteProductosService {
     private final BusinessCalendar calendar;
     private final InicioHistorial inicioHistorial;
 
-    @Transactional(readOnly = true)
+    /** One snapshot for all its queries, so the parts always add up to the total. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ReporteProductosResponse obtener(LocalDate desde, LocalDate hasta, FiltroReporte filtro) {
-        PeriodoReporte periodo = PeriodoReporte.de(desde, hasta, calendar.hoy());
+        LocalDate hoy = calendar.hoy();
+        LocalDateTime ahora = calendar.ahoraGuardado();
+        PeriodoReporte periodo = PeriodoReporte.de(desde, hasta, hoy);
         PeriodoReporte anterior = periodo.anterior();
-        List<Linea> lineas = lineas(periodo, filtro);
+        boolean enCurso = hasta.equals(hoy);
+        LocalDateTime primeraVenta = repository.primeraVenta(tenantService.currentTallerId());
+        LocalDate ventasDesde = primeraVenta == null ? null : calendar.diaDe(primeraVenta);
+        List<Linea> lineas = lineas(desde, finDelDia(hasta), filtro);
+        LocalDateTime finAnterior = enCurso
+                ? calendar.inicioDelDia(anterior.hasta()).plus(Duration.between(calendar.inicioDelDia(hoy), ahora))
+                : finDelDia(anterior.hasta());
 
         SortedMap<LocalDate, Acumulado> dias = new TreeMap<>();
         Map<Object, Fila> filas = new LinkedHashMap<>();
@@ -43,9 +55,11 @@ public class ReporteProductosService {
                         uso.articuloId(), uso.nombre(), uso.categoria(), uso.stock())).enReparaciones = -uso.delta();
             }
         }
-        return new ReporteProductosResponse(desde, hasta, totales(lineas),
-                new Anterior(anterior.desde(), anterior.hasta(), totales(lineas(anterior, filtro))),
-                inicioHistorial.dia(),
+        return new ReporteProductosResponse(desde, hasta, calendar.ahora(), enCurso, totales(lineas),
+                new Anterior(anterior.desde(), anterior.hasta(),
+                        ventasDesde != null && !ventasDesde.isAfter(anterior.desde()),
+                        totales(lineas(anterior.desde(), finAnterior, filtro))),
+                ventasDesde, inicioHistorial.dia(),
                 dias.entrySet().stream()
                         .map(dia -> new Dia(dia.getKey(), dia.getValue().unidades, dia.getValue().vendido)).toList(),
                 filas.values().stream().map(Fila::aProducto).sorted(MAS_VENDIDOS).toList());
@@ -55,15 +69,18 @@ public class ReporteProductosService {
             .thenComparing(Producto::vendido).thenComparingLong(Producto::enReparaciones).reversed()
             .thenComparing(Producto::nombre, String.CASE_INSENSITIVE_ORDER);
 
-    private List<Linea> lineas(PeriodoReporte periodo, FiltroReporte filtro) {
-        return repository.lineasVendidas(tenantService.currentTallerId(),
-                        calendar.inicioDelDia(periodo.desde()), calendar.inicioDelDia(periodo.hasta().plusDays(1))).stream()
+    private LocalDateTime finDelDia(LocalDate dia) {
+        return calendar.inicioDelDia(dia.plusDays(1));
+    }
+
+    private List<Linea> lineas(LocalDate desde, LocalDateTime fin, FiltroReporte filtro) {
+        return repository.lineasVendidas(tenantService.currentTallerId(), calendar.inicioDelDia(desde), fin).stream()
                 .filter(linea -> filtro.acepta(linea.articuloId(), linea.categoria())).toList();
     }
 
     private List<Uso> usoEnReparaciones(PeriodoReporte periodo) {
         return repository.uso(tenantService.currentTallerId(), Reposicion.EN_REPARACIONES,
-                calendar.inicioDelDia(periodo.desde()), calendar.inicioDelDia(periodo.hasta().plusDays(1)));
+                calendar.inicioDelDia(periodo.desde()), finDelDia(periodo.hasta()));
     }
 
     /** Loose items with the same name are the same product, however it was typed. */

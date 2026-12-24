@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoMovimientoStock.*;
 
@@ -17,18 +18,24 @@ import static com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums
  * @param unidades  units that left in the window, minus the ones that came back
  * @param seAcaba   day the stock reaches zero at this speed; null without a speed
  * @param comprarEl last day to order without going under the minimum while the supplier delivers; never in the past
- * @param cantidad  units for {@link #DIAS_COBERTURA} days, plus what is missing to get there with the minimum intact
+ * @param cantidad  units for {@link #DIAS_COBERTURA} days counted from the delivery, plus what the minimum lacks then
  */
 public record Reposicion(Estado estado, int unidades, double porDia, LocalDate seAcaba, LocalDate comprarEl,
                          Integer cantidad, boolean pedirPorMinimo) {
 
     public enum Estado { CON_FECHA, FALTAN_DATOS, SIN_SALIDA }
 
+    /** A recommendation, not an order: the workshop knows what the numbers do not. */
+    public enum Prioridad { ALTA, MEDIA, BAJA }
+
     /** How far back the speed looks. */
     static final int DIAS_VENTANA = 60;
     /** With less history or fewer units than these, a date would be a guess. */
     static final int DIAS_MINIMOS = 14;
     static final int UNIDADES_MINIMAS = 3;
+    /** One big sale is not a habit. */
+    static final int DIAS_CON_SALIDAS_MINIMOS = 3;
+    private static final int DIAS_PRIORIDAD_MEDIA = 7;
     /** How long the suggested purchase should last. */
     static final int DIAS_COBERTURA = 30;
 
@@ -56,17 +63,33 @@ public record Reposicion(Estado estado, int unidades, double porDia, LocalDate s
         }
         boolean pocaHistoria = reparaciones > 0 && dias(desde, ahora) < DIAS_MINIMOS
                 || ventas > 0 && (desdeVentas == null || dias(desdeVentas, ahora) < DIAS_MINIMOS);
-        if (pocaHistoria || unidades < UNIDADES_MINIMAS) {
+        if (pocaHistoria || unidades < UNIDADES_MINIMAS || diasConSalidas(movimientos) < DIAS_CON_SALIDAS_MINIMOS) {
             return new Reposicion(Estado.FALTAN_DATOS, unidades, 0, null, null, null, enElMinimo);
         }
         double porDia = ritmo(reparaciones, stock, movimientos, desde, ahora)
                 + ritmo(ventas, stock, movimientos, desdeVentas, ahora);
         long hastaElMinimo = (long) Math.floor(Math.max(0, stock - minimo) / porDia);
-        double faltante = Math.max(0, minimo + porDia * demora - stock);
+        // Without stock nothing is sold while the supplier delivers, so those days ask for nothing.
+        double alLlegar = Math.max(0, stock - porDia * demora);
+        double faltante = Math.max(0, minimo - alLlegar);
         return new Reposicion(Estado.CON_FECHA, unidades, porDia,
                 hoy.plusDays((long) Math.floor(stock / porDia)),
                 hoy.plusDays(Math.max(0, hastaElMinimo - demora)),
                 (int) Math.ceil(porDia * DIAS_COBERTURA + faltante - 1e-9), false);
+    }
+
+    Prioridad prioridad(LocalDate hoy) {
+        if (comprarEl == null || !comprarEl.isAfter(hoy)) {
+            return Prioridad.ALTA;
+        }
+        return comprarEl.isAfter(hoy.plusDays(DIAS_PRIORIDAD_MEDIA)) ? Prioridad.BAJA : Prioridad.MEDIA;
+    }
+
+    /** Days on which more units left than came back. */
+    private static long diasConSalidas(List<MovimientoReporte> movimientos) {
+        return movimientos.stream().filter(m -> EN_REPARACIONES.contains(m.tipo()) || EN_VENTAS.contains(m.tipo()))
+                .collect(Collectors.groupingBy(m -> m.fecha().toLocalDate(), Collectors.summingInt(MovimientoReporte::delta)))
+                .values().stream().filter(delta -> delta < 0).count();
     }
 
     private static int salidas(List<MovimientoReporte> movimientos, Set<TipoMovimientoStock> tipos) {
@@ -80,7 +103,7 @@ public record Reposicion(Estado estado, int unidades, double porDia, LocalDate s
     }
 
     /** A product that ran out did not stop being wanted: only the days it could be sold count. */
-    private static double diasConStock(int stock, List<MovimientoReporte> movimientos, LocalDateTime desde,
+    static double diasConStock(int stock, List<MovimientoReporte> movimientos, LocalDateTime desde,
                                        LocalDateTime ahora) {
         Duration conStock = Duration.ZERO; // added up whole: rounding each stretch moved the date by a day
         LocalDateTime marca = desde;

@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,13 +134,59 @@ class ReporteProductosTests extends IntegrationTestBase {
         assertThat(anterior.get("totales").get("ganancia").isNull()).isTrue();
     }
 
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
+
+    @Test
+    void aPeriodInProgressIsComparedUpToTheSameTimeOfTheDay() throws Exception {
+        String t = taller();
+        LocalDate hoy = calendar.hoy();
+        LocalDate ayer = hoy.minusDays(1);
+        vender(t, hoy.minusDays(40), suelto("Cable", 1, 1000)); // it has been selling for long enough
+        long temprano = vender(t, ayer, suelto("Cable", 2, 1000));
+        long tarde = vender(t, ayer, suelto("Cable", 50, 1000));
+        jdbc.update("UPDATE ventas SET created_at = ? WHERE id = ?", calendar.inicioDelDia(ayer), temprano);
+        jdbc.update("UPDATE ventas SET created_at = ? WHERE id = ?", calendar.inicioDelDia(hoy).minusNanos(1_000_000), tarde);
+
+        JsonNode r = reporte(t, hoy, hoy, "");
+        assertThat(r.get("enCurso").asBoolean()).isTrue();
+        assertThat(r.get("calculado").asText().substring(11, 16)).isBetween(
+                calendar.ahora().minusMinutes(1).format(HORA), calendar.ahora().format(HORA));
+        // Yesterday's last sale has not "happened" yet at this time of the day.
+        assertThat(r.at("/anterior/totales/unidades").asInt()).isEqualTo(2);
+
+        JsonNode cerrado = reporte(t, ayer, ayer, "");
+        assertThat(cerrado.get("enCurso").asBoolean()).isFalse();
+        assertThat(cerrado.at("/totales/unidades").asInt()).isEqualTo(52);
+    }
+
+    @Test
+    void aPeriodFromBeforeTheWorkshopSoldIsNotOneToCompareWith() throws Exception {
+        String t = taller();
+        LocalDate ayer = calendar.hoy().minusDays(1);
+        LocalDate desde = ayer.minusDays(6);
+        assertThat(reporte(t, desde, ayer, "").get("ventasDesde").isNull()).isTrue();
+
+        long prueba = vender(t, ayer.minusDays(60), suelto("Prueba", 1, 1000));
+        authPost("/api/ventas/" + prueba + "/anulacion", t, json(Map.of("motivo", "prueba", "devolverStock", false)))
+                .andExpect(status().isOk());
+        vender(t, desde.minusDays(3), suelto("Cable", 1, 1000)); // half way through the period before
+        JsonNode r = reporte(t, desde, ayer, "");
+        // The voided one is a test: the history starts with the first sale that counts.
+        assertThat(r.get("ventasDesde").asText()).isEqualTo(desde.minusDays(3).toString());
+        assertThat(r.at("/anterior/completo").asBoolean()).isFalse();
+
+        vender(t, desde.minusDays(7), suelto("Cable", 1, 1000));
+        assertThat(reporte(t, desde, ayer, "").at("/anterior/completo").asBoolean()).isTrue();
+    }
+
     @Test
     void theFiltersScopeEveryNumber() throws Exception {
         String t = taller();
         LocalDate hoy = calendar.hoy();
         long funda = articulo(t, "Funda", "Fundas", 8000, 3000, 50);
         long cable = articulo(t, "Cable", "Cables", 5000, 1000, 50);
-        vender(t, hoy, linea(funda, 1, 8000), linea(cable, 2, 5000), suelto("Sticker", 4, 500));
+        long pin = articulo(t, "Pin", null, 1000, 100, 50);
+        vender(t, hoy, linea(funda, 1, 8000), linea(cable, 2, 5000), linea(pin, 3, 1000), suelto("Sticker", 4, 500));
 
         JsonNode fundas = reporte(t, hoy, hoy, "&categoria=Fundas");
         assertThat(fundas.get("productos")).hasSize(1);
@@ -150,7 +197,7 @@ class ReporteProductosTests extends IntegrationTestBase {
         assertThat(reporte(t, hoy, hoy, "&articuloId=" + cable).at("/totales/unidades").asInt()).isEqualTo(2);
         JsonNode sin = reporte(t, hoy, hoy, "&sinCategoria=true");
         assertThat(sin.get("productos")).hasSize(1);
-        assertThat(sin.at("/productos/0/nombre").asText()).isEqualTo("Sticker");
+        assertThat(sin.at("/productos/0/nombre").asText()).isEqualTo("Pin"); // a loose item is not an article without a category
         authGet("/api/reportes/productos?desde=" + hoy + "&hasta=" + hoy + "&categoria=Fundas&sinCategoria=true", t)
                 .andExpect(status().isBadRequest());
     }
@@ -189,16 +236,20 @@ class ReporteProductosTests extends IntegrationTestBase {
         long quieto = articulo(t, "Auricular", null, 5000, 1500, 6);
         long nuevo = articulo(t, "Recién cargado", null, 5000, 1500, 6);
         jdbc.update("UPDATE articulos SET stock_minimo = 2 WHERE id = ?", pin);
-        vender(t, hoy.minusDays(80), linea(funda, 30, 8000), linea(lento, 3, 9000)); // the workshop sells since then
+        // The workshop sells since the first one; the three days of the articles are moved into the window below.
+        for (int i = 0; i < 3; i++) {
+            vender(t, hoy.minusDays(80 + i), linea(funda, 10, 8000), linea(lento, 1, 9000));
+        }
         for (long articulo : new long[]{funda, lento, pin, quieto}) {
             jdbc.update("UPDATE articulos SET created_at = ? WHERE id = ?", calendar.inicioDelDia(hoy.minusDays(90)), articulo);
             mover(t, articulo, "STOCK_INICIAL", hoy.minusDays(90));
-            mover(t, articulo, "VENTA", hoy.minusDays(30));
+            repartirVentas(t, articulo, hoy.minusDays(30));
         }
 
         JsonNode r = node(authGet("/api/reportes/reposicion?demora=7", t).andExpect(status().isOk()));
         assertThat(r.get("dias").asInt()).isEqualTo(60);
         assertThat(r.get("comprar").findValuesAsText("nombre")).containsExactly("Pin", "Funda");
+        assertThat(r.get("comprar").findValuesAsText("prioridad")).containsExactly("ALTA", "BAJA");
 
         JsonNode minimo = r.at("/comprar/0");
         assertThat(minimo.get("motivo").asText()).isEqualTo("MINIMO");
@@ -222,12 +273,37 @@ class ReporteProductosTests extends IntegrationTestBase {
         assertThat(r.get("quietos").findValuesAsText("nombre")).containsExactly("Auricular", "Pin");
         assertThat(r.get("quietosCantidad").asInt()).isEqualTo(2);
         assertThat(r.get("quietosCosto").decimalValue()).isEqualByComparingTo("9000");
+        assertThat(r.get("quietosSinCosto").asInt()).isEqualTo(1);
         assertThat(nuevo).isPositive();
 
         JsonNode soloFundas = node(authGet("/api/reportes/reposicion?categoria=Fundas", t).andExpect(status().isOk()));
         assertThat(soloFundas.get("comprar").findValuesAsText("nombre")).containsExactly("Funda");
         assertThat(soloFundas.get("quietos")).isEmpty();
         authGet("/api/reportes/reposicion?demora=91", t).andExpect(status().isBadRequest());
+    }
+
+    /** One sale per day, ending on {@code ultimo}. */
+    private void repartirVentas(String t, long articulo, LocalDate ultimo) throws Exception {
+        List<Long> ids = jdbc.queryForList("SELECT id FROM movimientos_stock WHERE taller_id = ? AND articulo_id = ?"
+                + " AND tipo = 'VENTA' ORDER BY id DESC", Long.class, tallerIdFromToken(t), articulo);
+        for (int i = 0; i < ids.size(); i++) {
+            jdbc.update("UPDATE movimientos_stock SET created_at = ? WHERE id = ?", calendar.inicioDelDia(ultimo.minusDays(i)), ids.get(i));
+        }
+    }
+
+    @Test
+    void anOldArticleThatJustGotStockIsNotCalledStill() throws Exception {
+        String t = taller();
+        LocalDate hoy = calendar.hoy();
+        long viejo = articulo(t, "Viejo", null, 5000, 1500, 6);
+        long recienLlegado = articulo(t, "Recién llegado", null, 5000, 1500, 6);
+        vender(t, hoy.minusDays(80), suelto("Cable", 1, 1000));
+        jdbc.update("UPDATE articulos SET created_at = ? WHERE taller_id = ?",
+                calendar.inicioDelDia(hoy.minusDays(90)), tallerIdFromToken(t));
+        mover(t, viejo, "STOCK_INICIAL", hoy.minusDays(90));
+        mover(t, recienLlegado, "STOCK_INICIAL", hoy.minusDays(4)); // four days on the shelf
+        JsonNode r = node(authGet("/api/reportes/reposicion", t).andExpect(status().isOk()));
+        assertThat(r.get("quietos").findValuesAsText("nombre")).containsExactly("Viejo");
     }
 
     @Test

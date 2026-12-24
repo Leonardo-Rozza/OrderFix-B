@@ -64,7 +64,7 @@ public interface ReporteRepository extends Repository<Venta, Long> {
             """)
     List<MovimientoReporte> movimientosDesde(@Param("tallerId") Long tallerId, @Param("desde") LocalDateTime desde);
 
-    /** null when the workshop never sold at the counter. */
-    @Query("SELECT MIN(v.createdAt) FROM Venta v WHERE v.taller.id = :tallerId")
+    /** Start of the sales history; null when the workshop never sold. A voided sale is a mistake or a test, not a start. */
+    @Query("SELECT MIN(v.createdAt) FROM Venta v WHERE v.taller.id = :tallerId AND v.anuladaAt IS NULL")
     LocalDateTime primeraVenta(@Param("tallerId") Long tallerId);
 }

@@ -1,6 +1,6 @@
 # Product report (Números > Productos)
 
-Status: built and checked, not published, 2026-12-24. Owner authorized building it the same day. Publishing needs a separate yes.
+Status: reopened 2026-12-24 after the owner's review, not published. Owner authorized building it the same day. Publishing needs a separate yes.
 Branches: `feat/reporte-productos` in both repos, on top of `feat/ventas-mostrador` (built, not published).
 
 ## Problem and outcome
@@ -51,6 +51,20 @@ plus a short summary the owner sends to the workshop's own WhatsApp.
 - [x] P5 Web: Productos tab with filters, figures, charts and lists
 - [x] P6 Web: WhatsApp summary
 - [x] P7 Full checks in both repos, computer and phone walkthrough, docs
+- [ ] P8 Audit of the numbers (owner, 2026-12-24: "no mostrar un dato que no esté respaldado"). Found, reading the code:
+  - Compared with a period in which the workshop did not record sales yet, the percentage is false. Voided sales also
+    counted as the start of the history.
+  - A period in progress was compared with whole days: on day 2 at 9 am it always looked like a fall.
+  - The average per weekday counted today and the days before the first sale as days without sales.
+  - The quantity to buy added sales that cannot happen: with no stock, nothing is sold while the supplier delivers.
+  - One single big sale was enough for a date. Now it takes units out on 3 different days.
+  - "Does not move" asked how old the article was, not how long it had been in stock.
+  - "Sin categoría" in the chart left loose items out, but its filter brought them in.
+  - Percentages over a handful of sales, and profit rankings with half the costs missing, looked like facts.
+- [ ] P9 "Comprá ya" becomes a recommendation with a priority: the decision is the workshop's
+- [ ] P10 WhatsApp: no preview. It asks, naming the month, and opens the chat with 3 to 5 figures
+- [ ] P11 "Cómo se calculan estos números" on the screen, and the clause in the draft terms
+- [ ] P12 Test that adds everything up by another path, full checks, walkthrough
 
 TDD on. Runners: `./mvnw test`, `./mvnw clean verify`, `npx vitest run`, `scripts/e2e-docker.sh`.
 Native review is off clone-local in both repos. Delivery: one batch with Ventas, after the owner's yes.
@@ -71,4 +85,4 @@ Native review is off clone-local in both repos. Delivery: one batch with Ventas,
 
 ## Next step
 
-Publish in one batch with Ventas after the owner's yes: backend first (V66, V67), wait until healthy, then the web.
+P8 to P12, then ask the owner again before publishing with Ventas.

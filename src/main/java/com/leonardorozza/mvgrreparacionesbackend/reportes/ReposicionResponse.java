@@ -16,18 +16,20 @@ import java.util.List;
  * @param quietosDesde    first day the products without movement can be told; null when they already are
  * @param quietos         in stock and without any movement out, the most expensive first, up to 100
  * @param quietosCantidad all of them
- * @param quietosCosto    what they cost; null when none has a cost
+ * @param quietosCosto    the known costs added up; null when none has a cost
+ * @param quietosSinCosto how many of them are left out of {@code quietosCosto}
  */
 public record ReposicionResponse(int dias, int demora, int cobertura, List<Compra> comprar, int masAdelante,
                                  int faltanDatos, BigDecimal costoTotal, int sinCosto, LocalDate quietosDesde,
-                                 List<Quieto> quietos, int quietosCantidad, BigDecimal quietosCosto) {
+                                 List<Quieto> quietos, int quietosCantidad, BigDecimal quietosCosto,
+                                 int quietosSinCosto) {
 
     public enum Motivo { RITMO, MINIMO }
 
     /** With {@code MINIMO} there is no speed yet: it is listed because the stock reached its minimum. */
     public record Compra(Long articuloId, String nombre, String categoria, int stock, int stockMinimo, Motivo motivo,
-                         int unidades, BigDecimal porMes, LocalDate seAcaba, LocalDate comprarEl, Integer cantidad,
-                         BigDecimal costo) {
+                         int unidades, BigDecimal porMes, LocalDate seAcaba, LocalDate comprarEl,
+                         Reposicion.Prioridad prioridad, Integer cantidad, BigDecimal costo) {
     }
 
     public record Quieto(Long articuloId, String nombre, String categoria, int stock, BigDecimal costo) {
