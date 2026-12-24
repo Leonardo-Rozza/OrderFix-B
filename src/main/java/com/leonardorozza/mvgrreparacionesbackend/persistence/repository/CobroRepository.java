@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -65,6 +66,9 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
             """)
     List<Object[]> sumByReparacionIds(@Param("ids") List<Long> ids);
 
+    List<Cobro> findByVentaIdInOrderByIdAsc(Collection<Long> ventaIds);
+
+    @EntityGraph(attributePaths = "venta")
     List<Cobro> findByTallerIdAndAnuladoAtIsNullAndCreatedAtBetween(
             Long tallerId, LocalDateTime desde, LocalDateTime hasta);
 

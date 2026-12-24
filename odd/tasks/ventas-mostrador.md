@@ -1,0 +1,52 @@
+# Counter sales (Ventas), stage 1 of sales + expenses + cash closing
+
+Status: in progress, started 2026-12-24. Owner authorized stage 1 the same day. Publishing needs a separate yes.
+Branches: `feat/ventas-mostrador` in both repos.
+
+## Problem and outcome
+
+A workshop with a counter also sells cases, chargers and loose parts. OrdenFix only records money tied to a repair,
+so those sales are missing from Cobros and from stock. Outcome: sell from the inventory or a loose item, charge it,
+and see it in Cobros and Inventario with who did it.
+
+Order agreed: 1. Ventas (this), 2. Salidas (expenses), 3. Cierre de caja (optional). The closing goes last because
+without sales and expenses it never balances. Earlier idea: `odd/tasks/arqueo-caja.md` on local branch
+`docs/cash-closing`.
+
+## What was taken from Americano's (`src/modules/{cash,sales,products}`)
+
+Taken: a single money ledger; nothing is deleted, a mistake is voided with who and why; everything or nothing in one
+transaction; each line copies name, price and cost of the moment; a retry never charges twice; payment method is not
+preselected; change is a help and is not stored; undo right after selling puts the items back in the ticket; the
+barcode reader is a keyboard that ends in Enter; count first and see the expected amount later (stage 3); charging is
+never blocked by the drawer (stage 3).
+
+Left out: purchases, categories and favourites, blind stock count, debts, two payment methods in one sale.
+Different here: stock never goes below zero (database check since V53, repairs already work this way), so selling more
+than there is is refused and the screen offers to correct the stock.
+
+## Decisions
+
+- One ledger: a sale is charged as a row of `cobros` with `venta_id` instead of `reparacion_id` (exactly one of the
+  two). Cobros, Inicio and the future closing add up without a second sum. The table allows several per sale later.
+- `cobros` stores who registered it from now on, also for repairs. Older rows stay without it.
+- Loose item: name and price, no article, no stock. The price of any line can be changed before charging.
+- PRO only, like Cobros; lines from the inventory also need Inventario.
+- Any user sells. An employee sees only their own sales of today and never costs or totals of the workshop. The owner
+  sees and voids any sale; the seller can undo their own for 10 minutes.
+- Voiding returns the stock unless the person says the products did not come back.
+- Ganancias shows sales apart from repairs; the inflation comparison does not change.
+- Workshop erasure: sales go with their last `cobro` (trigger), so the V37 categories stay as they are.
+
+## Tasks
+
+- [ ] V1 Backend: V66, sell, list, detail, void, stock history
+- [ ] V2 Backend: Cobros with sales, Ganancias, Excel, ZIP, closure inventory
+- [ ] V3 Web: sell screen, charge, undo
+- [ ] V4 Web: sales list, void, Cobros, Ganancias, stock history, "¿Qué incluye?"
+- [ ] V5 Full checks in both repos, phone and desktop walkthrough, docs
+
+TDD on. Runners: `./mvnw test`, `./mvnw clean verify -Pit-heavy`, `npx vitest run`, `scripts/e2e-docker.sh`.
+Native review is off clone-local in both repos. Delivery: local branch, one batch, published after the owner's yes.
+
+## Evidence

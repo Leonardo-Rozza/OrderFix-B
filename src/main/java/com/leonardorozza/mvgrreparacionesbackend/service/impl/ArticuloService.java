@@ -18,6 +18,7 @@ import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.Movimien
 import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosContexto;
 import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosService;
 import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
+import com.leonardorozza.mvgrreparacionesbackend.ventas.persistence.VentaItemRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -41,6 +42,7 @@ public class ArticuloService {
 
     private final ArticuloRepository articuloRepository;
     private final RepuestoRepository repuestoRepository;
+    private final VentaItemRepository ventaItemRepository;
     private final TenantService tenantService;
     private final PlanFeatureService planFeatureService;
     private final MovimientoStockRecorder movimientoRecorder;
@@ -190,12 +192,11 @@ public class ArticuloService {
 
     public void eliminar(Long id) {
         planFeatureService.requerir(PlanFeature.INVENTARIO);
-        Long tallerId = tenantService.currentTallerId();
         Articulo a = obtenerEntidadForUpdate(id);
-        if (repuestoRepository.existsByArticuloIdAndTallerId(id, tallerId)) {
+        if (enUso(id)) {
             throw new ConflictException(
                     "ARTICULO_EN_USO",
-                    "No podés borrar un artículo usado por repuestos registrados.");
+                    "No podés borrar un artículo usado en reparaciones o ventas. Podés archivarlo.");
         }
         articuloRepository.delete(a);
     }
@@ -211,15 +212,19 @@ public class ArticuloService {
     }
 
     private boolean enUso(Long articuloId) {
-        return repuestoRepository.existsByArticuloIdAndTallerId(articuloId, tenantService.currentTallerId());
+        Long tallerId = tenantService.currentTallerId();
+        return repuestoRepository.existsByArticuloIdAndTallerId(articuloId, tallerId)
+                || ventaItemRepository.existsByArticuloIdAndTallerId(articuloId, tallerId);
     }
 
     private Set<Long> idsEnUso(List<Articulo> articulos, Long tallerId) {
         if (articulos.isEmpty()) {
             return Set.of();
         }
-        return new HashSet<>(repuestoRepository.idsArticulosEnUso(
-                articulos.stream().map(Articulo::getId).toList(), tallerId));
+        List<Long> ids = articulos.stream().map(Articulo::getId).toList();
+        Set<Long> enUso = new HashSet<>(repuestoRepository.idsArticulosEnUso(ids, tallerId));
+        enUso.addAll(ventaItemRepository.idsArticulosVendidos(ids, tallerId));
+        return enUso;
     }
 
     /** The rate and markup, read once per request; employees never see prices of cost, so they never load it. */

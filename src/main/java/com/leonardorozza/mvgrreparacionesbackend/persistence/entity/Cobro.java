@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
 
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.persistence.Reparacion;
+import com.leonardorozza.mvgrreparacionesbackend.ventas.persistence.Venta;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MetodoPago;
 import jakarta.persistence.*;
@@ -15,8 +16,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Cobro (pago) registrado sobre una reparación. Una reparación puede tener varios
- * (pagos parciales / seña + saldo).
+ * Cobro (pago) de una reparación o de una venta de mostrador, nunca de las dos. Una reparación puede tener
+ * varios (pagos parciales / seña + saldo).
  */
 @Entity
 @Table(name = "cobros", uniqueConstraints = @UniqueConstraint(
@@ -34,9 +35,15 @@ public class Cobro {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "reparacion_id", nullable = false)
+    /** null when the cobro belongs to a counter sale. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reparacion_id")
     private Reparacion reparacion;
+
+    /** null when the cobro belongs to a repair. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "venta_id")
+    private Venta venta;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "taller_id", nullable = false)
@@ -57,6 +64,15 @@ public class Cobro {
 
     @Column(length = 120)
     private String referencia;
+
+    /** Who registered it; null in rows older than V66. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "registrado_por_id")
+    private User registradoPor;
+
+    /** Name snapshot: still shown if the user is removed later. */
+    @Column(name = "registrado_por_nombre", length = 50)
+    private String registradoPorNombre;
 
     @Setter(AccessLevel.NONE)
     @Column(name = "anulado_at")

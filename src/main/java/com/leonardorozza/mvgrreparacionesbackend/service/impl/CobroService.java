@@ -82,6 +82,7 @@ public class CobroService {
         EstadoCuentaOrden estado = estadoCuenta(reparacion);
         cobroInvariantPolicy.validarNuevoCobro(reparacionId, estado, request.getMonto());
 
+        User usuario = usuarioActual(tallerId);
         Cobro cobro = Cobro.builder()
                 .operacionId(request.getOperacionId())
                 .reparacion(reparacion)
@@ -90,6 +91,8 @@ public class CobroService {
                 .metodo(request.getMetodo())
                 .referencia(normalizarReferencia(request.getReferencia()))
                 .observaciones(request.getObservaciones())
+                .registradoPor(usuario)
+                .registradoPorNombre(usuario.getUsername())
                 .build();
 
         return toDTO(cobroRepository.save(cobro));
@@ -295,9 +298,11 @@ public class CobroService {
         EstadoCobro estado = c.estaAnulado() ? EstadoCobro.ANULADO : EstadoCobro.ACTIVO;
         String anuladoPorNombre = c.getAnuladoPor() != null ? c.getAnuladoPor().getUsername() : null;
         return new CobroResponseDTO(
-                c.getId(), c.getReparacion().getId(), c.getMonto(),
+                c.getId(), c.getReparacion() == null ? null : c.getReparacion().getId(), c.getMonto(),
                 c.getMetodo(), c.getReferencia(), c.getObservaciones(), c.getCreatedAt(),
-                estado, c.getAnuladoAt(), anuladoPorNombre, c.getMotivoAnulacion());
+                estado, c.getAnuladoAt(), anuladoPorNombre, c.getMotivoAnulacion(),
+                c.getVenta() == null ? null : c.getVenta().getId(),
+                c.getVenta() == null ? null : c.getVenta().getNumero(), c.getRegistradoPorNombre());
     }
 
     private static boolean sameOperationPayload(Cobro cobro, CobroRequestDTO request) {

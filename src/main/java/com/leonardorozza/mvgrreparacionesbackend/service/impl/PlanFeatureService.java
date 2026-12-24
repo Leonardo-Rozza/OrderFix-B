@@ -63,6 +63,7 @@ public class PlanFeatureService {
         String que = switch (feature) {
             case INVENTARIO -> "El inventario";
             case COBROS -> "La función de cobros manuales y resumen digital";
+            case VENTAS -> "Vender en el mostrador";
             case EMPLEADOS_MULTIPLES -> "Agregar más empleados";
         };
         return que + " requiere una suscripción con acceso PRO vigente. Sin PRO podés ver tus datos, pero no modificarlos."
