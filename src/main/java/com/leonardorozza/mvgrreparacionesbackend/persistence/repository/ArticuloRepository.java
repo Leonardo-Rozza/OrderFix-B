@@ -1,16 +1,19 @@
 package com.leonardorozza.mvgrreparacionesbackend.persistence.repository;
 
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Articulo;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.CategoriaArticulosDTO;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +26,26 @@ public interface ArticuloRepository extends JpaRepository<Articulo, Long> {
     /** One query for the articles behind a repair's parts (cost suggestions in the profit view). */
     @Query("SELECT a FROM Articulo a WHERE a.id IN :ids AND a.taller.id = :tallerId")
     List<Articulo> findAllByIdsAndTallerId(@Param("ids") Collection<Long> ids, @Param("tallerId") Long tallerId);
+
+    @Query("""
+            SELECT new com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.CategoriaArticulosDTO(a.categoria, COUNT(a))
+            FROM Articulo a
+            WHERE a.taller.id = :tallerId AND a.categoria IS NOT NULL
+            GROUP BY a.categoria ORDER BY a.categoria
+            """)
+    List<CategoriaArticulosDTO> categorias(@Param("tallerId") Long tallerId);
+
+    /** Categories used by the other articles: the ones being edited must not hold on to their own spelling. */
+    @Query("SELECT DISTINCT a.categoria FROM Articulo a "
+            + "WHERE a.taller.id = :tallerId AND a.categoria IS NOT NULL AND a.id NOT IN :ids ORDER BY a.categoria")
+    List<String> categoriasDeOtros(@Param("tallerId") Long tallerId, @Param("ids") Collection<Long> ids);
+
+    /** Writes only the category: loading and saving the articles could overwrite a stock changed meanwhile. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Articulo a SET a.categoria = :categoria, a.updatedAt = :ahora "
+            + "WHERE a.taller.id = :tallerId AND a.id IN :ids")
+    int asignarCategoria(@Param("tallerId") Long tallerId, @Param("ids") Collection<Long> ids,
+                         @Param("categoria") String categoria, @Param("ahora") LocalDateTime ahora);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Articulo a WHERE a.id = :id AND a.taller.id = :tallerId")

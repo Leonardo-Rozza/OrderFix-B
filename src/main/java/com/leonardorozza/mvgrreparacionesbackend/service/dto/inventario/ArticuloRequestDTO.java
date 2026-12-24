@@ -2,6 +2,7 @@ package com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,6 +27,25 @@ public class ArticuloRequestDTO {
 
     @Size(max = 60)
     private String sku;
+
+    /** Absent on an edit = keep the stored one (a page loaded before this field existed); null or blank clears it. */
+    @Size(max = 40)
+    private String categoria;
+
+    @JsonIgnore
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private boolean categoriaPresent;
+
+    @JsonSetter("categoria")
+    public void setCategoria(String categoria) {
+        this.categoria = Textos.limpiarEspacios(categoria);
+        this.categoriaPresent = true;
+    }
+
+    public boolean hasCategoria() {
+        return categoriaPresent;
+    }
 
     @NotNull
     @PositiveOrZero

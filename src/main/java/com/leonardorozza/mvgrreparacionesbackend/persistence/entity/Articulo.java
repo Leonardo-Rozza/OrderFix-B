@@ -39,6 +39,10 @@ public class Articulo {
     @Column(length = 60)
     private String sku;
 
+    /** Free text chosen by the workshop; null = without category. One spelling per workshop. */
+    @Column(length = 40)
+    private String categoria;
+
     @Column(nullable = false, precision = 10, scale = 2)
     @Builder.Default
     private BigDecimal precio = BigDecimal.ZERO;

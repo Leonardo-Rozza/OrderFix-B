@@ -3,6 +3,8 @@ package com.leonardorozza.mvgrreparacionesbackend.controller;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.AjusteStockRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.AsignarCategoriaRequest;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.CategoriaArticulosDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.MovimientoStockResponseDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.ArticuloService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -54,6 +56,18 @@ public class ArticuloController {
             @RequestParam(defaultValue = "false") boolean archivados,
             @PageableDefault(size = 20, sort = "nombre", direction = Sort.Direction.ASC) Pageable pageable) {
         return ResponseEntity.ok(articuloService.listar(q, archivados, pageable));
+    }
+
+    @Operation(summary = "Categorías en uso, con cuántos artículos tiene cada una")
+    @GetMapping("/categorias")
+    public List<CategoriaArticulosDTO> categorias() {
+        return articuloService.categorias();
+    }
+
+    @Operation(summary = "Poner varios artículos en una categoría (null se la quita)")
+    @PutMapping("/categorias")
+    public AsignarCategoriaRequest.Resultado asignarCategoria(@Valid @RequestBody AsignarCategoriaRequest request) {
+        return articuloService.asignarCategoria(request);
     }
 
     @Operation(summary = "Listar artículos con stock bajo (stock <= mínimo)")

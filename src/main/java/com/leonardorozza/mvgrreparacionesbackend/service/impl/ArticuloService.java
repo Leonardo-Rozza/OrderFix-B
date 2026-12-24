@@ -14,6 +14,8 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.Repuesto
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.AjusteStockRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloRequestDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.AsignarCategoriaRequest;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.CategoriaArticulosDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.MovimientoStockResponseDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosContexto;
 import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosService;
@@ -29,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -60,6 +64,7 @@ public class ArticuloService {
                 .nombre(request.getNombre())
                 .descripcion(request.getDescripcion())
                 .sku(request.getSku())
+                .categoria(unificarCategoria(request.getCategoria(), List.of()))
                 .precio(request.getPrecio() != null ? request.getPrecio() : BigDecimal.ZERO)
                 .costo(admin ? request.getCosto() : null)
                 .costoUsd(admin ? request.getCostoUsd() : null)
@@ -78,6 +83,9 @@ public class ArticuloService {
         a.setNombre(request.getNombre());
         a.setDescripcion(request.getDescripcion());
         a.setSku(request.getSku());
+        if (request.hasCategoria()) {
+            a.setCategoria(unificarCategoria(request.getCategoria(), List.of(id)));
+        }
         a.setPrecio(request.getPrecio() != null ? request.getPrecio() : BigDecimal.ZERO);
         // An employee never receives the cost, so their edit cannot say anything about it: keep the stored one.
         if (RolActual.esAdmin()) {
@@ -172,6 +180,32 @@ public class ArticuloService {
         return toDTO(articuloRepository.save(a), enUso(a.getId()), contexto());
     }
 
+    @Transactional(readOnly = true)
+    public List<CategoriaArticulosDTO> categorias() {
+        return articuloRepository.categorias(tenantService.currentTallerId());
+    }
+
+    /** Articles of another workshop, or already deleted, are left out of the count. */
+    public AsignarCategoriaRequest.Resultado asignarCategoria(AsignarCategoriaRequest request) {
+        planFeatureService.requerir(PlanFeature.INVENTARIO);
+        String categoria = unificarCategoria(request.categoria(), request.articuloIds());
+        int actualizados = articuloRepository.asignarCategoria(
+                tenantService.currentTallerId(), request.articuloIds(), categoria, LocalDateTime.now());
+        return new AsignarCategoriaRequest.Resultado(actualizados, categoria);
+    }
+
+    /** "baterias" takes the spelling "Baterías" when another article already has it, so the report does not split it. */
+    private String unificarCategoria(String categoria, Collection<Long> articulosEditados) {
+        if (categoria == null) {
+            return null;
+        }
+        String buscada = TextoBusqueda.normalizar(categoria);
+        return articuloRepository.categoriasDeOtros(tenantService.currentTallerId(),
+                        articulosEditados.isEmpty() ? List.of(-1L) : articulosEditados).stream()
+                .filter(existente -> TextoBusqueda.normalizar(existente).equals(buscada))
+                .findFirst().orElse(categoria);
+    }
+
     public ArticuloResponseDTO cambiarArchivo(Long id, boolean activo) {
         planFeatureService.requerir(PlanFeature.INVENTARIO);
         Articulo a = obtenerEntidadForUpdate(id);
@@ -240,6 +274,6 @@ public class ArticuloService {
                 a.getPrecio(), admin ? precios.costoEnPesos(a) : null, a.getStock(), a.getStockMinimo(),
                 a.isActivo(), a.getStockMinimo() > 0 && a.getStock() <= a.getStockMinimo(), enUso,
                 admin ? a.getCostoUsd() : null, admin ? precios.precioSugerido(a) : null,
-                admin && precios.precioAtrasado(a));
+                admin && precios.precioAtrasado(a), a.getCategoria());
     }
 }

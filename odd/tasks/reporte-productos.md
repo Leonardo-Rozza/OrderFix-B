@@ -1,0 +1,62 @@
+# Product report (Números > Productos)
+
+Status: in progress, 2026-12-24. Owner authorized building it the same day. Publishing needs a separate yes.
+Branches: `feat/reporte-productos` in both repos, on top of `feat/ventas-mostrador` (built, not published).
+
+## Problem and outcome
+
+The workshop now records what it sells and which parts it uses, but nothing tells it what sells most, what sells
+least, what to buy again and by when. Outcome: a report on a computer screen, filtered by dates, product and category,
+plus a short summary the owner sends to the workshop's own WhatsApp.
+
+## What the others do (read on 2026-12-24)
+
+- Yo Facturo, Control Comercio (Argentina): best sellers, products not sold, rotation by category. Restocking is an
+  alert on a fixed minimum. https://yo-facturo.com/control-de-stock/ https://apps.apple.com/us/app/id1532091877
+- RepairDesk: quantity to order = reorder level - on hand.
+  https://help.repairdesk.co/portal/en/kb/articles/low-stock-report
+- Shopify: days of inventory remaining = stock / average sold per day over the last 28 days. Low activity gives N/A.
+  https://help.shopify.com/en/manual/reports-and-analytics/shopify-reports/report-types/inventory-reports
+- Not found in the local ones: a purchase date worked out from the speed of sale, parts used in repairs counted
+  together with sales, or a WhatsApp summary.
+- WhatsApp: a `wa.me` link with text is free. Automatic messages through the API are charged per delivered template.
+  https://faq.whatsapp.com/5913398998672934 https://developers.facebook.com/docs/whatsapp/pricing
+
+## Decisions
+
+- A third tab in Números, "Productos", ADMIN only like Ganancias. It shares the period of the other two.
+- Sales figures are counter sales that were not voided. Parts used in repairs are a separate figure: their price
+  belongs to the repair, so they are never added to what was sold.
+- Compared with the previous period: a period inside one month against the same days of the month before; any other
+  range against the days right before it.
+- What to buy again looks at the last 60 days, whatever the period on screen, and says so. Speed = units that left the
+  stock (sales and repairs, minus returns) / days with stock. Days without stock do not count, or a product that ran
+  out would look slow. The divisor is never under 14 days, so one good day does not become a trend.
+- An estimate needs 14 days of history and 3 units. Without them there is no date: the screen says how many are
+  waiting. A product at its minimum is listed anyway.
+- Buy date = the day the stock reaches the minimum, minus the days the supplier takes (3, 7, 15 or 30; 7 by default).
+  Quantity = what 30 days need, plus what is missing to reach the minimum and the wait.
+- Stock history starts on 2026-12-16 (V53 in production); counter sales, with the first sale of the workshop.
+- Category is one optional text per article. A name that differs only in case or accents takes the existing spelling.
+  Articles can be put in a category in bulk. An old web page that does not send the field keeps the stored one.
+- WhatsApp: the person sees the text, and it opens in their WhatsApp to the workshop's number. The profit is left out
+  unless they tick it: employees may read that phone. No automatic sending.
+
+## Tasks
+
+- [ ] P1 Backend: category (V67, article, list, bulk, Excel, ZIP)
+- [ ] P2 Backend: product report of a period
+- [ ] P3 Backend: what to buy again and what does not move
+- [ ] P4 Web: category in the article form and in bulk
+- [ ] P5 Web: Productos tab with filters, figures, charts and lists
+- [ ] P6 Web: WhatsApp summary
+- [ ] P7 Full checks in both repos, computer and phone walkthrough, docs
+
+TDD on. Runners: `./mvnw test`, `./mvnw clean verify`, `npx vitest run`, `scripts/e2e-docker.sh`.
+Native review is off clone-local in both repos. Delivery: one batch with Ventas, after the owner's yes.
+
+## Evidence
+
+## Next step
+
+P1.

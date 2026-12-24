@@ -180,6 +180,7 @@ class WorkshopExportSnapshotServiceIT {
         assertThat(categories.get("users").get(1).path("active").isBoolean()).isTrue();
         assertThat(categories.get("users").get(1).path("active").asBoolean()).isFalse();
         assertThat(categories.get("articulos").get(0).path("activo").asBoolean()).isFalse();
+        assertThat(categories.get("articulos").get(0).path("categoria").asText()).isEqualTo("Fundas");
         assertThat(categories.get("articulos").get(0).path("costo_usd").asText()).isEqualTo("12.50");
         assertThat(categories.get("talleres").get(0).path("dolar_propio").asText()).isEqualTo("1500.50");
         assertThat(categories.get("talleres").get(0).path("dolar_propio_fecha").asText()).isEqualTo("2026-12-01");
@@ -491,9 +492,9 @@ class WorkshopExportSnapshotServiceIT {
                 VALUES (?, ?, 'ENTREGADO','WHATSAPP','Lucia',TIMESTAMP '2026-09-11 12:00:00')
                 """, s.taller(), s.reparacion());
         owner.update("""
-                INSERT INTO articulos(id,taller_id,nombre,descripcion,sku,precio,costo,costo_usd,stock,stock_minimo,
+                INSERT INTO articulos(id,taller_id,nombre,descripcion,sku,categoria,precio,costo,costo_usd,stock,stock_minimo,
                     activo,created_at,updated_at)
-                VALUES (?, ?, ?,NULL,'SKU-01',123.45,NULL,12.50,7,2,FALSE,
+                VALUES (?, ?, ?,NULL,'SKU-01','Fundas',123.45,NULL,12.50,7,2,FALSE,
                     TIMESTAMP '2026-09-10 10:11:12.123456',TIMESTAMP '2026-09-11 11:12:13')
                 """, s.articulo(), s.taller(), marker + " article");
         owner.update("""

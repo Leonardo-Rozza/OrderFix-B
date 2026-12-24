@@ -13,6 +13,12 @@ public final class Textos {
         return limpio.isEmpty() ? null : limpio;
     }
 
+    /** Like {@link #limpiarOpcional}, and with the inner runs of spaces reduced to one. */
+    public static String limpiarEspacios(String valor) {
+        String limpio = limpiarOpcional(valor);
+        return limpio == null ? null : limpio.replaceAll("\\s+", " ");
+    }
+
     /** Trimmed text for a required field; null stays null (bean validation already refused it). */
     public static String limpiar(String valor) {
         return valor == null ? null : valor.strip();

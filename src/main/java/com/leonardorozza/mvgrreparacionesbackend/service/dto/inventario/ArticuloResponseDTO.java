@@ -21,6 +21,8 @@ public record ArticuloResponseDTO(
         /** Price worth charging (cost + markup, rounded up to the next 100); null for non-ADMIN callers or without one. */
         BigDecimal precioSugerido,
         /** The sale price is under 95 % of the suggested one; always false for non-ADMIN callers. */
-        boolean precioAtrasado
+        boolean precioAtrasado,
+        /** null when the article has none. */
+        String categoria
 ) {
 }

@@ -100,7 +100,7 @@ public final class ExportBusinessCatalog {
                      ORDER BY r.id
                     """),
             new ExportQuery("articulos", """
-                    SELECT a.id, a.taller_id, a.nombre, a.descripcion, a.sku, a.precio,
+                    SELECT a.id, a.taller_id, a.nombre, a.descripcion, a.sku, a.categoria, a.precio,
                            a.costo, a.costo_usd, a.stock, a.stock_minimo, a.activo, a.created_at, a.updated_at,
                            EXISTS (SELECT 1 FROM public.talleres t
                                     WHERE t.id = a.taller_id) AS _relaciones_validas

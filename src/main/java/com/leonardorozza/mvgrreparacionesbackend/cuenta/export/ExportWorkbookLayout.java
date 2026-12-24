@@ -150,7 +150,7 @@ final class ExportWorkbookLayout {
                     reference("articulo_id", "Artículo de inventario", Reference.ITEM), technical("id", "ID"),
                     technical("reparacion_id", "ID orden"), technical("articulo_id", "ID artículo")),
             sheet(Group.MONEY, "articulos", "Inventario", "Artículos, stock, precios y costos", Set.of("taller_id"),
-                    text("nombre", "Nombre"), text("sku", "SKU"), longText("descripcion", "Descripción"), integer("stock", "Stock"),
+                    text("nombre", "Nombre"), text("sku", "SKU"), text("categoria", "Categoría"), longText("descripcion", "Descripción"), integer("stock", "Stock"),
                     integer("stock_minimo", "Stock mínimo"), amount("precio", "Precio"), amount("costo", "Costo"),
                     column("costo_usd", "Costo (US$)", Kind.DOLLARS), yesNo("activo", "Activo"), date("created_at", "Creado"),
                     date("updated_at", "Modificado"), technical("id", "ID")),
