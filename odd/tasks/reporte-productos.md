@@ -1,6 +1,6 @@
 # Product report (Números > Productos)
 
-Status: in progress, 2026-12-24. Owner authorized building it the same day. Publishing needs a separate yes.
+Status: built and checked, not published, 2026-12-24. Owner authorized building it the same day. Publishing needs a separate yes.
 Branches: `feat/reporte-productos` in both repos, on top of `feat/ventas-mostrador` (built, not published).
 
 ## Problem and outcome
@@ -44,19 +44,31 @@ plus a short summary the owner sends to the workshop's own WhatsApp.
 
 ## Tasks
 
-- [ ] P1 Backend: category (V67, article, list, bulk, Excel, ZIP)
-- [ ] P2 Backend: product report of a period
-- [ ] P3 Backend: what to buy again and what does not move
-- [ ] P4 Web: category in the article form and in bulk
-- [ ] P5 Web: Productos tab with filters, figures, charts and lists
-- [ ] P6 Web: WhatsApp summary
-- [ ] P7 Full checks in both repos, computer and phone walkthrough, docs
+- [x] P1 Backend: category (V67, article, list, bulk, Excel, ZIP)
+- [x] P2 Backend: product report of a period
+- [x] P3 Backend: what to buy again and what does not move
+- [x] P4 Web: category in the article form and in bulk
+- [x] P5 Web: Productos tab with filters, figures, charts and lists
+- [x] P6 Web: WhatsApp summary
+- [x] P7 Full checks in both repos, computer and phone walkthrough, docs
 
 TDD on. Runners: `./mvnw test`, `./mvnw clean verify`, `npx vitest run`, `scripts/e2e-docker.sh`.
 Native review is off clone-local in both repos. Delivery: one batch with Ventas, after the owner's yes.
 
 ## Evidence
 
+- P1: backend `02dfd7f`, and `a9862b4` for `?sinCategoria=true`. 7 flow tests, red first.
+- P2, P3: backend `1cc6e0f`. 11 period, 11 restock and 7 flow tests; the queries also run on PostgreSQL
+  (`PostgresMigrationIT`, 11 tests). The red run of the calculator was a compile failure: the classes did not exist.
+- P4: web `55af793`. Category in the form, and "Organizar categorías" for many at once.
+- P5, P6: web `dd33c63`. 18 tests of the calculations and the message, 13 of the screen.
+
+- P7: backend `clean verify` 2690 unit + 913 integration, 0 failures, 10 skipped; `-Pit-heavy` 39. Web `fa53b09`:
+  Vitest 2981, browser 302, release script 46, types, lint and build. The first browser run had 18 failures, all in the
+  tests: no mock for `/inventario/categorias`, a count of two tabs, and a session expired at the fixed time.
+- Walkthrough with sample sales on computer (dark and light) and at 390 px. Polished there: `5d9f829`, `59fb5cc`.
+- Not checked: a real iPhone, and whether WhatsApp opens the chat with your own number from the `wa.me` link.
+
 ## Next step
 
-P1.
+Publish in one batch with Ventas after the owner's yes: backend first (V66, V67), wait until healthy, then the web.
