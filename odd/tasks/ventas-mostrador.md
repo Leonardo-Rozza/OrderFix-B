@@ -1,6 +1,6 @@
 # Counter sales (Ventas), stage 1 of sales + expenses + cash closing
 
-Status: in progress, started 2026-12-24. Owner authorized stage 1 the same day. Publishing needs a separate yes.
+Status: built and checked on 2026-12-24, not published. Owner authorized stage 1 the same day. Publishing needs a separate yes.
 Branches: `feat/ventas-mostrador` in both repos.
 
 ## Problem and outcome
@@ -42,9 +42,9 @@ than there is is refused and the screen offers to correct the stock.
 
 - [x] V1 Backend: V66, sell, list, detail, void, stock history
 - [x] V2 Backend: Cobros with sales, Ganancias, Excel, ZIP, closure inventory
-- [ ] V3 Web: sell screen, charge, undo
-- [ ] V4 Web: sales list, void, Cobros, Ganancias, stock history, "¿Qué incluye?"
-- [ ] V5 Full checks in both repos, phone and desktop walkthrough, docs
+- [x] V3 Web: sell screen, charge, undo
+- [x] V4 Web: sales list, void, Cobros, Ganancias, stock history, "¿Qué incluye?"
+- [x] V5 Full checks in both repos, phone and desktop walkthrough, docs
 
 TDD on. Runners: `./mvnw test`, `./mvnw clean verify -Pit-heavy`, `npx vitest run`, `scripts/e2e-docker.sh`.
 Native review is off clone-local in both repos. Delivery: local branch, one batch, published after the owner's yes.
@@ -57,3 +57,18 @@ Native review is off clone-local in both repos. Delivery: local branch, one batc
   On PostgreSQL: `VentasMigrationIT` 4, `VentaConcurrencyIT` 4, `PostgresMigrationIT` 10,
   `WorkshopOperationalDeletionIT` 51, `WorkshopExportSnapshotServiceIT` 24, `WorkshopClosureDeletionInventoryIT` 16,
   `ProtectedExcelExportIT` 9. `-Pit-heavy` is pending for V5.
+- V3 and V4, web branch from `454ba88`: `bfff118` (sell, list, void, menu), `b538d00` (Cobros and Ganancias), `df512cd`
+  and the commit after it (public pages, browser tests). RED observed for the sell screen (module missing) and the list
+  (8 failing); the Cobros row and the Ganancias block were tested after writing them.
+- Web checks: Vitest 2940, browser suite 295 (Chromium, 320, 390, landscape, WebKit), release script 46, tsc, eslint, build.
+- Walkthrough on the local stack with PostgreSQL: V66 applied over existing data; sold with change, sold a loose item on
+  a 390 px screen, voided without returning stock, undid a sale, sold more than the stock. Stock, `cobros`, item costs and
+  the profit of the period matched by hand (21,210 - 14,557.72 = 6,652.28).
+- Fixed during the walkthrough: total and Cobrar stay visible on short screens; payment methods in three columns.
+- Not checked: a real barcode reader and a real iPhone.
+- `-Pit-heavy`: 39 passed.
+- Full `clean verify` after the last change: 2654 unit and 912 integration tests, 0 failures, 10 skipped.
+
+## Next step
+
+Owner reviews it and decides on publishing: backend first, then the web. Stages 2 and 3 need their own yes.
