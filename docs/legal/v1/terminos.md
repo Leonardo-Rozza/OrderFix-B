@@ -28,6 +28,8 @@ OrdenFix es una herramienta de gestión. No repara equipos, no interviene en la 
 
 Los comprobantes y resúmenes que genera OrdenFix son constancias internas. **No son facturas ni reemplazan los comprobantes fiscales** que el taller deba emitir. Los cobros que registrás son anotaciones tuyas: OrdenFix no recibe ni administra el dinero de tus clientes.
 
+Los reportes, las comparaciones entre períodos y las recomendaciones de compra se calculan automáticamente con lo que cargaste en tu cuenta. **Son estimaciones para ayudarte a decidir, no una indicación de comprar** ni un asesoramiento comercial, contable o financiero. No garantizan ventas ni ganancias futuras, y no tienen en cuenta lo que no registraste, las temporadas ni los pedidos que ya hiciste. Qué comprar, cuánto y cuándo lo decidís vos.
+
 ## 4. Tu cuenta
 
 - Tenés que ser mayor de 18 años y estar autorizado a actuar en nombre del taller.
@@ -93,6 +95,7 @@ Respondemos por los daños que causemos por incumplir estos términos o la ley. 
 
 - la relación entre el taller y sus clientes, ni por las reparaciones;
 - datos incorrectos o cargados sin autorización por el taller;
+- las decisiones de compra, de precios o comerciales que el taller tome a partir de los reportes y las recomendaciones;
 - accesos indebidos causados por no cuidar las contraseñas;
 - fallas de servicios ajenos a nuestro control, como internet, WhatsApp o Mercado Pago.
 
