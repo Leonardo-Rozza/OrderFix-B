@@ -10,7 +10,6 @@ import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosContexto
 import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -36,8 +35,7 @@ public class ReposicionService {
     private final BusinessCalendar calendar;
     private final InicioHistorial inicioHistorial;
 
-    /** One snapshot for all its queries: a sale made meanwhile cannot be in the stock and not in the history. */
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    @Transactional(readOnly = true)
     public ReposicionResponse obtener(int demora, FiltroReporte filtro) {
         if (demora < 0 || demora > DEMORA_MAXIMA) {
             throw new BadRequestException("PARAMETRO_INVALIDO", "La demora del proveedor tiene que estar entre 0 y 90 días.");

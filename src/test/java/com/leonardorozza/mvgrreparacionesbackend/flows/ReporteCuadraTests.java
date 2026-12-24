@@ -157,5 +157,6 @@ class ReporteCuadraTests extends IntegrationTestBase {
         assertThat(ventas.get("cantidad").asLong()).isEqualTo(r.at("/totales/ventas").asLong());
         assertThat(node(authGet("/api/caja" + periodo, t).andExpect(status().isOk())).get("totalCobrado").decimalValue())
                 .isEqualByComparingTo(sumar(suyo));
+        authGet("/api/reportes/reposicion", t).andExpect(status().isOk());
     }
 }

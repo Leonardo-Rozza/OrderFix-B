@@ -8,7 +8,6 @@ import com.leonardorozza.mvgrreparacionesbackend.reportes.ReporteRepository.Uso;
 import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -27,8 +26,8 @@ public class ReporteProductosService {
     private final BusinessCalendar calendar;
     private final InicioHistorial inicioHistorial;
 
-    /** One snapshot for all its queries, so the parts always add up to the total. */
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    /** Totals, days and products come from one query, so the parts always add up to the total. */
+    @Transactional(readOnly = true)
     public ReporteProductosResponse obtener(LocalDate desde, LocalDate hasta, FiltroReporte filtro) {
         LocalDate hoy = calendar.hoy();
         LocalDateTime ahora = calendar.ahoraGuardado();
