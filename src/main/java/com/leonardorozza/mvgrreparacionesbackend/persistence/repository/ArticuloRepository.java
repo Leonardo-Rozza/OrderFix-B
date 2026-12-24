@@ -27,6 +27,13 @@ public interface ArticuloRepository extends JpaRepository<Articulo, Long> {
     @Query("SELECT a FROM Articulo a WHERE a.id IN :ids AND a.taller.id = :tallerId")
     List<Articulo> findAllByIdsAndTallerId(@Param("ids") Collection<Long> ids, @Param("tallerId") Long tallerId);
 
+    List<Articulo> findAllByTallerIdOrderById(Long tallerId);
+
+    /** The whole inventory for an import: a sale or an edit made meanwhile waits instead of being overwritten. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Articulo a WHERE a.taller.id = :tallerId ORDER BY a.id")
+    List<Articulo> findAllByTallerIdForUpdate(@Param("tallerId") Long tallerId);
+
     @Query("""
             SELECT new com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.CategoriaArticulosDTO(a.categoria, COUNT(a))
             FROM Articulo a

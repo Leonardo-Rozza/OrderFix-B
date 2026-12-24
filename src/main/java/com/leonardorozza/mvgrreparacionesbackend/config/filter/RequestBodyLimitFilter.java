@@ -33,13 +33,15 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
     /** The largest legitimate body, a quote with 50 items, stays well below this. */
     static final int BYTES = 128 * 1024;
     private static final Pattern PHOTO_CONTENT = Pattern.compile("/api/reparaciones/[0-9]+/cargas-foto/[0-9a-fA-F-]{36}/contenido");
+    private static final Pattern ARTICLE_IMPORT = Pattern.compile("/api/inventario/importacion(?:/lectura|/revision)?");
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        if (!"PUT".equals(request.getMethod())) return false;
         String path = RoutedPath.of(request);
-        // The photo controller and spring.servlet.multipart enforce their own limits.
+        if ("POST".equals(request.getMethod())) return ARTICLE_IMPORT.matcher(path).matches();
+        if (!"PUT".equals(request.getMethod())) return false;
+        // The photo controller and spring.servlet.multipart (payment QR, article import) enforce their own limits.
         return PHOTO_CONTENT.matcher(path).matches() || path.equals("/api/taller/datos-cobro/qr");
     }
 

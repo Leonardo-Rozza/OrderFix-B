@@ -53,6 +53,10 @@ class RequestBodyLimitFilterTest {
         var qr = request("PUT", "/api/taller/datos-cobro/qr", 200_000);
         qr.setContentType("multipart/form-data; boundary=x");
         assertThat(send(qr, reader).getStatus()).isEqualTo(200);
+        for (String step : new String[]{"", "/lectura", "/revision"}) {
+            assertThat(send(request("POST", "/api/inventario/importacion" + step, 1_000_000), reader).getStatus()).isEqualTo(200);
+        }
+        assertThat(send(request("POST", "/api/inventario/importacion/otra", 200_000), reader).getStatus()).isEqualTo(413);
         var disguised = request("POST", "/api/auth/login", 200_000);
         disguised.setContentType("multipart/form-data; boundary=x");
         assertThat(send(disguised, reader).getStatus()).isEqualTo(413);
