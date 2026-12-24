@@ -57,7 +57,7 @@ public class ArticuloService {
         planFeatureService.requerir(PlanFeature.INVENTARIO);
         boolean admin = RolActual.esAdmin();
         if (admin) {
-            exigirUnaSolaMoneda(request);
+            exigirUnaSolaMoneda(request.getCosto(), request.getCostoUsd());
         }
         Articulo articulo = Articulo.builder()
                 .taller(tenantService.currentTallerRef())
@@ -103,7 +103,7 @@ public class ArticuloService {
      * this release does not know the field and sends back the pesos it read).
      */
     private void actualizarCosto(Articulo a, ArticuloRequestDTO request) {
-        exigirUnaSolaMoneda(request);
+        exigirUnaSolaMoneda(request.getCosto(), request.getCostoUsd());
         if (request.getCostoUsd() != null) {
             a.setCostoUsd(request.getCostoUsd());
             a.setCosto(null);
@@ -113,8 +113,25 @@ public class ArticuloService {
         }
     }
 
-    private static void exigirUnaSolaMoneda(ArticuloRequestDTO request) {
-        if (request.getCosto() != null && request.getCostoUsd() != null) {
+    /** What was paid replaces the cost: the next sales have to be compared with the price of today. */
+    private void actualizarCostoDeEntrada(Articulo a, AjusteStockRequestDTO request) {
+        if (request.getCosto() == null && request.getCostoUsd() == null) {
+            return;
+        }
+        exigirUnaSolaMoneda(request.getCosto(), request.getCostoUsd());
+        if (request.getDelta() < 0) {
+            throw new BadRequestException("El costo se carga cuando entra stock, no cuando sale.");
+        }
+        a.setCosto(request.getCosto());
+        a.setCostoUsd(request.getCostoUsd());
+        BigDecimal sugerido = request.isCambiarPrecio() ? preciosService.contexto().precioSugerido(a) : null;
+        if (sugerido != null) {
+            a.setPrecio(sugerido);
+        }
+    }
+
+    private static void exigirUnaSolaMoneda(BigDecimal costo, BigDecimal costoUsd) {
+        if (costo != null && costoUsd != null) {
             throw new BadRequestException("Cargá el costo en pesos o en dólares, no los dos.");
         }
     }
@@ -174,6 +191,9 @@ public class ArticuloService {
         }
         if (nuevo > Integer.MAX_VALUE) {
             throw new BadRequestException("El ajuste excede el stock máximo permitido.");
+        }
+        if (RolActual.esAdmin()) {
+            actualizarCostoDeEntrada(a, request);
         }
         a.setStock((int) nuevo);
         movimientoRecorder.registrar(a, TipoMovimientoStock.AJUSTE, request.getDelta(), request.getMotivo(), null);
