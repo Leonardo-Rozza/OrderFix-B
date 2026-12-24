@@ -65,9 +65,10 @@ public class ProtectedExcelExportService {
                     "accesorios", "condiciones_ingreso", "observaciones", "garantia_condiciones"),
             estimate("cobros", """
                     LEFT JOIN public.reparaciones r ON r.id = q.reparacion_id
+                    LEFT JOIN public.ventas v ON v.id = q.venta_id
                     LEFT JOIN public.users u ON u.id = q.anulado_por_id
                     """, "(q.taller_id = ? OR r.taller_id = ?)", """
-                    r.id IS NOT NULL AND r.taller_id = q.taller_id
+                    COALESCE(r.taller_id, v.taller_id) IS NOT DISTINCT FROM q.taller_id
                     AND (q.anulado_por_id IS NULL OR (u.id IS NOT NULL AND u.taller_id = q.taller_id))
                     """, true, new Periodo("q.created_at", false), "metodo", "observaciones", "referencia", "motivo_anulacion"),
             estimate("presupuestos", "LEFT JOIN public.reparaciones r ON r.id = q.reparacion_id", "q.taller_id = ?",

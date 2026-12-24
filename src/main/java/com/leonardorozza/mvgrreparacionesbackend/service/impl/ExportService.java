@@ -207,7 +207,7 @@ public class ExportService {
 
     private void hojaCobros(Workbook wb, Estilos estilos, Cabecera cabecera, List<Cobro> cobros) {
         Sheet hoja = nuevaHoja(wb, "Cobros", estilos, cabecera,
-                "Fecha", "N° orden", "Monto", "Método de cobro", "Referencia", "Estado",
+                "Fecha", "Orden o venta", "Monto", "Método de cobro", "Referencia", "Estado",
                 "Anulado el", "Anulado por", "Motivo de anulación", "Observaciones");
         BigDecimal totalActivos = BigDecimal.ZERO;
         Columna[] columnas = {
@@ -218,7 +218,7 @@ public class ExportService {
             if (!c.estaAnulado() && c.getMonto() != null) totalActivos = totalActivos.add(c.getMonto());
             Row r = hoja.createRow(fila++);
             fechaHora(r, 0, c.getCreatedAt());
-            texto(r, 1, numeroOrden(c.getReparacion()));
+            texto(r, 1, c.getVenta() == null ? numeroOrden(c.getReparacion()) : "Venta N.º " + c.getVenta().getNumero());
             numero(r, 2, c.getMonto());
             texto(r, 3, EtiquetasExport.metodo(c.getMetodo()));
             texto(r, 4, c.getReferencia());

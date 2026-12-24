@@ -116,6 +116,25 @@ class ExportWorkbookTest {
     }
 
     @Test
+    void salesHaveTheirOwnSheetsAndTheirPaymentSaysWhichOne() throws Exception {
+        var data = new HashMap<>(workshopData());
+        data.put("articulos", "[{\"id\":\"9\",\"nombre\":\"Funda\"}]");
+        data.put("ventas", "[{\"id\":\"41\",\"numero\":17,\"total\":\"8000.00\",\"vendedor_nombre\":\"Ana\",\"anulada_at\":\"2026-09-11T10:00:00\",\"stock_devuelto\":true}]");
+        data.put("venta_items", "[{\"venta_id\":\"41\",\"nombre\":\"Funda iPhone\",\"cantidad\":2,\"precio\":\"4000.00\",\"costo\":null,\"articulo_id\":\"9\"}]");
+        data.put("cobros", "[{\"id\":\"33\",\"venta_id\":\"41\",\"monto\":\"8000.00\",\"registrado_por_nombre\":\"Ana\"}]");
+        byte[] workbook = workbook(data);
+
+        assertThat(ExportWorkbookReader.rows(workbook, "Ventas").getFirst())
+                .containsEntry("N° de venta", "17").containsEntry("Vendió", "Ana").containsEntry("Estado", "Anulada")
+                .containsEntry("Volvió al stock", "Sí");
+        assertThat(ExportWorkbookReader.rows(workbook, "Productos vendidos").getFirst())
+                .containsEntry("Venta", "N.º 17").containsEntry("Producto", "Funda iPhone").containsEntry("Cantidad", "2")
+                .containsEntry("Artículo de inventario", "Funda");
+        assertThat(ExportWorkbookReader.rows(workbook, "Cobros").getFirst())
+                .containsEntry("Venta", "N.º 17").containsEntry("Registrado por", "Ana");
+    }
+
+    @Test
     void numbersExcelCannotHoldExactlyStayAsText() throws Exception {
         var data = new HashMap<>(workshopData());
         data.put("clientes", "[{\"id\":\"9007199254740993\",\"nombre\":\"Ana\"}]");

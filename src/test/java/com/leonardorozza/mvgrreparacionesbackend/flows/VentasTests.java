@@ -332,4 +332,49 @@ class VentasTests extends IntegrationTestBase {
         assertThat(item.get("precio").decimalValue()).isEqualByComparingTo("900");
         assertThat(item.get("costo").decimalValue()).isEqualByComparingTo("400");
     }
+
+    @Test
+    void theDashboardAndTheReportCountSalesAsMoneyTaken() throws Exception {
+        String t = taller();
+        long id = venta(t, suelto("Cable", 2, 1500)).get("id").asLong();
+        assertThat(node(authGet("/api/dashboard", t).andExpect(status().isOk())).findValue("cobradoHoy").decimalValue())
+                .isEqualByComparingTo("3000");
+
+        authPost("/api/ventas/" + id + "/anulacion", t, json(Map.of("motivo", "x"))).andExpect(status().isOk());
+        assertThat(node(authGet("/api/dashboard", t)).findValue("cobradoHoy").decimalValue()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void profitShowsSalesApartFromRepairs() throws Exception {
+        String t = taller();
+        long cable = articulo(t, "Cable", 1000, 400, 20);
+        long funda = articulo(t, "Funda", 5000, null, 20);
+        venta(t, delInventario(cable, 3, 1000), delInventario(funda, 1, 5000), suelto("Vidrio", 2, 700));
+        venta(t, delInventario(cable, 1, 900));
+        long anulada = venta(t, delInventario(cable, 5, 1000)).get("id").asLong();
+        authPost("/api/ventas/" + anulada + "/anulacion", t, json(Map.of("motivo", "x"))).andExpect(status().isOk());
+
+        JsonNode mes = node(authGet("/api/ganancias", t).andExpect(status().isOk()));
+
+        assertThat(mes.get("reparaciones").asInt()).isZero();
+        assertThat(mes.get("total").decimalValue()).isEqualByComparingTo("0");
+        JsonNode ventas = mes.get("ventas");
+        assertThat(ventas.get("cantidad").asInt()).isEqualTo(2);
+        assertThat(ventas.get("total").decimalValue()).isEqualByComparingTo("10300");
+        assertThat(ventas.get("costo").decimalValue()).isEqualByComparingTo("1600");
+        assertThat(ventas.get("ganancia").decimalValue()).isEqualByComparingTo("2300"); // only what has a cost
+        assertThat(ventas.get("sinCosto").asInt()).isEqualTo(2); // products without cost: the case and the glass
+    }
+
+    @Test
+    void profitOfSalesIsUnknownWhenNothingHasACost() throws Exception {
+        String t = taller();
+        assertThat(node(authGet("/api/ganancias", t)).at("/ventas/cantidad").asInt()).isZero();
+        assertThat(node(authGet("/api/ganancias", t)).at("/ventas/ganancia").isNull()).isTrue();
+        venta(t, suelto("Vidrio", 1, 700));
+        JsonNode ventas = node(authGet("/api/ganancias?desde=" + calendar.hoy() + "&hasta=" + calendar.hoy(), t)
+                .andExpect(status().isOk())).get("ventas");
+        assertThat(ventas.get("total").decimalValue()).isEqualByComparingTo("700");
+        assertThat(ventas.get("ganancia").isNull()).isTrue();
+    }
 }

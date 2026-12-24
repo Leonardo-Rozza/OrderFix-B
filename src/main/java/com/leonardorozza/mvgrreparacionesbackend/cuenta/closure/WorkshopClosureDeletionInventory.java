@@ -149,6 +149,8 @@ public final class WorkshopClosureDeletionInventory {
         BUDGETS(Category.OPERATIONAL, "presupuestos WHERE taller_id=?"),
         BUDGET_ITEMS(Category.OPERATIONAL, "presupuesto_items WHERE taller_id=?"),
         MANUAL_COLLECTION_RECORDS(Category.OPERATIONAL, "cobros WHERE taller_id=?"),
+        COUNTER_SALES(Category.OPERATIONAL, "ventas WHERE taller_id=?"),
+        COUNTER_SALE_ITEMS(Category.OPERATIONAL, "venta_items WHERE taller_id=?"),
         WORKSHOP_QR(Category.OPERATIONAL, "taller_qr_cobro WHERE taller_id=?"),
         WORKSHOP(Category.IDENTITY, "talleres WHERE id=?"),
         USERS(Category.IDENTITY, "users WHERE taller_id=?"),

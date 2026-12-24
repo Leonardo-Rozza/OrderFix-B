@@ -21,7 +21,14 @@ public record GananciaMensualResponseDto(
         Anterior anterior,
         Comparacion comparacion,
         String sinComparacion,
-        Estimacion estimacionDisponible) {
+        Estimacion estimacionDisponible,
+        Ventas ventas) {
+
+    /**
+     * Counter sales of the period, apart from the repairs: they are not part of {@code total} nor of the comparison.
+     * {@code costo} and {@code ganancia} cover only the products with a known cost; {@code sinCosto} counts the others.
+     */
+    public record Ventas(long cantidad, BigDecimal total, BigDecimal costo, BigDecimal ganancia, long sinCosto) { }
 
     public record SinCosto(Long id, String codigo, String equipo, int repuestosSinCosto) { }
 

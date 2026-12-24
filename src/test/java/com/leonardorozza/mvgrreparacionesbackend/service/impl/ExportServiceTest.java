@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.ventas.persistence.Venta;
 import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.clientes.persistence.Cliente;
@@ -523,6 +524,20 @@ class ExportServiceTest {
         when(presupuestos.findAllByTallerIdOrderByIdAsc(TALLER_ID)).thenReturn(List.of(aprobado, pendiente));
         when(cobros.sumByReparacionIds(List.of(201L, 202L, 203L)))
                 .thenReturn(List.<Object[]>of(new Object[]{201L, new BigDecimal("30000.25")}));
+    }
+
+    @Test
+    void unaVentaDeMostradorApareceEntreLosCobrosConSuNumero() throws Exception {
+        configurarDatosSinteticos();
+        when(cobros.findAllByTallerIdOrderByIdAsc(TALLER_ID)).thenReturn(List.of(Cobro.builder().id(303L)
+                .venta(Venta.builder().numero(17).build()).monto(new BigDecimal("12000.00"))
+                .metodo(MetodoPago.EFECTIVO).createdAt(REGISTRO).build()));
+        try (XSSFWorkbook libro = abrir(servicio.exportarExcel(todo))) {
+            XSSFSheet hoja = libro.getSheet("Cobros");
+            comprobarTexto(hoja.getRow(ENCABEZADO).getCell(1), "Orden o venta");
+            comprobarTexto(fila(hoja, 1).getCell(1), "Venta N.º 17");
+            assertThat(fila(hoja, 1).getCell(2).getNumericCellValue()).isEqualTo(12000);
+        }
     }
 
     @Test

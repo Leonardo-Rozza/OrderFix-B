@@ -220,7 +220,8 @@ final class ExportWorkbook {
         String value = text(data, column.field());
         var plain = styles.look(column.technical() ? Look.TECHNICAL : Look.TEXT, band);
         if (column.kind() == Kind.VOIDED) {
-            put(cell, value.isEmpty() ? "Activo" : "Anulado", styles.tone(value.isEmpty() ? Tone.GREEN : Tone.RED));
+            boolean sale = column.field().equals("anulada_at");
+            put(cell, value.isEmpty() ? (sale ? "Activa" : "Activo") : (sale ? "Anulada" : "Anulado"), styles.tone(value.isEmpty() ? Tone.GREEN : Tone.RED));
             return;
         }
         if (column.reference() == Reference.PHOTO_FILE) {
@@ -239,7 +240,7 @@ final class ExportWorkbook {
             }
             case YES_NO -> put(cell, value.equals("true") ? "Sí" : "No", plain);
             case INTEGER -> number(cell, value, styles.look(column.technical() ? Look.TECHNICAL_NUMBER : Look.INTEGER, band), plain);
-            case AMOUNT -> number(cell, value, styles.look(text(data, "anulado_at").isEmpty() ? Look.AMOUNT : Look.VOIDED_AMOUNT, band), plain);
+            case AMOUNT -> number(cell, value, styles.look(text(data, "anulado_at").isEmpty() && text(data, "anulada_at").isEmpty() ? Look.AMOUNT : Look.VOIDED_AMOUNT, band), plain);
             case DOLLARS -> number(cell, value, styles.look(Look.DOLLARS, band), plain);
             case DECIMAL -> number(cell, value, styles.look(Look.DECIMAL, band), plain);
             case DATE -> date(cell, value, styles, band);
@@ -288,6 +289,7 @@ final class ExportWorkbook {
         name("equipos", Reference.DEVICE_CUSTOMER, row -> named(Reference.CUSTOMER, text(row, "cliente_id")));
         name("reparaciones", Reference.ORDER, row -> text(row, "numero_orden").isEmpty() ? "#" + text(row, "id") : text(row, "numero_orden"));
         name("reparaciones", Reference.ORDER_CUSTOMER, row -> named(Reference.DEVICE_CUSTOMER, text(row, "equipo_id")));
+        name("ventas", Reference.SALE, row -> "N.º " + text(row, "numero"));
         name("presupuestos", Reference.QUOTE_ORDER, row -> named(Reference.ORDER, text(row, "reparacion_id")));
     }
 

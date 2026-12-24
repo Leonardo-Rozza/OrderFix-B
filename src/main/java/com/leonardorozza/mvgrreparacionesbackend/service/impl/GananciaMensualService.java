@@ -12,8 +12,10 @@ import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResp
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResponseDto.Comparacion;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResponseDto.Estimacion;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResponseDto.SinCosto;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.GananciaMensualResponseDto.Ventas;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.ComparacionInflacion;
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.GananciaOrden;
+import com.leonardorozza.mvgrreparacionesbackend.ventas.persistence.VentaItemRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +41,7 @@ public class GananciaMensualService {
 
     private final ReparacionRepository reparacionRepository;
     private final InflacionMensualRepository inflacionRepository;
+    private final VentaItemRepository ventaItemRepository;
     private final TenantService tenantService;
     private final BusinessCalendar businessCalendar;
 
@@ -81,7 +84,8 @@ public class GananciaMensualService {
         Resumen resumen = resumir(tenantService.currentTallerId(), desde, hasta);
         return new GananciaMensualResponseDto(
                 null, desde, hasta, hasta.equals(businessCalendar.hoy()), resumen.reparaciones(), resumen.total(),
-                resumen.costoRepuestos(), resumen.ganancia(), resumen.sinCosto(), null, null, "RANGO", null);
+                resumen.costoRepuestos(), resumen.ganancia(), resumen.sinCosto(), null, null, "RANGO", null,
+                ventas(tenantService.currentTallerId(), desde, hasta));
     }
 
     private GananciaMensualResponseDto obtenerMes(String mesSolicitado, boolean estimar) {
@@ -134,7 +138,16 @@ public class GananciaMensualService {
                 resumen.ganancia(), resumen.sinCosto(),
                 new Anterior(mesAnterior.toString(), anterior.reparaciones(), anterior.total(),
                         anterior.ganancia(), anterior.sinCosto().size()),
-                comparacion, motivo, disponible);
+                comparacion, motivo, disponible, ventas(tallerId, mes.atDay(1), mes.atEndOfMonth()));
+    }
+
+    /** Counter sales from {@code desde} to {@code hasta}, both inclusive; the profit is null when no product has a cost. */
+    private Ventas ventas(Long tallerId, LocalDate desde, LocalDate hasta) {
+        VentaItemRepository.Resumen resumen = ventaItemRepository.resumir(tallerId,
+                businessCalendar.inicioDelDia(desde), businessCalendar.inicioDelDia(hasta.plusDays(1)));
+        return new Ventas(resumen.getVentas(), resumen.getTotal(), resumen.getCosto(),
+                resumen.getTotalConCosto() == null ? null : resumen.getTotalConCosto().subtract(resumen.getCosto()),
+                resumen.getSinCosto());
     }
 
     private Resumen resumir(Long tallerId, YearMonth mes) {

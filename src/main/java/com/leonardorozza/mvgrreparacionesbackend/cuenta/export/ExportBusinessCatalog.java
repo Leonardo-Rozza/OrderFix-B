@@ -133,12 +133,15 @@ public final class ExportBusinessCatalog {
                               i.calidad COLLATE "C" NULLS FIRST
                     """),
             new ExportQuery("cobros", """
-                    SELECT c.id, c.taller_id, c.reparacion_id, c.monto, c.metodo,
-                           c.observaciones, c.created_at, c.referencia, c.anulado_at,
+                    SELECT c.id, c.taller_id, c.reparacion_id, c.venta_id, c.monto, c.metodo,
+                           c.observaciones, c.created_at, c.registrado_por_nombre, c.referencia, c.anulado_at,
                            c.anulado_por_id, c.motivo_anulacion,
-                           (EXISTS (SELECT 1 FROM public.reparaciones r
-                                     WHERE r.id = c.reparacion_id
-                                       AND r.taller_id = c.taller_id)
+                           ((EXISTS (SELECT 1 FROM public.reparaciones r
+                                      WHERE r.id = c.reparacion_id
+                                        AND r.taller_id = c.taller_id)
+                             OR EXISTS (SELECT 1 FROM public.ventas v
+                                         WHERE v.id = c.venta_id
+                                           AND v.taller_id = c.taller_id))
                             AND (c.anulado_por_id IS NULL OR EXISTS (
                                 SELECT 1 FROM public.users u
                                  WHERE u.id = c.anulado_por_id
@@ -146,6 +149,24 @@ public final class ExportBusinessCatalog {
                       FROM public.cobros c
                      WHERE c.taller_id = ?
                      ORDER BY c.id
+                    """),
+            new ExportQuery("ventas", """
+                    SELECT v.id, v.taller_id, v.numero, v.total, v.vendedor_nombre, v.created_at,
+                           v.anulada_at, v.anulada_por_nombre, v.motivo_anulacion, v.stock_devuelto,
+                           TRUE AS _relaciones_validas
+                      FROM public.ventas v
+                     WHERE v.taller_id = ?
+                     ORDER BY v.id
+                    """),
+            new ExportQuery("venta_items", """
+                    SELECT i.venta_id, i.articulo_id, i.nombre, i.cantidad, i.precio, i.costo,
+                           (i.articulo_id IS NULL OR EXISTS (
+                                SELECT 1 FROM public.articulos a
+                                 WHERE a.id = i.articulo_id
+                                   AND a.taller_id = i.taller_id)) AS _relaciones_validas
+                      FROM public.venta_items i
+                     WHERE i.taller_id = ?
+                     ORDER BY i.venta_id, i.posicion
                     """),
             new ExportQuery("suscripciones", """
                     SELECT s.id, s.taller_id, s.plan, s.estado, s.fecha_inicio,

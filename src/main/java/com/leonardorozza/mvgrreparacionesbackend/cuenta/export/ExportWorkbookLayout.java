@@ -30,7 +30,7 @@ final class ExportWorkbookLayout {
     }
 
     /** What an ID points to, so the sheet can show a name instead of a number. */
-    enum Reference { CUSTOMER, DEVICE, DEVICE_CUSTOMER, ORDER, ORDER_CUSTOMER, QUOTE_ORDER, USER, ITEM, PHOTO_FILE }
+    enum Reference { CUSTOMER, DEVICE, DEVICE_CUSTOMER, ORDER, ORDER_CUSTOMER, QUOTE_ORDER, SALE, USER, ITEM, PHOTO_FILE }
 
     /** Order and names of the sections in the contents; the colour marks the tabs. */
     enum Group {
@@ -125,14 +125,25 @@ final class ExportWorkbookLayout {
                     technical("user_id", "ID usuario")),
             sheet(Group.MONEY, "cobros", "Cobros", "Cobros registrados, incluidos los anulados", Set.of("taller_id"),
                     date("created_at", "Fecha"), reference("reparacion_id", "Orden", Reference.ORDER),
-                    reference("reparacion_id", "Cliente", Reference.ORDER_CUSTOMER), amount("monto", "Monto"),
+                    reference("venta_id", "Venta", Reference.SALE), reference("reparacion_id", "Cliente", Reference.ORDER_CUSTOMER), amount("monto", "Monto"),
                     // The date that voids a payment is easy to miss at the end of the row.
                     column("anulado_at", "Estado", Kind.VOIDED),
                     labeled("metodo", "Método", Map.of("EFECTIVO", "Efectivo", "TRANSFERENCIA", "Transferencia", "TARJETA", "Tarjeta",
                             "MERCADOPAGO", "Mercado Pago", "OTRO", "Otro")),
-                    text("referencia", "Referencia"), longText("observaciones", "Observaciones"), date("anulado_at", "Anulado el"),
+                    text("referencia", "Referencia"), longText("observaciones", "Observaciones"), text("registrado_por_nombre", "Registrado por"), date("anulado_at", "Anulado el"),
                     reference("anulado_por_id", "Anulado por", Reference.USER), longText("motivo_anulacion", "Motivo de anulación"),
-                    technical("id", "ID"), technical("reparacion_id", "ID orden"), technical("anulado_por_id", "ID de quien anuló")),
+                    technical("id", "ID"), technical("reparacion_id", "ID orden"), technical("venta_id", "ID venta"),
+                    technical("anulado_por_id", "ID de quien anuló")),
+            sheet(Group.MONEY, "ventas", "Ventas", "Ventas de mostrador, incluidas las anuladas", Set.of("taller_id"),
+                    integer("numero", "N° de venta"), date("created_at", "Fecha"), amount("total", "Total"),
+                    column("anulada_at", "Estado", Kind.VOIDED), text("vendedor_nombre", "Vendió"), date("anulada_at", "Anulada el"),
+                    text("anulada_por_nombre", "Anulada por"), longText("motivo_anulacion", "Motivo de anulación"),
+                    yesNo("stock_devuelto", "Volvió al stock"), technical("id", "ID")),
+            sheet(Group.MONEY, "venta_items", "Productos vendidos", "Detalle de cada venta, con el precio y el costo de ese día", Set.of(),
+                    reference("venta_id", "Venta", Reference.SALE), text("nombre", "Producto"), integer("cantidad", "Cantidad"),
+                    amount("precio", "Precio unitario"), amount("costo", "Costo unitario"),
+                    reference("articulo_id", "Artículo de inventario", Reference.ITEM), technical("venta_id", "ID venta"),
+                    technical("articulo_id", "ID artículo")),
             sheet(Group.MONEY, "repuestos", "Repuestos", "Repuestos cargados, con su precio, costo y orden", Set.of("taller_id"),
                     text("nombre", "Nombre"), longText("descripcion", "Descripción"), integer("cantidad", "Cantidad"),
                     amount("precio", "Precio"), amount("costo", "Costo"), reference("reparacion_id", "Orden", Reference.ORDER),

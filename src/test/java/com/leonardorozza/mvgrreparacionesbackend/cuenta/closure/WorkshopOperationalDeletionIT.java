@@ -104,6 +104,27 @@ class WorkshopOperationalDeletionIT {
         assertNoContext();
     }
 
+    @Test void salesLeaveWithTheirPaymentsInTheSameBoundedBatches() {
+        Actor foreign = actor();
+        long article = article(own);
+        for (int number = 1; number <= 26; number++) sale(own, number, article);
+        sale(foreign, 1, article(foreign));
+        close(own, closure, dbNow().minusDays(8));
+        assertThat(sql(Category.COBROS)).satisfies(batch -> {
+            assertThat(batch.deleted()).isEqualTo(25);
+            assertThat(batch.remaining()).isTrue();
+        });
+        assertThat(count("ventas", own)).isEqualTo(1);
+        assertThat(count("venta_items", own)).isEqualTo(1);
+        assertThat(sql(Category.COBROS).deleted()).isEqualTo(1);
+        assertThat(count("ventas", own)).isZero();
+        assertThat(count("venta_items", own)).isZero();
+        assertThat(sql(Category.ARTICULOS).deleted()).isEqualTo(1);
+        assertThat(count("ventas", foreign)).isEqualTo(1);
+        assertThat(count("venta_items", foreign)).isEqualTo(1);
+        assertNoContext();
+    }
+
     @Test void indistinguishableBudgetItemsAreStillBoundedToTwentyFiveExactRows() {
         Graph graph = graph(own);
         for (int i = 1; i < 26; i++) item(graph.budget());
@@ -804,6 +825,13 @@ class WorkshopOperationalDeletionIT {
     }
     private long article(Actor actor) {
         return jdbc.queryForObject("INSERT INTO articulos(taller_id,nombre) VALUES(?,'Synthetic item') RETURNING id", Long.class, actor.taller());
+    }
+    private void sale(Actor actor, int number, long article) {
+        long sale = jdbc.queryForObject("INSERT INTO ventas(taller_id,numero,total,operacion_id,vendedor_id,vendedor_nombre,created_at) VALUES(?,?,10,gen_random_uuid(),?,'Synthetic',CURRENT_TIMESTAMP) RETURNING id",
+                Long.class, actor.taller(), number, actor.user());
+        jdbc.update("INSERT INTO venta_items(venta_id,taller_id,posicion,articulo_id,nombre,cantidad,precio) VALUES(?,?,0,?,'Synthetic',1,10)",
+                sale, actor.taller(), article);
+        jdbc.update("INSERT INTO cobros(taller_id,venta_id,monto,metodo) VALUES(?,?,10,'EFECTIVO')", actor.taller(), sale);
     }
     private void item(long budget) {
         jdbc.update("INSERT INTO presupuesto_items(presupuesto_id,descripcion,cantidad,precio_unitario) VALUES(?,'Identical synthetic item',1,10)", budget);

@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 class SuscripcionServiceTest {
     private static final long TALLER_ID = 42L;
     private static final Map<String, Boolean> FUNCIONES = Map.of(
-            "inventario", true, "cobros", true, "empleadosMultiples", true);
+            "inventario", true, "cobros", true, "empleadosMultiples", true, "ventas", true);
     private final SuscripcionRepository suscripciones = mock(SuscripcionRepository.class);
     private final TenantService tenant = mock(TenantService.class);
     private final SubscriptionEntitlementService funciones = mock(SubscriptionEntitlementService.class);

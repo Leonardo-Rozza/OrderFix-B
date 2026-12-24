@@ -40,8 +40,8 @@ than there is is refused and the screen offers to correct the stock.
 
 ## Tasks
 
-- [ ] V1 Backend: V66, sell, list, detail, void, stock history
-- [ ] V2 Backend: Cobros with sales, Ganancias, Excel, ZIP, closure inventory
+- [x] V1 Backend: V66, sell, list, detail, void, stock history
+- [x] V2 Backend: Cobros with sales, Ganancias, Excel, ZIP, closure inventory
 - [ ] V3 Web: sell screen, charge, undo
 - [ ] V4 Web: sales list, void, Cobros, Ganancias, stock history, "¿Qué incluye?"
 - [ ] V5 Full checks in both repos, phone and desktop walkthrough, docs
@@ -50,3 +50,10 @@ TDD on. Runners: `./mvnw test`, `./mvnw clean verify -Pit-heavy`, `npx vitest ru
 Native review is off clone-local in both repos. Delivery: local branch, one batch, published after the owner's yes.
 
 ## Evidence
+
+- V1 `19883d3`: `VentasTests` 14 on H2; RED was not observed (the package did not exist).
+- V2: RED observed first (2 Ganancias, 1 Excel, 1 ZIP). Full `./mvnw test`: 2654 tests, 1 failure, the fixed list of
+  plan features in `SuscripcionServiceTest`, which now includes `ventas`; that class passes (20) after the change.
+  On PostgreSQL: `VentasMigrationIT` 4, `VentaConcurrencyIT` 4, `PostgresMigrationIT` 10,
+  `WorkshopOperationalDeletionIT` 51, `WorkshopExportSnapshotServiceIT` 24, `WorkshopClosureDeletionInventoryIT` 16,
+  `ProtectedExcelExportIT` 9. `-Pit-heavy` is pending for V5.

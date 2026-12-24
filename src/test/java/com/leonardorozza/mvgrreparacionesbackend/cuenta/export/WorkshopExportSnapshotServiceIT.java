@@ -38,6 +38,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -139,7 +140,9 @@ class WorkshopExportSnapshotServiceIT {
         assertThat(categories.keySet()).contains(
                 "talleres", "users", "clientes", "equipos", "reparaciones", "repuestos",
                 "articulos", "presupuestos", "presupuesto_items", "cobros", "suscripciones",
-                "subscription_payments", "reparacion_avisos");
+                "subscription_payments", "reparacion_avisos", "ventas", "venta_items");
+        assertThat(categories.get("ventas").size()).isZero();
+        assertThat(categories.get("venta_items").size()).isZero();
         assertThat(categories.get("reparacion_avisos").size()).isEqualTo(1);
         assertThat(categories.get("reparacion_avisos").get(0).path("canal").asText()).isEqualTo("WHATSAPP");
         assertThat(categories.get("reparacion_avisos").get(0).path("usuario_nombre").asText()).isEqualTo("Lucia");
@@ -271,6 +274,39 @@ class WorkshopExportSnapshotServiceIT {
         assertThat(observed.commits.get()).isZero();
         assertThat(owner.queryForObject("SELECT count(*) FROM presupuesto_items WHERE presupuesto_id=?", Long.class,
                 own.presupuesto())).isEqualTo(50_001L);
+    }
+
+    @Test
+    void exportsSalesWithTheirItemsAndPayment() throws Exception {
+        long sale = sale(own, own.articulo());
+        sale(foreign, foreign.articulo());
+
+        Map<String, JsonNode> categories = categories(capture());
+
+        assertThat(categories.get("ventas").size()).isEqualTo(1);
+        assertThat(categories.get("ventas").get(0).path("numero").asInt()).isEqualTo(5);
+        assertThat(categories.get("ventas").get(0).path("vendedor_nombre").asText()).isEqualTo("Lucia");
+        assertThat(categories.get("ventas").get(0).has("operacion_id")).isFalse();
+        assertThat(categories.get("venta_items").size()).isEqualTo(1);
+        assertThat(categories.get("venta_items").get(0).path("costo").asText()).isEqualTo("4.50");
+        assertThat(categories.get("cobros")).anyMatch(row -> row.path("venta_id").asText().equals(Long.toString(sale)));
+        for (String category : List.of("ventas", "venta_items", "cobros")) {
+            for (JsonNode row : categories.get(category)) {
+                assertThat(ExportWorkbookLayout.coveredFields(category)).as(category).containsAll(row::fieldNames);
+            }
+        }
+
+        owner.update("UPDATE venta_items SET articulo_id = ? WHERE venta_id = ?", foreign.articulo(), sale);
+        assertFailure("INCONSISTENT_RELATION", this::capture);
+    }
+
+    private long sale(Scope seed, long article) {
+        long sale = owner.queryForObject("INSERT INTO ventas(taller_id,numero,total,operacion_id,vendedor_id,vendedor_nombre,created_at) VALUES(?,5,10,gen_random_uuid(),?,'Lucia',CURRENT_TIMESTAMP) RETURNING id",
+                Long.class, seed.taller(), seed.employee());
+        owner.update("INSERT INTO venta_items(venta_id,taller_id,posicion,articulo_id,nombre,cantidad,precio,costo) VALUES(?,?,0,?,'Funda',1,10,4.5)",
+                sale, seed.taller(), article);
+        owner.update("INSERT INTO cobros(taller_id,venta_id,monto,metodo) VALUES(?,?,10,'EFECTIVO')", seed.taller(), sale);
+        return sale;
     }
 
     @ParameterizedTest
