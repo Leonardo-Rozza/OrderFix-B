@@ -32,6 +32,14 @@ public final class PrecioSugerido {
         return sugerido.compareTo(MAXIMO) > 0 ? null : sugerido;
     }
 
+    /**
+     * Following the cost can only raise a price: a workshop that sells above its markup would lose that margin, and
+     * with an answer remembered for every article nobody would see it happen.
+     */
+    public static boolean sube(BigDecimal precio, BigDecimal sugerido) {
+        return sugerido != null && (precio == null || sugerido.compareTo(precio) > 0);
+    }
+
     /** The sale price is under 95 % of the suggestion. No suggestion or no price means not behind. */
     public static boolean atrasado(BigDecimal precio, BigDecimal sugerido) {
         return precio != null && sugerido != null && precio.compareTo(sugerido.multiply(TOLERANCIA)) < 0;

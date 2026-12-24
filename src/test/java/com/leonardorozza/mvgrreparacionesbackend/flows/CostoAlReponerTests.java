@@ -52,6 +52,16 @@ class CostoAlReponerTests extends IntegrationTestBase {
     }
 
     @Test
+    void theSuggestedPriceNeverLowersTheOneTheWorkshopHas() throws Exception {
+        String t = taller(40);
+        long id = idOf(authPost("/api/inventario", t, json(Map.of("nombre", "Funda", "precio", 6000, "costo", 2500, "stock", 12)))
+                .andExpect(status().isCreated()));
+        JsonNode a = sumar(t, id, Map.of("costo", 3000, "cambiarPrecio", true)); // suggested: 4200
+        assertThat(a.get("costo").decimalValue()).isEqualByComparingTo("3000");
+        assertThat(a.get("precio").decimalValue()).isEqualByComparingTo("6000");
+    }
+
+    @Test
     void withoutACostNothingElseChanges() throws Exception {
         String t = taller(40);
         JsonNode a = sumar(t, funda(t), Map.of("cambiarPrecio", true));

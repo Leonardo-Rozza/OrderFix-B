@@ -21,6 +21,8 @@ typed in another screen, so it is forgotten and the profit is false.
 - Only the name is required. With no sale price in the file, the suggested one (cost plus the workshop's markup) is used.
 - An article that exists (same code, or same name ignoring case and accents) is not duplicated: its cost changes, and its
   price only if asked. Its stock is never touched: uploading a file twice cannot double it.
+- The suggested price only raises a sale price, never lowers it: with the answer remembered, a workshop that sells above
+  its markup would lose margin without seeing it. A price written in the file is used as it is.
 - A cost or price of zero means "not known", because a cost of zero would make up a profit.
 - Repeated, archived or ambiguous articles and numbers that cannot be read are left out, with the row and the reason.
 - `.xlsx` only, 1 MB, 2000 rows. The three steps read the same file on the server; no rows travel back from the browser.

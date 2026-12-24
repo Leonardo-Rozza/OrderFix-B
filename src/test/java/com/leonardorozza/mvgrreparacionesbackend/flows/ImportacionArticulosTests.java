@@ -192,10 +192,14 @@ class ImportacionArticulosTests extends IntegrationTestBase {
         String t = taller();
         crear(t, Map.of("nombre", "Cable", "precio", 2000, "costo", 1000, "stock", 7));
         crear(t, Map.of("nombre", "Vidrio", "precio", 900, "costo", 500, "stock", 1));
-        ok(enviar(t, "", Excel.con(TITULOS, new Object[]{"Cable", 2000, null, 3500}, new Object[]{"Vidrio", 1000}),
+        crear(t, Map.of("nombre", "Funda", "precio", 6000, "costo", 2500, "stock", 1));
+        ok(enviar(t, "", Excel.con(TITULOS, new Object[]{"Cable", 2000, null, 3500}, new Object[]{"Vidrio", 1000},
+                        new Object[]{"Funda", 3000}),
                 columnas("cambiarPrecio", true)));
         assertThat(articulo(t, "Cable").get("precio").decimalValue()).isEqualByComparingTo("3500"); // the one in the file
         assertThat(articulo(t, "Vidrio").get("precio").decimalValue()).isEqualByComparingTo("1400"); // the suggested one
+        assertThat(articulo(t, "Funda").get("costo").decimalValue()).isEqualByComparingTo("3000");
+        assertThat(articulo(t, "Funda").get("precio").decimalValue()).isEqualByComparingTo("6000"); // 4200 would lower it
     }
 
     @Test

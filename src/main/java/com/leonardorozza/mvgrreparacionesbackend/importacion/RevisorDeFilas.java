@@ -119,8 +119,9 @@ final class RevisorDeFilas {
         boolean cambiaCosto = costo != null && !iguales(costo, usd ? a.getCostoUsd() : a.getCosto());
         BigDecimal delArchivo = opciones.cambiarPrecio()
                 ? monto(fila, opciones.precio(), "precio de venta", MAXIMO_PESOS) : null;
+        BigDecimal sugerido = opciones.cambiarPrecio() && cambiaCosto ? sugerido(costo) : null;
         BigDecimal precio = delArchivo != null ? delArchivo
-                : opciones.cambiarPrecio() && cambiaCosto ? sugerido(costo) : null;
+                : PrecioSugerido.sube(a.getPrecio(), sugerido) ? sugerido : null;
         boolean cambiaPrecio = precio != null && !iguales(precio, a.getPrecio());
         BigDecimal pesos = cambiaCosto ? (usd ? null : costo) : a.getCosto();
         BigDecimal dolares = cambiaCosto ? (usd ? costo : null) : a.getCostoUsd();

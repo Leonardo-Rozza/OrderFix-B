@@ -17,6 +17,7 @@ import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.Articulo
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.AsignarCategoriaRequest;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.CategoriaArticulosDTO;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.MovimientoStockResponseDTO;
+import com.leonardorozza.mvgrreparacionesbackend.service.precios.PrecioSugerido;
 import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosContexto;
 import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosService;
 import com.leonardorozza.mvgrreparacionesbackend.shared.TextoBusqueda;
@@ -125,7 +126,7 @@ public class ArticuloService {
         a.setCosto(request.getCosto());
         a.setCostoUsd(request.getCostoUsd());
         BigDecimal sugerido = request.isCambiarPrecio() ? preciosService.contexto().precioSugerido(a) : null;
-        if (sugerido != null) {
+        if (PrecioSugerido.sube(a.getPrecio(), sugerido)) {
             a.setPrecio(sugerido);
         }
     }
