@@ -44,7 +44,7 @@ typed in another screen, so it is forgotten and the profit is false.
 - [x] E2 Backend: read the file, propose columns, review and import
 - [x] E3 Web: cost when stock comes in
 - [x] E4 Web: import screen, template to download, texts of the module
-- [ ] E5 Full checks, walkthrough on PostgreSQL, docs
+- [x] E5 Full checks, walkthrough on PostgreSQL, docs
 
 ## Evidence
 
@@ -57,3 +57,10 @@ TDD on. Runners: `./mvnw test`, `./mvnw clean verify`, `npx vitest run`, `script
 Native review is off clone-local in both repos. Publishing needs the owner's yes.
 
 Out of scope: `.xls` and CSV, purchase records (they belong to Salidas), an average cost per unit bought, bulk price rise.
+
+Final run with the price rules (only raises, owner only, percentage shown), 2026-12-24:
+- Backend: 2,772 unit, 925 integration (10 skipped, they need a special property), 39 heavy; 0 failures.
+- Web: 3,020 unit, eslint, build, 46 release checks, 308 browser tests; 0 failures.
+- Seen in the local app at 390 px: restock with +11.9 % and the import review with prices that go up and down.
+- Not checked: files saved by real Microsoft Excel or Google Sheets, a real iPhone, the employee form by hand.
+- Next step: publish, backend first, only after the owner's explicit yes.
