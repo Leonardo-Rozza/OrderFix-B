@@ -1,6 +1,6 @@
 # Articles from an Excel file, and the cost when stock comes in
 
-Status: in progress, 2026-12-24. Branch `feat/articulos-excel` in both repos.
+Status: published 2026-12-24 with the owner's yes (backend `a1233fe`, web `4c95d68`, CI green in both; the web one on its second attempt).
 
 ## Problem
 
@@ -63,4 +63,4 @@ Final run with the price rules (only raises, owner only, percentage shown), 2026
 - Web: 3,020 unit, eslint, build, 46 release checks, 308 browser tests; 0 failures.
 - Seen in the local app at 390 px: restock with +11.9 % and the import review with prices that go up and down.
 - Not checked: files saved by real Microsoft Excel or Google Sheets, a real iPhone, the employee form by hand.
-- Next step: publish, backend first, only after the owner's explicit yes.
+- Next step: the owner tries a real file from a workshop or a supplier.
