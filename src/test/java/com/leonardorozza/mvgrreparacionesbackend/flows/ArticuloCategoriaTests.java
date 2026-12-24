@@ -102,6 +102,18 @@ class ArticuloCategoriaTests extends IntegrationTestBase {
     }
 
     @Test
+    void theOnesWithoutACategoryCanBeListedAlone() throws Exception {
+        String t = taller();
+        crear(t, "Funda A", "Fundas");
+        crear(t, "Funda B", null);
+        crear(t, "Cable", null);
+        JsonNode pagina = node(authGet("/api/inventario?sinCategoria=true&q=funda", t).andExpect(status().isOk()));
+        assertThat(pagina.get("content")).hasSize(1);
+        assertThat(pagina.at("/content/0/nombre").asText()).isEqualTo("Funda B");
+        assertThat(node(authGet("/api/inventario", t).andExpect(status().isOk())).get("content")).hasSize(3);
+    }
+
+    @Test
     void theLimitsAreRefused() throws Exception {
         String t = taller();
         authPost("/api/inventario", t, json(cuerpo("X", "a".repeat(41)))).andExpect(status().isBadRequest());

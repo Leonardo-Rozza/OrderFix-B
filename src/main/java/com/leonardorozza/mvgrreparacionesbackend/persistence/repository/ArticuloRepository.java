@@ -56,13 +56,14 @@ public interface ArticuloRepository extends JpaRepository<Articulo, Long> {
             SELECT a FROM Articulo a
             WHERE a.taller.id = :tallerId
               AND a.activo = :activo
+              AND (:sinCategoria = false OR a.categoria IS NULL)
               AND (:patron IS NULL
                    OR LOWER(function('translate', a.nombre, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!'
                    OR LOWER(function('translate', a.sku, 'áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙ', 'aeiouunAEIOUUNaeiouAEIOU')) LIKE :patron ESCAPE '!')
             """)
     Page<Articulo> search(
             @Param("tallerId") Long tallerId, @Param("activo") boolean activo,
-            @Param("patron") String patron, Pageable pageable);
+            @Param("sinCategoria") boolean sinCategoria, @Param("patron") String patron, Pageable pageable);
 
     @Query("""
             SELECT a FROM Articulo a

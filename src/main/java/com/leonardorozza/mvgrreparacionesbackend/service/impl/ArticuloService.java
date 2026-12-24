@@ -126,9 +126,10 @@ public class ArticuloService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ArticuloResponseDTO> listar(String q, boolean archivados, Pageable pageable) {
+    public Page<ArticuloResponseDTO> listar(String q, boolean archivados, boolean sinCategoria, Pageable pageable) {
         Long tallerId = tenantService.currentTallerId();
-        Page<Articulo> page = articuloRepository.search(tallerId, !archivados, TextoBusqueda.patron(q), pageable);
+        Page<Articulo> page = articuloRepository.search(
+                tallerId, !archivados, sinCategoria, TextoBusqueda.patron(q), pageable);
         Set<Long> enUso = idsEnUso(page.getContent(), tallerId);
         PreciosContexto precios = contexto(); // once for the whole page
         return page.map(a -> toDTO(a, enUso.contains(a.getId()), precios));

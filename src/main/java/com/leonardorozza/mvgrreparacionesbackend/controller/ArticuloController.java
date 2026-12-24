@@ -49,13 +49,14 @@ public class ArticuloController {
         return ResponseEntity.ok(articuloService.obtener(id));
     }
 
-    @Operation(summary = "Listar artículos (paginado). Búsqueda por nombre/SKU con ?q=; ?archivados=true lista solo los archivados")
+    @Operation(summary = "Listar artículos (paginado). Búsqueda por nombre/SKU con ?q=; ?archivados=true lista solo los archivados; ?sinCategoria=true, los que no tienen")
     @GetMapping
     public ResponseEntity<Page<ArticuloResponseDTO>> listar(
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "false") boolean archivados,
+            @RequestParam(defaultValue = "false") boolean sinCategoria,
             @PageableDefault(size = 20, sort = "nombre", direction = Sort.Direction.ASC) Pageable pageable) {
-        return ResponseEntity.ok(articuloService.listar(q, archivados, pageable));
+        return ResponseEntity.ok(articuloService.listar(q, archivados, sinCategoria, pageable));
     }
 
     @Operation(summary = "Categorías en uso, con cuántos artículos tiene cada una")
