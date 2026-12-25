@@ -26,12 +26,23 @@ public interface ArqueoRepository extends JpaRepository<Arqueo, Long> {
     /** Newest first, voided ones included. {@code usuarioId} null lists everybody's. The pageable must be unsorted. */
     @Query("""
             SELECT a FROM Arqueo a
-            WHERE a.taller.id = :tallerId AND a.hasta >= :desde
+            WHERE a.taller.id = :tallerId
               AND (:usuarioId IS NULL OR a.registradoPor.id = :usuarioId)
             ORDER BY a.hasta DESC, a.id DESC
             """)
-    Page<Arqueo> listar(@Param("tallerId") Long tallerId, @Param("usuarioId") Long usuarioId,
-                        @Param("desde") LocalDateTime desde, Pageable pageable);
+    Page<Arqueo> listar(@Param("tallerId") Long tallerId, @Param("usuarioId") Long usuarioId, Pageable pageable);
+
+    /**
+     * What is missing (negative) or left over adding every closing since the last INICIO. Cash that comes back is left over
+     * in a later closing, so it makes up for what was missing before.
+     */
+    @Query("""
+            SELECT COALESCE(SUM(a.contado - a.esperado), 0) FROM Arqueo a
+            WHERE a.taller.id = :tallerId AND a.anuladoAt IS NULL AND a.esperado IS NOT NULL
+              AND a.id > (SELECT MAX(i.id) FROM Arqueo i
+                          WHERE i.taller.id = :tallerId AND i.anuladoAt IS NULL AND i.esperado IS NULL)
+            """)
+    BigDecimal diferenciaAcumulada(@Param("tallerId") Long tallerId);
 
     @Query("""
             SELECT COALESCE(SUM(c.monto), 0) FROM Cobro c

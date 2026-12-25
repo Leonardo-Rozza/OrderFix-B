@@ -8,7 +8,7 @@ import java.util.UUID;
 /**
  * @param operacionId identity of the form; send the same one when retrying
  * @param dejado      what stays in the drawer; everything that was counted when it is not sent
- * @param esperado    the expected amount an ADMIN had on the screen; if it is no longer that one, nothing is saved
+ * @param esperado    the expected amount that was on the screen; if it is no longer that one, nothing is saved
  */
 public record ArqueoRequest(
         @NotNull UUID operacionId,

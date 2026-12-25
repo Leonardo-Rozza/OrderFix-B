@@ -347,37 +347,63 @@ public class ArqueosTests extends IntegrationTestBase {
     }
 
     @Test
-    void anEmployeeCountsWithoutSeeingWhatThereShouldBe() throws Exception {
+    void whoeverClosesSeesTheAccountAndTheirOwnClosings() throws Exception {
         String admin = taller();
         String ana = empleado(admin, "Ana");
         String beto = empleado(admin, "Beto");
         assertThat(actual(ana).get("iniciado").asBoolean()).isFalse();
         empezar(admin, 1000);
+        venta(admin, 50, "EFECTIVO");
         salida(admin, 400, "RETIRO", "EFECTIVO", null);
-        // Not even with the switch that shows them today's charges.
-        jdbc.update("UPDATE talleres SET empleados_ven_caja_del_dia = TRUE WHERE id = ?", tallerIdFromToken(admin));
 
         JsonNode deAna = actual(ana);
-        assertThat(deAna.get("iniciado").asBoolean()).isTrue();
-        importe(deAna, "inicial", "1000");
-        List<String> ocultos = List.of("cobros", "salidas", "anulaciones", "esperado");
-        for (String campo : ocultos) assertThat(deAna.get(campo).isNull()).as(campo).isTrue();
-        assertThat(deAna.get("salidasAnteriores").isNull()).isTrue();
+        assertThat(deAna).isEqualTo(actual(admin));
+        importe(deAna, "cobros", "50");
+        importe(deAna, "salidas", "400");
+        importe(deAna, "esperado", "650");
 
-        JsonNode cierre = cierre(ana, 590);
-        for (String campo : ocultos) assertThat(cierre.get(campo).isNull()).as(campo).isTrue();
-        assertThat(cierre.get("diferencia").isNull()).isTrue();
-        importe(cierre, "contado", "590");
+        // What was on their screen is checked too: the difference they save is the one they saw.
+        Map<String, Object> pedido = con(cuenta(640), "esperado", 650);
+        venta(admin, 5, "EFECTIVO");
+        assertThat(codigo(cerrar(ana, pedido).andExpect(status().isConflict()))).isEqualTo("ARQUEO_CAMBIO");
+        JsonNode cierre = node(cerrar(ana, con(pedido, "esperado", 655)).andExpect(status().isCreated()));
+        importe(cierre, "esperado", "655");
+        importe(cierre, "diferencia", "-15");
         assertThat(cierre.get("registradoPor").asText()).isEqualTo("Ana");
-        // Sending a guess must not reveal it either.
-        cerrar(ana, con(cuenta(590), "esperado", 1)).andExpect(status().isCreated());
 
-        assertThat(historial(ana)).hasSize(2);
-        assertThat(historial(ana).findValuesAsText("diferencia")).containsOnly("null");
+        // The next day they still have it, to explain what was missing.
+        pasan(admin, 1);
+        assertThat(historial(ana)).hasSize(1);
+        importe(historial(ana).get(0), "diferencia", "-15");
         assertThat(historial(beto)).isEmpty();
-        importe(historial(admin).get(1), "diferencia", "-10");
-        authPost("/api/arqueos/" + historial(admin).get(2).get("id").asLong() + "/anulacion", ana, json(Map.of("motivo", "x")))
-                .andExpect(status().isNotFound());
+        assertThat(historial(admin)).hasSize(2);
+        anular(beto, cierre.get("id").asLong()).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void whatWasMissingIsMadeUpForWhenItComesBack() throws Exception {
+        String admin = taller();
+        String ana = empleado(admin, "Ana");
+        assertThat(actual(ana).get("diferenciaAcumulada").isNull()).isTrue();
+        empezar(admin, 1000);
+        importe(actual(ana), "diferenciaAcumulada", "0");
+        cierre(ana, 500);
+        importe(actual(ana), "diferenciaAcumulada", "-500");
+        importe(actual(ana), "esperado", "500");
+        pasan(admin, 1);
+
+        // They bring back a part, and then the rest.
+        importe(cierre(ana, "700.50"), "diferencia", "200.50");
+        importe(actual(ana), "diferenciaAcumulada", "-299.50");
+        JsonNode resto = node(cerrar(ana, con(cuenta(1000), "nota", "Me lo había llevado sin querer")).andExpect(status().isCreated()));
+        importe(resto, "diferencia", "299.50");
+        importe(actual(ana), "diferenciaAcumulada", "0");
+
+        // A voided one does not count, and starting again leaves it all behind.
+        anular(admin, resto.get("id").asLong()).andExpect(status().isOk());
+        importe(actual(ana), "diferenciaAcumulada", "-299.50");
+        empezar(admin, 700);
+        importe(actual(ana), "diferenciaAcumulada", "0");
     }
 
     @Test
@@ -390,10 +416,7 @@ public class ArqueosTests extends IntegrationTestBase {
         jdbc.update("UPDATE arqueos SET desde = ?, hasta = ? WHERE id = ?",
                 LocalDateTime.now().minusMinutes(20), LocalDateTime.now().minusMinutes(11), viejo);
         jdbc.update("UPDATE arqueos SET hasta = ? WHERE tipo = 'INICIO' AND taller_id = ?", LocalDateTime.now().minusMinutes(20), tallerIdFromToken(admin));
-        // Around midnight it is no longer today's and then it does not exist for them.
-        if (!LocalDateTime.now().minusMinutes(11).isBefore(calendar.inicioDelDia(calendar.hoy()))) {
-            assertThat(codigo(anular(ana, viejo).andExpect(status().isForbidden()))).isEqualTo("ARQUEO_ANULAR_SOLO_ADMIN");
-        }
+        assertThat(codigo(anular(ana, viejo).andExpect(status().isForbidden()))).isEqualTo("ARQUEO_ANULAR_SOLO_ADMIN");
         anular(admin, viejo).andExpect(status().isOk());
     }
 

@@ -23,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
@@ -35,6 +34,8 @@ import java.util.Optional;
  *
  * <p>A count takes the workshop row for update and only then reads the clock. Whoever registers or voids a movement holds
  * that row (shared or for update) before reading theirs, so each movement falls in exactly one period.
+ *
+ * <p>Whoever counts sees the whole account: without the difference they cannot tell a wrong count nor explain it.
  */
 @Service
 @RequiredArgsConstructor
@@ -43,7 +44,6 @@ public class ArqueoService {
 
     /** How long someone can void their own count without an ADMIN. */
     static final Duration MARGEN_PARA_DESHACER = Duration.ofMinutes(10);
-    private static final LocalDateTime SIEMPRE = LocalDate.EPOCH.atStartOfDay();
 
     private final ArqueoRepository arqueoRepository;
     private final TallerRepository tallerRepository;
@@ -60,25 +60,20 @@ public class ArqueoService {
             return CajaActual.sinIniciar();
         }
         Arqueo anterior = ultimo.get();
-        if (!RolActual.esAdmin()) {
-            return new CajaActual(true, anterior.getHasta(), anterior.getRegistradoPorNombre(), anterior.getDejado(),
-                    null, null, null, null, null);
-        }
         LocalDateTime ahora = ahora();
         Efectivo efectivo = efectivo(tallerId, anterior, ahora);
         return new CajaActual(true, anterior.getHasta(), anterior.getRegistradoPorNombre(), anterior.getDejado(),
                 efectivo.cobros(), efectivo.salidas(), efectivo.anulaciones(), efectivo.esperado(),
-                arqueoRepository.salidasDeAntes(tallerId, anterior.getHasta(), ahora, calendar.diaDe(anterior.getHasta())));
+                arqueoRepository.salidasDeAntes(tallerId, anterior.getHasta(), ahora, calendar.diaDe(anterior.getHasta())),
+                arqueoRepository.diferenciaAcumulada(tallerId));
     }
 
     @Transactional(readOnly = true)
     public Page<ArqueoResponse> listar(Pageable pageable) {
         Long tallerId = tenantService.currentTallerId();
-        boolean admin = RolActual.esAdmin();
         Long ultimoId = ultimo(tallerId).map(Arqueo::getId).orElse(null);
         // The query fixes the order (newest first); ignore any client sort.
-        return arqueoRepository.listar(tallerId, admin ? null : usuarioActual(tallerId).getId(),
-                        admin ? SIEMPRE : calendar.inicioDelDia(calendar.hoy()),
+        return arqueoRepository.listar(tallerId, RolActual.esAdmin() ? null : usuarioActual(tallerId).getId(),
                         PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()))
                 .map(arqueo -> aRespuesta(arqueo, ultimoId));
     }
@@ -112,8 +107,7 @@ public class ArqueoService {
                 "Todavía no se empezó a usar el cierre de caja. Lo empieza un administrador."));
         LocalDateTime ahora = ahora();
         Efectivo efectivo = efectivo(tallerId, anterior, ahora);
-        // An employee does not see the expected amount, so a guess of theirs is not answered either.
-        if (RolActual.esAdmin() && request.esperado() != null && request.esperado().compareTo(efectivo.esperado()) != 0) {
+        if (request.esperado() != null && request.esperado().compareTo(efectivo.esperado()) != 0) {
             throw new ConflictException("ARQUEO_CAMBIO",
                     "Hubo un movimiento de efectivo mientras contabas. Revisá el total y volvé a confirmar.");
         }
@@ -128,8 +122,7 @@ public class ArqueoService {
         planFeatureService.requerir(PlanFeature.ARQUEOS);
         Long tallerId = bloquearTaller();
         Arqueo arqueo = arqueoRepository.findByIdAndTallerId(id, tallerId)
-                .filter(encontrado -> RolActual.esAdmin() || (esDelUsuarioActual(encontrado)
-                        && !encontrado.getHasta().isBefore(calendar.inicioDelDia(calendar.hoy()))))
+                .filter(encontrado -> RolActual.esAdmin() || esDelUsuarioActual(encontrado))
                 .orElseThrow(() -> new ResourceNotFoundException("Cierre de caja no encontrado con ID: " + id));
         if (arqueo.estaAnulado()) {
             throw new ConflictException("ARQUEO_YA_ANULADO", "El cierre ya está anulado.");
@@ -205,10 +198,9 @@ public class ArqueoService {
     }
 
     private ArqueoResponse aRespuesta(Arqueo arqueo, Long ultimoId) {
-        boolean admin = RolActual.esAdmin();
         return new ArqueoResponse(arqueo.getId(), arqueo.getTipo(), arqueo.getDesde(), arqueo.getHasta(), arqueo.getInicial(),
-                admin ? arqueo.getCobros() : null, admin ? arqueo.getSalidas() : null, admin ? arqueo.getAnulaciones() : null,
-                admin ? arqueo.getEsperado() : null, arqueo.getContado(), admin ? arqueo.diferencia() : null,
+                arqueo.getCobros(), arqueo.getSalidas(), arqueo.getAnulaciones(), arqueo.getEsperado(), arqueo.getContado(),
+                arqueo.diferencia(),
                 arqueo.getDejado(), arqueo.getNota(), arqueo.getRegistradoPorNombre(),
                 arqueo.estaAnulado() ? ArqueoResponse.Estado.ANULADO : ArqueoResponse.Estado.ACTIVO,
                 arqueo.getAnuladoAt(), arqueo.getAnuladoPorNombre(), arqueo.getMotivoAnulacion(), puedeAnular(arqueo, ultimoId));

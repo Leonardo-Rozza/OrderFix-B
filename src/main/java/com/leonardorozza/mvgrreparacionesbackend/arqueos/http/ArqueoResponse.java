@@ -6,8 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * For an employee cobros, salidas, anulaciones, esperado and diferencia are always null: they include the owner's
- * withdrawals and salaries. They are also null, with inicial and desde, when the count is an INICIO.
+ * An INICIO compares nothing: desde, inicial, cobros, salidas, anulaciones, esperado and diferencia are null.
  *
  * @param puedeAnular whether the caller can void it right now
  */

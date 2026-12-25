@@ -19,13 +19,13 @@ public class ArqueoController {
 
     private final ArqueoService arqueoService;
 
-    @Operation(summary = "Efectivo desde el último cierre. Un empleado no ve cuánto tendría que haber")
+    @Operation(summary = "Efectivo desde el último cierre: cuánto tendría que haber y por qué")
     @GetMapping("/actual")
     public CajaActual actual() {
         return arqueoService.actual();
     }
 
-    @Operation(summary = "Historial, del más nuevo al más viejo. Un empleado ve solo los suyos de hoy, sin el resultado")
+    @Operation(summary = "Historial, del más nuevo al más viejo. Un empleado ve solo los suyos")
     @GetMapping
     public Page<ArqueoResponse> listar(@PageableDefault(size = 20) Pageable pageable) {
         return arqueoService.listar(pageable);

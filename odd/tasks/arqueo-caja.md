@@ -24,12 +24,16 @@ It is useful for a workshop with someone at the counter. Whoever works alone can
   voided. It has its own line.
 - "What stays in the drawer" is what was counted unless they say less. The rest is shown as taken out; it is not a `salida`,
   so it does not change Cobros or the expenses.
-- Any user closes. An employee counts without seeing the expected amount or the result: that total includes the owner's
-  withdrawals and salaries, and a count made without knowing the answer is a better control. The owner sees everything.
+- Any user closes, and whoever closes sees the whole account and the difference (owner's decision, 2026-12-25; it was hidden
+  from employees before). Without it they cannot tell a wrong count nor explain what is missing. They see totals, not who
+  withdrew or was paid. An employee's history has only their own closings, of any day.
+- Cash that was missing and comes back is registered by counting again: that closing has it left over and the note says why.
+  The app adds the differences since the last start, says what is still missing, and while counting says when it is made up
+  for. It is a sum of what is stored, so voiding a closing corrects it by itself.
 - The numbers of a closing are stored and never recalculated. A mistyped one is voided, with who and why: only the latest,
   by the owner always and by its author for 10 minutes. The next closing then starts from the one before.
 - Starting again (after months without closing) is only for the owner and stays in the history.
-- If a movement comes in while the owner is counting, saving is refused with the new total instead of storing a difference
+- If a movement comes in while someone is counting, saving is refused with the new total instead of storing a difference
   that was not on the screen.
 - PRO only for writing. Same `operacion_id` protection as the rest.
 - Code name `arqueo`: in this repository "closure" and "cierre" already mean closing the workshop's account.
@@ -53,6 +57,7 @@ customers, orders and movements, and the ZIP already has every closing.
   movements
 - [x] A2 Backend: closure guard, erasure, inventory; ZIP
 - [x] A3 Web: "Cierre de caja" tab (start, close, result, history, void), link from Cobros, "¿Qué incluye?", public texts
+- [ ] A5 Whoever closes sees the result; differences made up for in a later closing
 - [x] A4 Full checks in both repos, phone and desktop walkthrough with messy data, docs
 
 TDD on. Runners: `./mvnw test`, `./mvnw clean verify`, `-Pit-heavy`, `npx vitest run`, `scripts/e2e-docker.sh`.
