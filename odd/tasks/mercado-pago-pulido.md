@@ -1,6 +1,6 @@
 # Mercado Pago: price per subscription, founder price and no dead ends
 
-Status: in progress on `feat/mercado-pago-pulido` (both repos). Authorized by the owner on 2026-12-25 ("Dale vamos a pulir el
+Status: M1 to M7 done on `feat/mercado-pago-pulido` (both repos), not published; M8 needs the owner. Authorized by the owner on 2026-12-25 ("Dale vamos a pulir el
 módulo de MP. Vamos a dejarlo impecable"). Not authorized: publishing, turning charges on, touching the owner's Mercado Pago
 account, real payments, annual plans (recommended for later; the owner has not answered).
 
@@ -48,7 +48,7 @@ workshops get $ 14.900 for 6 months and then $ 24.900, and nobody ends up worse 
 - [x] M4 Founder price: offer, quota, change to the regular price, notice email — `4f18124`
 - [x] M5 Closing the account cancels the renewal in Mercado Pago — `5c065d4`
 - [x] M6 Web: offer, what is paid and when it changes, ways out when paused or rejected, result screen, texts — web `757108f`, `7953848`, `4c0cf8e`
-- [ ] M7 Runbook, API docs, full checks in both repos, walkthrough on phone and desktop
+- [x] M7 Runbook, API docs, full checks in both repos, walkthrough on phone and desktop
 - [ ] M8 Cycle with test accounts: pay, renew, reject, change of price, cancel (owner's steps in Mercado Pago)
 
 ## Checks
@@ -62,7 +62,9 @@ Evidence, 2026-12-25:
 - Backend `clean verify`: 2,840 unit and 992 integration tests, 0 failures, 10 skipped (opt-in email delivery guard, as before).
   `verify -Pit-heavy`: 39, 0 failures. The first full run failed on one old expectation (the offer has five fields now); one
   targeted run failed because Docker did not answer in time, and passed when repeated.
-- Web: tsc, ESLint, build and the 46 release checks pass. Unit and browser suites: see the last lines of this section.
+- Web: tsc, ESLint, build and the 46 release checks pass. Unit tests: 3,104, 0 failures. Browser suite:
+  324 passed; two of `account-access-exit` timed out on a cold machine and passed on the retry and again when run alone
+  (8 s instead of 31 s).
 - V70 applied to a local copy at V69; the runbook queries run there. Walkthrough with made-up data on phone and desktop,
   light and dark: trial, subscriber with 2 of 6 charges, cancel dialog, paused, result screen while waiting. It found three
   texts that did not fit a subscriber (heading, free card, badge), fixed in web `4c0cf8e`.
