@@ -1,6 +1,6 @@
 # Cash closing (Cierre de caja), stage 3 of sales + expenses + cash closing
 
-Status: in progress, 2026-12-24. Branch `feat/cierre-caja` in both repos. Authorized by the owner ("Dale, arrancá con el
+Status: finished on the branches, 2026-12-25; not published. Branch `feat/cierre-caja` in both repos. Authorized by the owner ("Dale, arrancá con el
 Cierre de caja"); publishing needs its own yes.
 
 ## Problem and outcome
@@ -52,9 +52,21 @@ customers, orders and movements, and the ZIP already has every closing.
 - [x] A1 Backend: V69, start, close, current state, history, void; shared lock; H2 and PostgreSQL tests with simultaneous
   movements
 - [x] A2 Backend: closure guard, erasure, inventory; ZIP
-- [ ] A3 Web: "Cierre de caja" tab (start, close, result, history, void), link from Cobros, "¿Qué incluye?", public texts
-- [ ] A4 Full checks in both repos, phone and desktop walkthrough with messy data, docs
+- [x] A3 Web: "Cierre de caja" tab (start, close, result, history, void), link from Cobros, "¿Qué incluye?", public texts
+- [x] A4 Full checks in both repos, phone and desktop walkthrough with messy data, docs
 
 TDD on. Runners: `./mvnw test`, `./mvnw clean verify`, `-Pit-heavy`, `npx vitest run`, `scripts/e2e-docker.sh`.
 Native review is off clone-local in both repos. Delivery: one batch, single branch per repo, published after the owner's
 yes (backend first).
+
+## Evidence
+
+- Backend `1fc0c36`: `clean verify` 2,802 unit and 969 integration tests (10 skipped: `EmailDeliveryGuardPostgresIT`, opt-in);
+  heavy 39. Without the shared lock, `aMovementThatWaitsForAClosingIsLaterThanTheClosing` fails.
+- Web `47d984b`: 3,069 unit tests, 46 release checks, build. Browser: 322 of 323 in the full run; the one that failed was
+  the new desktop test, whose simulated server did not answer the expenses summary. Fixed and repeated with the mobile one: 5 of 5.
+- By hand on the local stack, phone and 1024 px: start with cents, a sale while counting (new total, what was typed stays),
+  leaving a part, a backdated expense, voiding an old sale (negative total, explained), and a count by an employee.
+- Not checked: a real iPhone; the ZIP sheet in Excel or Google Sheets.
+
+Next step: publish with the owner's yes, backend first (V69), then the web.
