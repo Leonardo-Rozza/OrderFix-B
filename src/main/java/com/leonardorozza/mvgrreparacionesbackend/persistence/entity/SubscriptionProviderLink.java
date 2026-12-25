@@ -3,6 +3,7 @@ package com.leonardorozza.mvgrreparacionesbackend.persistence.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
@@ -63,6 +64,24 @@ public class SubscriptionProviderLink {
     /** Terminal renewal confirmation, independent of the remaining paid entitlement. */
     @Column(name = "cancellation_confirmed_at")
     private Instant cancellationConfirmedAt;
+
+    /** The contracted price, fixed when the checkout is prepared; the database refuses to change it. */
+    @Column(precision = 12, scale = 2)
+    private BigDecimal amount;
+
+    @Column(length = 3)
+    private String currency;
+
+    /** Only with a promotion: what is charged once {@link #promoMonths} months are paid. */
+    @Column(name = "regular_amount", precision = 12, scale = 2)
+    private BigDecimal regularAmount;
+
+    @Column(name = "promo_months")
+    private Integer promoMonths;
+
+    /** When Mercado Pago confirmed that the next charges use the regular amount. */
+    @Column(name = "regular_price_since")
+    private Instant regularPriceSince;
 
     @Column(name = "last_reconciled_at")
     private Instant lastReconciledAt;

@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -67,6 +68,9 @@ class SubscriptionNoticeScanIT extends SubscriptionBillingFixture {
     @Autowired private SubscriptionNoticeScan scan;
     @Autowired private SubscriptionEmailWorker worker;
     @Autowired private Recording transport;
+    @Autowired private SubscriptionEmailCapture capture;
+    @Autowired private com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository subscriptions;
+    @Autowired private org.springframework.transaction.PlatformTransactionManager manager;
 
     @BeforeEach
     void paidWorkshop() {
@@ -170,6 +174,32 @@ class SubscriptionNoticeScanIT extends SubscriptionBillingFixture {
         courtesy(today().plusDays(10));
         assertThat(delivered()).containsExactly("DESCARTADO");
         assertThat(transport.sent).isEmpty();
+    }
+
+    @Test
+    void theNewPriceIsAnnouncedOnceBeforeItsFirstChargeAndNotAfterCancelling() {
+        priceChanging();
+        priceChanging();
+        assertThat(delivered()).containsExactly("ACEPTADO");
+        assertThat(transport.sent).singleElement().satisfies(request -> {
+            assertThat(request.notice().monto()).isEqualByComparingTo("24900.00");
+            assertThat(request.notice().fecha()).isEqualTo(today().plusDays(20));
+        });
+
+        jdbc.update("DELETE FROM suscripcion_email_eventos");
+        priceChanging();
+        cancelled(Duration.ZERO);
+        assertThat(delivered()).containsExactly("DESCARTADO");
+        assertThat(transport.sent).hasSize(1);
+    }
+
+    private void priceChanging() {
+        new TransactionTemplate(manager).executeWithoutResult(status -> {
+            var subscription = subscriptions.findByTallerId(workshop).orElseThrow();
+            subscription.setMpNextPaymentAt(today().plusDays(20).atTime(12, 0)
+                    .atZone(ZoneId.of("America/Argentina/Buenos_Aires")).toInstant());
+            capture.priceChanging(subscription, linkId, new java.math.BigDecimal("24900.00"), "ARS");
+        });
     }
 
     private static LocalDate today() {

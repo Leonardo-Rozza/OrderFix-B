@@ -126,7 +126,7 @@ class MercadoPagoClosureIT {
                 new BigDecimal("24900.00"), BigDecimal.ZERO, approvedAt, approvedAt);
         var context = observations.paymentContext(invoiceId, invoice);
         observations.applyAuthorizedPayment(invoiceId, invoice, context,
-                approvalEvidence.verify(invoice, actual, invoiceId, providerId, reference));
+                approvalEvidence.verify(invoice, actual, invoiceId, providerId, reference, context.price()));
     }
 
     /** SQL proof fixture exercises V34/store guards; JWT/password verification is covered by command IT. */

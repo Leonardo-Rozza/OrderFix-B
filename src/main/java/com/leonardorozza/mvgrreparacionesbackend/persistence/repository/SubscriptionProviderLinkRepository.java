@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,6 +44,19 @@ public interface SubscriptionProviderLinkRepository extends JpaRepository<Subscr
             """)
     Optional<SubscriptionProviderLink> findMercadoPagoByExternalReference(
             @Param("externalReference") String externalReference);
+
+    /** Workshops other than this one that paid with the founder price or are holding a place. */
+    @Query("""
+            select count(distinct l.suscripcion.id)
+            from SubscriptionProviderLink l
+            where l.promoMonths is not null
+              and l.suscripcion.id <> :subscriptionId
+              and (exists (select 1 from SubscriptionPayment p where p.providerLink = l and p.approvedAt is not null)
+                   or (l.current = true and (l.status in ('authorized', 'paused')
+                       or (l.status in ('creating', 'retryable', 'pending') and l.createdAt > :reservedSince))))
+            """)
+    long countOtherFounders(@Param("subscriptionId") Long subscriptionId,
+                            @Param("reservedSince") Instant reservedSince);
 
     @Query("""
             select l.externalSubscriptionId

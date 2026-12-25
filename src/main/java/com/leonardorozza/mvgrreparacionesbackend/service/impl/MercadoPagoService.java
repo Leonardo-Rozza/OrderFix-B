@@ -2,6 +2,7 @@ package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
+import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.PagoException;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.pago.CheckoutResponseDto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.pago.mercadopago.MercadoPagoAuthorizedPaymentResponse;
@@ -24,7 +25,6 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Adaptador de Mercado Pago para suscripciones recurrentes.
@@ -51,6 +51,7 @@ public class MercadoPagoService {
     private final MercadoPagoWebhookSignatureValidator signatureValidator;
     private final TaskExecutor eventTaskExecutor;
     private final MercadoPagoApprovedPaymentEvidenceClient approvalEvidenceClient;
+    private final MercadoPagoPreapprovalClient preapprovalClient;
 
     public MercadoPagoService(MercadoPagoProperties props, RestClient restClient, TenantService tenantService,
                               MercadoPagoCheckoutStateService checkoutStateService,
@@ -59,7 +60,8 @@ public class MercadoPagoService {
                               MercadoPagoWebhookSignatureValidator signatureValidator, TaskExecutor executor) {
         this(props, restClient, tenantService, checkoutStateService, subscriptionStateService, inboxService,
                 validator, signatureValidator, executor,
-                new MercadoPagoApprovedPaymentEvidenceClient(props, restClient, validator));
+                new MercadoPagoApprovedPaymentEvidenceClient(props, restClient, validator),
+                new MercadoPagoPreapprovalClient(props, restClient, validator));
     }
 
     @Autowired
@@ -73,7 +75,8 @@ public class MercadoPagoService {
             MercadoPagoResponseValidator responseValidator,
             MercadoPagoWebhookSignatureValidator signatureValidator,
             @Qualifier("applicationTaskExecutor") TaskExecutor eventTaskExecutor,
-            MercadoPagoApprovedPaymentEvidenceClient approvalEvidenceClient) {
+            MercadoPagoApprovedPaymentEvidenceClient approvalEvidenceClient,
+            MercadoPagoPreapprovalClient preapprovalClient) {
         this.props = props;
         this.mercadoPagoRestClient = mercadoPagoRestClient;
         this.tenantService = tenantService;
@@ -84,6 +87,7 @@ public class MercadoPagoService {
         this.signatureValidator = signatureValidator;
         this.eventTaskExecutor = eventTaskExecutor;
         this.approvalEvidenceClient = approvalEvidenceClient;
+        this.preapprovalClient = preapprovalClient;
     }
 
     public CheckoutResponseDto crearCheckoutSuscripcion() {
@@ -92,6 +96,11 @@ public class MercadoPagoService {
         Long tallerId = tenantService.currentTallerId();
         MercadoPagoCheckoutStateService.CheckoutPreparation preparation =
                 checkoutStateService.prepare(tallerId);
+        if (preparation.outdated()) {
+            retireOutdatedCheckout(tallerId);
+            preparation = checkoutStateService.prepare(tallerId);
+            if (preparation.outdated()) throw new PagoException("El precio cambió recién. Probá de nuevo.");
+        }
         if (preparation.existing()) {
             checkoutStateService.requireCheckoutDelivery(tallerId, preparation.linkId());
             return preparation.existingResponse();
@@ -100,7 +109,7 @@ public class MercadoPagoService {
         MercadoPagoPreapprovalRequest request = new MercadoPagoPreapprovalRequest(
                 props.getReason(),
                 new MercadoPagoPreapprovalRequest.AutoRecurring(
-                        1, "months", props.getAmount(), props.getCurrency()),
+                        1, "months", preparation.price().amount(), preparation.price().currency()),
                 props.getBackUrl(),
                 preparation.payerEmail(),
                 "pending",
@@ -120,11 +129,11 @@ public class MercadoPagoService {
             checkoutStateService.markAttemptFailed(preparation.linkId());
             logProviderFailure("crear preapproval", null, ex);
             throw new PagoException(
-                    "No se pudo iniciar el checkout de Mercado Pago. Podés reintentarlo sin generar un duplicado.", ex);
+                    "No pudimos abrir el pago de Mercado Pago. Probá de nuevo: no se genera un cobro duplicado.", ex);
         }
 
         try {
-            responseValidator.validateCreatedPreapproval(response, preparation.externalReference());
+            responseValidator.validateCreatedPreapproval(response, preparation.externalReference(), preparation.price());
         } catch (PagoException ex) {
             checkoutStateService.markAttemptFailed(preparation.linkId());
             throw ex;
@@ -189,6 +198,7 @@ public class MercadoPagoService {
                 subscriptionStateService.markReconciliationStarted(preapprovalId);
                 processPreapproval(preapprovalId);
                 processAuthorizedPaymentsForSubscription(preapprovalId);
+                applyDuePriceChange(preapprovalId);
                 subscriptionStateService.markReconciliationSucceeded(preapprovalId);
             } catch (RuntimeException ex) {
                 try {
@@ -213,45 +223,56 @@ public class MercadoPagoService {
         boolean hasRemotePreapproval = state.preapprovalId() != null
                 && !state.preapprovalId().isBlank();
         if (hasRemotePreapproval && !props.isEnabled()) {
-            throw new PagoException(
-                    "No se puede cancelar la suscripción porque Mercado Pago está deshabilitado. "
-                            + "El plan local no fue modificado.");
+            throw new PagoException("Mercado Pago está deshabilitado por el momento, así que no pudimos cancelar "
+                    + "la renovación. Tu plan sigue igual.");
         }
-
         if (hasRemotePreapproval) {
-            if (state.linkId() == null || state.externalReference() == null || state.externalReference().isBlank()
-                    || !state.preapprovalId().matches("[A-Za-z0-9_-]{1,255}")
-                    || props.getCollectorId() == null || props.getApplicationId() == null) {
-                throw unconfirmedCancellation();
-            }
-            MercadoPagoPreapprovalResponse confirmation;
-            try {
-                confirmation = mercadoPagoRestClient.put()
-                        .uri("/preapproval/{id}", state.preapprovalId())
-                        .header(HttpHeaders.AUTHORIZATION, bearerToken())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(Map.of("status", "canceled"))
-                        .retrieve()
-                        .onStatus(status -> !status.is2xxSuccessful(), (request, response) -> {
-                            throw unconfirmedCancellation();
-                        })
-                        .body(MercadoPagoPreapprovalResponse.class);
-            } catch (RestClientException failure) {
-                throw unconfirmedCancellation();
-            }
-            responseValidator.validatePreapproval(confirmation, state.preapprovalId(), state.externalReference());
-            if (!"canceled".equals(confirmation.status())) {
-                throw unconfirmedCancellation();
-            }
+            cancelRemote(state);
         }
 
         subscriptionStateService.applyLocalCancellation(tallerId, state);
         log.info("Cancelación de renovación confirmada para el taller {}.", tallerId);
     }
 
-    private PagoException unconfirmedCancellation() {
-        return new PagoException("No se pudo confirmar la cancelación de la renovación en Mercado Pago. "
-                + "El estado local no fue modificado.");
+    private void cancelRemote(MercadoPagoSubscriptionStateService.CancellationState state) {
+        boolean confirmed;
+        try {
+            confirmed = state.linkId() != null && state.externalReference() != null
+                    && !state.externalReference().isBlank()
+                    && preapprovalClient.cancel(state.preapprovalId(), state.externalReference());
+        } catch (PagoException | RestClientException unavailable) {
+            // No cause: provider details must not reach the response.
+            confirmed = false;
+        }
+        if (!confirmed) {
+            throw new PagoException("No pudimos confirmar la cancelación en Mercado Pago. Tu plan sigue igual: "
+                    + "probá de nuevo en unos minutos.");
+        }
+    }
+
+    /** The workshop never paid it. If it did just now, that subscription wins and nothing is cancelled. */
+    private void retireOutdatedCheckout(Long tallerId) {
+        var state = subscriptionStateService.cancellationState(tallerId);
+        var remote = preapprovalClient.read(state.preapprovalId(), state.externalReference());
+        if (!"pending".equalsIgnoreCase(remote.status())
+                && !MercadoPagoPreapprovalClient.isCancelled(remote.status())) {
+            subscriptionStateService.applyPreapproval(state.preapprovalId(), remote);
+            throw new ConflictException(
+                    "Mercado Pago ya está procesando tu suscripción. Esperá unos minutos y volvé a mirar tu plan.");
+        }
+        if (!MercadoPagoPreapprovalClient.isCancelled(remote.status())) cancelRemote(state);
+        subscriptionStateService.applyLocalCancellation(tallerId, state);
+    }
+
+    /** The founder months are paid: from the next charge generated on, the regular price. Retried every cycle. */
+    private void applyDuePriceChange(String preapprovalId) {
+        var due = subscriptionStateService.duePriceChange(preapprovalId).orElse(null);
+        if (due == null) return;
+        var response = preapprovalClient.changeAmount(preapprovalId, due.externalReference(), due.regularAmount());
+        subscriptionStateService.applyPreapproval(preapprovalId, response);
+        if (response.autoRecurring().transactionAmount().compareTo(due.regularAmount()) != 0) {
+            throw new PagoException("Mercado Pago no aplicó el precio habitual de la suscripción.");
+        }
     }
 
     public boolean firmaWebhookValida(String dataId, String xSignature, String xRequestId) {
@@ -323,7 +344,12 @@ public class MercadoPagoService {
         if (response == null || response.id() == null || !response.id().equals(dataId)) {
             throw new PagoException("La factura recurrente no coincide con el identificador solicitado.");
         }
-        applyPaymentObservation(response, null);
+        if (wasCharged(response)) applyPaymentObservation(response, null);
+    }
+
+    /** Mercado Pago lists the next charge as scheduled before it has a payment; there is nothing to apply yet. */
+    private boolean wasCharged(MercadoPagoAuthorizedPaymentResponse invoice) {
+        return invoice == null || invoice.payment() != null || !"scheduled".equalsIgnoreCase(invoice.status());
     }
 
     private boolean processPayment(String dataId) {
@@ -374,7 +400,7 @@ public class MercadoPagoService {
         BigDecimal refunded = actual.transactionAmountRefunded();
         if ("approved".equalsIgnoreCase(actual.status()) && (refunded == null || refunded.signum() == 0)) {
             evidence = approvalEvidenceClient.verify(invoice, actual, invoice.id(),
-                    captured.preapprovalId(), captured.externalReference());
+                    captured.preapprovalId(), captured.externalReference(), captured.price());
         }
         var currentInvoice = mergeCurrentPaymentState(invoice, actual);
         subscriptionStateService.applyAuthorizedPayment(currentInvoice.id(), currentInvoice, captured, evidence);
@@ -459,8 +485,8 @@ public class MercadoPagoService {
             if (response == null || response.results() == null) {
                 throw new PagoException("Respuesta inválida de Mercado Pago al conciliar facturas.");
             }
-            response.results().forEach(payment ->
-                    applyPaymentObservation(payment, null));
+            response.results().stream().filter(this::wasCharged)
+                    .forEach(invoice -> applyPaymentObservation(invoice, null));
 
             offset += response.results().size();
             Integer total = response.paging() == null ? null : response.paging().total();
@@ -488,10 +514,10 @@ public class MercadoPagoService {
 
     private void requireCheckoutEnabled() {
         if (!props.isEnabled()) {
-            throw new PagoException("La integración con Mercado Pago no está habilitada.");
+            throw new PagoException("La contratación de PRO no está disponible por el momento.");
         }
         if (!props.isCheckoutEnabled()) {
-            throw new PagoException("Los nuevos checkouts están temporalmente deshabilitados.");
+            throw new PagoException("La contratación de PRO no está disponible por el momento.");
         }
     }
 

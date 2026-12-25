@@ -209,7 +209,7 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
     }
 
     @Test
-    void cobroRechazadoCierraAccesoYAprobadoReactivaSinDuplicarFactura() throws Exception {
+    void primerCobroRechazadoNoTerminaLaPruebaYAprobadoActivaSinDuplicarFactura() throws Exception {
         configureExpectedAccount();
         String token = registrar("Taller MP Cobros", "mp-cobros-" + UUID.randomUUID() + "@test.com");
         long tallerId = tallerId(token);
@@ -224,16 +224,17 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
         observeInvoice("invoice-1",
                 authorizedPayment("invoice-1", "pre-payments", preparation.externalReference(), "rejected"));
         var rejected = suscripcionRepository.findByTallerId(tallerId).orElseThrow();
-        assertThat(rejected.getPlan()).isEqualTo(PlanType.PRO);
-        assertThat(rejected.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+        // The trial was never paid with this charge, so its rejection does not end it.
+        assertThat(rejected.getPlan()).isEqualTo(PlanType.FREE);
+        assertThat(rejected.getEstado()).isEqualTo(EstadoSuscripcion.TRIAL);
         long countAfterRejected = paymentRepository.count();
 
         subscriptionStateService.applyPreapproval("pre-payments", new MercadoPagoPreapprovalResponse(
                 "pre-payments", "authorized", null, preparation.externalReference(), "payer-1",
                 100200300L, 12345678L, null, recurring()));
         assertThat(suscripcionRepository.findByTallerId(tallerId).orElseThrow().getEstado())
-                .as("el preapproval autorizado no debe tapar la mora de la última factura")
-                .isEqualTo(EstadoSuscripcion.VENCIDA);
+                .as("el preapproval autorizado no concede PRO sin un pago aprobado")
+                .isEqualTo(EstadoSuscripcion.TRIAL);
 
         observeInvoice("invoice-1",
                 authorizedPayment("invoice-1", "pre-payments", preparation.externalReference(),
@@ -267,7 +268,8 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
                         "approved", OffsetDateTime.parse("2026-08-14T01:00:00Z")));
 
         var subscription = suscripcionRepository.findByTallerId(tallerId).orElseThrow();
-        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+        assertThat(subscription.getPlan()).isEqualTo(PlanType.FREE);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.TRIAL);
         assertThat(subscription.getMpLastAuthorizedPaymentId()).isEqualTo("invoice-new");
         assertThat(paymentRepository
                 .findByProviderAndExternalAuthorizedPaymentId("MERCADO_PAGO", "invoice-old"))
@@ -334,7 +336,7 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
         var canceled = suscripcionRepository.findByTallerId(tallerId).orElseThrow();
         var link = linkRepository.findById(preparation.linkId()).orElseThrow();
         assertThat(canceled.getPlan()).isEqualTo(PlanType.FREE);
-        assertThat(canceled.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+        assertThat(canceled.getEstado()).isEqualTo(EstadoSuscripcion.TRIAL);
         assertThat(canceled.getMpStatus()).isEqualTo("canceled");
         assertThat(canceled.getMpPreapprovalId()).isEqualTo("pre-cancel");
         assertThat(canceled.getMpExternalReference()).isEqualTo(preparation.externalReference());
@@ -377,7 +379,8 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
         assertThat(payment.getPaymentStatus()).isEqualTo("refunded");
         assertThat(payment.getProviderModifiedAt())
                 .isEqualTo(OffsetDateTime.parse("2026-08-20T12:00:00Z").toInstant());
-        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+        assertThat(subscription.getPlan()).isEqualTo(PlanType.FREE);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.TRIAL);
     }
 
     @Test
@@ -406,7 +409,8 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
                         OffsetDateTime.parse("2026-10-01T01:00:00Z")));
 
         var subscription = suscripcionRepository.findByTallerId(tallerId).orElseThrow();
-        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+        assertThat(subscription.getPlan()).isEqualTo(PlanType.FREE);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.TRIAL);
         assertThat(subscription.getMpLastAuthorizedPaymentId()).isEqualTo("invoice-september");
         assertThat(paymentRepository.findByProviderAndExternalAuthorizedPaymentId(
                 "MERCADO_PAGO", "invoice-august")).isPresent();
@@ -421,7 +425,8 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
             var payment = new MercadoPagoPaymentResponse(invoice.payment().id(), "approved", "accredited",
                     properties.getCollectorId(), invoice.externalReference(), invoice.currencyId(),
                     invoice.transactionAmount(), BigDecimal.ZERO, approvedAt, approvedAt);
-            proof = approvalEvidence.verify(invoice, payment, id, context.preapprovalId(), context.externalReference());
+            proof = approvalEvidence.verify(invoice, payment, id, context.preapprovalId(), context.externalReference(),
+                    context.price());
         }
         subscriptionStateService.applyAuthorizedPayment(id, invoice, context, proof);
     }

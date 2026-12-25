@@ -34,6 +34,7 @@ public class SubscriptionNoticeTruth {
                     && payments.findByProviderAndExternalAuthorizedPaymentId("MERCADO_PAGO",
                                     key.substring("invoice:".length()))
                             .map(payment -> "rejected".equals(payment.getPaymentStatus())).orElse(false);
+            case PRECIO_POR_CAMBIAR -> date != null && clock.instant().isBefore(date) && !renewalStopped(subscription);
             case RENOVACION_CANCELADA -> date != null && clock.instant().isBefore(date);
             case PRO_POR_TERMINAR -> {
                 var entitlement = entitlements.resolve(subscription);

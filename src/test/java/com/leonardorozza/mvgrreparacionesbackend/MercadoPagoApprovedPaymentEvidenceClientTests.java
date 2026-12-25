@@ -4,6 +4,7 @@ import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoP
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.PagoException;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.pago.mercadopago.MercadoPagoAuthorizedPaymentResponse;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.pago.mercadopago.MercadoPagoPaymentResponse;
+import com.leonardorozza.mvgrreparacionesbackend.service.impl.ContractedPrice;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.MercadoPagoApprovedPaymentEvidenceClient;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.MercadoPagoResponseValidator;
 import org.junit.jupiter.api.AfterEach;
@@ -42,6 +43,7 @@ class MercadoPagoApprovedPaymentEvidenceClientTests {
     private static final Instant NOW = Instant.parse("2026-10-10T12:00:00Z");
     private static final Instant APPROVAL = Instant.parse("2026-10-08T13:15:30Z");
     private static final OffsetDateTime SCHEDULED = OffsetDateTime.parse("2026-10-05T13:15:30Z");
+    private static final ContractedPrice PRICE = ContractedPrice.regular(new BigDecimal("24900.00"), "ARS");
     private MercadoPagoProperties properties;
     private MercadoPagoResponseValidator validator;
     private RestClient restClient;
@@ -131,14 +133,14 @@ class MercadoPagoApprovedPaymentEvidenceClientTests {
         assertThat(payment.dateLastUpdated().toInstant()).isEqualTo(APPROVAL);
         assertThat(payment.dateApproved()).isNull();
         assertThatThrownBy(() -> validator.requireApprovedPaymentEvidence(
-                payment, invoice(), "9001", "pre-1", REFERENCE, NOW))
+                payment, invoice(), "9001", "pre-1", REFERENCE, PRICE, NOW))
                 .isInstanceOf(PagoException.class).hasNoCause();
     }
 
     @Test
     void alreadyFetchedPaymentUsesTheSameStrictFactsWithoutAnotherRequest() {
         var evidence = evidenceClient.verify(invoice(), fetchedPayment("approved", BigDecimal.ZERO,
-                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE);
+                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE, PRICE);
 
         assertThat(evidence.approvedAt()).isEqualTo(APPROVAL);
         assertThat(evidence.paymentId()).isEqualTo("7001");
@@ -150,27 +152,27 @@ class MercadoPagoApprovedPaymentEvidenceClientTests {
     @ValueSource(strings = {"pending", "rejected", "charged_back", "refunded", "partially_refunded"})
     void alreadyFetchedNegativePaymentCannotBecomePositiveEvidence(String status) {
         assertSafeFailure(() -> evidenceClient.verify(invoice(), fetchedPayment(status, BigDecimal.ZERO,
-                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE));
+                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE, PRICE));
     }
 
     @Test
     void alreadyFetchedPaymentRequiresActualDateAndExplicitZeroRefund() {
         assertSafeFailure(() -> evidenceClient.verify(invoice(), fetchedPayment("approved", BigDecimal.ZERO, null),
-                "9001", "pre-1", REFERENCE));
+                "9001", "pre-1", REFERENCE, PRICE));
         assertSafeFailure(() -> evidenceClient.verify(invoice(), fetchedPayment("approved", null,
-                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE));
+                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE, PRICE));
         assertSafeFailure(() -> evidenceClient.verify(invoice(), fetchedPayment("approved", new BigDecimal("1.00"),
-                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE));
+                OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC)), "9001", "pre-1", REFERENCE, PRICE));
     }
 
     @Test
     void alreadyFetchedPaymentStillRejectsForeignInvoiceAndPaymentIdentity() {
         var payment = fetchedPayment("approved", BigDecimal.ZERO, OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC));
-        assertSafeFailure(() -> evidenceClient.verify(invoice(), payment, "other-invoice", "pre-1", REFERENCE));
+        assertSafeFailure(() -> evidenceClient.verify(invoice(), payment, "other-invoice", "pre-1", REFERENCE, PRICE));
         var wrongPayment = new MercadoPagoPaymentResponse("other-payment", "approved", "accredited", 100200300L,
                 REFERENCE, "ARS", new BigDecimal("24900.00"), BigDecimal.ZERO,
                 OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC), OffsetDateTime.ofInstant(APPROVAL, ZoneOffset.UTC));
-        assertSafeFailure(() -> evidenceClient.verify(invoice(), wrongPayment, "9001", "pre-1", REFERENCE));
+        assertSafeFailure(() -> evidenceClient.verify(invoice(), wrongPayment, "9001", "pre-1", REFERENCE, PRICE));
     }
 
     private MercadoPagoPaymentResponse fetchedPayment(String status, BigDecimal refund, OffsetDateTime approvedAt) {
@@ -234,9 +236,9 @@ class MercadoPagoApprovedPaymentEvidenceClientTests {
     @NullAndEmptySource
     @ValueSource(strings = {" "})
     void absentTrustedIdentifiersRejectBeforeFetchingPayment(String identifier) {
-        assertSafeFailure(() -> evidenceClient.inspect(invoice(), identifier, "pre-1", REFERENCE));
-        assertSafeFailure(() -> evidenceClient.inspect(invoice(), "9001", identifier, REFERENCE));
-        assertSafeFailure(() -> evidenceClient.inspect(invoice(), "9001", "pre-1", identifier));
+        assertSafeFailure(() -> evidenceClient.inspect(invoice(), identifier, "pre-1", REFERENCE, PRICE));
+        assertSafeFailure(() -> evidenceClient.inspect(invoice(), "9001", identifier, REFERENCE, PRICE));
+        assertSafeFailure(() -> evidenceClient.inspect(invoice(), "9001", "pre-1", identifier, PRICE));
     }
 
     @ParameterizedTest
@@ -332,7 +334,7 @@ class MercadoPagoApprovedPaymentEvidenceClientTests {
 
     private MercadoPagoApprovedPaymentEvidenceClient.ApprovedPaymentEvidence inspect(
             MercadoPagoAuthorizedPaymentResponse invoice) {
-        return evidenceClient.inspect(invoice, "9001", "pre-1", REFERENCE);
+        return evidenceClient.inspect(invoice, "9001", "pre-1", REFERENCE, PRICE);
     }
 
     private void assertSafeFailure(org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {

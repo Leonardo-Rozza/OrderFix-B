@@ -20,8 +20,9 @@ public class MercadoPagoResponseValidator {
 
     public void validateCreatedPreapproval(
             MercadoPagoPreapprovalResponse response,
-            String expectedExternalReference) {
-        validatePreapproval(response, response == null ? null : response.id(), expectedExternalReference);
+            String expectedExternalReference,
+            ContractedPrice price) {
+        validatePreapproval(response, response == null ? null : response.id(), expectedExternalReference, price);
         if (response.initPoint() == null || response.initPoint().isBlank()) {
             throw invalidResponse();
         }
@@ -41,6 +42,20 @@ public class MercadoPagoResponseValidator {
     public void validatePreapproval(
             MercadoPagoPreapprovalResponse response,
             String expectedId,
+            String expectedExternalReference,
+            ContractedPrice price) {
+        validateIdentity(response, expectedId, expectedExternalReference);
+        MercadoPagoPreapprovalResponse.AutoRecurring recurring = response.autoRecurring();
+        if (recurring == null) {
+            throw invalidResponse();
+        }
+        validateMoney(recurring.transactionAmount(), recurring.currencyId(), price);
+    }
+
+    /** Enough to cancel: leaving never depends on the amount. */
+    public void validateIdentity(
+            MercadoPagoPreapprovalResponse response,
+            String expectedId,
             String expectedExternalReference) {
         if (response == null || blank(response.id()) || blank(response.status())
                 || !response.id().equals(expectedId)
@@ -51,18 +66,14 @@ public class MercadoPagoResponseValidator {
                 || !props.getApplicationId().equals(response.applicationId())) {
             throw new PagoException("La suscripción informada no pertenece a la cuenta configurada.");
         }
-        MercadoPagoPreapprovalResponse.AutoRecurring recurring = response.autoRecurring();
-        if (recurring == null) {
-            throw invalidResponse();
-        }
-        validateMoney(recurring.transactionAmount(), recurring.currencyId());
     }
 
     public void validateAuthorizedPayment(
             MercadoPagoAuthorizedPaymentResponse response,
             String expectedId,
             String expectedPreapprovalId,
-            String expectedExternalReference) {
+            String expectedExternalReference,
+            ContractedPrice price) {
         if (response == null || blank(response.id()) || !response.id().equals(expectedId)
                 || !expectedPreapprovalId.equals(response.preapprovalId())
                 || (response.debitDate() == null && response.dateCreated() == null)) {
@@ -76,12 +87,13 @@ public class MercadoPagoResponseValidator {
         if (payment == null || blank(payment.id()) || blank(payment.status())) {
             throw invalidResponse();
         }
-        validateMoney(response.transactionAmount(), response.currencyId());
+        validateMoney(response.transactionAmount(), response.currencyId(), price);
     }
 
     /**
      * @return {@code false} solo cuando el recurso pertenece explícitamente a otro collector.
      * Las respuestas incompletas o inconsistentes fallan para que el inbox pueda reintentarlas.
+     * Acá todavía no se sabe de qué suscripción es: el importe se valida contra su factura.
      */
     public boolean validatePayment(
             MercadoPagoPaymentResponse response,
@@ -93,7 +105,10 @@ public class MercadoPagoResponseValidator {
         if (!props.getCollectorId().equals(response.collectorId())) {
             return false;
         }
-        validateMoney(response.transactionAmount(), response.currencyId());
+        if (response.transactionAmount() == null || response.transactionAmount().signum() <= 0
+                || blank(response.currencyId())) {
+            throw invalidResponse();
+        }
         BigDecimal refunded = response.transactionAmountRefunded();
         if (refunded != null && (refunded.signum() < 0
                 || refunded.compareTo(response.transactionAmount()) > 0)) {
@@ -124,7 +139,8 @@ public class MercadoPagoResponseValidator {
             MercadoPagoAuthorizedPaymentResponse invoice,
             String expectedInvoiceId,
             String expectedPreapprovalId,
-            String expectedExternalReference) {
+            String expectedExternalReference,
+            ContractedPrice price) {
         var nestedPayment = invoice == null ? null : invoice.payment();
         if (blank(expectedInvoiceId) || blank(expectedPreapprovalId) || blank(expectedExternalReference)
                 || invoice == null || !expectedInvoiceId.equals(invoice.id())
@@ -132,7 +148,7 @@ public class MercadoPagoResponseValidator {
                 || !expectedExternalReference.equals(invoice.externalReference())
                 || nestedPayment == null || nestedPayment.id() == null
                 || !nestedPayment.id().matches("[A-Za-z0-9_-]{1,255}")
-                || !approvedMoneyMatches(invoice.transactionAmount(), invoice.currencyId())) {
+                || price == null || !price.charges(invoice.transactionAmount(), invoice.currencyId())) {
             throw unverifiedApproval();
         }
         return nestedPayment.id();
@@ -145,13 +161,14 @@ public class MercadoPagoResponseValidator {
             String expectedInvoiceId,
             String expectedPreapprovalId,
             String expectedExternalReference,
+            ContractedPrice price,
             Instant observedAt) {
         String paymentId = requireApprovedPaymentInvoiceBinding(
-                invoice, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference);
+                invoice, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference, price);
         if (payment == null || !paymentId.equals(payment.id())
                 || props.getCollectorId() == null || props.getCollectorId() <= 0
                 || !props.getCollectorId().equals(payment.collectorId())
-                || !approvedMoneyMatches(payment.transactionAmount(), payment.currencyId())
+                || !price.charges(payment.transactionAmount(), payment.currencyId())
                 || payment.transactionAmount().compareTo(invoice.transactionAmount()) != 0
                 || !payment.currencyId().equalsIgnoreCase(invoice.currencyId())
                 || (payment.externalReference() != null
@@ -166,22 +183,12 @@ public class MercadoPagoResponseValidator {
         return payment.dateApproved().toInstant();
     }
 
-    private boolean approvedMoneyMatches(BigDecimal amount, String currency) {
-        BigDecimal expectedAmount = props.getAmount();
-        String expectedCurrency = props.getCurrency();
-        return expectedAmount != null && expectedAmount.signum() > 0
-                && amount != null && amount.signum() > 0 && expectedAmount.compareTo(amount) == 0
-                && expectedCurrency != null && expectedCurrency.matches("[A-Za-z]{3}")
-                && currency != null && expectedCurrency.equalsIgnoreCase(currency);
-    }
-
     private PagoException unverifiedApproval() {
         return new PagoException("No se pudo verificar la aprobación del pago de la suscripción.");
     }
 
-    private void validateMoney(BigDecimal amount, String currency) {
-        if (amount == null || amount.compareTo(props.getAmount()) != 0
-                || currency == null || !props.getCurrency().equalsIgnoreCase(currency)) {
+    private void validateMoney(BigDecimal amount, String currency, ContractedPrice price) {
+        if (price == null || !price.charges(amount, currency)) {
             throw new PagoException("Mercado Pago informó un importe o moneda inesperados.");
         }
     }

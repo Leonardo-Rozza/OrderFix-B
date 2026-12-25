@@ -38,6 +38,37 @@ class MercadoPagoPropertiesTests {
                 .hasMessageContaining("MP_BACK_URL");
     }
 
+    @Test
+    void laOfertaFundadoraTieneQueSerMasBarataYTenerPlazo() {
+        MercadoPagoProperties properties = validProperties();
+        founder(properties, "14900", 6, 20);
+        properties.validateProductionConfiguration();
+
+        founder(properties, "24900", 6, 20);
+        rejectsFounder(properties);
+        founder(properties, "14900", 0, 20);
+        rejectsFounder(properties);
+        founder(properties, "14900", 25, 20);
+        rejectsFounder(properties);
+        founder(properties, "14900", 6, -1);
+        rejectsFounder(properties);
+
+        // Sin cupo está apagada y lo demás no importa.
+        founder(properties, "99999", 0, 0);
+        properties.validateProductionConfiguration();
+    }
+
+    private static void founder(MercadoPagoProperties properties, String amount, int months, int quota) {
+        properties.getFounder().setAmount(new java.math.BigDecimal(amount));
+        properties.getFounder().setMonths(months);
+        properties.getFounder().setQuota(quota);
+    }
+
+    private static void rejectsFounder(MercadoPagoProperties properties) {
+        assertThatThrownBy(properties::validateProductionConfiguration)
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("MP_FOUNDER");
+    }
+
     private MercadoPagoProperties validProperties() {
         MercadoPagoProperties properties = new MercadoPagoProperties();
         properties.setEnabled(true);

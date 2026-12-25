@@ -1,6 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
+import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.PagoException;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureEffects;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
@@ -21,6 +22,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -46,6 +48,7 @@ public class MercadoPagoSubscriptionStateService {
     private final WorkshopClosureEffects closureEffects;
     private final BusinessCalendar calendar;
     private final SubscriptionEmailCapture emails;
+    private final MercadoPagoProperties properties;
 
     @Transactional
     public void applyPreapproval(String dataId, MercadoPagoPreapprovalResponse response) {
@@ -57,7 +60,7 @@ public class MercadoPagoSubscriptionStateService {
                         "No existe un vínculo local para la suscripción informada por Mercado Pago."));
         SubscriptionProviderLink link = lockLink(context(observed));
 
-        responseValidator.validatePreapproval(response, dataId, link.getExternalReference());
+        responseValidator.validatePreapproval(response, dataId, link.getExternalReference(), price(link));
 
         if (link.getExternalSubscriptionId() != null
                 && !link.getExternalSubscriptionId().equals(dataId)) {
@@ -65,7 +68,8 @@ public class MercadoPagoSubscriptionStateService {
         }
 
         String observedStatus = normalize(response.status());
-        String status = renewalStoppedLocally(link) ? "canceled" : observedStatus;
+        // Mercado Pago writes it with two l; it is stored one way so nothing has to compare both.
+        String status = renewalStoppedLocally(link) || isCanceledStatus(observedStatus) ? "canceled" : observedStatus;
         Instant now = clock.instant();
         link.setExternalSubscriptionId(dataId);
         link.setStatus(status);
@@ -101,11 +105,8 @@ public class MercadoPagoSubscriptionStateService {
 
         switch (status) {
             case "authorized" -> applyAuthorizedPreapproval(suscripcion, link);
-            case "paused" -> {
-                suscripcion.setPlan(PlanType.PRO);
-                suscripcion.setEstado(EstadoSuscripcion.VENCIDA);
-            }
-            case "canceled", "cancelled" -> {
+            case "paused" -> closePreviouslyGrantedPro(suscripcion);
+            case "canceled" -> {
                 // A local abort can fence a late ACK, but cannot invent provider confirmation.
                 boolean confirmedNow = isCanceledStatus(observedStatus) && confirmCancellation(link, now);
                 retainPaidAccessOrDowngrade(suscripcion, link);
@@ -117,6 +118,7 @@ public class MercadoPagoSubscriptionStateService {
                 log.warn("Estado de preapproval MP no reconocido; no se concede acceso (status={}).", status);
             }
         }
+        noteRegularPrice(suscripcion, link, response, now);
 
         suscripcionRepository.save(suscripcion);
         log.info("Estado de suscripción MP aplicado al taller {}: {}.",
@@ -130,7 +132,7 @@ public class MercadoPagoSubscriptionStateService {
         }
         var link = readLink(response.preapprovalId());
         responseValidator.validateAuthorizedPayment(response, dataId,
-                link.getExternalSubscriptionId(), link.getExternalReference());
+                link.getExternalSubscriptionId(), link.getExternalReference(), price(link));
         return context(link);
     }
 
@@ -149,7 +151,7 @@ public class MercadoPagoSubscriptionStateService {
         SubscriptionProviderLink link = lockLink(captured);
 
         responseValidator.validateAuthorizedPayment(
-                response, dataId, link.getExternalSubscriptionId(), link.getExternalReference());
+                response, dataId, link.getExternalSubscriptionId(), link.getExternalReference(), price(link));
 
         Instant now = clock.instant();
         Instant incomingStateUpdatedAt = paymentStateUpdatedAt(response, now);
@@ -458,14 +460,10 @@ public class MercadoPagoSubscriptionStateService {
                 } else if (isCanceledStatus(status)) {
                     downgradeToFree(subscription);
                 } else {
-                    subscription.setPlan(PlanType.PRO);
-                    subscription.setEstado(EstadoSuscripcion.VENCIDA);
+                    closePreviouslyGrantedPro(subscription);
                 }
             }
-            case "paused" -> {
-                subscription.setPlan(PlanType.PRO);
-                subscription.setEstado(EstadoSuscripcion.VENCIDA);
-            }
+            case "paused" -> closePreviouslyGrantedPro(subscription);
             default -> {
                 // Pending/creating/unknown remains observation-only.
             }
@@ -478,12 +476,16 @@ public class MercadoPagoSubscriptionStateService {
     }
 
     private void downgradeToFree(Suscripcion suscripcion) {
-        suscripcion.setPlan(PlanType.FREE);
-        suscripcion.setEstado(EstadoSuscripcion.ACTIVA);
+        // Whoever never had a paid PRO keeps what they have: a trial does not end because a checkout was dropped.
+        if (suscripcion.getPlan() != PlanType.FREE) {
+            suscripcion.setPlan(PlanType.FREE);
+            suscripcion.setEstado(EstadoSuscripcion.ACTIVA);
+        }
         suscripcion.setProximoCobro(null);
         suscripcion.setMpNextPaymentAt(null);
     }
 
+    /** Only a workshop that had PRO can lose it: a rejected or paused first payment changes nothing. */
     private void closePreviouslyGrantedPro(Suscripcion suscripcion) {
         if (suscripcion.getPlan() == PlanType.PRO) {
             suscripcion.setEstado(EstadoSuscripcion.VENCIDA);
@@ -594,7 +596,38 @@ public class MercadoPagoSubscriptionStateService {
     private PaymentContext context(SubscriptionProviderLink link) {
         var subscription = link.getSuscripcion();
         return new PaymentContext(subscription.getTaller().getId(), subscription.getId(), link.getId(),
-                link.getExternalSubscriptionId(), link.getExternalReference());
+                link.getExternalSubscriptionId(), link.getExternalReference(), price(link));
+    }
+
+    private ContractedPrice price(SubscriptionProviderLink link) {
+        return ContractedPrice.of(link, properties);
+    }
+
+    /** What Mercado Pago confirms is what counts, whether we asked for the change or it was made in its panel. */
+    private void noteRegularPrice(Suscripcion subscription, SubscriptionProviderLink link,
+                                  MercadoPagoPreapprovalResponse response, Instant now) {
+        if (link.getRegularAmount() == null || link.getRegularPriceSince() != null
+                || link.getRegularAmount().compareTo(response.autoRecurring().transactionAmount()) != 0) return;
+        link.setRegularPriceSince(now);
+        linkRepository.save(link);
+        if (!renewalStoppedLocally(link)) {
+            emails.priceChanging(subscription, link.getId(), link.getRegularAmount(), link.getCurrency());
+        }
+    }
+
+    /** Present once every founder month is paid and Mercado Pago still has the founder amount. */
+    @Transactional(readOnly = true)
+    public Optional<PriceChange> duePriceChange(String externalSubscriptionId) {
+        var link = readLink(externalSubscriptionId);
+        var subscription = link.getSuscripcion();
+        if (link.getRegularAmount() == null || link.getRegularPriceSince() != null || !link.isCurrent()
+                // Mercado Pago refuses to change a paused one; it is retried when it is authorized again.
+                || !"authorized".equals(normalize(link.getStatus())) || !isOperational(subscription)
+                || closureEffects.blocksRenewal(link.getId())
+                || paymentRepository.countPromotionalMonthsPaid(subscription.getId()) < link.getPromoMonths()) {
+            return Optional.empty();
+        }
+        return Optional.of(new PriceChange(link.getExternalReference(), link.getRegularAmount()));
     }
 
     private SubscriptionProviderLink lockLink(PaymentContext captured) {
@@ -628,8 +661,10 @@ public class MercadoPagoSubscriptionStateService {
         return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
     }
 
+    public record PriceChange(String externalReference, BigDecimal regularAmount) { }
+
     public record PaymentContext(Long tallerId, Long subscriptionId, Long linkId,
-                                 String preapprovalId, String externalReference) {
+                                 String preapprovalId, String externalReference, ContractedPrice price) {
         @Override public String toString() { return "PaymentContext[redacted]"; }
     }
 

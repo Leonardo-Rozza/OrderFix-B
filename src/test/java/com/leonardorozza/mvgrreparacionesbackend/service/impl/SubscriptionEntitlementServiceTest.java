@@ -78,7 +78,7 @@ class SubscriptionEntitlementServiceTest {
 
     @Test void featureGateDtoAndRepairLimitUseTheSameDeadline() {
         var features = new PlanFeatureService(subscriptions, tenant, entitlements);
-        var dtoService = new SuscripcionService(subscriptions, tenant, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), new MercadoPagoProperties(), notices());
+        var dtoService = new SuscripcionService(subscriptions, tenant, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), new MercadoPagoProperties(), notices(), pricing());
         var limits = new PlanLimitService(subscriptions, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
         ReflectionTestUtils.setField(dtoService, "freeMaxReparacionesMes", 1);
         ReflectionTestUtils.setField(limits, "freeMaxReparacionesMes", 1);
@@ -97,7 +97,7 @@ class SubscriptionEntitlementServiceTest {
     }
 
     @Test void planResponseExplainsALateOrRejectedRenewal() {
-        var dtoService = new SuscripcionService(subscriptions, tenant, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), new MercadoPagoProperties(), notices());
+        var dtoService = new SuscripcionService(subscriptions, tenant, entitlements, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), new MercadoPagoProperties(), notices(), pricing());
         link.setCancellationConfirmedAt(null); link.setStatus("authorized");
         var onTime = dtoService.miSuscripcion();
         assertThat(onTime.cobroRechazado()).isFalse();
@@ -170,7 +170,12 @@ class SubscriptionEntitlementServiceTest {
 
     private MercadoPagoCheckoutStateService checkoutService() {
         return new MercadoPagoCheckoutStateService(subscriptions, links, new MercadoPagoProperties(), clock,
-                mock(WorkshopClosureGate.class), effects, entitlements);
+                mock(WorkshopClosureGate.class), effects, entitlements, pricing());
+    }
+
+    private ProPricingService pricing() {
+        return new ProPricingService(new MercadoPagoProperties(), links, mock(SubscriptionPaymentRepository.class),
+                effects, clock);
     }
 
     @Test void locallyAbortedCheckoutAcknowledgementIsNotConfirmedProviderCancellation() {
@@ -232,7 +237,7 @@ class SubscriptionEntitlementServiceTest {
     @Test void closureRenewalFenceSurvivesWorkshopRestoration() {
         when(effects.blocksRenewal(11L)).thenReturn(true);
         assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isFalse();
-        assertThat(entitlements.resolve(subscription).permiteReparaciones()).isFalse();
+        assertThat(entitlements.resolve(subscription).permiteReparaciones()).isTrue();
     }
 
     @Test void trialStillHasProWithoutFabricatedPaymentMetadata() {
@@ -245,7 +250,7 @@ class SubscriptionEntitlementServiceTest {
     @Test void pausedAndRefundBlockedStatesDoNotRegainAccessFromTheCachedDeadline() {
         subscription.setEstado(EstadoSuscripcion.VENCIDA);
         assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isFalse();
-        assertThat(entitlements.resolve(subscription).permiteReparaciones()).isFalse();
+        assertThat(entitlements.resolve(subscription).permiteReparaciones()).isTrue();
     }
 
     @ParameterizedTest

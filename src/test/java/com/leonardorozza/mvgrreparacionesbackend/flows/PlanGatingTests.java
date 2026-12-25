@@ -188,7 +188,9 @@ class PlanGatingTests extends IntegrationTestBase {
         JsonNode oferta = respuesta.get("ofertaPro");
         assertThat(oferta).isNotNull();
         assertThat(oferta.isObject()).isTrue();
-        assertThat(oferta.size()).isEqualTo(3);
+        // Exact list: nothing from the provider's private configuration may join the public offer.
+        assertThat(oferta.fieldNames()).toIterable().containsExactlyInAnyOrder(
+                "precioMensual", "moneda", "contratacionDisponible", "precioDespues", "mesesPromocion");
         assertThat(oferta.get("precioMensual").isNumber()).isTrue();
         assertThat(oferta.get("precioMensual").decimalValue())
                 .isEqualByComparingTo(mercadoPagoProperties.getAmount());

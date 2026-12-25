@@ -109,7 +109,7 @@ class SubscriptionEntitlementPolicyTests {
                 null, false, NOW, TODAY);
         assertThat(result.tieneAccesoPro()).isFalse();
         assertThat(result.estado()).isEqualTo(EstadoSuscripcion.VENCIDA);
-        assertThat(result.permiteReparaciones()).isFalse();
+        assertThat(result.permiteReparaciones()).isTrue();
         assertThat(result.cortesiaProHasta()).isNull();
     }
 
@@ -178,5 +178,16 @@ class SubscriptionEntitlementPolicyTests {
         var after = policy.resolve(subscription, link, false, PAID_UNTIL, TODAY);
         assertThat(after.plan()).isEqualTo(PlanType.FREE);
         assertThat(after.permiteReparaciones()).isTrue();
+    }
+
+    /** Being behind on a payment is never worse than not having contracted. */
+    @Test
+    void anUnpaidOrPausedProKeepsTheFreeQuota() {
+        var subscription = paid(EstadoSuscripcion.VENCIDA);
+        var result = policy.resolve(subscription, link(subscription, "authorized", null), false,
+                PAID_UNTIL.minusSeconds(60), TODAY);
+        assertThat(result.tieneAccesoPro()).isFalse();
+        assertThat(result.estado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+        assertThat(result.permiteReparaciones()).isTrue();
     }
 }

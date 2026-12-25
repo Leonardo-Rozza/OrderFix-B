@@ -48,6 +48,9 @@ public class MercadoPagoProperties {
     /** Moneda (ISO): ARS, etc. */
     private String currency = "ARS";
 
+    /** Precio de lanzamiento para los primeros talleres. Sin cupo no se ofrece. */
+    private Founder founder = new Founder();
+
     /** Página del frontend a la que vuelve el usuario tras pagar. */
     private String backUrl = "http://localhost:5173/suscripcion/resultado";
 
@@ -67,6 +70,23 @@ public class MercadoPagoProperties {
 
     /** Máximo de páginas de facturas consultadas por suscripción y ciclo. */
     private int reconciliationMaxPaymentPages = 5;
+
+    @Getter
+    @Setter
+    public static class Founder {
+        /** Importe mensual durante la promoción; después se cobra {@code mercadopago.amount}. */
+        private BigDecimal amount;
+        /** Cantidad de meses pagados a ese importe. */
+        private int months;
+        /** Cantidad de talleres; 0 apaga la oferta para altas nuevas, quien ya la tiene conserva sus meses. */
+        private int quota;
+
+        /** A promotion that is not cheaper than the regular price is not one. */
+        public boolean appliesTo(BigDecimal regular) {
+            return months > 0 && amount != null && amount.signum() > 0
+                    && regular != null && amount.compareTo(regular) < 0;
+        }
+    }
 
     @PostConstruct
     void validateProductionConfiguration() {
@@ -92,6 +112,10 @@ public class MercadoPagoProperties {
         }
         if (amount == null || amount.signum() <= 0) {
             throw new IllegalStateException("MP_AMOUNT debe ser mayor que cero.");
+        }
+        if (founder.quota != 0 && (founder.quota < 0 || founder.months > 24 || !founder.appliesTo(amount))) {
+            throw new IllegalStateException("La oferta fundadora requiere MP_FOUNDER_AMOUNT menor que MP_AMOUNT "
+                    + "y MP_FOUNDER_MONTHS entre 1 y 24; con MP_FOUNDER_QUOTA=0 no se ofrece.");
         }
         if (connectTimeout == null || connectTimeout.isNegative() || connectTimeout.isZero()
                 || readTimeout == null || readTimeout.isNegative() || readTimeout.isZero()) {

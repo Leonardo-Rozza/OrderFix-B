@@ -19,6 +19,7 @@ import java.util.Map;
  * cobroRechazado = the latest charge was rejected and the renewal is not cancelled.
  * margenHasta = end of the 3-day margin while PRO comes from payment, the renewal is not cancelled, and either
  * the charge was rejected or the paid date passed; otherwise null.
+ * renovacion = the live Mercado Pago subscription and what it charges; null when there is none or it was cancelled.
  */
 public record SuscripcionResponseDto(
         PlanType plan,
@@ -36,6 +37,7 @@ public record SuscripcionResponseDto(
         boolean soloLectura,
         LocalDate cortesiaProHasta,
         boolean cobroRechazado,
-        Instant margenHasta
+        Instant margenHasta,
+        RenovacionProResponseDto renovacion
 ) {
 }

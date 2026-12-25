@@ -34,7 +34,7 @@ public final class SubscriptionEmailTemplate {
         Objects.requireNonNull(notice, "Notice is required");
         Objects.requireNonNull(link, "Plan URL is required");
         Copy copy = copy(notice);
-        String subject = singleLine(copy.subject());
+        String subject = singleLine(copy.subject()).replace('\u00A0', ' ');
         String note = copy.payment() ? NOT_AN_INVOICE : "";
         String plainText = """
                 OrdenFix · Gestión de reparaciones
@@ -132,6 +132,10 @@ public final class SubscriptionEmailTemplate {
             case PRUEBA_POR_TERMINAR -> new Copy("Tu prueba de PRO termina el " + date(notice),
                     "Después " + taller + " pasa al plan gratis: " + libre + ". Tus datos quedan guardados.",
                     "Ver planes", false);
+            case PRECIO_POR_CAMBIAR -> new Copy("Tu PRO pasa a " + amount(notice) + " por mes",
+                    "Ya pagaste todos los meses al precio fundador. Desde el cobro del " + date(notice) + ", " + taller
+                            + " paga " + amount(notice) + " por mes. No tenés que hacer nada; si no querés seguir, "
+                            + "podés cancelar la renovación antes desde Planes.", "Ver mi plan", false);
         };
     }
 

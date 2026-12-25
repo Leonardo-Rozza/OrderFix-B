@@ -38,6 +38,7 @@ public class MercadoPagoCheckoutStateService {
     private final WorkshopClosureGate closureGate;
     private final WorkshopClosureEffects closureEffects;
     private final SubscriptionEntitlementService entitlementService;
+    private final ProPricingService pricing;
 
     @Transactional
     public CheckoutPreparation prepare(Long tallerId) {
@@ -60,6 +61,13 @@ public class MercadoPagoCheckoutStateService {
             throw new ConflictException("La renovación anterior necesita coordinación antes de iniciar otra suscripción.");
         }
         String currentStatus = current == null ? null : normalize(current.getStatus());
+        ContractedPrice offered = pricing.offer(suscripcion).price();
+        // What the workshop sees now is what it is charged: an unpaid checkout with other terms is not reused.
+        boolean outdated = !retiredByClosure && current != null && isCheckoutInProgressStatus(currentStatus)
+                && !ContractedPrice.of(current, properties).sameTermsAs(offered);
+        if (outdated && hasText(current.getExternalSubscriptionId())) {
+            return CheckoutPreparation.outdated(current.getId());
+        }
         if (!retiredByClosure && current != null && "pending".equals(currentStatus)
                 && hasText(current.getExternalSubscriptionId()) && hasText(current.getCheckoutUrl())) {
             return CheckoutPreparation.existing(current.getId(), new CheckoutResponseDto(
@@ -70,6 +78,13 @@ public class MercadoPagoCheckoutStateService {
                 throw new ConflictException(
                         "El checkout de Mercado Pago ya se está creando. Esperá unos segundos y reintentá.");
             }
+        }
+        if (outdated) {
+            // Its payment page never reached anybody, so there is nothing to cancel in Mercado Pago.
+            current.setStatus("canceled");
+            currentStatus = "canceled";
+        }
+        if (!retiredByClosure && current != null && isCheckoutInProgressStatus(currentStatus)) {
             current.setStatus("creating");
             current.setUpdatedAt(clock.instant());
             linkRepository.save(current);
@@ -77,16 +92,22 @@ public class MercadoPagoCheckoutStateService {
             suscripcionRepository.save(suscripcion);
             return CheckoutPreparation.pending(
                     current.getId(), suscripcion.getId(), payerEmail(suscripcion),
-                    current.getExternalReference(), current.getIdempotencyKey());
+                    current.getExternalReference(), current.getIdempotencyKey(),
+                    ContractedPrice.of(current, properties));
         }
 
-        if (!retiredByClosure && current != null && !"canceled".equals(normalize(current.getStatus()))) {
+        if (!retiredByClosure && current != null && !MercadoPagoPreapprovalClient.isCancelled(currentStatus)) {
             throw new ConflictException(
                     "Ya existe una suscripción de Mercado Pago vigente o pausada. Cancelala o reactivala antes de crear otra.");
         }
         var entitlement = entitlementService.resolve(suscripcion);
         if (entitlement.plan() == PlanType.PRO && entitlement.tieneAccesoPro()) {
             throw new ConflictException("El taller ya tiene una suscripción PRO activa.");
+        }
+        if (suscripcion.getPlan() == PlanType.PRO) {
+            // Its paid term is over and its date is cleared below: opening a checkout must not read as an overdue PRO.
+            suscripcion.setPlan(PlanType.FREE);
+            suscripcion.setEstado(EstadoSuscripcion.ACTIVA);
         }
         if (current != null) {
             current.setCurrent(false);
@@ -102,6 +123,10 @@ public class MercadoPagoCheckoutStateService {
                 .idempotencyKey(UUID.randomUUID().toString())
                 .status("creating")
                 .current(true)
+                .amount(offered.amount())
+                .currency(offered.currency())
+                .regularAmount(offered.regularAmount())
+                .promoMonths(offered.promoMonths())
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
@@ -123,7 +148,7 @@ public class MercadoPagoCheckoutStateService {
 
         return CheckoutPreparation.pending(
                 link.getId(), suscripcion.getId(), payerEmail(suscripcion),
-                link.getExternalReference(), link.getIdempotencyKey());
+                link.getExternalReference(), link.getIdempotencyKey(), offered);
     }
 
     @Transactional
@@ -138,7 +163,7 @@ public class MercadoPagoCheckoutStateService {
         link.setExternalSubscriptionId(response.id());
         link.setCheckoutUrl(response.initPoint());
         boolean stoppedLocally = link.getCancellationConfirmedAt() != null
-                || "canceled".equals(normalize(link.getStatus())) || "cancelled".equals(normalize(link.getStatus()));
+                || MercadoPagoPreapprovalClient.isCancelled(normalize(link.getStatus()));
         String observedStatus = stoppedLocally ? "canceled" : normalize(response.status());
         link.setStatus(observedStatus);
         link.setUpdatedAt(clock.instant());
@@ -234,10 +259,17 @@ public class MercadoPagoCheckoutStateService {
             Long suscripcionId,
             String payerEmail,
             String externalReference,
-            String idempotencyKey
+            String idempotencyKey,
+            ContractedPrice price,
+            boolean outdated
     ) {
         static CheckoutPreparation existing(Long linkId, CheckoutResponseDto response) {
-            return new CheckoutPreparation(true, response, linkId, null, null, null, null);
+            return new CheckoutPreparation(true, response, linkId, null, null, null, null, null, false);
+        }
+
+        /** An unpaid checkout whose price is no longer the offered one: cancel it in Mercado Pago and prepare again. */
+        static CheckoutPreparation outdated(Long linkId) {
+            return new CheckoutPreparation(false, null, linkId, null, null, null, null, null, true);
         }
 
         static CheckoutPreparation pending(
@@ -245,9 +277,10 @@ public class MercadoPagoCheckoutStateService {
                 Long suscripcionId,
                 String payerEmail,
                 String externalReference,
-                String idempotencyKey) {
+                String idempotencyKey,
+                ContractedPrice price) {
             return new CheckoutPreparation(false, null, linkId, suscripcionId, payerEmail,
-                    externalReference, idempotencyKey);
+                    externalReference, idempotencyKey, price, false);
         }
     }
 }

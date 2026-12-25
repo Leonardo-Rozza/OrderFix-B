@@ -28,9 +28,10 @@ class MercadoPagoClosureStateTest {
     private final Clock clock=Clock.fixed(NOW,ZoneOffset.UTC);
     private final MercadoPagoCheckoutStateService checkout=new MercadoPagoCheckoutStateService(
             subscriptions,links,new MercadoPagoProperties(),clock,gate,effects,
-            new SubscriptionEntitlementService(links,new SubscriptionEntitlementPolicy(),effects,clock,new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC)));
+            new SubscriptionEntitlementService(links,new SubscriptionEntitlementPolicy(),effects,clock,new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC)),
+            new ProPricingService(new MercadoPagoProperties(),links,payments,effects,clock));
     private final MercadoPagoSubscriptionStateService observations=new MercadoPagoSubscriptionStateService(
-            links,payments,subscriptions,validator,clock,effects,new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), mock(com.leonardorozza.mvgrreparacionesbackend.service.notification.SubscriptionEmailCapture.class));
+            links,payments,subscriptions,validator,clock,effects,new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), mock(com.leonardorozza.mvgrreparacionesbackend.service.notification.SubscriptionEmailCapture.class),new MercadoPagoProperties());
 
     @Test void blockedCheckoutDoesNotReadOrMutateSubscriptionState() {
         var denied=new WorkshopClosureBlockedException();
@@ -73,7 +74,7 @@ class MercadoPagoClosureStateTest {
         assertThat(link.getSuscripcion().getMpNextPaymentAt()).isEqualTo(NOW.plusSeconds(86400));
         assertUnchangedAccess(link.getSuscripcion());
         verifyNoInteractions(payments);
-        verify(validator).validatePreapproval(any(),eq("pre-1"),eq("ofx_synthetic"));
+        verify(validator).validatePreapproval(any(),eq("pre-1"),eq("ofx_synthetic"),any());
     }
 
     @ParameterizedTest @ValueSource(strings={"RESTRINGIDO","ELIMINADO"})
@@ -157,7 +158,7 @@ class MercadoPagoClosureStateTest {
         observations.applyPreapproval("pre-1",preapproval(status));
         assertThat(link.getSuscripcion().getPlan()).isEqualTo(PlanType.FREE);
         assertThat(link.getSuscripcion().getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
-        verify(validator).validatePreapproval(any(),eq("pre-1"),eq("ofx_synthetic"));
+        verify(validator).validatePreapproval(any(),eq("pre-1"),eq("ofx_synthetic"),any());
     }
 
     private SubscriptionProviderLink link(String state) {

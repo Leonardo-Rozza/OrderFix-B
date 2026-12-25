@@ -14,6 +14,14 @@ public interface SubscriptionPaymentRepository extends JpaRepository<Subscriptio
     Optional<SubscriptionPayment> findByProviderAndExternalAuthorizedPaymentId(
             String provider, String externalAuthorizedPaymentId);
 
+    /** Months this workshop paid at a promotional price, across every subscription it had. */
+    @Query("""
+            select count(p) from SubscriptionPayment p
+            where p.suscripcion.id = :subscriptionId and p.approvedAt is not null
+              and p.providerLink.promoMonths is not null and p.amount = p.providerLink.amount
+            """)
+    long countPromotionalMonthsPaid(@Param("subscriptionId") Long subscriptionId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select p from SubscriptionPayment p

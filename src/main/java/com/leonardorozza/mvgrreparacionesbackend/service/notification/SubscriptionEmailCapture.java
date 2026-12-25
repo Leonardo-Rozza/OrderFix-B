@@ -78,6 +78,14 @@ public class SubscriptionEmailCapture {
         insert(subscription, SubscriptionEmailType.RENOVACION_CANCELADA, "link:" + linkId, null, null, paidThrough);
     }
 
+    /** The founder months are paid and Mercado Pago already has the regular amount for the next charge. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void priceChanging(Suscripcion subscription, Long linkId, BigDecimal amount, String currency) {
+        Instant nextCharge = subscription.getMpNextPaymentAt();
+        if (!settings.active() || linkId == null || nextCharge == null || !nextCharge.isAfter(clock.instant())) return;
+        insert(subscription, SubscriptionEmailType.PRECIO_POR_CAMBIAR, "link:" + linkId, amount, currency, nextCharge);
+    }
+
     static String invoiceKey(String invoiceId) {
         return "invoice:" + invoiceId;
     }

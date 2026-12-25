@@ -30,6 +30,7 @@ public class SuscripcionService {
     private final BusinessCalendar calendar;
     private final MercadoPagoProperties mercadoPagoProperties;
     private final SubscriptionRenewalNoticeService renewalNotices;
+    private final ProPricingService pricing;
 
     @Value("${plan.free.max-reparaciones-mes:25}")
     private int freeMaxReparacionesMes;
@@ -62,14 +63,15 @@ public class SuscripcionService {
                 usadasEsteMes,
                 limite,
                 PlanFeatureService.capacidades(entitlement.tieneAccesoPro()),
-                ofertaPro(),
+                ofertaPro(suscripcion),
                 entitlement.accesoProHasta(),
                 entitlement.renovacionCancelada(),
                 diasRestantesPrueba,
                 !entitlement.tieneAccesoPro(),
                 entitlement.cortesiaProHasta(),
                 renewal.cobroRechazado(),
-                renewal.margenHasta()
+                renewal.margenHasta(),
+                pricing.renewal(suscripcion)
         );
     }
 
@@ -80,7 +82,7 @@ public class SuscripcionService {
                 : suscripcion.getProximoCobro();
     }
 
-    private OfertaProResponseDto ofertaPro() {
+    private OfertaProResponseDto ofertaPro(Suscripcion suscripcion) {
         // La configuración de MP apagado puede estar incompleta. No debe impedir
         // consultar el plan ni presentar una oferta que no se puede interpretar.
         BigDecimal precio = mercadoPagoProperties.getAmount();
@@ -92,7 +94,10 @@ public class SuscripcionService {
         if (!moneda.matches("[A-Z]{3}")) {
             return null;
         }
-        return new OfertaProResponseDto(precio, moneda,
-                mercadoPagoProperties.isEnabled() && mercadoPagoProperties.isCheckoutEnabled());
+        var oferta = pricing.offer(suscripcion);
+        boolean promocion = oferta.price().promotional();
+        return new OfertaProResponseDto(oferta.price().amount(), moneda,
+                mercadoPagoProperties.isEnabled() && mercadoPagoProperties.isCheckoutEnabled(),
+                promocion ? oferta.price().regularAmount() : null, promocion ? oferta.promoMonthsLeft() : null);
     }
 }

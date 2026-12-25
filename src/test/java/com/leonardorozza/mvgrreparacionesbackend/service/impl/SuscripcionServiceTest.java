@@ -36,12 +36,17 @@ class SuscripcionServiceTest {
     private final SuscripcionRepository suscripciones = mock(SuscripcionRepository.class);
     private final TenantService tenant = mock(TenantService.class);
     private final SubscriptionEntitlementService funciones = mock(SubscriptionEntitlementService.class);
+    private final com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SubscriptionProviderLinkRepository links =
+            mock(com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SubscriptionProviderLinkRepository.class);
+    private final com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SubscriptionPaymentRepository payments =
+            mock(com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SubscriptionPaymentRepository.class);
     private final MercadoPagoProperties mercadoPago = new MercadoPagoProperties();
     private final SubscriptionRenewalNoticeService notices = mock(SubscriptionRenewalNoticeService.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-09-12T12:00:00Z"),
             ZoneId.of("America/Argentina/Buenos_Aires"));
     private final SuscripcionService servicio = new SuscripcionService(
-            suscripciones, tenant, funciones, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), mercadoPago, notices);
+            suscripciones, tenant, funciones, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC), mercadoPago, notices,
+            new ProPricingService(mercadoPago, links, payments, mock(com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureEffects.class), clock));
     private Suscripcion suscripcion;
 
     @BeforeEach

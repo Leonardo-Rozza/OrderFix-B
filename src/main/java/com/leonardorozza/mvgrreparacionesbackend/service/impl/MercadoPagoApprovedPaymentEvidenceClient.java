@@ -48,13 +48,14 @@ public final class MercadoPagoApprovedPaymentEvidenceClient {
             MercadoPagoAuthorizedPaymentResponse invoice,
             String expectedInvoiceId,
             String expectedPreapprovalId,
-            String expectedExternalReference) {
+            String expectedExternalReference,
+            ContractedPrice price) {
         String token = properties.getAccessToken();
         if (!properties.isEnabled() || token == null || token.isBlank()) {
             throw unavailable();
         }
         String paymentId = validator.requireApprovedPaymentInvoiceBinding(
-                invoice, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference);
+                invoice, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference, price);
 
         MercadoPagoPaymentResponse payment;
         try {
@@ -69,7 +70,7 @@ public final class MercadoPagoApprovedPaymentEvidenceClient {
             // Provider bodies and parser/transport causes must not escape this evidence boundary.
             throw unavailable();
         }
-        return verify(invoice, payment, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference);
+        return verify(invoice, payment, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference, price);
     }
 
     public ApprovedPaymentEvidence verify(
@@ -77,10 +78,11 @@ public final class MercadoPagoApprovedPaymentEvidenceClient {
             MercadoPagoPaymentResponse payment,
             String expectedInvoiceId,
             String expectedPreapprovalId,
-            String expectedExternalReference) {
+            String expectedExternalReference,
+            ContractedPrice price) {
         Instant approvedAt = validator.requireApprovedPaymentEvidence(
                 payment, invoice, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference,
-                clock.instant());
+                price, clock.instant());
         return new ApprovedPaymentEvidence(expectedInvoiceId, expectedPreapprovalId,
                 expectedExternalReference, payment.id(), approvedAt, payment.transactionAmount(),
                 payment.currencyId().toUpperCase(Locale.ROOT));

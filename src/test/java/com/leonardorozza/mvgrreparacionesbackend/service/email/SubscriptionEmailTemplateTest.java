@@ -57,6 +57,9 @@ class SubscriptionEmailTemplateTest {
                 "Volver a PRO", false);
         is(SubscriptionEmailType.PRUEBA_POR_TERMINAR, "Tu prueba de PRO termina el 09/12/2026",
                 "Después Taller Sur pasa al plan gratis: " + FREE + ". Tus datos quedan guardados.", "Ver planes", false);
+        is(SubscriptionEmailType.PRECIO_POR_CAMBIAR, "Tu PRO pasa a $ 24.900 por mes",
+                "Ya pagaste todos los meses al precio fundador. Desde el cobro del 09/12/2026, Taller Sur paga $ 24.900 por mes. No tenés que hacer nada; si no querés seguir, podés cancelar la renovación antes desde Planes.",
+                "Ver mi plan", false);
     }
 
     @Test

@@ -41,6 +41,9 @@ class MercadoPagoContractTests {
     private static final String API_URL = "https://api.mercadopago.test";
     private static final String EXTERNAL_REFERENCE = "ofx_123";
 
+    private static final ContractedPrice PRICE = ContractedPrice.regular(new BigDecimal("24900.00"), "ARS");
+    private static final ContractedPrice FOUNDER = new ContractedPrice(
+            new BigDecimal("14900.00"), "ARS", new BigDecimal("24900.00"), 6);
     private MercadoPagoProperties properties;
     private TenantService tenantService;
     private MercadoPagoCheckoutStateService checkoutStateService;
@@ -72,7 +75,7 @@ class MercadoPagoContractTests {
         inboxService = mock(PaymentEventInboxService.class);
         responseValidator = new MercadoPagoResponseValidator(properties);
         when(subscriptionStateService.paymentContext(anyString(), any())).thenReturn(
-                new MercadoPagoSubscriptionStateService.PaymentContext(7L, 21L, 11L, "pre-1", EXTERNAL_REFERENCE));
+                new MercadoPagoSubscriptionStateService.PaymentContext(7L, 21L, 11L, "pre-1", EXTERNAL_REFERENCE, PRICE));
         signatureValidator = mock(MercadoPagoWebhookSignatureValidator.class);
 
         RestClient.Builder builder = RestClient.builder().baseUrl(API_URL);
@@ -157,7 +160,7 @@ class MercadoPagoContractTests {
         CheckoutResponseDto existing = new CheckoutResponseDto("pre-existing", checkoutUrl("pre-existing"));
         when(checkoutStateService.prepare(7L)).thenReturn(
                 new MercadoPagoCheckoutStateService.CheckoutPreparation(
-                        true, existing, null, null, null, null, null));
+                        true, existing, null, null, null, null, null, null, false));
 
         assertThat(service.crearCheckoutSuscripcion()).isEqualTo(existing);
         verify(checkoutStateService, never()).complete(anyLong(), any());
@@ -170,7 +173,7 @@ class MercadoPagoContractTests {
 
         assertThatThrownBy(() -> service.crearCheckoutSuscripcion())
                 .isInstanceOf(PagoException.class)
-                .hasMessageContaining("temporalmente deshabilitados");
+                .hasMessageContaining("no está disponible por el momento");
 
         verifyNoInteractions(checkoutStateService);
         server.verify();
@@ -183,7 +186,7 @@ class MercadoPagoContractTests {
 
         assertThatThrownBy(() -> service.crearCheckoutSuscripcion())
                 .isInstanceOf(PagoException.class)
-                .hasMessageContaining("no está habilitada");
+                .hasMessageContaining("no está disponible por el momento");
 
         verifyNoInteractions(tenantService, checkoutStateService);
         server.verify();
@@ -216,7 +219,7 @@ class MercadoPagoContractTests {
 
         assertThatThrownBy(() -> service.crearCheckoutSuscripcion())
                 .isInstanceOf(PagoException.class)
-                .hasMessageContaining("reintentarlo sin generar un duplicado");
+                .hasMessageContaining("no se genera un cobro duplicado");
         verify(checkoutStateService, never()).complete(anyLong(), any());
     }
 
@@ -227,9 +230,10 @@ class MercadoPagoContractTests {
                 .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState(21L, 11L, "pre-1", EXTERNAL_REFERENCE, false));
         server.expect(requestTo(API_URL + "/preapproval/pre-1"))
                 .andExpect(method(HttpMethod.PUT))
-                .andExpect(content().json("{\"status\":\"canceled\"}"))
+                .andExpect(content().json("{\"status\":\"cancelled\"}", true))
                 .andRespond(withSuccess(preapprovalJson("pre-1", "pending", "24900.00"),
                         MediaType.APPLICATION_JSON));
+        stillAuthorizedWhenRead();
 
         assertThatThrownBy(() -> service.cancelarSuscripcion())
                 .isInstanceOf(PagoException.class);
@@ -245,6 +249,7 @@ class MercadoPagoContractTests {
         server.expect(requestTo(API_URL + "/preapproval/pre-1"))
                 .andExpect(method(HttpMethod.PUT))
                 .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+        stillAuthorizedWhenRead();
 
         assertUnconfirmedCancellation();
         server.verify();
@@ -264,10 +269,6 @@ class MercadoPagoContractTests {
                 Arguments.of("foreign reference", valid.replace("ofx_123", "ofx_other")),
                 Arguments.of("foreign collector", valid.replace("100200300", "100200301")),
                 Arguments.of("foreign application", valid.replace("12345678", "12345679")),
-                Arguments.of("wrong amount", valid.replace("24900", "1")),
-                Arguments.of("wrong currency", valid.replace("ARS", "USD")),
-                Arguments.of("missing recurring money", valid.replace("24900", "null")),
-                Arguments.of("unknown cancellation alias", valid.replace("canceled", "cancelled")),
                 Arguments.of("unconfirmed authorization", valid.replace("canceled", "authorized")));
     }
 
@@ -277,6 +278,7 @@ class MercadoPagoContractTests {
         cancellationCapture();
         server.expect(requestTo(API_URL + "/preapproval/pre-1"))
                 .andRespond(withStatus(HttpStatus.valueOf(status)).body("SECRET_PROVIDER_BODY"));
+        stillAuthorizedWhenRead();
 
         assertUnconfirmedCancellation();
         server.verify();
@@ -286,6 +288,8 @@ class MercadoPagoContractTests {
     void cancellationTimeoutIsAmbiguousAndDoesNotLeakProviderCause() {
         cancellationCapture();
         server.expect(requestTo(API_URL + "/preapproval/pre-1"))
+                .andRespond(withException(new IOException("SECRET_PROVIDER_BODY")));
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.GET))
                 .andRespond(withException(new IOException("SECRET_PROVIDER_BODY")));
 
         assertUnconfirmedCancellation();
@@ -301,6 +305,56 @@ class MercadoPagoContractTests {
 
         assertUnconfirmedCancellation();
         server.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"cancelled", "canceled"})
+    void bothSpellingsConfirmTheCancellation(String confirmed) {
+        cancellationCapture();
+        server.expect(requestTo(API_URL + "/preapproval/pre-1"))
+                .andExpect(method(HttpMethod.PUT))
+                .andExpect(content().json("{\"status\":\"cancelled\"}", true))
+                .andRespond(withSuccess(preapprovalJson("pre-1", confirmed, "24900.00"), MediaType.APPLICATION_JSON));
+
+        service.cancelarSuscripcion();
+
+        verify(subscriptionStateService).applyLocalCancellation(eq(7L), any());
+        server.verify();
+    }
+
+    /** Mercado Pago answers 400 to a repeated cancellation, so a lost answer is resolved by reading. */
+    @ParameterizedTest
+    @ValueSource(ints = {400, 503})
+    void aCancellationWhoseAnswerWasLostIsConfirmedByReading(int status) {
+        cancellationCapture();
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.PUT))
+                .andRespond(withStatus(HttpStatus.valueOf(status)));
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "cancelled", "24900.00"), MediaType.APPLICATION_JSON));
+
+        service.cancelarSuscripcion();
+
+        verify(subscriptionStateService).applyLocalCancellation(eq(7L), any());
+        server.verify();
+    }
+
+    /** Leaving must not depend on the price: it may have been changed from the Mercado Pago panel. */
+    @Test
+    void cancellingDoesNotDependOnTheAmount() {
+        cancellationCapture();
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.PUT))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "cancelled", "31000.00"), MediaType.APPLICATION_JSON));
+
+        service.cancelarSuscripcion();
+
+        verify(subscriptionStateService).applyLocalCancellation(eq(7L), any());
+        server.verify();
+    }
+
+    private void stillAuthorizedWhenRead() {
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "authorized", "24900.00"),
+                        MediaType.APPLICATION_JSON));
     }
 
     private void cancellationCapture() {
@@ -324,7 +378,7 @@ class MercadoPagoContractTests {
                 .thenReturn(new MercadoPagoSubscriptionStateService.CancellationState(21L, 11L, "pre-1", EXTERNAL_REFERENCE, false));
         server.expect(requestTo(API_URL + "/preapproval/pre-1"))
                 .andExpect(method(HttpMethod.PUT))
-                .andExpect(content().json("{\"status\":\"canceled\"}"))
+                .andExpect(content().json("{\"status\":\"cancelled\"}", true))
                 .andRespond(withSuccess(preapprovalJson("pre-1", "canceled", "24900.00"), MediaType.APPLICATION_JSON));
 
         service.cancelarSuscripcion();
@@ -343,7 +397,7 @@ class MercadoPagoContractTests {
         assertThatThrownBy(() -> service.cancelarSuscripcion())
                 .isInstanceOf(PagoException.class)
                 .hasMessageContaining("Mercado Pago está deshabilitado")
-                .hasMessageContaining("no fue modificado");
+                .hasMessageContaining("Tu plan sigue igual");
 
         verify(subscriptionStateService, never()).applyLocalCancellation(anyLong(), any());
         server.verify();
@@ -387,10 +441,11 @@ class MercadoPagoContractTests {
         server.expect(requestTo(API_URL + "/preapproval/pre-1"))
                 .andExpect(method(HttpMethod.PUT))
                 .andRespond(withServerError());
+        stillAuthorizedWhenRead();
 
         assertThatThrownBy(() -> service.cancelarSuscripcion())
                 .isInstanceOf(PagoException.class)
-                .hasMessageContaining("No se pudo confirmar");
+                .hasMessageContaining("No pudimos confirmar");
 
         verify(subscriptionStateService, never()).applyLocalCancellation(anyLong(), any());
         server.verify();
@@ -504,7 +559,8 @@ class MercadoPagoContractTests {
                 properties, restClient, responseValidator));
         var webhookService = new MercadoPagoService(
                 properties, restClient, tenantService, checkoutStateService, subscriptionStateService,
-                inboxService, responseValidator, signatureValidator, Runnable::run, approvalEvidence);
+                inboxService, responseValidator, signatureValidator, Runnable::run, approvalEvidence,
+                new MercadoPagoPreapprovalClient(properties, restClient, responseValidator));
         var paymentFetches = new AtomicInteger();
 
         server.expect(requestTo(API_URL + "/authorized_payments/9001"))
@@ -620,7 +676,7 @@ class MercadoPagoContractTests {
     }
 
     @Test
-    void paymentConImporteAlteradoFallaAntesDeBuscarFactura() {
+    void paymentConImporteDistintoAlDeSuFacturaNoModificaEntitlement() {
         var claim = new PaymentEventInboxService.EventClaim(true, 39L, "payment", "7005");
         when(inboxService.register(anyString(), anyString(), anyString(), anyString(), anyInt()))
                 .thenReturn(claim);
@@ -628,6 +684,11 @@ class MercadoPagoContractTests {
                 .andRespond(withSuccess(
                         paymentJson("7005", 100200300L, "1.00", "approved", "accredited", "0.00"),
                         MediaType.APPLICATION_JSON));
+
+        server.expect(requestTo(API_URL + "/authorized_payments/search?payment_id=7005"))
+                .andRespond(withSuccess("""
+                        {"paging":{"total":1},"results":[%s]}
+                        """.formatted(authorizedPaymentJson("7005")), MediaType.APPLICATION_JSON));
 
         service.procesarNotificacion("payment", "7005", "event-8", "request-8");
 
@@ -744,9 +805,111 @@ class MercadoPagoContractTests {
         server.verify();
     }
 
-    private MercadoPagoCheckoutStateService.CheckoutPreparation preparation() {
+    /** What the workshop accepted is what Mercado Pago is asked to charge, not today's configuration. */
+    @Test
+    void checkoutChargesTheContractedPriceEvenIfTheConfiguredOneChanged() {
+        properties.setAmount(new BigDecimal("31000.00"));
+        when(tenantService.currentTallerId()).thenReturn(7L);
+        when(checkoutStateService.prepare(7L)).thenReturn(preparation(FOUNDER));
+        when(checkoutStateService.complete(eq(11L), any()))
+                .thenReturn(new CheckoutResponseDto("pre-1", checkoutUrl("pre-1")));
+        server.expect(requestTo(API_URL + "/preapproval")).andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"auto_recurring":{"transaction_amount":14900.00,"currency_id":"ARS"}}
+                        """))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "pending", "14900.00"), MediaType.APPLICATION_JSON));
+
+        assertThat(service.crearCheckoutSuscripcion().preapprovalId()).isEqualTo("pre-1");
+        server.verify();
+    }
+
+    /** The unpaid one is cancelled in Mercado Pago first: nobody may end up with two payable checkouts. */
+    @Test
+    void anUnpaidCheckoutWithAnotherPriceIsCancelledBeforeOpeningANewOne() {
+        cancellationCapture();
+        when(checkoutStateService.prepare(7L)).thenReturn(outdated(), preparation());
+        when(checkoutStateService.complete(eq(11L), any()))
+                .thenReturn(new CheckoutResponseDto("pre-2", checkoutUrl("pre-2")));
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "pending", "14900.00"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.PUT))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "cancelled", "14900.00"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(API_URL + "/preapproval")).andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(preapprovalJson("pre-2", "pending", "24900.00"), MediaType.APPLICATION_JSON));
+
+        assertThat(service.crearCheckoutSuscripcion().preapprovalId()).isEqualTo("pre-2");
+        verify(subscriptionStateService).applyLocalCancellation(eq(7L), any());
+        server.verify();
+    }
+
+    @Test
+    void anOutdatedCheckoutPaidMeanwhileIsKeptAndNothingIsCancelled() {
+        cancellationCapture();
+        when(checkoutStateService.prepare(7L)).thenReturn(outdated());
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "authorized", "14900.00"), MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> service.crearCheckoutSuscripcion())
+                .isInstanceOf(com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException.class)
+                .hasMessageContaining("ya está procesando");
+        verify(subscriptionStateService).applyPreapproval(eq("pre-1"), any());
+        verify(subscriptionStateService, never()).applyLocalCancellation(anyLong(), any());
+        server.verify();
+    }
+
+    @Test
+    void anOutdatedCheckoutThatCannotBeCancelledOpensNothing() {
+        cancellationCapture();
+        when(checkoutStateService.prepare(7L)).thenReturn(outdated());
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andRespond(withServerError());
+
+        assertThatThrownBy(() -> service.crearCheckoutSuscripcion()).isInstanceOf(PagoException.class);
+        verify(subscriptionStateService, never()).applyLocalCancellation(anyLong(), any());
+        verify(checkoutStateService, never()).complete(anyLong(), any());
+        server.verify();
+    }
+
+    /** The documentation only lists the amount: the currency cannot be changed and is not sent. */
+    @ParameterizedTest
+    @ValueSource(strings = {"24900.00", "14900.00"})
+    void theRegularPriceIsAskedOnceDueAndOnlyConfirmedByTheAnswer(String answered) {
+        when(subscriptionStateService.reconciliationCandidates(100)).thenReturn(List.of("pre-1"));
+        when(subscriptionStateService.duePriceChange("pre-1")).thenReturn(java.util.Optional.of(
+                new MercadoPagoSubscriptionStateService.PriceChange(EXTERNAL_REFERENCE, new BigDecimal("24900.00"))));
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "authorized", "14900.00"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(org.hamcrest.Matchers.containsString("/authorized_payments/search")))
+                .andRespond(withSuccess("""
+                        {"paging":{"offset":0,"limit":50,"total":1},"results":[
+                          {"id":9009,"preapproval_id":"pre-1","status":"scheduled","currency_id":"ARS",
+                           "transaction_amount":"14900.00","debit_date":"2026-09-14T01:00:00Z"}]}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.PUT))
+                .andExpect(content().json("{\"auto_recurring\":{\"transaction_amount\":24900.00}}", true))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "authorized", answered), MediaType.APPLICATION_JSON));
+
+        service.reconcileCurrentSubscriptions();
+
+        verify(subscriptionStateService, times(2)).applyPreapproval(eq("pre-1"), any());
+        // The invoice without a payment yet is not an error and changes nothing.
+        verify(subscriptionStateService, never()).applyAuthorizedPayment(anyString(), any(), any(), any());
+        if ("24900.00".equals(answered)) verify(subscriptionStateService).markReconciliationSucceeded("pre-1");
+        else verify(subscriptionStateService).markReconciliationFailed(eq("pre-1"), isA(PagoException.class));
+        server.verify();
+    }
+
+    private MercadoPagoCheckoutStateService.CheckoutPreparation outdated() {
         return new MercadoPagoCheckoutStateService.CheckoutPreparation(
-                false, null, 11L, 21L, "admin@taller.test", EXTERNAL_REFERENCE, "idem-1");
+                false, null, 11L, null, null, null, null, null, true);
+    }
+
+    private MercadoPagoCheckoutStateService.CheckoutPreparation preparation() {
+        return preparation(PRICE);
+    }
+
+    private MercadoPagoCheckoutStateService.CheckoutPreparation preparation(ContractedPrice price) {
+        return new MercadoPagoCheckoutStateService.CheckoutPreparation(
+                false, null, 11L, 21L, "admin@taller.test", EXTERNAL_REFERENCE, "idem-1", price, false);
     }
 
     private String checkoutUrl(String id) {

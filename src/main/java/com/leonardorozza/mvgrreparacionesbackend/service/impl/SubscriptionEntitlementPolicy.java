@@ -64,8 +64,8 @@ public class SubscriptionEntitlementPolicy {
         if (plan == PlanType.PRO && state == EstadoSuscripcion.ACTIVA && !pro) {
             state = EstadoSuscripcion.VENCIDA;
         }
-        boolean writable = state != EstadoSuscripcion.VENCIDA && state != EstadoSuscripcion.CANCELADA;
-        return new Entitlement(plan, state, paidThrough, renewalCanceled, pro, writable);
+        // An unpaid or paused PRO is never worse than the free plan: its monthly quota still applies.
+        return new Entitlement(plan, state, paidThrough, renewalCanceled, pro, true);
     }
 
     public static Instant paidThrough(Suscripcion subscription, SubscriptionProviderLink link) {
