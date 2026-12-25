@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Condition;
@@ -38,7 +39,8 @@ public final class RepairReadyEmailScheduler implements SchedulingConfigurer {
         try {
             worker.runNext();
         } catch (RuntimeException unavailable) {
-            LOG.warn("Repair-ready email tick interrupted; inspect durable state before retrying.");
+            LOG.warn("Repair-ready email tick interrupted; inspect durable state before retrying. Cause: {}",
+                    FailureCause.of(unavailable));
         }
     }
 

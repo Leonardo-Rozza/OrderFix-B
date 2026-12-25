@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.email;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.fasterxml.jackson.core.StreamReadFeature;
@@ -32,6 +35,7 @@ import java.util.regex.Pattern;
 
 /** Server-side HTTPS transport. Callers must consume their permit after preparation and before send. */
 public final class ResendEmailClient implements AutoCloseable {
+    private static final Logger LOG = LoggerFactory.getLogger(ResendEmailClient.class);
     static final int MAX_RESPONSE_BYTES = 16_384;
     private static final URI ENDPOINT = URI.create("https://api.resend.com/emails");
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
@@ -113,6 +117,8 @@ public final class ResendEmailClient implements AutoCloseable {
                         .filter(value -> value.split(";", 2)[0].strip().equalsIgnoreCase("application/json")).isEmpty()
                     || response.headers().firstValue("Content-Encoding")
                         .filter(value -> !value.equalsIgnoreCase("identity")).isPresent()) {
+                // 401/403: key or domain. 422: refused message. 429: over the plan. The body can repeat the address.
+                LOG.warn("Resend did not accept an email: status={}.", response.statusCode());
                 return Result.UNCERTAIN;
             }
             JsonNode root = JSON.readTree(response.body());
@@ -123,6 +129,7 @@ public final class ResendEmailClient implements AutoCloseable {
             Thread.currentThread().interrupt();
             return Result.UNCERTAIN;
         } catch (IOException | ExecutionException | TimeoutException | RuntimeException failure) {
+            LOG.warn("Resend did not answer an email. Cause: {}", FailureCause.of(failure));
             return Result.UNCERTAIN;
         } finally {
             if (pending != null && !pending.isDone()) pending.cancel(true);

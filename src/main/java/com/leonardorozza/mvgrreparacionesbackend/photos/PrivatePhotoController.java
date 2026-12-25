@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -114,6 +115,7 @@ public class PrivatePhotoController {
     }
     @ExceptionHandler(PrivatePhotoException.class)
     public ResponseEntity<Map<String,Object>> failure(PrivatePhotoException failure) {
+        if(failure.status().is5xxServerError()) HiddenFailure.note("Fotos",failure);
         var builder=ResponseEntity.status(failure.status()).cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_JSON);
         if(failure.code().equals("OPERACION_EN_PROGRESO")) builder.header("Retry-After","1");
         return builder.body(Map.of("status",failure.status().value(),"error",failure.status().getReasonPhrase(),

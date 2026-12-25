@@ -116,12 +116,10 @@ class WorkshopClosureNotificationSchedulerTest {
             assertThat(appender.list).hasSize(2).allSatisfy(event -> {
                 assertThat(event.getLevel()).isEqualTo(Level.WARN);
                 assertThat(event.getThrowableProxy()).isNull();
-                assertThat(event.getArgumentArray()).isNullOrEmpty();
-                assertThat(event.getFormattedMessage()).isNotBlank().doesNotContain(
+                assertThat(event.getFormattedMessage()).contains("causa: Illegal").doesNotContain(
                         sensitive, "private@example.invalid", "token-private", "SELECT user_id", "8123456789",
-                        "smtp-private-secret", "another-private-message", "IllegalStateException", "IllegalArgumentException");
+                        "smtp-private-secret", "another-private-message");
             });
-            assertThat(appender.list.get(0).getFormattedMessage()).isEqualTo(appender.list.get(1).getFormattedMessage());
             verify(worker, times(2)).runNextNotification();
             verifyNoMoreInteractions(worker);
         } finally {

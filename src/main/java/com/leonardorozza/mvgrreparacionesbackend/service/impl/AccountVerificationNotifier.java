@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailTemplate;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailLinks;
@@ -35,7 +36,7 @@ public class AccountVerificationNotifier {
         try {
             delivery = Objects.requireNonNull(issuer.issue(userId, tallerId), "verification result");
         } catch (RuntimeException issuanceFailure) {
-            LOG.warn("Verificación de email omitida: TOKEN_ISSUANCE_FAILED.");
+            LOG.warn("Verificación de email omitida: TOKEN_ISSUANCE_FAILED (causa: {}).", FailureCause.of(issuanceFailure));
             return;
         }
         if (delivery.isEmpty()) return;
@@ -45,7 +46,7 @@ public class AccountVerificationNotifier {
             var content = AccountEmailTemplate.verification(value.displayName(), link, value.validityHours());
             emailSender.enviarReservado(value.permit(), value.recipient(), content.subject(), content.plainText(), content.html());
         } catch (RuntimeException deliveryFailure) {
-            LOG.warn("Verificación de email omitida: DELIVERY_FAILED.");
+            LOG.warn("Verificación de email omitida: DELIVERY_FAILED (causa: {}).", FailureCause.of(deliveryFailure));
         }
     }
 }

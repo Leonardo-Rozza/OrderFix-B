@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -95,6 +96,7 @@ public final class WorkshopClosureMaintenanceService {
         } catch (Rejected failure) {
             throw failure;
         } catch (RuntimeException failure) {
+            HiddenFailure.note("Limpieza de un taller cerrado", failure);
             throw rejected(Rejected.Code.UNAVAILABLE);
         }
     }

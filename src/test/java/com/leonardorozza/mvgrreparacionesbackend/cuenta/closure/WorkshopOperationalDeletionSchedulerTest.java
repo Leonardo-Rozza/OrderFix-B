@@ -128,7 +128,8 @@ class WorkshopOperationalDeletionSchedulerTest {
             fixture.scheduler.tick();
             assertThat(appender.list).hasSize(1).allSatisfy(event -> {
                 assertThat(event.getThrowableProxy()).isNull();
-                assertThat(event.getFormattedMessage()).doesNotContain(secret, target.closureReference().toString(), "8123456789");
+                assertThat(event.getFormattedMessage()).contains("fallos=1", "causa=IllegalStateException en ")
+                        .doesNotContain(secret, target.closureReference().toString(), "8123456789");
             });
             assertThat(fixture.scheduler.lastRun().toString()).doesNotContain(secret, target.closureReference().toString(), "8123456789");
         } finally { logger.detachAppender(appender); appender.stop(); }

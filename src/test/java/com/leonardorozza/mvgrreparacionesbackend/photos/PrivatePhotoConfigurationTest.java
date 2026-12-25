@@ -65,9 +65,10 @@ class PrivatePhotoConfigurationTest {
         verifyNoMoreInteractions(service);
         assertThat(signals.list).hasSize(1).allSatisfy(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.WARN);
-            assertThat(event.getFormattedMessage()).isEqualTo("PRIVATE_PHOTO_CLEANUP_UNEXPECTED_FAILURE");
+            assertThat(event.getFormattedMessage())
+                    .startsWith("PRIVATE_PHOTO_CLEANUP_UNEXPECTED_FAILURE: IllegalStateException < IllegalArgumentException en ")
+                    .doesNotContain("private@example.invalid", "provider-secret", "private-token");
             assertThat(event.getThrowableProxy()).isNull();
-            assertThat(event.getArgumentArray()).isNullOrEmpty();
             assertThat(event.getMDCPropertyMap()).isEmpty();
         });
     }

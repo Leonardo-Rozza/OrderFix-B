@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -78,7 +79,10 @@ public class WorkshopClosureStore {
         } catch(Rejected rejected) { throw rejected; }
         // The workshop gate is local to one tenant; closure references are unique across all tenants.
         catch(DuplicateKeyException collision) { throw rejected(Rejected.Code.CONFLICT); }
-        catch(RuntimeException failure) { throw rejected(Rejected.Code.UNAVAILABLE); }
+        catch(RuntimeException failure) {
+            HiddenFailure.note("Guardar el cierre de cuenta",failure);
+            throw rejected(Rejected.Code.UNAVAILABLE);
+        }
     }
 
     @Transactional(propagation=Propagation.MANDATORY)
@@ -107,7 +111,10 @@ public class WorkshopClosureStore {
                     """,generation,tallerId,reference);
             return Objects.requireNonNull(read(reference));
         } catch(Rejected rejected) { throw rejected; }
-        catch(RuntimeException failure) { throw rejected(Rejected.Code.UNAVAILABLE); }
+        catch(RuntimeException failure) {
+            HiddenFailure.note("Guardar el cierre de cuenta",failure);
+            throw rejected(Rejected.Code.UNAVAILABLE);
+        }
     }
 
     private void boundary(long tallerId,UUID reference) {

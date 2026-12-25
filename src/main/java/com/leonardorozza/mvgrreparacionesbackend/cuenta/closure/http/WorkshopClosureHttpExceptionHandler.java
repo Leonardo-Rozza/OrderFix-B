@@ -1,5 +1,9 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.http;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
+import com.leonardorozza.mvgrreparacionesbackend.observability.RequestRoute;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.*;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.*;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,9 +20,16 @@ import java.time.LocalDateTime;
 @Conditional(WorkshopClosureHttpConfiguration.Enabled.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class WorkshopClosureHttpExceptionHandler {
+    private static final Logger LOG = LoggerFactory.getLogger(WorkshopClosureHttpExceptionHandler.class);
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handle(Exception error,HttpServletRequest request,HttpServletResponse response) {
         var failure=map(error); WorkshopClosureHttpGuardFilter.noStore(response);
+        if(failure.status.is5xxServerError()) {
+            if(error instanceof WorkshopClosureHttpException || error instanceof WorkshopClosureCommandService.Rejected
+                    || error instanceof WorkshopClosureBusyException)
+                LOG.warn("Cierre de cuenta no disponible en {} (causa: {})",RequestRoute.of(request),FailureCause.of(error));
+            else LOG.error("Error no controlado en {}",RequestRoute.of(request),error);
+        }
         var builder=ResponseEntity.status(failure.status).header(HttpHeaders.CACHE_CONTROL,"private, no-store").header("X-Content-Type-Options","nosniff");
         if(failure.retryAfter>0) builder.header(HttpHeaders.RETRY_AFTER,Long.toString(failure.retryAfter));
         return builder.body(new ApiError(LocalDateTime.now(),failure.status.value(),failure.status.getReasonPhrase(),

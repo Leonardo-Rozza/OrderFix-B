@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionProviderLink;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
@@ -85,7 +86,7 @@ public class SubscriptionNoticeScan {
                     transaction.executeWithoutResult(status ->
                             subscriptions.findById(id).ifPresent(subscription -> evaluate(subscription, now, today)));
                 } catch (RuntimeException failure) {
-                    LOG.warn("Subscription notice skipped for one subscription; the next scan retries it.");
+                    LOG.warn("Subscription notice skipped for subscription {}; the next scan retries it. Cause: {}", id, FailureCause.of(failure));
                 }
                 after = id;
             }

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ReauthenticationGrant;
@@ -100,6 +101,7 @@ public class WorkshopClosureReauthenticationService {
         } catch (UnauthorizedException | AccessDeniedException | WorkshopClosureBlockedException | WorkshopClosureBusyException rejected) {
             throw rejected;
         } catch (RuntimeException failure) {
+            HiddenFailure.note("Confirmar la identidad para el cierre", failure);
             throw unavailable();
         }
     }
@@ -165,6 +167,7 @@ public class WorkshopClosureReauthenticationService {
                 | WorkshopClosureBlockedException | WorkshopClosureBusyException rejected) {
             throw rejected;
         } catch (RuntimeException failure) {
+            HiddenFailure.note("Confirmar la identidad para el cierre", failure);
             throw unavailable();
         }
     }
@@ -203,6 +206,7 @@ public class WorkshopClosureReauthenticationService {
                 | WorkshopClosureBlockedException | WorkshopClosureBusyException rejected) {
             throw rejected;
         } catch (RuntimeException failure) {
+            HiddenFailure.note("Confirmar la identidad para el cierre", failure);
             throw unavailable();
         }
     }

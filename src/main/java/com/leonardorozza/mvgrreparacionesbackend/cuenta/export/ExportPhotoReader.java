@@ -68,7 +68,7 @@ public final class ExportPhotoReader {
             if(missing>0) log.warn("Exportación con fotos sin archivo almacenado: {}",missing);
             return List.copyOf(result);
         } catch(ExportPackageException failure) { throw failure; }
-        catch(RuntimeException failure) { throw new ExportPackageException(UNAVAILABLE); }
-        catch(java.io.IOException failure) { throw new ExportPackageException(INVALID_EVIDENCE); }
+        catch(RuntimeException failure) { throw new ExportPackageException(UNAVAILABLE,failure); }
+        catch(java.io.IOException failure) { throw new ExportPackageException(INVALID_EVIDENCE,failure); }
     }
 }

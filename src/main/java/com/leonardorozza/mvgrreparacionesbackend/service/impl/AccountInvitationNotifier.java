@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailLinks;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailTemplate;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
@@ -34,7 +35,7 @@ public class AccountInvitationNotifier {
         try {
             delivery = Objects.requireNonNull(issuer.issue(userId, tallerId), "invitation result");
         } catch (RuntimeException issuanceFailure) {
-            LOG.warn("Invitación omitida: TOKEN_ISSUANCE_FAILED.");
+            LOG.warn("Invitación omitida: TOKEN_ISSUANCE_FAILED (causa: {}).", FailureCause.of(issuanceFailure));
             return;
         }
         if (delivery.isEmpty()) return;
@@ -44,7 +45,7 @@ public class AccountInvitationNotifier {
             var content = AccountEmailTemplate.invitation(value.displayName(), link, value.validityHours());
             emailSender.enviarReservado(value.permit(), value.recipient(), content.subject(), content.plainText(), content.html());
         } catch (RuntimeException deliveryFailure) {
-            LOG.warn("Invitación omitida: DELIVERY_FAILED.");
+            LOG.warn("Invitación omitida: DELIVERY_FAILED (causa: {}).", FailureCause.of(deliveryFailure));
         }
     }
 }

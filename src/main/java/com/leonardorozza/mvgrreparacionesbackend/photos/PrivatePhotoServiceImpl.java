@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.MomentoFoto;
@@ -144,6 +145,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
         } catch (RuntimeException failure) {
             release(principal, repair, lease);
             if (failure instanceof PrivatePhotoException typed) throw typed;
+            HiddenFailure.note("Subir una foto", failure);
             throw PrivatePhotoException.unavailable();
         }
     }
@@ -175,7 +177,9 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             });
         } catch (RuntimeException failure) {
             release(principal, repair, lease);
-            throw failure instanceof PrivatePhotoException typed ? typed : PrivatePhotoException.unavailable();
+            if (failure instanceof PrivatePhotoException typed) throw typed;
+            HiddenFailure.note("Guardar una foto", failure);
+            throw PrivatePhotoException.unavailable();
         }
     }
 
@@ -206,7 +210,11 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             // Revocation or concurrent deletion before delivery vetoes the bytes.
             tx(principal, repair, actor -> { lockActor(actor, false); requireAssociated(load(id, actor, repair, false)); return Boolean.TRUE; });
             return new Content(row.mime(), bytes);
-        } catch (RuntimeException failure) { throw failure instanceof PrivatePhotoException typed ? typed : PrivatePhotoException.unavailable(); }
+        } catch (RuntimeException failure) {
+            if (failure instanceof PrivatePhotoException typed) throw typed;
+            HiddenFailure.note("Abrir una foto", failure);
+            throw PrivatePhotoException.unavailable();
+        }
     }
 
     @Override public void delete(AuthenticatedUserPrincipal principal, long repair, UUID id) {
@@ -244,7 +252,10 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
 
     private void planCleanup(Duration delay) {
         try { cleanupPlanner.accept(delay); }
-        catch (RuntimeException failure) { /* planning never fails the request; the startup pass recovers it */ }
+        catch (RuntimeException failure) {
+            // Planning never fails the request; the startup pass recovers it.
+            HiddenFailure.note("Planear la limpieza de fotos", failure);
+        }
     }
 
     /**
@@ -326,7 +337,10 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
                     system(() -> { completeDeletion(work.row(), observation); return Boolean.TRUE; });
                 }
                 cleaned++;
-            } catch (RuntimeException failure) { /* retain the durable target and exact identity for the next bounded pass */ }
+            } catch (RuntimeException failure) {
+                // Retain the durable target and exact identity for the next bounded pass.
+                HiddenFailure.note("Borrar el archivo de una foto", failure);
+            }
         }
         if (cleaned > 0) {
             roundCleaned = true;
@@ -377,7 +391,10 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
             storage.delete(target.key(), target.assetId());
             if (storage.find(target.key()).isPresent()) throw PrivatePhotoException.unavailable();
             return new Removal(target, PrivatePhotoDeletionStore.Result.IDENTIDAD_ELIMINADA);
-        } catch (RuntimeException failure) { throw PrivatePhotoException.unavailable(); }
+        } catch (RuntimeException failure) {
+            HiddenFailure.note("Borrar el archivo de una foto", failure);
+            throw PrivatePhotoException.unavailable();
+        }
     }
 
     private Row lockDeletionRow(Row expected) {
@@ -427,7 +444,10 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
                 jdbc.update("UPDATE public.reparacion_fotos_privadas SET lease_id=NULL,lease_hasta=NULL WHERE id=? AND lease_id=?", lease.row().id(), lease.token());
                 return Boolean.TRUE;
             });
-        } catch (RuntimeException failure) { /* lease expiration preserves recovery after revocation/connection loss */ }
+        } catch (RuntimeException failure) {
+            // Lease expiration preserves recovery after revocation or connection loss.
+            HiddenFailure.note("Liberar una foto en curso", failure);
+        }
     }
 
     private void requireLive(Row row) { if (!row.expires().isAfter(now())) throw PrivatePhotoException.expired(); }
@@ -471,7 +491,10 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
         try { return transactions.execute(status -> work.run()); }
         catch (PrivatePhotoException typed) { throw typed; }
         catch (DuplicateKeyException duplicate) { throw duplicate; }
-        catch (RuntimeException failure) { throw PrivatePhotoException.unavailable(); }
+        catch (RuntimeException failure) {
+            HiddenFailure.note("Fotos", failure);
+            throw PrivatePhotoException.unavailable();
+        }
     }
 
     private static Actor identify(AuthenticatedUserPrincipal principal) {

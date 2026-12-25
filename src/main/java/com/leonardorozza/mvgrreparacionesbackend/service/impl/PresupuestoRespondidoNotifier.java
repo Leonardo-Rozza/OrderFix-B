@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
@@ -50,7 +51,7 @@ public class PresupuestoRespondidoNotifier {
                     aviso.aprobado(), CUANDO.format(aviso.cuando()), origin + "/reparaciones/" + aviso.reparacionId());
             emailSender.enviar(titular.get().getEmail(), content.subject(), content.plainText(), content.html());
         } catch (RuntimeException failure) {
-            LOG.warn("Aviso de respuesta de presupuesto omitido: DELIVERY_FAILED.");
+            LOG.warn("Aviso de respuesta de presupuesto omitido: DELIVERY_FAILED (causa: {}).", FailureCause.of(failure));
         }
     }
 }

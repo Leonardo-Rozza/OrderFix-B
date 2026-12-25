@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.stereotype.Service;
@@ -35,7 +36,10 @@ public final class WorkshopClosureGate {
                 transaction.executeWithoutResult(status -> check(tallerId,accountAccess));
             }
         } catch (WorkshopClosureBlockedException | WorkshopClosureBusyException failure) { throw failure; }
-        catch (RuntimeException failure) { throw new WorkshopClosureBusyException(); }
+        catch (RuntimeException failure) {
+            HiddenFailure.note("Comprobar el estado del taller", failure);
+            throw new WorkshopClosureBusyException();
+        }
     }
 
     private void check(long tallerId, boolean accountAccess) {

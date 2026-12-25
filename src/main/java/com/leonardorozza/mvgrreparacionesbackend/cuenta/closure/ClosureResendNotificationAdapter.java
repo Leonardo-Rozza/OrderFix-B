@@ -1,5 +1,9 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.WorkshopClosureEmailTemplate;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
@@ -25,6 +29,7 @@ import java.util.Objects;
 @Service
 @ConditionalOnProperty(name = {"mail.enabled", "ordenfix.cuenta.cierre.notifications-enabled"}, havingValue = "true")
 public final class ClosureResendNotificationAdapter implements ClosureNotificationPort {
+    private static final Logger LOG = LoggerFactory.getLogger(ClosureResendNotificationAdapter.class);
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final ObjectProvider<ResendEmailClient> sender;
@@ -69,12 +74,14 @@ public final class ClosureResendNotificationAdapter implements ClosureNotificati
             prepared = transport.prepare(new ResendEmailClient.Message(from, target.email(), content.subject(),
                     content.plainText(), content.html()));
         } catch (Exception beforeSend) {
+            LOG.warn("Closure email could not be prepared. Cause: {}", FailureCause.of(beforeSend));
             // Nothing has called HTTPS send yet. Do not expose provider details, addresses or SQL.
             return finish(Result.RETRYABLE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
         }
         final EmailDeliveryGuard.Admission admission;
         try { admission = guard.reserve(target.email(), EmailDeliveryGuard.Channel.CLOSURE); }
         catch (RuntimeException unavailable) {
+            HiddenFailure.note("Reservar el envío de un email", unavailable);
             return finish(Result.RETRYABLE, EmailDeliveryOutcome.UNAVAILABLE);
         }
         if (admission == null || !admission.admitted()) {
@@ -87,6 +94,7 @@ public final class ClosureResendNotificationAdapter implements ClosureNotificati
                 return finish(Result.RETRYABLE, EmailDeliveryOutcome.UNAVAILABLE);
             }
         } catch (RuntimeException unavailable) {
+            HiddenFailure.note("Reservar el envío de un email", unavailable);
             return finish(Result.RETRYABLE, EmailDeliveryOutcome.UNAVAILABLE);
         }
         try {
@@ -96,6 +104,7 @@ public final class ClosureResendNotificationAdapter implements ClosureNotificati
             }
             return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         } catch (Exception possiblyAccepted) {
+            HiddenFailure.note("Enviar un email", possiblyAccepted);
             // A transport failure can follow provider acceptance. There is no atomic HTTPS/SQL ACK.
             return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         }

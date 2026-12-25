@@ -146,7 +146,7 @@ public class ProtectedExcelExportService {
                 | WorkshopClosureBlockedException | WorkshopClosureBusyException rejected) {
             throw rejected;
         } catch (RuntimeException failure) {
-            throw unavailable();
+            throw new ExportPackageException(ExportPackageException.Code.UNAVAILABLE, failure);
         } finally {
             if (!delivered && generated[0] != null) Arrays.fill(generated[0], (byte) 0);
         }

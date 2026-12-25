@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dolar;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.CotizacionDolar;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CotizacionDolarRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -65,7 +66,7 @@ public class DolarSyncJob {
         } catch (DolarUnavailableException unavailable) {
             log.warn("{} Stored values are kept.", unavailable.getMessage()); // its messages never carry the body
         } catch (RuntimeException failure) {
-            log.warn("Dollar rate sync failed ({}); stored values are kept.", failure.getClass().getSimpleName());
+            log.warn("Dollar rate sync failed ({}); stored values are kept.", FailureCause.of(failure));
         }
     }
 }

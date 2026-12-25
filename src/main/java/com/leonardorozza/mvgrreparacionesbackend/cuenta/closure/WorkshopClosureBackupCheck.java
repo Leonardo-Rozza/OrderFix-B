@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -73,7 +74,10 @@ public final class WorkshopClosureBackupCheck {
                         observed,evidence.size(),findings,Notice.NO_AUTORIZA_REAPERTURA);
             }));
         } catch(Rejected rejected){throw rejected;}
-        catch(RuntimeException failure){throw new Rejected(Rejected.Code.UNAVAILABLE);}
+        catch(RuntimeException failure){
+            HiddenFailure.note("Comparación de respaldo",failure);
+            throw new Rejected(Rejected.Code.UNAVAILABLE);
+        }
     }
     private static List<Evidence> validated(List<Evidence> supplied) {
         if(supplied==null || supplied.isEmpty())throw new Rejected(Rejected.Code.INVALID_INPUT);

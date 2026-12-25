@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -61,7 +62,7 @@ public final class WorkshopOperationalDeletionCandidates {
         } catch (Rejected failure) {
             throw failure;
         } catch (RuntimeException failure) {
-            throw new Rejected(Rejected.Code.UNAVAILABLE);
+            throw new Rejected(Rejected.Code.UNAVAILABLE, failure);
         }
     }
 
@@ -88,13 +89,17 @@ public final class WorkshopOperationalDeletionCandidates {
         @Override public String toString() { return "OperationalDeletionPage[redacted]"; }
     }
 
-    public static final class Rejected extends RuntimeException {
+    public static final class Rejected extends RuntimeException implements FailureCause.Origin {
         public enum Code { INVALID_CURSOR, UNAVAILABLE }
         private final Code code;
-        private Rejected(Code code) {
+        private final String origin;
+        private Rejected(Code code) { this(code, null); }
+        private Rejected(Code code, Throwable hidden) {
             super("No se pudo consultar el trabajo operativo pendiente.");
             this.code = code;
+            this.origin = hidden == null ? null : FailureCause.of(hidden);
         }
+        @Override public String origin() { return origin; }
         public Code code() { return code; }
     }
 }

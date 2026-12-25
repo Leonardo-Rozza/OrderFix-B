@@ -116,7 +116,7 @@ public final class ExportArtifactCodec {
             return ByteBuffer.allocate(header.length + encrypted.length).put(header).put(encrypted).array();
         } catch (GeneralSecurityException | RuntimeException failure) {
             if (failure instanceof ExportPackageException known) throw known;
-            throw new ExportPackageException(ExportPackageException.Code.UNAVAILABLE);
+            throw new ExportPackageException(ExportPackageException.Code.UNAVAILABLE, failure);
         } finally {
             Arrays.fill(workingKey, (byte) 0);
             if (encrypted != null) Arrays.fill(encrypted, (byte) 0);

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.observability;
 
+import org.springframework.http.server.ServletServerHttpResponse;
+import java.util.Map;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ApiError;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -24,8 +26,16 @@ public class ApiErrorCodeAdvice implements ResponseBodyAdvice<Object> {
     @Override
     public Object beforeBodyWrite(Object body, MethodParameter returnType, MediaType contentType,
             Class<? extends HttpMessageConverter<?>> converterType, ServerHttpRequest request, ServerHttpResponse response) {
-        if (body instanceof ApiError error && error.getCode() != null && request instanceof ServletServerHttpRequest servlet)
-            servlet.getServletRequest().setAttribute(ATTRIBUTE, error.getCode());
+        String code = code(body, response);
+        if (code != null && request instanceof ServletServerHttpRequest servlet)
+            servlet.getServletRequest().setAttribute(ATTRIBUTE, code);
         return body;
+    }
+
+    /** Photos answer their failures with a map. */
+    private static String code(Object body, ServerHttpResponse response) {
+        if (body instanceof ApiError error) return error.getCode();
+        boolean failed = response instanceof ServletServerHttpResponse servlet && servlet.getServletResponse().getStatus() >= 400;
+        return failed && body instanceof Map<?, ?> map && map.get("code") instanceof String code ? code : null;
     }
 }

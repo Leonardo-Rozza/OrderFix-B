@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ExportReauthenticationService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.UnauthorizedException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -136,6 +137,7 @@ public final class WorkshopClosurePreparationService {
         } catch (AccessDeniedException rejected) {
             throw rejected(FORBIDDEN);
         } catch (RuntimeException unavailable) {
+            HiddenFailure.note("Preparar el cierre de cuenta", unavailable);
             throw rejected(UNAVAILABLE);
         }
     }

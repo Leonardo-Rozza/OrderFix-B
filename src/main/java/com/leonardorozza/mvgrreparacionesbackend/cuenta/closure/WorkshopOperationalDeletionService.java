@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -64,7 +65,7 @@ public final class WorkshopOperationalDeletionService {
             throw failure;
         } catch (RuntimeException failure) {
             // No SQL, identifiers, row content or nested provider/database causes cross this boundary.
-            throw new Rejected(Rejected.Code.UNAVAILABLE);
+            throw new Rejected(Rejected.Code.UNAVAILABLE, failure);
         }
     }
 
@@ -84,10 +85,17 @@ public final class WorkshopOperationalDeletionService {
         @Override public String toString() { return "OperationalDeletionBatch[redacted]"; }
     }
 
-    public static final class Rejected extends RuntimeException {
+    public static final class Rejected extends RuntimeException implements FailureCause.Origin {
         public enum Code { INVALID_TARGET, DISABLED, UNAVAILABLE }
         private final Code code;
-        private Rejected(Code code) { super("No se pudo completar el borrado operativo del cierre."); this.code = code; }
+        private final String origin;
+        private Rejected(Code code) { this(code, null); }
+        private Rejected(Code code, Throwable hidden) {
+            super("No se pudo completar el borrado operativo del cierre.");
+            this.code = code;
+            this.origin = hidden == null ? null : FailureCause.of(hidden);
+        }
+        @Override public String origin() { return origin; }
         public Code code() { return code; }
     }
 }

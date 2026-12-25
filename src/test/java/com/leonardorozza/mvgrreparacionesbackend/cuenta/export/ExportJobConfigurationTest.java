@@ -71,9 +71,10 @@ class ExportJobConfigurationTest {
             verifyNoMoreInteractions(service);
             assertThat(signals.list).hasSize(1).allSatisfy(event -> {
                 assertThat(event.getLevel()).isEqualTo(Level.WARN);
-                assertThat(event.getFormattedMessage()).isEqualTo("EXPORT_JOB_WORKER_UNEXPECTED_FAILURE");
+                assertThat(event.getFormattedMessage())
+                        .startsWith("EXPORT_JOB_WORKER_UNEXPECTED_FAILURE: IllegalStateException < IllegalArgumentException en ")
+                        .doesNotContain("private@example.invalid", "provider-secret", "private-token");
                 assertThat(event.getThrowableProxy()).isNull();
-                assertThat(event.getArgumentArray()).isNullOrEmpty();
                 assertThat(event.getMDCPropertyMap()).isEmpty();
             });
         }

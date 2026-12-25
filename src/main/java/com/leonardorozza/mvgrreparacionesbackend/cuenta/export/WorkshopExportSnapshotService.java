@@ -64,7 +64,7 @@ public class WorkshopExportSnapshotService {
                 return new ExportSnapshot(actorId, tallerId, observedAt, capture.files, capture.pending);
             })));
         } catch (ExportPackageException failure) { throw failure; }
-        catch (RuntimeException failure) { throw failure(UNAVAILABLE); }
+        catch (RuntimeException failure) { throw new ExportPackageException(UNAVAILABLE, failure); }
     }
 
     private void requireSnapshotConnection(Connection connection) throws SQLException {
@@ -137,7 +137,7 @@ public class WorkshopExportSnapshotService {
                     }
                 }
                 json.writeEndArray();
-            } catch (IOException failure) { throw failure(UNAVAILABLE); }
+            } catch (IOException failure) { throw new ExportPackageException(UNAVAILABLE, failure); }
             add(new ExportFile("datos/"+query.category()+".json", "application/json", count, buffer.toByteArray()));
         }
         void photos(long workshop, Instant observed) throws SQLException {

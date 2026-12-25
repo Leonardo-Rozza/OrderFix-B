@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -59,7 +60,10 @@ public final class WorkshopProfileErasureService {
                 return receipt;
             }));
         } catch (Rejected failure) { throw failure; }
-        catch (RuntimeException failure) { throw rejected(Rejected.Code.UNAVAILABLE); }
+        catch (RuntimeException failure) {
+            HiddenFailure.note("Borrado de los datos del taller", failure);
+            throw rejected(Rejected.Code.UNAVAILABLE);
+        }
     }
 
     public enum Status { SUPPRESSED, REUSED }

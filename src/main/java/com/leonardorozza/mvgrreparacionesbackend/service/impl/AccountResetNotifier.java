@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailLinks;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.AccountEmailTemplate;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailSender;
@@ -26,7 +27,7 @@ public class AccountResetNotifier {
     public void notifyReset(String email) {
         final Optional<AccountResetTokenIssuer.Delivery> result;
         try { result = issuer.issue(email); }
-        catch (RuntimeException unknownCommit) { LOG.warn("Recuperación de contraseña omitida: TOKEN_ISSUANCE_FAILED."); return; }
+        catch (RuntimeException unknownCommit) { LOG.warn("Recuperación de contraseña omitida: TOKEN_ISSUANCE_FAILED (causa: {}).", FailureCause.of(unknownCommit)); return; }
         if (result == null || result.isEmpty()) return;
         var value = result.get();
         final String link;
@@ -35,6 +36,6 @@ public class AccountResetNotifier {
         try {
             var content = AccountEmailTemplate.passwordReset(value.displayName(), link, value.validityHours());
             sender.enviarReservado(value.permit(), value.recipient(), content.subject(), content.plainText(), content.html());
-        } catch (RuntimeException failed) { LOG.warn("Recuperación de contraseña omitida: DELIVERY_FAILED."); }
+        } catch (RuntimeException failed) { LOG.warn("Recuperación de contraseña omitida: DELIVERY_FAILED (causa: {}).", FailureCause.of(failed)); }
     }
 }

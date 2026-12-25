@@ -1,5 +1,9 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.ResendEmailClient;
@@ -16,6 +20,7 @@ import java.net.URI;
 @Service
 @ConditionalOnProperty(name = {"mail.enabled", "ordenfix.suscripciones.email.enabled"}, havingValue = "true")
 public final class ResendSubscriptionEmailTransport implements SubscriptionEmailTransport {
+    private static final Logger LOG = LoggerFactory.getLogger(ResendSubscriptionEmailTransport.class);
     private final ObjectProvider<ResendEmailClient> provider;
     private final String from;
     private final String publicUrl;
@@ -45,12 +50,14 @@ public final class ResendSubscriptionEmailTransport implements SubscriptionEmail
             prepared = client.prepare(new ResendEmailClient.Message(from, request.recipient(),
                     content.subject(), content.plainText(), content.html()));
         } catch (Exception beforeSend) {
+            LOG.warn("Email could not be prepared. Cause: {}", FailureCause.of(beforeSend));
             return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
         }
         if (blocked()) return finish(Result.DISABLED, EmailDeliveryOutcome.DISABLED);
         final EmailDeliveryGuard.Admission admission;
         try { admission = guard.reserve(request.recipient(), EmailDeliveryGuard.Channel.SUBSCRIPTION); }
         catch (RuntimeException unavailable) {
+            HiddenFailure.note("Reservar el envío de un email", unavailable);
             return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.UNAVAILABLE);
         }
         if (admission == null || !admission.admitted()) return finish(Result.PRE_SEND_FAILURE, denial(admission));
@@ -61,6 +68,7 @@ public final class ResendSubscriptionEmailTransport implements SubscriptionEmail
                 return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.UNAVAILABLE);
             }
         } catch (RuntimeException unavailable) {
+            HiddenFailure.note("Reservar el envío de un email", unavailable);
             return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.UNAVAILABLE);
         }
         try {
@@ -69,6 +77,7 @@ public final class ResendSubscriptionEmailTransport implements SubscriptionEmail
             }
             return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         } catch (Exception possiblyAccepted) {
+            HiddenFailure.note("Enviar un email", possiblyAccepted);
             return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         }
     }

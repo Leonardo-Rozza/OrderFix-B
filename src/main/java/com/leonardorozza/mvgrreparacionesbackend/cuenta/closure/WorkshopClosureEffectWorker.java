@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -16,6 +19,7 @@ import java.util.UUID;
 /** Internal effects runner. Missing ports never claim work; notification scheduling is opt-in. */
 @Service
 public final class WorkshopClosureEffectWorker {
+    private static final Logger LOG = LoggerFactory.getLogger(WorkshopClosureEffectWorker.class);
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final ObjectProvider<ClosureRenewalPort> renewal;
@@ -54,7 +58,10 @@ public final class WorkshopClosureEffectWorker {
         if(claim==null) return false;
         Outcome outcome;
         try { outcome=claim.cancellation()?renew(renewalPort,claim):notify(notificationPort,claim); }
-        catch(RuntimeException unavailable) { outcome=claim.cancellation()?Outcome.RETRY:Outcome.UNCERTAIN; }
+        catch(RuntimeException unavailable) {
+            outcome=claim.cancellation()?Outcome.RETRY:Outcome.UNCERTAIN;
+            LOG.warn("Cierre de cuenta: {} del taller {} falló (causa: {})",claim.type(),claim.tallerId(),FailureCause.of(unavailable));
+        }
         Outcome decided=outcome;
         try { transaction.executeWithoutResult(status->acknowledge(claim,decided)); }
         catch(LeaseExpired ignored) { /* The transaction rolled back; a later inspection can resolve the effect. */ }
@@ -133,6 +140,10 @@ public final class WorkshopClosureEffectWorker {
                 Timestamp.from(now.plusSeconds(Math.min(3600,30L << Math.min(claim.attempt(),7)))),
                 claim.id(),claim.lease(),Timestamp.from(now),claim.reference(),claim.externalId());
         if(changed==1 && !clock.instant().isBefore(claim.deadline())) throw new LeaseExpired();
+        // Nobody retries it: a person has to look at the provider.
+        if(changed==1 && "INCIERTO".equals(state))
+            LOG.error("Cierre de cuenta: {} del taller {} quedó sin confirmar tras {} intentos; hay que revisarlo a mano",
+                    claim.type(),claim.tallerId(),claim.attempt());
     }
     private static final class LeaseExpired extends RuntimeException { LeaseExpired(){super("Closure effect lease expired");} }
     private enum Outcome { CONFIRMED, RETRY, UNCERTAIN }

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -44,12 +45,13 @@ public final class WorkshopOperationalDeletionScheduler {
                     throw new IllegalStateException("Invalid candidate rotation");
             } catch (RuntimeException failure) {
                 lastRun = new RunSnapshot(Outcome.DISCOVERY_FAILED, 0, 0, 0, Map.of());
-                LOG.warn("Borrado operativo: estado={}", Outcome.DISCOVERY_FAILED);
+                LOG.warn("Borrado operativo: estado={} causa={}", Outcome.DISCOVERY_FAILED, FailureCause.of(failure));
                 return; // Failed discovery never consumes or resets the cursor.
             }
             var states = new EnumMap<WorkshopOperationalDeletionWorker.State, Integer>(WorkshopOperationalDeletionWorker.State.class);
             int attempted = 0;
             int failed = 0;
+            String cause = null;
             for (var candidate : page.candidates()) {
                 attempted++;
                 try {
@@ -57,6 +59,7 @@ public final class WorkshopOperationalDeletionScheduler {
                     states.merge(Objects.requireNonNull(result.state()), 1, Integer::sum);
                 } catch (RuntimeException failure) {
                     failed++;
+                    if (cause == null) cause = FailureCause.of(failure);
                 } finally {
                     // Blocked or failed workshops cannot starve later candidates.
                     cursor = candidate.tallerId();
@@ -64,8 +67,8 @@ public final class WorkshopOperationalDeletionScheduler {
             }
             if (!page.hasMore()) cursor = 0;
             lastRun = new RunSnapshot(Outcome.COMPLETED, page.candidates().size(), attempted, failed, states);
-            if (failed > 0) LOG.warn("Borrado operativo observado: candidatos={} intentos={} fallos={} estados={}",
-                    lastRun.discovered(), lastRun.attempted(), lastRun.failed(), lastRun.states());
+            if (failed > 0) LOG.warn("Borrado operativo observado: candidatos={} intentos={} fallos={} estados={} causa={}",
+                    lastRun.discovered(), lastRun.attempted(), lastRun.failed(), lastRun.states(), cause);
             else LOG.info("Borrado operativo observado: candidatos={} intentos={} fallos={} estados={}",
                     lastRun.discovered(), lastRun.attempted(), lastRun.failed(), lastRun.states());
         } finally {

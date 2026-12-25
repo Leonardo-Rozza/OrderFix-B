@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.export;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -60,7 +61,7 @@ public class ExportJobConfiguration {
         void runPass() {
             try (var lease=permit.tryAcquire()) {
                 if(lease==null) return;
-                try { service.runNext(); } catch(RuntimeException failure) { warnUnexpectedFailure(); }
+                try { service.runNext(); } catch(RuntimeException failure) { warnUnexpectedFailure(failure); }
             }
         }
         @Override public void close() { scheduler.close(); }
@@ -72,11 +73,11 @@ public class ExportJobConfiguration {
             return "true".equals(value);
         }
     }
-    private static void warnUnexpectedFailure() {
+    private static void warnUnexpectedFailure(RuntimeException failure) {
         var context = MDC.getCopyOfContextMap();
         MDC.clear();
         try {
-            LOG.warn("EXPORT_JOB_WORKER_UNEXPECTED_FAILURE");
+            LOG.warn("EXPORT_JOB_WORKER_UNEXPECTED_FAILURE: {}", FailureCause.of(failure));
         } catch (RuntimeException loggingFailure) {
             // A failed signal must not stop later passes; never attempt recursive logging.
         } finally {

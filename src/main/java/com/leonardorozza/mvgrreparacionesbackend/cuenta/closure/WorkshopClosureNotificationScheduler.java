@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,7 +31,8 @@ public final class WorkshopClosureNotificationScheduler {
                 if (!worker.runNextNotification()) break;
             }
         } catch (RuntimeException unavailable) {
-            LOG.warn("Avisos de cierre: ronda interrumpida; revisar estado durable antes de reintentar.");
+            LOG.warn("Avisos de cierre: ronda interrumpida; revisar estado durable antes de reintentar (causa: {}).",
+                    FailureCause.of(unavailable));
         } finally {
             running.set(false);
         }

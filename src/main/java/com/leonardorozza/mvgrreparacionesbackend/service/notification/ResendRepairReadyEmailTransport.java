@@ -1,5 +1,9 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.RepairReadyEmailTemplate;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryGuard;
 import com.leonardorozza.mvgrreparacionesbackend.service.email.EmailDeliveryOutcome;
@@ -19,6 +23,7 @@ import java.util.Objects;
 @ConditionalOnProperty(name = {"mail.enabled", "ordenfix.reparaciones.email.enabled",
         "ordenfix.reparaciones.email.delivery-enabled"}, havingValue = "true")
 public final class ResendRepairReadyEmailTransport implements RepairReadyEmailTransport {
+    private static final Logger LOG = LoggerFactory.getLogger(ResendRepairReadyEmailTransport.class);
     private final ObjectProvider<ResendEmailClient> provider;
     private final String from;
     private final String publicUrl;
@@ -62,6 +67,7 @@ public final class ResendRepairReadyEmailTransport implements RepairReadyEmailTr
             prepared = transport.prepare(new ResendEmailClient.Message(from, request.recipient(),
                     content.subject(), content.plainText(), content.html()));
         } catch (Exception beforeSend) {
+            LOG.warn("Email could not be prepared. Cause: {}", FailureCause.of(beforeSend));
             // No send occurred. Do not retain/log addresses, bearer links, provider details or causes.
             return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.PRE_SEND_FAILURE);
         }
@@ -70,6 +76,7 @@ public final class ResendRepairReadyEmailTransport implements RepairReadyEmailTr
         final EmailDeliveryGuard.Admission admission;
         try { admission = guard.reserve(request.recipient(), EmailDeliveryGuard.Channel.REPAIR); }
         catch (RuntimeException unavailable) {
+            HiddenFailure.note("Reservar el envío de un email", unavailable);
             return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.UNAVAILABLE);
         }
         if (admission == null || !admission.admitted()) {
@@ -83,6 +90,7 @@ public final class ResendRepairReadyEmailTransport implements RepairReadyEmailTr
                 return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.UNAVAILABLE);
             }
         } catch (RuntimeException unavailable) {
+            HiddenFailure.note("Reservar el envío de un email", unavailable);
             return finish(Result.PRE_SEND_FAILURE, EmailDeliveryOutcome.UNAVAILABLE);
         }
         try {
@@ -91,6 +99,7 @@ public final class ResendRepairReadyEmailTransport implements RepairReadyEmailTr
             }
             return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         } catch (Exception possiblyAccepted) {
+            HiddenFailure.note("Enviar un email", possiblyAccepted);
             // A send exception may follow acceptance; this adapter never retries or manufactures a SQL ACK.
             return finish(Result.UNCERTAIN, EmailDeliveryOutcome.UNCERTAIN);
         }

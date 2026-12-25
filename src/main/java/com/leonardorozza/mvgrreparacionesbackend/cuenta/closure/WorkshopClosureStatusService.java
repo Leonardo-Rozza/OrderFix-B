@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.UnauthorizedException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
@@ -83,7 +84,10 @@ public final class WorkshopClosureStatusService {
             }));
         } catch (UnauthorizedException | AccessDeniedException | WorkshopClosureBlockedException | WorkshopClosureBusyException | Unavailable rejected) {
             throw rejected;
-        } catch (RuntimeException failure) { throw unavailable(); }
+        } catch (RuntimeException failure) {
+            HiddenFailure.note("Estado del cierre de cuenta", failure);
+            throw unavailable();
+        }
     }
 
     private static void validateAnchor(Anchor anchor,WorkshopClosureReauthenticationService.Authority actor,Instant observed) {

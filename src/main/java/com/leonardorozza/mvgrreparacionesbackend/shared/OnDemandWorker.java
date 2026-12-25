@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.shared;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.Executors;
@@ -50,7 +51,10 @@ public final class OnDemandWorker implements AutoCloseable {
         synchronized (this) { planned = null; }
         pass.run();
         try { next.get().ifPresent(this::planWithin); }
-        catch (RuntimeException failure) { planWithin(planningRetry); }
+        catch (RuntimeException failure) {
+            HiddenFailure.note("Planear la próxima pasada", failure);
+            planWithin(planningRetry);
+        }
     }
 
     @Override public synchronized void close() { executor.shutdownNow(); }

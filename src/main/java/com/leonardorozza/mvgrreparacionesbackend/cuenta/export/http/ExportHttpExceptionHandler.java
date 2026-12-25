@@ -1,5 +1,9 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.export.http;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
+import com.leonardorozza.mvgrreparacionesbackend.observability.RequestRoute;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.leonardorozza.mvgrreparacionesbackend.controller.ExportController;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureBlockedException;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureBusyException;
@@ -21,9 +25,15 @@ import java.time.LocalDateTime;
 @RestControllerAdvice(assignableTypes={ExportHttpController.class,ExportController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ExportHttpExceptionHandler {
+    private static final Logger LOG = LoggerFactory.getLogger(ExportHttpExceptionHandler.class);
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handle(Exception error,HttpServletRequest request,HttpServletResponse response) {
         ExportHttpException failure=map(error);
+        if(failure.status.is5xxServerError()) {
+            if(error instanceof ExportHttpException || error instanceof ExportPackageException || error instanceof WorkshopClosureBusyException)
+                LOG.warn("Exportación no disponible en {} (causa: {})",RequestRoute.of(request),FailureCause.of(error));
+            else LOG.error("Error no controlado en {}",RequestRoute.of(request),error);
+        }
         ExportHttpGuardFilter.noStore(response);
         var builder=ResponseEntity.status(failure.status).header(HttpHeaders.CACHE_CONTROL,"private, no-store").header("X-Content-Type-Options","nosniff");
         if(failure.retryAfter>0) builder.header(HttpHeaders.RETRY_AFTER,Long.toString(failure.retryAfter));

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.BadRequestException;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.UnauthorizedException;
 import org.springframework.dao.DuplicateKeyException;
@@ -114,7 +115,7 @@ public final class WorkshopClosureCommandService {
             throw rejected(failure.code()==ClosurePreparationException.Code.CAPACITY_EXCEEDED
                     ? Rejected.Code.CAPACITY : Rejected.Code.UNAVAILABLE);
         }
-        catch(RuntimeException unavailable) { throw rejected(Rejected.Code.UNAVAILABLE); }
+        catch(RuntimeException unavailable) { throw new Rejected(Rejected.Code.UNAVAILABLE,unavailable); }
     }
 
     public record Receipt(UUID operationId, UUID reference, WorkshopClosurePurpose purpose, long generation,
@@ -123,10 +124,16 @@ public final class WorkshopClosureCommandService {
         private Receipt asReused() { return new Receipt(operationId,reference,purpose,generation,stateAtCommit,
                 confirmedAt,reversibleUntil,deletionExpectedBy,completedAt,true); }
     }
-    public static final class Rejected extends RuntimeException {
+    public static final class Rejected extends RuntimeException implements FailureCause.Origin {
         public enum Code { SESSION_INVALID, FORBIDDEN, CONFIRMATION_INVALID, CONFLICT, CAPACITY, UNAVAILABLE }
         private final Code code;
-        private Rejected(Code code) { super("No se pudo confirmar la operación del taller."); this.code=code; }
+        private final String origin;
+        private Rejected(Code code) { this(code,null); }
+        private Rejected(Code code,Throwable hidden) {
+            super("No se pudo confirmar la operación del taller."); this.code=code;
+            origin=hidden==null?null:FailureCause.of(hidden);
+        }
+        @Override public String origin() { return origin; }
         public Code code() { return code; }
     }
     private Stored read(UUID operationId) {

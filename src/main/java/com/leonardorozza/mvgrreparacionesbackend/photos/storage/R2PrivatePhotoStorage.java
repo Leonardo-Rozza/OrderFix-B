@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos.storage;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.net.Proxy;
 import java.net.ProxySelector;
@@ -35,6 +38,7 @@ import static com.leonardorozza.mvgrreparacionesbackend.photos.storage.PrivatePh
  * response body ever becomes application data.
  */
 public final class R2PrivatePhotoStorage implements PrivatePhotoStorage, AutoCloseable {
+    private static final Logger LOG = LoggerFactory.getLogger(R2PrivatePhotoStorage.class);
     static final int MAX_BYTES = 8_000_000;
     private static final int MAX_ERROR = 16_384;
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
@@ -216,11 +220,16 @@ public final class R2PrivatePhotoStorage implements PrivatePhotoStorage, AutoClo
             if (response.headers().firstValue("Content-Encoding").filter(v -> !v.equalsIgnoreCase("identity")).isPresent()) {
                 throw failure(UNAVAILABLE);
             }
+            // 403: the key or the clock. 404 and 412 are ordinary answers of these operations.
+            if (response.statusCode() >= 300 && response.statusCode() != 404 && response.statusCode() != 412) {
+                LOG.warn("R2 rechazó una operación {} (status={}).", request.method(), response.statusCode());
+            }
             return response;
         } catch (InterruptedException failure) {
             Thread.currentThread().interrupt();
             throw failure(UNAVAILABLE);
         } catch (ExecutionException | TimeoutException | RuntimeException failure) {
+            HiddenFailure.note("Consultar R2", failure);
             throw failure(UNAVAILABLE);
         } finally {
             if (pending != null && !pending.isDone()) pending.cancel(true);

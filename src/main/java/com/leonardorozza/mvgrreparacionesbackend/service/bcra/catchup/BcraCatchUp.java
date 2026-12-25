@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.bcra.catchup;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.CotizacionDolarRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.InflacionMensualRepository;
@@ -52,7 +53,7 @@ public class BcraCatchUp {
                 job.run();
             }
         } catch (RuntimeException failure) {
-            log.warn("{} catch-up failed ({}).", name, failure.getClass().getSimpleName());
+            log.warn("{} catch-up failed ({}).", name, FailureCause.of(failure));
         }
     }
 

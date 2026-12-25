@@ -174,9 +174,8 @@ class AccountVerificationNotifierTest {
         assertThat(events.list).singleElement().satisfies(event -> {
             assertThat(event.getLoggerName()).isEqualTo(AccountVerificationNotifier.class.getName());
             assertThat(event.getLevel()).isEqualTo(Level.WARN);
-            assertThat(event.getMessage()).isEqualTo("Verificación de email omitida: " + category + ".");
-            assertThat(event.getFormattedMessage()).isEqualTo(event.getMessage()).doesNotContain(TOKEN, RECIPIENT, URL);
-            assertThat(event.getArgumentArray()).isNullOrEmpty();
+            assertThat(event.getFormattedMessage()).startsWith("Verificación de email omitida: " + category + " (causa: ")
+                    .doesNotContain(TOKEN, RECIPIENT, URL);
             assertThat(event.getThrowableProxy()).isNull();
             assertThat(event.getKeyValuePairs()).isNullOrEmpty();
         });

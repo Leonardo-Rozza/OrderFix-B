@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.email;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -109,6 +110,7 @@ public class EmailDeliveryGuard {
                 if (result == null) result = denied(Reason.UNAVAILABLE);
             } catch (RuntimeException invalidOrUncertain) {
                 // No raw SQL, address, token, exception message or provider content leaves this boundary.
+                LOG.warn("Email admission failed: channel={}. Cause: {}", channel, FailureCause.of(invalidOrUncertain));
                 result = denied(Reason.UNAVAILABLE);
             }
         }

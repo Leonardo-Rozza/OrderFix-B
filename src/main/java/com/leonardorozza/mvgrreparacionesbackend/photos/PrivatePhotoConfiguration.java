@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.photos;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -45,15 +46,15 @@ public class PrivatePhotoConfiguration {
         boolean hasPlannedPass() { return scheduler.hasPlannedPass(); }
         void run() {
             // Each pass is bounded and preserves pending identities for the next attempt.
-            try { service.cleanup(); } catch(RuntimeException failure) { warnUnexpectedFailure(); }
+            try { service.cleanup(); } catch(RuntimeException failure) { warnUnexpectedFailure(failure); }
         }
         @Override public void close() { scheduler.close(); }
     }
-    private static void warnUnexpectedFailure() {
+    private static void warnUnexpectedFailure(RuntimeException failure) {
         var context = MDC.getCopyOfContextMap();
         MDC.clear();
         try {
-            LOG.warn("PRIVATE_PHOTO_CLEANUP_UNEXPECTED_FAILURE");
+            LOG.warn("PRIVATE_PHOTO_CLEANUP_UNEXPECTED_FAILURE: {}", FailureCause.of(failure));
         } catch (RuntimeException loggingFailure) {
             // A failed signal must not stop later passes; never attempt recursive logging.
         } finally {

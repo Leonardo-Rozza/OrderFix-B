@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -26,7 +27,8 @@ public class WorkshopClosureRenewalScheduler {
         try {
             for (int handled = 0; handled < BATCH && worker.runNextRenewal(); handled++) { }
         } catch (RuntimeException unavailable) {
-            LOG.warn("Cancelación de renovaciones por cierre interrumpida; se reintenta en la próxima ronda.");
+            LOG.warn("Cancelación de renovaciones por cierre interrumpida; se reintenta en la próxima ronda (causa: {}).",
+                    FailureCause.of(unavailable));
         }
     }
 }

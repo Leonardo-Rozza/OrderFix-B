@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -14,6 +17,7 @@ import static com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopO
 /** Resumes from durable rows/receipts, without a second job ledger or an outer transaction. */
 @Service
 public final class WorkshopOperationalDeletionWorker {
+    private static final Logger LOG = LoggerFactory.getLogger(WorkshopOperationalDeletionWorker.class);
     public static final int MAX_BATCHES = 10;
     private final WorkshopOperationalDeletionProgress progress;
     private final WorkshopOperationalDeletionService deletion;
@@ -48,6 +52,7 @@ public final class WorkshopOperationalDeletionWorker {
             } catch (RuntimeException unavailable) {
                 // A commit may have succeeded before its reply was lost. Reobserve once, never
                 // repeat a mutation in this invocation or infer a permanent cause from SQL failure.
+                LOG.warn("Borrado operativo: un lote de {} quedó sin confirmar (causa: {})", category, FailureCause.of(unavailable));
                 try { current = observe(tallerId, closureReference); }
                 catch (Rejected observationUnavailable) { return new Result(State.RETRY_LATER, attempts + 1, current); }
                 State freshState = settledState(current);
@@ -70,7 +75,7 @@ public final class WorkshopOperationalDeletionWorker {
                 throw new Rejected(Rejected.Code.UNAVAILABLE);
             return snapshot;
         } catch (RuntimeException unavailable) {
-            throw new Rejected(Rejected.Code.UNAVAILABLE);
+            throw new Rejected(Rejected.Code.UNAVAILABLE, unavailable);
         }
     }
 
@@ -97,10 +102,17 @@ public final class WorkshopOperationalDeletionWorker {
         @Override public String toString() { return "OperationalDeletionWorkerResult[redacted]"; }
     }
 
-    public static final class Rejected extends RuntimeException {
+    public static final class Rejected extends RuntimeException implements FailureCause.Origin {
         public enum Code { INVALID_TARGET, DISABLED, CALLER_TRANSACTION, UNAVAILABLE }
         private final Code code;
-        private Rejected(Code code) { super("No se pudo continuar el borrado operativo."); this.code = code; }
+        private final String origin;
+        private Rejected(Code code) { this(code, null); }
+        private Rejected(Code code, Throwable hidden) {
+            super("No se pudo continuar el borrado operativo.");
+            this.code = code;
+            this.origin = hidden == null ? null : FailureCause.of(hidden);
+        }
+        @Override public String origin() { return origin; }
         public Code code() { return code; }
     }
 }

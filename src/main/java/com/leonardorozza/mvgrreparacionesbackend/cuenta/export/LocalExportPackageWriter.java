@@ -49,7 +49,7 @@ public final class LocalExportPackageWriter {
         } catch (IOException | RuntimeException failure) {
             if (directory != null) cleanup(directory);
             if (failure instanceof ExportPackageException known) throw known;
-            throw new ExportPackageException(UNAVAILABLE);
+            throw new ExportPackageException(UNAVAILABLE, failure);
         }
     }
 
@@ -127,7 +127,7 @@ public final class LocalExportPackageWriter {
             }
         } catch (IOException failure) {
             // C must reconcile abandoned staging directories. Never signal success on cleanup failure.
-            throw new ExportPackageException(UNAVAILABLE);
+            throw new ExportPackageException(UNAVAILABLE, failure);
         }
     }
 }

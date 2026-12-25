@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.shared.OnDemandWorker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,7 +59,7 @@ public class SubscriptionEmailDispatcher implements AutoCloseable {
                 // One event at a time.
             }
         } catch (RuntimeException failure) {
-            LOG.warn("Subscription email pass interrupted; inspect durable state before retrying.");
+            LOG.warn("Subscription email pass interrupted; inspect durable state before retrying. Cause: {}", FailureCause.of(failure));
         }
     }
 

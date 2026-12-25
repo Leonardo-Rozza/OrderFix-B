@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.HiddenFailure;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureAccess;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureGate;
@@ -146,6 +147,7 @@ public class ExportReauthenticationService {
             throw rejected;
         } catch (RuntimeException failure) {
             // JWTs, password data and SQL driver diagnostics must not become exception causes.
+            HiddenFailure.note("Confirmar la identidad para exportar", failure);
             throw unavailable();
         }
     }
@@ -175,6 +177,7 @@ public class ExportReauthenticationService {
                 | WorkshopClosureBlockedException | WorkshopClosureBusyException rejected) {
             throw rejected;
         } catch (RuntimeException failure) {
+            HiddenFailure.note("Confirmar la identidad para exportar", failure);
             throw unavailable();
         }
     }
@@ -188,7 +191,10 @@ public class ExportReauthenticationService {
             return new ExportSession(session.user().getId(), session.user().getTaller().getId(),
                     session.user().getTokenVersion(), session.hash());
         } catch (UnauthorizedException | AccessDeniedException | WorkshopClosureBlockedException | WorkshopClosureBusyException rejected) { throw rejected; }
-        catch (RuntimeException failure) { throw unavailable(); }
+        catch (RuntimeException failure) {
+            HiddenFailure.note("Autorizar la exportación", failure);
+            throw unavailable();
+        }
     }
 
     /** Existing archives may be read during grace; this never authorizes generating a new export. */
@@ -200,7 +206,10 @@ public class ExportReauthenticationService {
             return new ExportSession(session.user().getId(), session.user().getTaller().getId(),
                     session.user().getTokenVersion(), session.hash());
         } catch (UnauthorizedException | AccessDeniedException | WorkshopClosureBlockedException | WorkshopClosureBusyException rejected) { throw rejected; }
-        catch (RuntimeException failure) { throw unavailable(); }
+        catch (RuntimeException failure) {
+            HiddenFailure.note("Autorizar la exportación", failure);
+            throw unavailable();
+        }
     }
 
     public record ExportSession(long userId, long tallerId, long tokenVersion, String sessionHash) {

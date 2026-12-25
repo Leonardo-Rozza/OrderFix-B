@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.cuenta.export;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ExportReauthenticationService;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureBlockedException;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureBusyException;
@@ -18,6 +21,7 @@ import static com.leonardorozza.mvgrreparacionesbackend.cuenta.reauth.ExportReau
 
 /** Internal account workflow; HTTP admission is separate. Ciphertext, leases and proof consumption commit in PostgreSQL. */
 public final class ExportJobService {
+    private static final Logger LOG = LoggerFactory.getLogger(ExportJobService.class);
     private static final int MAX_LIVE_JOBS=4;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -173,7 +177,10 @@ public final class ExportJobService {
                 return true;
             });
         } catch(RuntimeException failure) {
-            fail(job,failure instanceof ExportPackageException typed?typed.code():UNAVAILABLE);
+            var code=failure instanceof ExportPackageException typed?typed.code():UNAVAILABLE;
+            if(code!=ACCESS_DENIED) LOG.warn("Exportación {} del taller {} falló en el intento {} ({}, causa: {})",
+                    job.id(),job.workshop(),job.attempts(),code,FailureCause.of(failure));
+            fail(job,code);
         }
         return true;
     }
@@ -265,7 +272,7 @@ public final class ExportJobService {
                 | com.leonardorozza.mvgrreparacionesbackend.exceptions.UnauthorizedException
                 | org.springframework.security.access.AccessDeniedException
                 | WorkshopClosureBlockedException | WorkshopClosureBusyException rejected) { throw rejected; }
-        catch(RuntimeException failure) { throw new ExportPackageException(UNAVAILABLE); }
+        catch(RuntimeException failure) { throw new ExportPackageException(UNAVAILABLE,failure); }
     }
     private Instant now() { return jdbc.queryForObject("SELECT clock_timestamp()",OffsetDateTime.class).toInstant(); }
     private static Status status(Job job,boolean reused) { return new Status(job.id(),job.state(),job.expiresAt(),reused); }

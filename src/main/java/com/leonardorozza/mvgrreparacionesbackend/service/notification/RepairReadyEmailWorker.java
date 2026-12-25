@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.notification;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -11,6 +14,7 @@ import static com.leonardorozza.mvgrreparacionesbackend.service.notification.Rep
 /** Internal single-attempt worker. No scheduler, HTTP entry point or automatic ambiguous resend. */
 @Service
 public final class RepairReadyEmailWorker {
+    private static final Logger LOG = LoggerFactory.getLogger(RepairReadyEmailWorker.class);
     private final RepairReadyEmailStore store;
     private final ObjectProvider<RepairReadyEmailTransport> provider;
     private final boolean captureEnabled;
@@ -36,13 +40,17 @@ public final class RepairReadyEmailWorker {
         if (blocked()) return false;
         RepairReadyEmailTransport transport;
         try { transport = provider.getIfAvailable(); }
-        catch (RuntimeException unavailable) { return false; }
+        catch (RuntimeException unavailable) {
+            LOG.warn("Repair-ready email transport is not available. Cause: {}", FailureCause.of(unavailable));
+            return false;
+        }
         if (transport == null || blocked()) return false;
         RepairReadyEmailStore.Claim claim;
         try {
             store.recoverExpired();
             claim = store.claimNext();
         } catch (RuntimeException unknownCommit) {
+            LOG.warn("Repair-ready email queue could not be read. Cause: {}", FailureCause.of(unknownCommit));
             // A durable EN_CURSO row may already exist. No send, rollback assumption or compensating write.
             return false;
         }
@@ -50,7 +58,10 @@ public final class RepairReadyEmailWorker {
         Outcome outcome;
         RepairReadyEmailTransport.Request request;
         try { request = store.target(claim); }
-        catch (RuntimeException noAuthorization) { request = null; }
+        catch (RuntimeException noAuthorization) {
+            LOG.warn("Repair-ready email recipient could not be read. Cause: {}", FailureCause.of(noAuthorization));
+            request = null;
+        }
         if (request == null || blocked()) outcome = Outcome.PRE_SEND_FAILURE;
         else if (request.recipient() == null || request.recipient().isBlank()) outcome = Outcome.MISSING_EMAIL;
         else {
@@ -62,10 +73,14 @@ public final class RepairReadyEmailWorker {
                     case PRE_SEND_FAILURE, DISABLED -> Outcome.PRE_SEND_FAILURE;
                     case UNCERTAIN -> Outcome.UNCERTAIN;
                 };
-            } catch (RuntimeException possiblyAccepted) { outcome = Outcome.UNCERTAIN; }
+            } catch (RuntimeException possiblyAccepted) {
+                LOG.warn("Repair-ready email may not have been sent. Cause: {}", FailureCause.of(possiblyAccepted));
+                outcome = Outcome.UNCERTAIN;
+            }
         }
         try { store.acknowledge(claim, outcome); }
         catch (RuntimeException unknownAck) {
+            LOG.warn("Repair-ready email result could not be saved. Cause: {}", FailureCause.of(unknownAck));
             // ACK may have committed. Never send again or overwrite with a compensating uncertainty ACK.
         }
         return true;

@@ -114,12 +114,12 @@ class RepairReadyEmailSchedulerTest {
             assertThat(appender.list).hasSize(2).allSatisfy(event -> {
                 assertThat(event.getLevel()).isEqualTo(Level.WARN);
                 assertThat(event.getThrowableProxy()).isNull();
-                assertThat(event.getArgumentArray()).isNullOrEmpty();
-                assertThat(event.getFormattedMessage()).isEqualTo(
-                        "Repair-ready email tick interrupted; inspect durable state before retrying.");
+                assertThat(event.getFormattedMessage()).startsWith(
+                        "Repair-ready email tick interrupted; inspect durable state before retrying. Cause: Illegal")
+                        .contains(" en RepairReadyEmail");
                 assertThat(event.getFormattedMessage()).doesNotContain(privateMessage,
                         "private@example.invalid", "tracking-private", "smtp-private", "cause-private",
-                        "another-private-value", "IllegalStateException", "IllegalArgumentException");
+                        "another-private-value");
             });
         } finally {
             logger.detachAppender(appender);
