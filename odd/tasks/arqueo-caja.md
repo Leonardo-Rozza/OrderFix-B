@@ -57,8 +57,8 @@ customers, orders and movements, and the ZIP already has every closing.
   movements
 - [x] A2 Backend: closure guard, erasure, inventory; ZIP
 - [x] A3 Web: "Cierre de caja" tab (start, close, result, history, void), link from Cobros, "¿Qué incluye?", public texts
-- [ ] A5 Whoever closes sees the result; differences made up for in a later closing
 - [x] A4 Full checks in both repos, phone and desktop walkthrough with messy data, docs
+- [x] A5 Whoever closes sees the result; differences made up for in a later closing
 
 TDD on. Runners: `./mvnw test`, `./mvnw clean verify`, `-Pit-heavy`, `npx vitest run`, `scripts/e2e-docker.sh`.
 Native review is off clone-local in both repos. Delivery: one batch, single branch per repo, published after the owner's
@@ -72,6 +72,9 @@ yes (backend first).
   the new desktop test, whose simulated server did not answer the expenses summary. Fixed and repeated with the mobile one: 5 of 5.
 - By hand on the local stack, phone and 1024 px: start with cents, a sale while counting (new total, what was typed stays),
   leaving a part, a backdated expense, voiding an old sale (negative total, explained), and a count by an employee.
+- A5, backend `fe77cce`, web `ccc5ac4`: `clean verify` 2,803 unit and 970 integration tests (the same 10 skipped); heavy 39.
+  Web 3,072 unit tests, 46 release checks, build, and the full browser run. By hand as an employee on a phone: 5,000 missing
+  yesterday, brought back today, closed again with a note, and nothing pending; the owner sees both closings.
 - Not checked: a real iPhone; the ZIP sheet in Excel or Google Sheets.
 
 Next step: publish with the owner's yes, backend first (V69), then the web.
