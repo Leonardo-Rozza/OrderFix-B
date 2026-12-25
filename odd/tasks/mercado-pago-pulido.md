@@ -1,0 +1,85 @@
+# Mercado Pago: price per subscription, founder price and no dead ends
+
+Status: in progress on `feat/mercado-pago-pulido` (both repos). Authorized by the owner on 2026-12-25 ("Dale vamos a pulir el
+módulo de MP. Vamos a dejarlo impecable"). Not authorized: publishing, turning charges on, touching the owner's Mercado Pago
+account, real payments, annual plans (recommended for later; the owner has not answered).
+
+## Problem and outcome
+
+The module was built with one global price and never ran a real cycle. Reading all of it found cases where a paying workshop
+loses what it paid for, or cannot leave. Outcome: each subscription keeps the price it was contracted at, the first 20
+workshops get $ 14.900 for 6 months and then $ 24.900, and nobody ends up worse than on the free plan or unable to cancel.
+
+## What was wrong
+
+1. Every amount is compared with the global `MP_AMOUNT`: changing the price rejects the payments of whoever already pays.
+2. Cancelling sends `canceled`; the documentation says `cancelled`. Our code refused that answer.
+3. Mercado Pago answers 400 to a second cancellation. If the first answer is lost, the retry can never be confirmed.
+4. A first payment rejected during the trial ends the trial and leaves `PRO/VENCIDA`, which cannot even register repairs.
+5. Cancelling (or letting expire) a checkout that was never paid ends the trial too.
+6. A paused or overdue subscription has no way out on the screen: it cannot be cancelled nor contracted again.
+7. Closing the account records that the renewal must be cancelled, but nothing cancels it: Mercado Pago keeps charging.
+8. An unpaid checkout is reused forever, with the price of the day it was opened.
+9. Whoever had PRO, let it expire and opened a new checkout without paying was shown an overdue PRO. Found while rereading
+   the finished code; opening a checkout now leaves the plan as it is.
+
+## Decisions
+
+- The price is stored on the provider link when the checkout is prepared and never changes (database guard). A retry with the
+  same idempotency key sends the same amount. Cancelling never depends on the amount.
+- A founder link stores both amounts and the number of months. Both are valid charges for that link: Mercado Pago keeps the
+  old amount on charges it had already generated, and nobody loses PRO because the change was late.
+- The change to the regular price is made by the reconciliation, once the founder months are paid. It counts payments, not
+  dates: a month that was not paid does not use up the offer.
+- Whoever cancels keeps the founder months left if they come back. Nobody is punished for a failing card.
+- The quota counts workshops that paid with the founder price plus checkouts opened in the last 48 hours. Two workshops
+  taking the last place at the same second may both get it: that costs one discount, a lock would cost a shared row.
+- The offer shown is always the one that will be charged. If an unpaid checkout has other terms it is cancelled in Mercado
+  Pago first and a new one is opened.
+- `VENCIDA` closes PRO but keeps the free quota. Being behind on a payment is never worse than not having contracted.
+- Refunds, chargebacks and a pause still remove PRO at once (existing contract, not changed here).
+- Changing `MP_AMOUNT` only affects new subscriptions. Raising the price of existing ones needs its own feature.
+
+## Tasks
+
+- [x] M1 Price stored per subscription (V70), validation against it — `4f18124`
+- [x] M2 Cancellation: spelling, lost answers, independent of the amount — `4f18124`
+- [x] M3 No dead ends: trial kept, free quota kept, outdated checkout replaced — `4f18124`
+- [x] M4 Founder price: offer, quota, change to the regular price, notice email — `4f18124`
+- [x] M5 Closing the account cancels the renewal in Mercado Pago — `5c065d4`
+- [x] M6 Web: offer, what is paid and when it changes, ways out when paused or rejected, result screen, texts — web `757108f`, `7953848`, `4c0cf8e`
+- [ ] M7 Runbook, API docs, full checks in both repos, walkthrough on phone and desktop
+- [ ] M8 Cycle with test accounts: pay, renew, reject, change of price, cancel (owner's steps in Mercado Pago)
+
+## Checks
+
+TDD on (tests exist in both repos and the owner's rule is to try broken cases): RED observed before each change.
+Backend `./mvnw clean verify` and `verify -Pit-heavy`; web Vitest, tsc, ESLint, build, release checks, `scripts/e2e-docker.sh`.
+Native review is off clone-local in both repos.
+
+Evidence, 2026-12-25:
+
+- Backend `clean verify`: 2,840 unit and 992 integration tests, 0 failures, 10 skipped (opt-in email delivery guard, as before).
+  `verify -Pit-heavy`: 39, 0 failures. The first full run failed on one old expectation (the offer has five fields now); one
+  targeted run failed because Docker did not answer in time, and passed when repeated.
+- Web: tsc, ESLint, build and the 46 release checks pass. Unit and browser suites: see the last lines of this section.
+- V70 applied to a local copy at V69; the runbook queries run there. Walkthrough with made-up data on phone and desktop,
+  light and dark: trial, subscriber with 2 of 6 charges, cancel dialog, paused, result screen while waiting. It found three
+  texts that did not fit a subscriber (heading, free card, badge), fixed in web `4c0cf8e`.
+- Not exercised: any call to Mercado Pago, sandbox or real. Every provider answer in the tests is simulated.
+
+## Only a real cycle can confirm
+
+Whether the payer must use the same email as the workshop's contact, whether the webhook topics arrive for subscriptions, how
+many times a rejected charge is retried, and that the new amount reaches the next charge. The documentation does not say.
+
+## M8: what the test cycle needs
+
+The owner's part, in their Mercado Pago developer panel (credentials are typed by the owner, never pasted in a chat):
+
+1. Create an application for subscriptions, separate from the one that will charge.
+2. Create two test accounts for Argentina: one seller and one buyer.
+3. Load the seller's test credentials in a separate test service with its own empty database, never in production.
+
+Then, together: contract, reject a first payment, renew, reach the change of price (a short `MP_FOUNDER_MONTHS`), pause,
+cancel, and close an account. The full matrix is in `docs/runbooks/mercadopago-release.md`.

@@ -1,6 +1,6 @@
 # Runbook de salida — Mercado Pago Suscripciones
 
-Fecha inicial: 2026-08-20. Revisión de preparación: 2026-09-12.
+Fecha inicial: 2026-08-20. Revisión de preparación: 2026-09-12. Revisión de precios y bajas: 2026-12-25 (V70).
 Integración: suscripción sin plan asociado (`preapproval`) + facturas autorizadas + conciliación
 disparada por eventos `payment`.
 
@@ -24,7 +24,10 @@ disparada por eventos `payment`.
 | `MP_WEBHOOK_SECRET` | secreto de Webhooks de la aplicación correcta |
 | `MP_COLLECTOR_ID` | User ID esperado del vendedor |
 | `MP_APPLICATION_ID` | Application ID esperado |
-| `MP_AMOUNT` | precio contractual decimal positivo; hoy `24900` |
+| `MP_AMOUNT` | precio habitual de las altas nuevas; hoy `24900`. No modifica las suscripciones existentes |
+| `MP_FOUNDER_AMOUNT` | precio de fundador, menor que `MP_AMOUNT`; default `14900` |
+| `MP_FOUNDER_MONTHS` | meses pagados a ese precio, de 1 a 24; default `6` |
+| `MP_FOUNDER_QUOTA` | cantidad de talleres; default `20`. `0` deja de ofrecerlo a talleres nuevos |
 | `MP_CURRENCY` | hoy `ARS` |
 | `MP_BACK_URL` | URL HTTPS del frontend del ambiente |
 | `MP_CONNECT_TIMEOUT` / `MP_READ_TIMEOUT` | defaults `3s` / `8s` |
@@ -76,10 +79,15 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
 | Respuesta con vendedor, app, referencia, importe o moneda ajenos | Rechazo sin conceder PRO |
 | Firma ausente/alterada/vencida/replay | `401` o deduplicación; sin mutación de estado |
 | Preapproval `authorized` | No acredita un pago; PRO exige evidencia estricta vigente del vínculo actual y ausencia de bloqueo por cierre |
-| Preapproval `paused` | entitlement cerrado (`PRO + VENCIDA`) |
-| Preapproval `canceled` | Confirmación vinculada conserva el PRO ya pagado hasta su vencimiento; no elimina evidencia ni IDs históricos |
+| Preapproval `paused` | PRO cerrado (`PRO + VENCIDA`) con el cupo mensual del plan gratis; se puede cancelar desde Plan |
+| Preapproval `cancelled` | Confirmación vinculada conserva el PRO ya pagado hasta su vencimiento; no elimina evidencia ni IDs históricos |
 | Pago real aprobado | Factura, pago y vínculo vinculados; reembolso explícito cero y `date_approved` válido fijan un mes calendario UTC |
-| Factura rechazada | factura/auditoría conservada y entitlement cerrado |
+| Primer pago rechazado | factura/auditoría conservada; la prueba o el plan gratis siguen igual |
+| Renovación rechazada | factura/auditoría conservada; PRO sigue hasta 3 días después de la fecha pagada |
+| Precio de fundador | Los primeros 6 pagos aprobados a $ 14.900; luego la conciliación pide $ 24.900 y el cobro siguiente llega por ese importe |
+| Cambio de `MP_AMOUNT` con suscripciones vigentes | Los cobros de quien ya contrató se siguen aceptando a su precio |
+| Checkout sin pagar y precio nuevo | Se cancela en Mercado Pago y se abre otro con el importe vigente |
+| Cierre de cuenta con renovación activa | La renovación queda cancelada en Mercado Pago dentro de los minutos siguientes |
 | Reintento posterior aprobado | Misma factura sin duplicado; solo evidencia estricta del vínculo actual puede establecer acceso pagado |
 | Evento genérico `payment` | valida el pago remoto y dispara conciliación; nunca confía en el payload del webhook |
 | Reembolso total o parcial | entitlement cerrado y evento preservado para revisión |
@@ -94,10 +102,13 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
 
 ## Contrato de cancelación y período pagado
 
-- La solicitud remota usa `status=canceled`. Solo un cuerpo 2xx válido, vinculado
-  al preapproval, referencia, vendedor y aplicación esperados, confirma la baja
-  de renovación. Un cuerpo ausente, ajeno, malformado o no cancelado, una
-  redirección o un timeout no modifica el estado local.
+- La solicitud remota usa `status=cancelled`, como la documentación; al leer se
+  acepta también `canceled` y localmente se guarda `canceled`. Solo un cuerpo 2xx
+  válido, vinculado al preapproval, referencia, vendedor y aplicación esperados,
+  confirma la baja. El importe no interviene: una baja nunca se rechaza por precio.
+- Mercado Pago responde 400 a cualquier cambio sobre una suscripción ya cancelada.
+  Por eso, si la respuesta no confirma la baja, se consulta el preapproval: si figura
+  cancelado, la baja queda confirmada; si no, no se modifica el estado local.
 - El plazo nace de `date_approved` del pago real aprobado, con reembolso
   explícitamente cero: un mes calendario en UTC, no 30 días. Una aprobación
   del 8 de octubre vence el 8 de noviembre; la fecha de débito programada no
@@ -117,6 +128,8 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
   `cobroRechazado` y `margenHasta`; `funciones` es la
   autoridad de acceso. Al llegar al vencimiento, lecturas, límites y checkout
   resuelven FREE/ACTIVA sin depender del cron ni borrar evidencia duradera.
+- Un checkout sin pagar, un primer pago rechazado o una baja antes del primer pago
+  no terminan la prueba ni cambian el plan gratis.
 - V43 agrega cinco columnas anulables, sin defaults ni backfill. Los registros
   históricos sin aprobación verificable no reciben un período inventado; las
   migraciones V1–V42 y los perfiles anteriores no se reescriben.
@@ -124,6 +137,47 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
   502 sin modificar el PRO pagado, su vencimiento ni la confirmación nula.
 - Las pruebas locales no acreditan proveedor, sandbox, producción ni cese real
   de cargos. Las puertas de salida, activación y despliegue siguen separadas.
+
+## Precio por suscripción y precio de fundador (V70)
+
+- El precio se guarda en `subscription_provider_links` al preparar el checkout y no
+  cambia después: un trigger lo impide. V70 completa los vínculos anteriores con
+  24900 ARS, el único precio que existió.
+- Un vínculo de fundador guarda `amount`, `regular_amount` y `promo_months`. Ambos
+  importes son cobros válidos para ese vínculo, porque Mercado Pago aplica el importe
+  nuevo sólo a los cobros que todavía no generó.
+- Cada conciliación cuenta los meses pagados al precio de fundador. Al completarse,
+  pide el importe habitual con `PUT /preapproval/{id}`, guarda `regular_price_since`
+  cuando la respuesta lo confirma y encola el aviso `PRECIO_POR_CAMBIAR` (sale sólo con
+  `SUBSCRIPTION_EMAILS_ENABLED`). Si falla, lo repite en la conciliación siguiente. Un
+  cobro de más al precio de fundador no quita PRO.
+- El cupo cuenta talleres que pagaron ese precio y checkouts abiertos en las últimas
+  48 horas. Dos altas simultáneas por el último lugar pueden entrar las dos.
+- Quien cancela y vuelve conserva los meses que le quedaban, aunque el cupo esté lleno
+  o en `0`. No poner `MP_FOUNDER_MONTHS=0` para apagar la oferta: usar el cupo.
+- Subir el precio de suscripciones existentes no está implementado.
+
+Suscripciones que deberían haber pasado al precio habitual y no lo confirmaron:
+
+```sql
+SELECT l.id, l.suscripcion_id, l.promo_months, COUNT(*) AS cobros_promocionales
+FROM subscription_provider_links l
+JOIN subscription_payments p ON p.suscripcion_id = l.suscripcion_id AND p.approved_at IS NOT NULL
+JOIN subscription_provider_links pagado ON pagado.id = p.provider_link_id
+  AND pagado.promo_months IS NOT NULL AND p.amount = pagado.amount
+WHERE l.is_current AND l.promo_months IS NOT NULL AND l.regular_price_since IS NULL
+  AND l.cancellation_confirmed_at IS NULL
+GROUP BY l.id, l.suscripcion_id, l.promo_months
+HAVING COUNT(*) >= l.promo_months;
+```
+
+## Cierre de cuenta
+
+Con `MP_ENABLED=true`, una tarea revisa cada 5 minutos las renovaciones pendientes de
+los talleres cerrados y las cancela en Mercado Pago. Con MP apagado quedan pendientes:
+no apagarlo mientras haya suscripciones vigentes. Un checkout interrumpido antes de
+recibir el ID de Mercado Pago queda pendiente de revisión manual; si el taller vuelve,
+no puede contratar hasta resolverlo.
 
 ## Verificación técnica previa
 
@@ -178,8 +232,9 @@ Solo habilitar producción cuando estén verdes:
 - matriz sandbox completa;
 - HTTPS/proxy/rate limiting/alertas;
 - precio y límites consistentes en contrato, UI, backend y despliegue;
-- snapshot de precio/moneda implementado antes de ofrecer promociones o cambiar el precio de vínculos
-  existentes (esta release valida contra el único precio global configurado);
+- cambio de precio de fundador comprobado en el ciclo de prueba, con el cobro siguiente ya al precio
+  habitual (el snapshot de precio/moneda está implementado desde V70);
+- `SUBSCRIPTION_EMAILS_ENABLED=true`, para que el aviso de cambio de precio llegue antes del cobro;
 - facturación/nota de crédito aprobadas por contador;
 - términos, privacidad, DPA, baja y reembolsos aprobados por abogado;
 - responsable de guardia y rollback ensayado.
