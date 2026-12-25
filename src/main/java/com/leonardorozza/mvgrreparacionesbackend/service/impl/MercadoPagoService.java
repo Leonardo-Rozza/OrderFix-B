@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
@@ -204,9 +205,11 @@ public class MercadoPagoService {
                 try {
                     subscriptionStateService.markReconciliationFailed(preapprovalId, ex);
                 } catch (RuntimeException stateFailure) {
-                    log.warn("No se pudo registrar el fallo de conciliación de una suscripción MP.");
+                    log.warn("No se pudo registrar el fallo de conciliación de la suscripción MP {} (causa: {}).",
+                            shortId(preapprovalId), FailureCause.of(stateFailure));
                 }
-                log.warn("Conciliación MP incompleta para una suscripción; se reintentará.");
+                log.warn("Conciliación MP incompleta para la suscripción {}; se reintentará (causa: {}).",
+                        shortId(preapprovalId), FailureCause.of(ex));
             }
         }
     }
@@ -242,6 +245,8 @@ public class MercadoPagoService {
                     && preapprovalClient.cancel(state.preapprovalId(), state.externalReference());
         } catch (PagoException | RestClientException unavailable) {
             // No cause: provider details must not reach the response.
+            log.warn("Cancelación MP sin confirmar para la suscripción {} (causa: {}).",
+                    shortId(state.preapprovalId()), FailureCause.of(unavailable));
             confirmed = false;
         }
         if (!confirmed) {
@@ -298,9 +303,7 @@ public class MercadoPagoService {
             }
             eventInboxService.markProcessed(claim.eventId());
         } catch (RuntimeException ex) {
-            eventInboxService.markFailed(claim.eventId(), ex);
-            log.warn("Evento MP {} quedó pendiente de reintento (tipo={}).",
-                    claim.eventId(), claim.eventType());
+            recordFailure(claim, ex);
         }
     }
 
@@ -308,10 +311,24 @@ public class MercadoPagoService {
         try {
             eventTaskExecutor.execute(() -> processClaim(claim));
         } catch (RuntimeException ex) {
-            eventInboxService.markFailed(claim.eventId(), ex);
-            log.warn("No se pudo encolar el evento MP {}; quedó pendiente de reintento.",
-                    claim.eventId());
+            recordFailure(claim, ex);
         }
+    }
+
+    private void recordFailure(PaymentEventInboxService.EventClaim claim, RuntimeException failure) {
+        int attempts = eventInboxService.markFailed(claim.eventId(), failure);
+        if (attempts >= props.getWebhookMaxAttempts()) {
+            log.error("Evento MP {} agotó sus intentos y queda sin procesar (tipo={}, intentos={}, causa: {}).",
+                    claim.eventId(), claim.eventType(), attempts, FailureCause.of(failure));
+        } else {
+            log.warn("Evento MP {} quedó pendiente de reintento (tipo={}, intentos={}, causa: {}).",
+                    claim.eventId(), claim.eventType(), attempts, FailureCause.of(failure));
+        }
+    }
+
+    /** Enough to find the subscription in Mercado Pago; the redactor would hide the whole identifier. */
+    private static String shortId(String id) {
+        return id == null || id.length() <= 8 ? id : id.substring(0, 8) + "…";
     }
 
     private void processPreapproval(String dataId) {
@@ -414,9 +431,11 @@ public class MercadoPagoService {
             return mercadoPagoRestClient.get().uri("/v1/payments/{id}", paymentId)
                     .header(HttpHeaders.AUTHORIZATION, bearerToken()).retrieve()
                     .onStatus(status -> !status.is2xxSuccessful(), (request, response) -> {
+                        log.error("Fallo MP al consultar pago (status={}).", response.getStatusCode().value());
                         throw new PagoException("No se pudo consultar el pago de la suscripción.");
                     }).body(MercadoPagoPaymentResponse.class);
         } catch (RestClientException failure) {
+            logProviderFailure("consultar pago", paymentId, failure);
             throw new PagoException("No se pudo consultar el pago de la suscripción.");
         }
     }

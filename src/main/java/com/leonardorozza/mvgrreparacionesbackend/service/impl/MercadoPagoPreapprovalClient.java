@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.PagoException;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.pago.mercadopago.MercadoPagoPreapprovalResponse;
@@ -47,6 +48,7 @@ public class MercadoPagoPreapprovalClient {
                     .header(HttpHeaders.AUTHORIZATION, bearer())
                     .retrieve()
                     .onStatus(status -> !status.is2xxSuccessful(), (request, reply) -> {
+                        log.error("Fallo MP al consultar una suscripción (status={}).", reply.getStatusCode().value());
                         throw unavailable();
                     })
                     .body(MercadoPagoPreapprovalResponse.class);
@@ -71,7 +73,8 @@ public class MercadoPagoPreapprovalClient {
             validator.validateIdentity(response, id, externalReference);
             if (isCancelled(response.status())) return true;
         } catch (PagoException | RestClientException unconfirmed) {
-            log.warn("Mercado Pago no confirmó una cancelación; se consulta su estado.");
+            log.warn("Mercado Pago no confirmó una cancelación; se consulta su estado (causa: {}).",
+                    FailureCause.of(unconfirmed));
         }
         return isCancelled(read(id, externalReference).status());
     }
@@ -95,6 +98,7 @@ public class MercadoPagoPreapprovalClient {
                 .contentType(MediaType.APPLICATION_JSON).body(body)
                 .retrieve()
                 .onStatus(status -> !status.is2xxSuccessful(), (request, reply) -> {
+                    log.warn("Mercado Pago no aceptó el cambio de una suscripción (status={}).", reply.getStatusCode().value());
                     throw new PagoException("Mercado Pago no aceptó el cambio de la suscripción.");
                 })
                 .body(MercadoPagoPreapprovalResponse.class);

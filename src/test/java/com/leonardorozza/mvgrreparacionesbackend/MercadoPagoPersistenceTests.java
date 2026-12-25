@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend;
 
+import ch.qos.logback.classic.Level;
+import com.leonardorozza.mvgrreparacionesbackend.observability.LogCapture;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ConflictException;
@@ -65,7 +67,7 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
                 "subscription_preapproval", "pre-1", providerEventId, "req-1", 3);
         assertThat(first.shouldProcess()).isTrue();
 
-        inboxService.markFailed(first.eventId(), new IllegalStateException("fallo transitorio"));
+        assertThat(inboxService.markFailed(first.eventId(), new IllegalStateException("fallo transitorio"))).isEqualTo(1);
         var retry = inboxService.register(
                 "subscription_preapproval", "pre-1", providerEventId, "req-distinto", 3);
         assertThat(retry.shouldProcess()).isTrue();
@@ -90,9 +92,28 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
         event.setLastAttemptAt(Instant.now().minus(Duration.ofMinutes(2)));
         eventRepository.save(event);
 
-        assertThat(inboxService.recoverStaleProcessing(Duration.ofMinutes(1))).isEqualTo(1);
+        try (var log = new LogCapture(PaymentEventInboxService.class)) {
+            assertThat(inboxService.recoverStaleProcessing(Duration.ofMinutes(1), 3)).isEqualTo(1);
+            assertThat(log.events()).isEmpty();
+        }
         assertThat(eventRepository.findById(claim.eventId()).orElseThrow().getStatus())
                 .isEqualTo(PaymentEventStatus.FAILED);
+    }
+
+    /** The scheduler never picks it again, so this line is the only notice. */
+    @Test
+    void anInterruptedEventWithoutAttemptsLeftIsAnError() {
+        var claim = inboxService.register(
+                "payment", "7999", "evt-" + UUID.randomUUID(), "req-exhausted", 1);
+        var event = eventRepository.findById(claim.eventId()).orElseThrow();
+        event.setLastAttemptAt(Instant.now().minus(Duration.ofMinutes(2)));
+        eventRepository.save(event);
+
+        try (var log = new LogCapture(PaymentEventInboxService.class)) {
+            assertThat(inboxService.recoverStaleProcessing(Duration.ofMinutes(1), 1)).isEqualTo(1);
+            assertThat(log.only().getLevel()).isEqualTo(Level.ERROR);
+            assertThat(log.only().getFormattedMessage()).contains("Evento MP " + claim.eventId(), "agotó sus intentos");
+        }
     }
 
     @Test

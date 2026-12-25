@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
+import lombok.extern.slf4j.Slf4j;
 import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.PagoException;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.pago.mercadopago.MercadoPagoAuthorizedPaymentResponse;
@@ -18,6 +20,7 @@ import java.util.Locale;
 
 /** Explicit read-only evidence lookup; no startup, scheduler or entitlement side effects. */
 @Component
+@Slf4j
 public final class MercadoPagoApprovedPaymentEvidenceClient {
 
     private final MercadoPagoProperties properties;
@@ -63,11 +66,13 @@ public final class MercadoPagoApprovedPaymentEvidenceClient {
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                     .retrieve()
                     .onStatus(status -> !status.is2xxSuccessful(), (request, response) -> {
+                        log.error("Fallo MP al comprobar un pago aprobado (status={}).", response.getStatusCode().value());
                         throw unavailable();
                     })
                     .body(MercadoPagoPaymentResponse.class);
         } catch (RestClientException failure) {
             // Provider bodies and parser/transport causes must not escape this evidence boundary.
+            log.error("Fallo MP al comprobar un pago aprobado (causa: {}).", FailureCause.of(failure));
             throw unavailable();
         }
         return verify(invoice, payment, expectedInvoiceId, expectedPreapprovalId, expectedExternalReference, price);

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.exceptions;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.FailureCause;
 import com.leonardorozza.mvgrreparacionesbackend.observability.RequestRoute;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -490,7 +491,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handlePago(PagoException ex,
                                                HttpServletRequest request) {
 
-        log.error("Error con el proveedor de pagos: {}", ex.getMessage());
+        log.error("Error con el proveedor de pagos en {}: {} (causa: {})", RequestRoute.of(request), ex.getMessage(),
+                FailureCause.of(ex));
 
         ApiError error = new ApiError(
                 LocalDateTime.now(),

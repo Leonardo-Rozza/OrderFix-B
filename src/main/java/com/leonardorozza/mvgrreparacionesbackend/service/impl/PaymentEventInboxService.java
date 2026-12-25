@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import lombok.extern.slf4j.Slf4j;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.PaymentEvent;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PaymentEventStatus;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.PaymentEventRepository;
@@ -16,6 +17,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class PaymentEventInboxService {
 
     private static final String PROVIDER = "MERCADO_PAGO";
@@ -84,8 +86,9 @@ public class PaymentEventInboxService {
                 .toList();
     }
 
+    /** An event that is out of attempts stays failed: nobody picks it again, so it is reported here. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public int recoverStaleProcessing(Duration processingTimeout) {
+    public int recoverStaleProcessing(Duration processingTimeout, int maxAttempts) {
         Instant cutoff = clock.instant().minus(processingTimeout);
         List<PaymentEvent> stale = repository
                 .findTop50ByStatusAndLastAttemptAtBeforeOrderByLastAttemptAtAsc(
@@ -93,6 +96,10 @@ public class PaymentEventInboxService {
         stale.forEach(event -> {
             event.setStatus(PaymentEventStatus.FAILED);
             event.setLastError("Procesamiento interrumpido antes de completar");
+            if (event.getAttempts() >= maxAttempts) {
+                log.error("Evento MP {} agotó sus intentos y queda sin procesar (tipo={}, causa: procesamiento interrumpido).",
+                        event.getId(), event.getEventType());
+            }
         });
         repository.saveAll(stale);
         return stale.size();
@@ -108,15 +115,17 @@ public class PaymentEventInboxService {
         updateFinalState(eventId, PaymentEventStatus.IGNORED, sanitize(reason));
     }
 
+    /** @return how many times it was tried, or 0 when the event no longer exists */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markFailed(Long eventId, Throwable failure) {
+    public int markFailed(Long eventId, Throwable failure) {
         PaymentEvent event = repository.findByIdForUpdate(eventId).orElse(null);
         if (event == null) {
-            return;
+            return 0;
         }
         event.setStatus(PaymentEventStatus.FAILED);
         event.setLastError(sanitize(failure == null ? null : failure.getMessage()));
         repository.save(event);
+        return event.getAttempts();
     }
 
     private void updateFinalState(Long eventId, PaymentEventStatus status, String detail) {

@@ -20,7 +20,8 @@ public class MercadoPagoEventRetryScheduler {
         if (!properties.isEnabled()) {
             return;
         }
-        int recovered = inboxService.recoverStaleProcessing(properties.getWebhookProcessingTimeout());
+        int recovered = inboxService.recoverStaleProcessing(
+                properties.getWebhookProcessingTimeout(), properties.getWebhookMaxAttempts());
         if (recovered > 0) {
             log.warn("Se recuperaron {} eventos MP cuyo procesamiento quedó interrumpido.", recovered);
         }

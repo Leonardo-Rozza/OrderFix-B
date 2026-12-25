@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend;
 
+import ch.qos.logback.classic.Level;
+import com.leonardorozza.mvgrreparacionesbackend.observability.LogCapture;
 import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.PagoException;
@@ -497,6 +499,28 @@ class MercadoPagoContractTests {
         queued.getFirst().run();
 
         verify(inboxService).markIgnored(41L, "Tópico no soportado");
+    }
+
+    @Test
+    void aFailedAttemptSaysWhyAndTheLastOneIsAnError() {
+        when(inboxService.register(anyString(), anyString(), anyString(), anyString(), anyInt()))
+                .thenReturn(new PaymentEventInboxService.EventClaim(true, 51L, "payment", "7101"));
+        server.expect(org.springframework.test.web.client.ExpectedCount.twice(), requestTo(API_URL + "/v1/payments/7101"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators
+                        .withStatus(org.springframework.http.HttpStatus.UNAUTHORIZED).body("{\"message\":\"juan@example.com\"}"));
+        when(inboxService.markFailed(eq(51L), any())).thenReturn(1, properties.getWebhookMaxAttempts());
+
+        try (var log = new LogCapture(MercadoPagoService.class)) {
+            service.procesarNotificacion("payment", "7101", "event-51", "request-51");
+            service.procesarNotificacion("payment", "7101", "event-51", "request-51");
+            var lines = log.events().stream().filter(event -> event.getFormattedMessage().startsWith("Evento MP 51")).toList();
+            assertThat(lines).hasSize(2).allSatisfy(event -> assertThat(event.getFormattedMessage())
+                    .contains("PagoException en MercadoPagoService.").doesNotContain("juan@"));
+            assertThat(lines.get(0).getLevel()).isEqualTo(Level.WARN);
+            assertThat(lines.get(1).getLevel()).isEqualTo(Level.ERROR);
+            assertThat(lines.get(1).getFormattedMessage()).contains("agotó sus intentos");
+            assertThat(log.events()).anySatisfy(event -> assertThat(event.getFormattedMessage()).contains("status=401"));
+        }
     }
 
     @Test
