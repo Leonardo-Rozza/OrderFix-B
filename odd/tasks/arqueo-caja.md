@@ -1,7 +1,7 @@
 # Cash closing (Cierre de caja), stage 3 of sales + expenses + cash closing
 
-Status: finished on the branches, 2026-12-25; not published. Branch `feat/cierre-caja` in both repos. Authorized by the owner ("Dale, arrancá con el
-Cierre de caja"); publishing needs its own yes.
+Status: published 2026-12-25 with the owner's yes (backend `a2257ea`, web `ccc5ac4`; Railway healthy, Cloudflare build
+success). Authorized by the owner ("Dale, arrancá con el Cierre de caja").
 
 ## Problem and outcome
 
@@ -77,4 +77,4 @@ yes (backend first).
   yesterday, brought back today, closed again with a note, and nothing pending; the owner sees both closings.
 - Not checked: a real iPhone; the ZIP sheet in Excel or Google Sheets.
 
-Next step: publish with the owner's yes, backend first (V69), then the web.
+Next step: the owner tries a real closing on the phone, also with an employee user.
