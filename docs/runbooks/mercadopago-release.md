@@ -36,6 +36,10 @@ disparada por eventos `payment`.
 | `MP_RECONCILIATION_DELAY` | default `6h` |
 | `MP_RECONCILIATION_BATCH_SIZE` | default `100` |
 
+El sitio público muestra los mismos importes desde `src/config/precioPublico.ts` del frontend, sin consultar al API. Si
+cambian `MP_AMOUNT` o `MP_FOUNDER_*`, actualizar ese archivo en la misma salida. Al activar los cobros, pasar
+`CONTRATACION_ABIERTA` a `true`; al completarse los lugares de fundador, pasar `OFERTA_FUNDADOR_VIGENTE` a `false`.
+
 El arranque falla de forma segura si MP está activo y faltan credenciales, IDs de cuenta, importe o timeouts válidos.
 
 ## Panel de Mercado Pago
