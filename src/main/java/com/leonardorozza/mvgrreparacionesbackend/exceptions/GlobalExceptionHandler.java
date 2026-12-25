@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.exceptions;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.RequestRoute;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -22,6 +23,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.util.DisconnectedClientHelper;
 import tools.jackson.databind.exc.MismatchedInputException;
 
 import java.time.LocalDateTime;
@@ -342,7 +344,7 @@ public class GlobalExceptionHandler {
         // Los mensajes del driver pueden incluir valores del registro; no se vuelcan a logs.
         // Se clasifica por SQLState (estándar, no depende del texto ni del idioma del motor).
         String sqlState = sqlState(ex);
-        log.warn("Violación de integridad de datos en {} (SQLState {}).", request.getRequestURI(), sqlState);
+        log.warn("Violación de integridad de datos en {} (SQLState {}).", RequestRoute.of(request), sqlState);
 
         if (UNIQUE_VIOLATION.equals(sqlState)) {
             return integrity(HttpStatus.CONFLICT, "DATO_DUPLICADO",
@@ -590,7 +592,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
     public ResponseEntity<ApiError> handleSimultaneousChange(
             org.springframework.dao.ConcurrencyFailureException ex, HttpServletRequest request) {
-        log.warn("Conflicto entre operaciones simultáneas en {} ({}).", request.getRequestURI(),
+        log.warn("Conflicto entre operaciones simultáneas en {} ({}).", RequestRoute.of(request),
                 ex.getClass().getSimpleName());
         return integrity(HttpStatus.CONFLICT, "CAMBIO_SIMULTANEO",
                 "Alguien cambió estos datos al mismo tiempo. Actualizá la pantalla e intentá nuevamente.", request);
@@ -606,7 +608,9 @@ public class GlobalExceptionHandler {
         var closure=closureFailure(ex,request);
         if(closure!=null) return closure;
         // Log completo del lado del servidor; al cliente NO se le filtra el detalle interno.
-        log.error("Error no controlado en {}", request.getRequestURI(), ex);
+        if (DisconnectedClientHelper.isClientDisconnectedException(ex))
+            log.info("El cliente cortó la conexión en {}", RequestRoute.of(request));
+        else log.error("Error no controlado en {}", RequestRoute.of(request), ex);
 
         ApiError error = new ApiError(
                 LocalDateTime.now(),

@@ -207,7 +207,7 @@ public class ArticuloService {
         }
         a.setStock((int) nuevo);
         movimientoRecorder.registrar(a, TipoMovimientoStock.AJUSTE, request.getDelta(), request.getMotivo(), null);
-        log.info("Ajuste de stock articulo {}: delta={} -> {} ({})", id, request.getDelta(), nuevo, request.getMotivo());
+        log.info("Ajuste de stock articulo {}: delta={} -> {}", id, request.getDelta(), nuevo);
         return toDTO(articuloRepository.save(a), enUso(a.getId()), contexto());
     }
 

@@ -4,6 +4,7 @@ import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantContext;
+import com.leonardorozza.mvgrreparacionesbackend.observability.LogContext;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.TitularAccessGuard;
 import com.leonardorozza.mvgrreparacionesbackend.service.impl.UserDetailsServiceImpl;
 import com.leonardorozza.mvgrreparacionesbackend.utils.jwt.JwtUtils;
@@ -191,6 +192,7 @@ public class JwtFilter extends OncePerRequestFilter {
 
             // El tenant se toma del usuario persistido, nunca del claim controlado por el token.
             TenantContext.setTallerId(principal.getTallerId());
+            LogContext.identify(principal.getTallerId(), principal.getUserId());
         } catch (JWTVerificationException | UsernameNotFoundException | IllegalArgumentException ex) {
             // Fallo esperado de autenticación: no se exponen ni registran detalles criptográficos.
             log.debug("JWT rechazado.");

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.config;
 
+import com.leonardorozza.mvgrreparacionesbackend.observability.RequestLogFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,7 +26,7 @@ public class CorsConfig {
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH"));
         config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("Authorization", "Retry-After",
-                "X-RateLimit-Limit", "X-RateLimit-Remaining"));
+                "X-RateLimit-Limit", "X-RateLimit-Remaining", RequestLogFilter.HEADER));
         // El token viaja en el header Authorization; el backend no usa cookies.
         config.setAllowCredentials(false);
 
