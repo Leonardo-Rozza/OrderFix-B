@@ -1,6 +1,6 @@
 # Mercado Pago: price per subscription, founder price and no dead ends
 
-Status: M1 to M7 done on `feat/mercado-pago-pulido` (both repos), not published; M8 needs the owner. Authorized by the owner on 2026-12-25 ("Dale vamos a pulir el
+Status: M1 to M7 published 2026-12-25 with the owner's yes (backend `e5871e1`, V70; web `489f857`), charges off; M8 needs the owner. Authorized by the owner on 2026-12-25 ("Dale vamos a pulir el
 módulo de MP. Vamos a dejarlo impecable"). Not authorized: publishing, turning charges on, touching the owner's Mercado Pago
 account, real payments, annual plans (recommended for later; the owner has not answered).
 
