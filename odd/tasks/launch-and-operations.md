@@ -48,15 +48,38 @@ terms of the hosting provider for this kind of test, and the real cost with a sm
   answers, and an alert for payments that could not be processed.
 - Then, in one publication: charges, `CONTRATACION_ABIERTA` and `SUBSCRIPTION_EMAILS_ENABLED`.
 
-## A5: observability (to be evaluated with the owner)
-Today: Sentry is integrated in the web with sensitive data filtered, but only works with `VITE_SENTRY_DSN`. The server writes to the
-Railway log; it has no error collector, no identifier per request and no alerts.
+## A5: observability (evaluated 2026-12-25, waiting for the owner's yes)
 Goal: from an error, know the screen, the request, the workshop by its internal id, the published version and the cause.
-- Request identifier shared by web and server, shown to the user as a code they can send to support.
-- Server errors grouped and alerted, next to the web ones.
-- Searchable logs with a retention limit. Never names, phones, PINs, tokens or tracking codes.
-- Few alerts, each with what to do.
-Compare tools and prices when this block starts.
+
+What the code does today:
+- The web has Sentry with sensitive data filtered, but the published bundle carries no DSN: nothing is reported, although the
+  crash screen says "Ya quedó registrado". Once on, it would send the user's email; it has to send the internal id.
+- The server logs plain text with no request identifier, workshop or version, and has no error collector or alerts.
+- `ExportHttpExceptionHandler` and `WorkshopClosureHttpExceptionHandler` turn an unexpected exception into "unavailable" without
+  logging it. The closure, renewal and deletion jobs log that they failed, but not the cause.
+- A Mercado Pago event that uses up its 8 attempts stays failed and nobody is told.
+
+Compared (official pages, 2026-12-25):
+| Option | Free plan | Fit |
+|---|---|---|
+| Sentry | 5,000 errors and 5 GB of logs a month, 30 days, 1 user, 1 uptime and 1 cron monitor; Team 29 USD a month | Chosen: already in the web, supports Spring Boot 4 and Next.js |
+| Grafana Cloud | 50 GB of logs a month, 14 days | Strong for logs and charts; more to learn, errors are not its focus |
+| Better Stack | 10 monitors, 100,000 exceptions, offered for personal projects | Second choice for uptime |
+| Axiom | 25 USD a month platform fee on its Cloud plan | More volume than we need |
+| GlitchTip | 1,000 events a month hosted | Simpler Sentry; self-hosting is one more service to keep alive |
+| Railway alone | Hobby 7 days, Pro 30 days; reads JSON logs | Kept as the full log, not enough alone |
+An own log viewer is discarded: it would fail together with the application it has to explain.
+
+Stages:
+- [ ] L1 Server, no account needed: request identifier returned to the web and shown as a support code, one JSON line per event with
+  workshop id, user id, route, duration and version, the silent failures above with their cause, and a filter with tests that no
+  name, phone, email, PIN, token or tracking code gets out.
+- [ ] L2 Sentry in server and web, joined by the request identifier, with the version and source maps. The owner creates the account
+  and loads the DSN. Name the provider in the privacy text.
+- [ ] L3 Few alerts, each with what to do: new error, payment not processed, email rejected, job that did not run. The external
+  check starts when Railway stays on, because it would wake the service.
+- [ ] L4 Owner's status page (payments, emails, jobs, closures). Needs a role above the workshop, which does not exist today.
+- [ ] L5 Reusable guide and the same setup in Americanos (Next.js).
 
 ## A6: maintenance and handbook
 - One handbook page per module: what it does, rules, screens, tables, what can fail and where to look.
