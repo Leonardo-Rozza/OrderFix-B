@@ -1,6 +1,6 @@
 # Server logs with a support code (stage L1 of A5)
 
-Status: in progress. Authorized by the owner on 2026-12-25 ("Dale, arrancá con la etapa 1"), on a branch, without publishing.
+Status: built and verified, waiting for the yes to publish. Authorized by the owner on 2026-12-25 ("Dale, arrancá con la etapa 1"), on a branch, without publishing.
 Parent plan: `odd/tasks/launch-and-operations.md`, block A5.
 
 ## Objective
@@ -35,12 +35,12 @@ all; a Mercado Pago event that uses up its attempts stays failed in silence; and
   interrupted in its last one). `af8dc84`, RED observed as a compilation error, 299 targeted tests green. Never tried against MP.
 - [x] S5 Web: show the code on server errors (toasts, panels, export and closure pages); the crash screen stops claiming that it was
   recorded. Web `0bf05f4`, RED observed, 815 tests of the touched areas green.
-- [ ] S6 Guide in Spanish: how to look for a code and what each line means. Full suites and a real run with the packaged jar.
+- [x] S6 Guide in Spanish: how to look for a code and what each line means. Full suites and a real run with the packaged jar.
   Guide in `docs/operations/registros.md`. Backend at `af8dc84`: 2913 unit, 992 integration (10 skipped, as before) and 39 heavy tests,
   0 failures. Web: 3125 Vitest tests, tsc, ESLint, build and 47 release checks. Real run on PostgreSQL: every line was JSON, also
   when the start failed; a broken table gave a 500 whose code, read on the screen, led to the cause and its line; a rejected row kept
   only "[detalle oculto]"; no name, phone, email, password, tracking code or token of the test appeared in the output.
-  Pending: `scripts/e2e-docker.sh`, and reading the lines in Railway after publishing.
+  `scripts/e2e-docker.sh`: green. Pending: reading the lines in Railway after publishing.
 
 ## Checks
 TDD on (project habit): RED observed, then GREEN. Backend `./mvnw clean verify` and `-Pit-heavy`; web Vitest, tsc, ESLint, build,

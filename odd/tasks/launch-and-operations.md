@@ -74,6 +74,7 @@ Stages:
 - [ ] L1 Server, no account needed: request identifier returned to the web and shown as a support code, one JSON line per event with
   workshop id, user id, route, duration and version, the silent failures above with their cause, and a filter with tests that no
   name, phone, email, PIN, token or tracking code gets out.
+  Built on 2026-12-25, not published: `odd/tasks/server-logs.md`, guide in `docs/operations/registros.md`.
 - [ ] L2 Sentry in server and web, joined by the request identifier, with the version and source maps. The owner creates the account
   and loads the DSN. Name the provider in the privacy text.
 - [ ] L3 Few alerts, each with what to do: new error, payment not processed, email rejected, job that did not run. The external
