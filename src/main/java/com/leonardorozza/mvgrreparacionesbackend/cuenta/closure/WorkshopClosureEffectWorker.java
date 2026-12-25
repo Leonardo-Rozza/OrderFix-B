@@ -40,6 +40,11 @@ public final class WorkshopClosureEffectWorker {
         requireNoCallerTransaction();
         return run(null,notification.getIfAvailable());
     }
+    /** Only cancels renewals; notices keep their own switch. */
+    public boolean runNextRenewal() {
+        requireNoCallerTransaction();
+        return run(renewal.getIfAvailable(),null);
+    }
     private static void requireNoCallerTransaction() {
         if(TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("Closure worker requires no caller transaction");
     }

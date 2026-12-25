@@ -2,7 +2,7 @@ package com.leonardorozza.mvgrreparacionesbackend.cuenta.closure;
 
 import java.util.UUID;
 
-/** No production adapter is installed. An adapter must validate remote account/application ownership. */
+/** Installed only while Mercado Pago is enabled. An adapter must validate remote account/application ownership. */
 public interface ClosureRenewalPort {
     Observation inspect(Target target);
     /** operationKey is stable across retries; an ambiguous result must be inspected before another call. */
