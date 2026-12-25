@@ -45,7 +45,7 @@ class WorkshopOperationalDeletionIT {
                    (outcome->>'receiptId')::uuid AS receipt_id FROM result
             """;
     private static final List<String> OPERATIONAL = List.of("presupuesto_items", "presupuestos", "cobros",
-            "repuestos", "reparacion_avisos", "reparaciones", "equipos", "clientes", "articulos", "salidas");
+            "repuestos", "reparacion_avisos", "reparaciones", "equipos", "clientes", "articulos", "salidas", "arqueos");
     static DriverManagerDataSource source;
     static JdbcTemplate jdbc, restricted;
     static DataSourceTransactionManager manager, restrictedManager;
@@ -137,6 +137,21 @@ class WorkshopOperationalDeletionIT {
         assertThat(sql(Category.SALIDAS).status()).isEqualTo(Status.EMPTY);
         assertThat(count("salidas", own)).isZero();
         assertThat(count("salidas", foreign)).isEqualTo(1);
+        assertNoContext();
+    }
+
+    @Test void cashCountsOnlyLeaveThroughAnAuthorizedErasureAndAClosingWorkshopCannotWriteThem() {
+        for (int i = 0; i < 26; i++) cashCount(own);
+        Actor foreign = actor(); cashCount(foreign);
+        assertSqlState(() -> jdbc.update("UPDATE arqueos SET taller_id=? WHERE taller_id=?", foreign.taller(), own.taller()), "P0033");
+        close(own, closure, dbNow().minusDays(8));
+        assertSqlState(() -> cashCount(own), "P0033");
+        assertSqlState(() -> jdbc.update("UPDATE arqueos SET nota='x' WHERE taller_id=?", own.taller()), "P0033");
+        assertThat(sql(Category.ARQUEOS).deleted()).isEqualTo(25);
+        assertThat(sql(Category.ARQUEOS).deleted()).isEqualTo(1);
+        assertThat(sql(Category.ARQUEOS).status()).isEqualTo(Status.EMPTY);
+        assertThat(count("arqueos", own)).isZero();
+        assertThat(count("arqueos", foreign)).isEqualTo(1);
         assertNoContext();
     }
 
@@ -852,6 +867,10 @@ class WorkshopOperationalDeletionIT {
         jdbc.update("INSERT INTO salidas(taller_id,operacion_id,fecha,monto,metodo,categoria,registrada_por_id,registrada_por_nombre,created_at) VALUES(?,gen_random_uuid(),CURRENT_DATE,10,'EFECTIVO','ENVIOS',?,'Synthetic',CURRENT_TIMESTAMP)",
                 actor.taller(), actor.user());
     }
+    private void cashCount(Actor actor) {
+        jdbc.update("INSERT INTO arqueos(taller_id,operacion_id,tipo,hasta,contado,dejado,registrado_por_id,registrado_por_nombre) VALUES(?,gen_random_uuid(),'INICIO',CURRENT_TIMESTAMP,10,10,?,'Synthetic')",
+                actor.taller(), actor.user());
+    }
     private void item(long budget) {
         jdbc.update("INSERT INTO presupuesto_items(presupuesto_id,descripcion,cantidad,precio_unitario) VALUES(?,'Identical synthetic item',1,10)", budget);
     }
@@ -862,7 +881,7 @@ class WorkshopOperationalDeletionIT {
         jdbc.update("INSERT INTO cobros(taller_id,reparacion_id,monto,metodo) VALUES(?,?,10,'EFECTIVO')", actor.taller(), repair);
         jdbc.update("INSERT INTO repuestos(taller_id,reparacion_id,articulo_id,nombre,precio) VALUES(?,?,?,'Synthetic spare',10)", actor.taller(), repair, article);
         jdbc.update("INSERT INTO reparacion_avisos(taller_id,reparacion_id,estado,canal,created_at) VALUES(?,?,'RECIBIDO','MANUAL',CURRENT_TIMESTAMP)", actor.taller(), repair);
-        expense(actor);
+        expense(actor); cashCount(actor);
         return new Graph(client, equipment, repair, article, budget);
     }
     private void consentEvidence(Actor actor) {

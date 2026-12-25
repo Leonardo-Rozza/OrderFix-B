@@ -1,7 +1,7 @@
 # Expenses (Salidas), stage 2 of sales + expenses + cash closing
 
-Status: finished, not published, 2026-12-24. Branch `feat/salidas` in both repos (the web one starts from `67906f3`, a test-only
-fix that was waiting for the next batch). Authorized by the owner ("Dale, arrancá con Salidas"); publishing needs its own yes.
+Status: published 2026-12-24 with the owner's yes (backend `e821244`, web `23fd552`, CI green in both). Authorized by the owner
+("Dale, arrancá con Salidas").
 
 ## Problem and outcome
 
@@ -9,7 +9,7 @@ OrdenFix records what comes in (`cobros`, from repairs and sales) and nothing of
 difference for a day or a month, and a later cash closing could never balance. Outcome: register an expense, a purchase
 of goods or a withdrawal in a few seconds, see who did it, and see in Cobros what came in, what went out and the difference.
 
-Order agreed: 1. Ventas (published), 2. Salidas (this), 3. Cierre de caja (optional, needs its own yes).
+Order agreed: 1. Ventas (published), 2. Salidas (this), 3. Cierre de caja (`arqueo-caja.md`).
 
 ## Decisions
 
@@ -71,4 +71,4 @@ Commits: backend `e6e4a81`; web `fa68d65` (S3), `66d40f8` (S4), `23fd552` (brows
 
 ## Next step
 
-Publish, backend first and then the web, only after the owner's explicit yes. Then stage 3 (cash closing), its own yes.
+None here. Stage 3, the cash closing, is in `odd/tasks/arqueo-caja.md`.

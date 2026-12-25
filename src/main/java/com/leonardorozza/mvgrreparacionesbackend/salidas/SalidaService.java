@@ -129,6 +129,7 @@ public class SalidaService {
             throw new ForbiddenException("SALIDA_ANULAR_SOLO_ADMIN",
                     "Pasaron más de " + MARGEN_PARA_DESHACER.toMinutes() + " minutos. Pedile a un administrador que la anule.");
         }
+        tallerRepository.findByIdForShare(tallerId);
         salida.anular(LocalDateTime.now(), usuarioActual(tallerId), motivo);
         return aRespuesta(salida);
     }

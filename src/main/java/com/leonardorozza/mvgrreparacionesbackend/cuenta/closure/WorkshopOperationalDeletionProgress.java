@@ -40,6 +40,7 @@ public final class WorkshopOperationalDeletionProgress {
                    (SELECT count(*) FROM public.clientes WHERE taller_id=t.id) AS clientes,
                    (SELECT count(*) FROM public.articulos WHERE taller_id=t.id) AS articulos,
                    (SELECT count(*) FROM public.salidas WHERE taller_id=t.id) AS salidas,
+                   (SELECT count(*) FROM public.arqueos WHERE taller_id=t.id) AS arqueos,
                    %s AS photos_pending
               FROM public.talleres t JOIN public.cuenta_cierres h
                 ON h.referencia=t.cierre_referencia AND h.taller_id=t.id

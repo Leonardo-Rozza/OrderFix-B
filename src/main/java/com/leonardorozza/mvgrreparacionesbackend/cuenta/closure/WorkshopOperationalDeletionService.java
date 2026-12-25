@@ -69,7 +69,7 @@ public final class WorkshopOperationalDeletionService {
     }
 
     /** Dependency order for a trusted caller; each invocation commits at most 25 selected rows. */
-    public enum Category { ITEMS, PRESUPUESTOS, COBROS, REPUESTOS, REPARACIONES, EQUIPOS, CLIENTES, ARTICULOS, SALIDAS }
+    public enum Category { ITEMS, PRESUPUESTOS, COBROS, REPUESTOS, REPARACIONES, EQUIPOS, CLIENTES, ARTICULOS, SALIDAS, ARQUEOS }
     public enum Status { DELETED, REUSED, EMPTY }
 
     /** remaining concerns this category at the original observation, never complete erasure. */

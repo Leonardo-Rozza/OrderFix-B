@@ -34,7 +34,8 @@ import java.util.stream.Collectors;
 
 /**
  * Counter sales. The sale, its cobro and the stock are written in one transaction or not at all.
- * Lock order: workshop (number and retries), then articles by id; voiding locks the sale, its cobros and the articles.
+ * Lock order: workshop (number and retries), then articles by id; voiding locks the sale,
+ * then the workshop (shared) and the articles.
  */
 @Service
 @RequiredArgsConstructor
@@ -158,6 +159,7 @@ public class VentaService {
                     "Pasaron más de " + MARGEN_PARA_DESHACER.toMinutes() + " minutos. Pedile a un administrador que la anule.");
         }
         User usuario = usuarioActual(tallerId);
+        tallerRepository.findByIdForShare(tallerId);
         LocalDateTime ahora = LocalDateTime.now();
         List<Cobro> cobros = cobroRepository.findByVentaIdInOrderByIdAsc(List.of(venta.getId()));
         cobros.forEach(cobro -> cobro.anular(ahora, usuario, request.motivo()));

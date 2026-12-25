@@ -176,6 +176,15 @@ public final class ExportBusinessCatalog {
                      WHERE s.taller_id = ?
                      ORDER BY s.fecha, s.id
                     """),
+            new ExportQuery("arqueos", """
+                    SELECT a.id, a.taller_id, a.tipo, a.desde, a.hasta, a.inicial, a.cobros, a.salidas, a.anulaciones,
+                           a.esperado, a.contado, a.diferencia, a.dejado, a.nota,
+                           a.registrado_por_nombre, a.anulado_at, a.anulado_por_nombre, a.motivo_anulacion,
+                           TRUE AS _relaciones_validas
+                      FROM (SELECT q.*, q.contado - q.esperado AS diferencia FROM public.arqueos q) a
+                     WHERE a.taller_id = ?
+                     ORDER BY a.hasta, a.id
+                    """),
             new ExportQuery("suscripciones", """
                     SELECT s.id, s.taller_id, s.plan, s.estado, s.fecha_inicio,
                            s.fecha_fin_trial, s.proximo_cobro, s.consumo_mes,

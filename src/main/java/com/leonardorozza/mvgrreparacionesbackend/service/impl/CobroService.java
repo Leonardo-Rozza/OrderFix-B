@@ -83,6 +83,7 @@ public class CobroService {
         }
         EstadoCuentaOrden estado = estadoCuenta(reparacion);
         cobroInvariantPolicy.validarNuevoCobro(reparacionId, estado, request.getMonto());
+        tallerRepository.findByIdForShare(tallerId);
 
         User usuario = usuarioActual(tallerId);
         Cobro cobro = Cobro.builder()
@@ -132,7 +133,7 @@ public class CobroService {
             Long reparacionId, Long cobroId, String motivo, boolean idempotente) {
         Long tallerId = tenantService.currentTallerId();
 
-        // Orden global de locks: reparación y luego cobro.
+        // Orden global de locks: reparación, luego cobro y al final el taller (compartido).
         reparacionRepository.findByIdAndTallerIdForUpdate(reparacionId, tallerId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Reparación no encontrada con ID: " + reparacionId));
@@ -152,6 +153,7 @@ public class CobroService {
         }
 
         String motivoNormalizado = normalizarMotivo(motivo);
+        tallerRepository.findByIdForShare(tallerId);
         cobro.anular(LocalDateTime.now(), usuarioActual(tallerId), motivoNormalizado);
         return toDTO(cobroRepository.save(cobro));
     }

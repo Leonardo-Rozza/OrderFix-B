@@ -23,6 +23,14 @@ public interface TallerRepository extends JpaRepository<Taller, Long> {
     @Query("SELECT t FROM Taller t WHERE t.id = :id")
     Optional<Taller> findByIdForUpdate(@Param("id") Long id);
 
+    /**
+     * For whoever registers or voids a cash movement: a cash closing waits for it, and it waits for a closing in progress.
+     * Two of these never wait for each other. Take it after the row locks of the movement and before reading the clock.
+     */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("SELECT t FROM Taller t WHERE t.id = :id")
+    Optional<Taller> findByIdForShare(@Param("id") Long id);
+
     /** Workshop switch: employees may see today's caja. */
     @Query("SELECT t.empleadosVenCajaDelDia FROM Taller t WHERE t.id = :id")
     Optional<Boolean> findEmpleadosVenCajaDelDiaById(@Param("id") Long id);

@@ -140,7 +140,7 @@ class WorkshopExportSnapshotServiceIT {
         assertThat(categories.keySet()).contains(
                 "talleres", "users", "clientes", "equipos", "reparaciones", "repuestos",
                 "articulos", "presupuestos", "presupuesto_items", "cobros", "suscripciones",
-                "subscription_payments", "reparacion_avisos", "ventas", "venta_items", "salidas");
+                "subscription_payments", "reparacion_avisos", "ventas", "venta_items", "salidas", "arqueos");
         assertThat(categories.get("ventas").size()).isZero();
         assertThat(categories.get("venta_items").size()).isZero();
         assertThat(categories.get("reparacion_avisos").size()).isEqualTo(1);
@@ -316,6 +316,22 @@ class WorkshopExportSnapshotServiceIT {
         assertThat(rows.get(0).path("fecha").asText()).isEqualTo("2026-12-01");
         assertThat(rows.get(0).has("operacion_id")).isFalse();
         assertThat(ExportWorkbookLayout.coveredFields("salidas")).containsAll(rows.get(0)::fieldNames);
+    }
+
+    @Test
+    void exportsTheCashClosings() throws Exception {
+        for (Scope seed : List.of(own, foreign)) {
+            owner.update("""
+                    INSERT INTO arqueos(taller_id,operacion_id,tipo,desde,hasta,inicial,cobros,salidas,anulaciones,esperado,contado,dejado,nota,registrado_por_id,registrado_por_nombre)
+                    VALUES(?,gen_random_uuid(),'CIERRE',TIMESTAMP '2026-12-01 20:00',TIMESTAMP '2026-12-02 20:00',100,50,20,-5,125,120.5,100,?,?,'Lucia')
+                    """, seed.taller(), "Nota " + seed.taller(), seed.employee());
+        }
+        JsonNode rows = categories(capture()).get("arqueos");
+        assertThat(rows.size()).isEqualTo(1);
+        assertThat(rows.get(0).path("nota").asText()).isEqualTo("Nota " + own.taller());
+        assertThat(rows.get(0).path("diferencia").asText()).isEqualTo("-4.50");
+        assertThat(rows.get(0).has("operacion_id")).isFalse();
+        assertThat(ExportWorkbookLayout.coveredFields("arqueos")).containsAll(rows.get(0)::fieldNames);
     }
 
     private long sale(Scope seed, long article) {

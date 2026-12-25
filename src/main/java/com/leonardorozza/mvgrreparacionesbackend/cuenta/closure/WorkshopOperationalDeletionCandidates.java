@@ -27,6 +27,7 @@ public final class WorkshopOperationalDeletionCandidates {
                  OR EXISTS(SELECT 1 FROM public.clientes p WHERE p.taller_id=t.id)
                  OR EXISTS(SELECT 1 FROM public.articulos p WHERE p.taller_id=t.id)
                  OR EXISTS(SELECT 1 FROM public.salidas p WHERE p.taller_id=t.id)
+                 OR EXISTS(SELECT 1 FROM public.arqueos p WHERE p.taller_id=t.id)
                  OR (%s))
              ORDER BY t.id LIMIT 3
             """.formatted(WorkshopOperationalDeletionProgress.PHOTOS_PENDING_FOR_TALLER);

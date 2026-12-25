@@ -38,7 +38,7 @@ class WorkshopOperationalDeletionWorkerTest {
         verifyNoInteractions(progress, deletion);
     }
 
-    @ParameterizedTest @ValueSource(ints = {0, -1, 10, Integer.MAX_VALUE})
+    @ParameterizedTest @ValueSource(ints = {0, -1, 11, Integer.MAX_VALUE})
     void budgetMustRemainBounded(int budget) {
         assertThatIllegalArgumentException().isThrownBy(() -> worker(budget));
         verifyNoInteractions(progress, deletion);
@@ -105,15 +105,15 @@ class WorkshopOperationalDeletionWorkerTest {
         when(progress.read(TALLER, CLOSURE)).thenReturn(observations.getFirst(), observations.subList(1, observations.size()).toArray(Snapshot[]::new));
         when(deletion.deleteBatch(eq(TALLER), eq(CLOSURE), any(UUID.class), any(Category.class))).thenAnswer(call ->
                 new Batch(Status.DELETED, call.getArgument(3), 1, false, call.getArgument(2)));
-        var result = worker(9).run(TALLER, CLOSURE);
+        var result = worker(10).run(TALLER, CLOSURE);
         assertThat(result.state()).isEqualTo(NO_PENDING_ROWS);
-        assertThat(result.attempts()).isEqualTo(9);
+        assertThat(result.attempts()).isEqualTo(10);
         ArgumentCaptor<Category> categories = ArgumentCaptor.forClass(Category.class);
         ArgumentCaptor<UUID> identities = ArgumentCaptor.forClass(UUID.class);
-        verify(deletion, times(9)).deleteBatch(eq(TALLER), eq(CLOSURE), identities.capture(), categories.capture());
+        verify(deletion, times(10)).deleteBatch(eq(TALLER), eq(CLOSURE), identities.capture(), categories.capture());
         assertThat(categories.getAllValues()).containsExactly(Category.values());
         assertThat(identities.getAllValues()).doesNotHaveDuplicates();
-        verify(progress, times(10)).read(TALLER, CLOSURE);
+        verify(progress, times(11)).read(TALLER, CLOSURE);
     }
 
     @Test void budgetExhaustionIsRemainingWorkAndNotABlock() {
@@ -130,7 +130,7 @@ class WorkshopOperationalDeletionWorkerTest {
         when(progress.read(TALLER, CLOSURE)).thenReturn(snapshot(1, false));
         when(deletion.deleteBatch(eq(TALLER), eq(CLOSURE), any(), eq(Category.ARTICULOS)))
                 .thenReturn(new Batch(Status.EMPTY, Category.ARTICULOS, 0, true, null));
-        var result = worker(9).run(TALLER, CLOSURE);
+        var result = worker(10).run(TALLER, CLOSURE);
         assertThat(result.state()).isEqualTo(DEPENDENCIES_PENDING);
         assertThat(result.attempts()).isEqualTo(1);
         verify(deletion).deleteBatch(eq(TALLER), eq(CLOSURE), any(), eq(Category.ARTICULOS));
@@ -140,7 +140,7 @@ class WorkshopOperationalDeletionWorkerTest {
         when(progress.read(TALLER, CLOSURE)).thenReturn(snapshot(1, false), snapshot(0, false));
         when(deletion.deleteBatch(eq(TALLER), eq(CLOSURE), any(), eq(Category.ARTICULOS)))
                 .thenReturn(new Batch(Status.EMPTY, Category.ARTICULOS, 0, true, null));
-        assertThat(worker(9).run(TALLER, CLOSURE).state()).isEqualTo(NO_PENDING_ROWS);
+        assertThat(worker(10).run(TALLER, CLOSURE).state()).isEqualTo(NO_PENDING_ROWS);
         verify(deletion).deleteBatch(eq(TALLER), eq(CLOSURE), any(), eq(Category.ARTICULOS));
     }
 
@@ -164,7 +164,7 @@ class WorkshopOperationalDeletionWorkerTest {
         when(progress.read(TALLER, CLOSURE)).thenReturn(snapshot(1, false), snapshot(0, false));
         when(deletion.deleteBatch(eq(TALLER), eq(CLOSURE), any(), eq(Category.ARTICULOS)))
                 .thenThrow(new IllegalStateException("lost commit response"));
-        var result = worker(9).run(TALLER, CLOSURE);
+        var result = worker(10).run(TALLER, CLOSURE);
         assertThat(result.state()).isEqualTo(NO_PENDING_ROWS);
         assertThat(result.attempts()).isEqualTo(1);
         verify(deletion).deleteBatch(eq(TALLER), eq(CLOSURE), any(), eq(Category.ARTICULOS));
@@ -174,7 +174,7 @@ class WorkshopOperationalDeletionWorkerTest {
         when(progress.read(TALLER, CLOSURE)).thenReturn(snapshot(1, false));
         when(deletion.deleteBatch(eq(TALLER), eq(CLOSURE), any(), eq(Category.ARTICULOS)))
                 .thenThrow(new IllegalStateException("private database cause"));
-        var result = worker(9).run(TALLER, CLOSURE);
+        var result = worker(10).run(TALLER, CLOSURE);
         assertThat(result.state()).isEqualTo(RETRY_LATER);
         assertThat(result.attempts()).isEqualTo(1);
         assertThat(result.toString()).doesNotContain("private", CLOSURE.toString());
@@ -184,7 +184,7 @@ class WorkshopOperationalDeletionWorkerTest {
     @Test void unavailableFinalReadKeepsLastObservationWithoutClaimingCompletion() {
         when(progress.read(TALLER, CLOSURE)).thenReturn(snapshot(1, false)).thenThrow(new IllegalStateException("unavailable"));
         successfulArticleBatches();
-        var result = worker(9).run(TALLER, CLOSURE);
+        var result = worker(10).run(TALLER, CLOSURE);
         assertThat(result.state()).isEqualTo(RETRY_LATER);
         assertThat(result.observed().hasRows()).isTrue();
         verify(deletion).deleteBatch(eq(TALLER), eq(CLOSURE), any(), eq(Category.ARTICULOS));
@@ -194,7 +194,7 @@ class WorkshopOperationalDeletionWorkerTest {
         when(progress.read(TALLER, CLOSURE)).thenReturn(snapshot(1, false)).thenThrow(new IllegalStateException("unavailable"));
         when(deletion.deleteBatch(eq(TALLER), eq(CLOSURE), any(), eq(Category.ARTICULOS)))
                 .thenThrow(new IllegalStateException("private SQL"));
-        var result = worker(9).run(TALLER, CLOSURE);
+        var result = worker(10).run(TALLER, CLOSURE);
         assertThat(result.state()).isEqualTo(RETRY_LATER);
         assertThat(result.attempts()).isEqualTo(1);
         verify(progress, times(2)).read(TALLER, CLOSURE);
@@ -204,7 +204,7 @@ class WorkshopOperationalDeletionWorkerTest {
     @Test void newPhotoBlockStopsBeforeNextBatch() {
         when(progress.read(TALLER, CLOSURE)).thenReturn(snapshot(26, false), snapshot(1, true));
         successfulArticleBatches();
-        var result = worker(9).run(TALLER, CLOSURE);
+        var result = worker(10).run(TALLER, CLOSURE);
         assertThat(result.state()).isEqualTo(PHOTOS_PENDING);
         assertThat(result.attempts()).isEqualTo(1);
         verify(deletion).deleteBatch(eq(TALLER), eq(CLOSURE), any(), eq(Category.ARTICULOS));

@@ -292,7 +292,7 @@ el worker no necesita recrear una cola ni una marca de finalización.
 
 | Resultado | Significado y continuación |
 | --- | --- |
-| NO_PENDING_ROWS | Las nueve categorías operativas (las ocho de V37 y las salidas, V68) están vacías en la captura válida indicada. No acredita baja integral ni borrado remoto. |
+| NO_PENDING_ROWS | Las diez categorías operativas (las ocho de V37, las salidas, V68, y los arqueos de caja, V69) están vacías en la captura válida indicada. No acredita baja integral ni borrado remoto. |
 | WORK_REMAINS | Se agotó el presupuesto de lotes; continuar en otra ejecución. |
 | WAITING_GRACE | Todavía rige la recuperación de siete días; no hubo nuevos borrados. |
 | PHOTOS_PENDING | Hay fotos legacy o evidencia privada insuficiente; resolver por el circuito fotográfico. |
@@ -356,7 +356,7 @@ sin HTTP ni scheduler. Requiere opt-in `ORDENFIX_CLOSURE_PROFILE_ERASURE_ENABLED
 (propiedad `ordenfix.cuenta.cierre.profile-erasure-enabled`), apagado por defecto.
 No ejecutar sobre cuentas reales sin política y operación de salida aprobadas.
 
-Antes de invocar: cierre vigente con gracia vencida, nueve categorías operativas sin
+Antes de invocar: cierre vigente con gracia vencida, diez categorías operativas sin
 filas, fotos resueltas según V37, limpieza de tokens/pruebas de exportación y ningún
 ZIP/payload activo. Una lease de aviso SMTP vigente obliga a esperar. La función no
 consulta MP ni modifica estados de proveedor; la conciliación de renovaciones sigue

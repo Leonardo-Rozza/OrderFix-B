@@ -65,6 +65,7 @@ public class PlanFeatureService {
             case COBROS -> "La función de cobros manuales y resumen digital";
             case VENTAS -> "Vender en el mostrador";
             case SALIDAS -> "Registrar salidas";
+            case ARQUEOS -> "Cerrar la caja";
             case EMPLEADOS_MULTIPLES -> "Agregar más empleados";
         };
         return que + " requiere una suscripción con acceso PRO vigente. Sin PRO podés ver tus datos, pero no modificarlos."

@@ -14,7 +14,7 @@ import static com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopO
 /** Resumes from durable rows/receipts, without a second job ledger or an outer transaction. */
 @Service
 public final class WorkshopOperationalDeletionWorker {
-    public static final int MAX_BATCHES = 9;
+    public static final int MAX_BATCHES = 10;
     private final WorkshopOperationalDeletionProgress progress;
     private final WorkshopOperationalDeletionService deletion;
     private final boolean enabled;
