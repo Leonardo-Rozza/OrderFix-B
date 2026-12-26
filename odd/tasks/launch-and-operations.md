@@ -39,7 +39,10 @@ Prepared on 2026-12-25, nothing contracted or run: `ops/security-lab/` and the g
 - Private address: allowed when the operator adds it to the task scope, never loopback nor Docker's own networks. The copy gets its
   own address (`10.77.0.1`), closed for everything except the application.
 - Hosting: Amazon EC2 allows it on own machines; DigitalOcean needs written consent; Hetzner does not say.
-- Model: general models may refuse part of the work, and the access programs have conditions. A short trial decides.
+- Model: DeepSeek V4 Pro, chosen by the owner on 2026-12-26 because of its cost; Claude Sonnet 5.6 if it is not enough. A short
+  trial decides.
+- Published to `main` on 2026-12-26 (`e10f27e`), CI green. New order asked by the owner: Sentry (L2), Mercado Pago (A2), then ARTEX.
+  Step by step: `docs/operations/activar-sentry-y-probar-mercado-pago.md`.
 - Tried on the Mac without ARTEX: the copy, its two workshops and the check. `network.sh` and `setup.sh` never ran on Linux, and the
   image was assembled from a packaged jar instead of the full Docker build. The real cost stays unknown until the short trial.
 

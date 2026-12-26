@@ -1,7 +1,7 @@
 # Prueba de seguridad con ARTEX
 
 Cómo correr [ARTEX](https://github.com/BaaRai/ARTEX) contra una copia descartable de OrdenFix, en una máquina alquilada por
-horas. Datos y precios leídos el 2026-12-25: conviene volver a mirarlos antes de contratar.
+horas. Datos y precios leídos el 2026-12-25 y 26: conviene volver a mirarlos antes de contratar.
 
 **Nunca en la Mac ni contra producción.** ARTEX maneja el Docker de la máquina donde corre, y es un proyecto joven que
 corrigió fallas críticas en sus dos últimas versiones.
@@ -16,31 +16,35 @@ corrigió fallas críticas en sus dos últimas versiones.
 | DigitalOcean | [Exige permiso escrito](https://www.digitalocean.com/legal/acceptable-use-policy) para cualquier prueba de seguridad | No usar |
 | Hetzner | [Prohíbe escanear redes ajenas](https://www.hetzner.com/legal/cloud-server/); no dice nada de las propias | Más barato, pero habría que preguntar antes |
 
-### Con qué modelo
+### Con qué modelo: DeepSeek V4 Pro
 
-ARTEX necesita una clave de API paga, y los proveedores limitan el uso ofensivo aunque la aplicación sea propia:
+ARTEX es gratis, pero necesita un modelo pago conectado por API. Elegido el 2026-12-26 por costo. ARTEX acepta cualquier
+servicio con el formato de OpenAI y DeepSeek lo ofrece; la combinación todavía no se probó.
 
-- **Claude:** los modelos generales pueden negarse a parte del trabajo. El
-  [Cyber Verification Program](https://support.claude.com/en/articles/14604842-cyber-verification-program) reduce esos
-  bloqueos. Una persona puede pedir el nivel *Defense Access*, que cubre encontrar y validar vulnerabilidades. El de
-  pruebas de penetración es solo para organizaciones. *Defense Access* admite claves de API de hasta siete días, y
-  solo hasta el 28 de febrero de 2027.
-- **OpenAI:** la API necesita que aprueben a la [organización](https://developers.openai.com/api/docs/guides/daybreak); la
-  aprobación individual no alcanza.
+- **Horario:** DeepSeek [cobra el doble](https://api-docs.deepseek.com/quick_start/pricing) de lunes a viernes de 01:00 a 04:00
+  y de 06:00 a 10:00 UTC. En Argentina, de 22:00 a 01:00 (desde el domingo a la noche) y de 03:00 a 07:00. Correrlo de día.
+- **Datos:** la política de privacidad [ubica los datos personales en China](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)
+  y los términos permiten usar lo enviado para mejorar el servicio. Si la cuenta muestra "Improve the model for everyone",
+  apagarlo. La copia tiene datos inventados, pero el proveedor ve las fallas encontradas: arreglarlas pronto. No usarlo con
+  datos de clientes.
+- **Reglas:** los [términos](https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html) prohíben buscar
+  vulnerabilidades sin permiso. No mencionan las pruebas autorizadas sobre una aplicación propia.
 
-Se empieza por una prueba corta con un modelo general. Si se niega, se pide el acceso; no se disfraza el pedido.
+**Si no alcanza o se niega:** Claude Sonnet 5.6. Puede negarse a parte del trabajo; el
+[Cyber Verification Program](https://support.claude.com/en/articles/14604842-cyber-verification-program) reduce esos bloqueos.
+Una persona puede pedir *Defense Access* (claves de hasta siete días, hasta el 28 de febrero de 2027). No se disfraza el pedido.
 
 ### Cuánto
 
 | Concepto | Estimación |
 | --- | --- |
 | Máquina, un día completo | USD 4 a 5 |
-| Modelo, prueba corta (500.000 tokens) | USD 1 a 5 |
-| Modelo, corrida completa (3.000.000 de tokens) | USD 8 a 30 |
+| Prueba corta (500.000 tokens) | DeepSeek V4 Pro: USD 0,35 a 1. Claude Sonnet 5.6: USD 1 a 5 |
+| Corrida completa (3.000.000 de tokens) | DeepSeek V4 Pro: USD 2 a 6. Claude Sonnet 5.6: USD 8 a 30 |
 
-Es un cálculo con Claude Sonnet 5.6 (USD 2 y USD 10 por millón de tokens de entrada y de salida), no una medición. El
-máximo supone que todo es salida. El tope real se pone en el proveedor: comprar USD 20 de crédito y dejar **apagada** la
-recarga automática.
+Es un cálculo, no una medición: el mínimo supone que todo es entrada y el máximo que todo es salida. DeepSeek, fuera del horario
+pico: USD 0,66 y 1,98 por millón. Cargar USD 10 de saldo. Su página dice que descuenta del saldo cargado, pero no aclara si existe
+una recarga automática: comprobar en la cuenta que no haya ninguna activa.
 
 ## Qué prepara el laboratorio
 
@@ -116,7 +120,9 @@ El código del primer ingreso aparece con `docker compose -f docker-compose.ghcr
 
 ### 4. Configurar la corrida
 
-1. System → LLM: cargar la clave de API. La carga su titular y no se comparte por chat.
+1. System → LLM: crear un perfil con formato **OpenAI**, *Base URL* `https://api.deepseek.com` y modelo `deepseek-v4-pro`. Si la
+   lista de modelos no carga, escribir el nombre a mano. La clave la carga su titular y no se comparte por chat. Usar la prueba
+   de conexión antes de seguir.
 2. System → Settings: 2 trabajadores, *traffic capture* y *agent traffic binding* encendidos. Sin eso no hay evidencia.
 3. Crear la tarea con el texto de `brief.txt`, **Target gate encendido** y **Turbo apagado**.
 4. En el alcance de la tarea, agregar una sola entrada: `10.77.0.1/32`.

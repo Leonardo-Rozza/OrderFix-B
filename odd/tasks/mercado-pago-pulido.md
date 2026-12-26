@@ -81,7 +81,12 @@ The owner's part, in their Mercado Pago developer panel (credentials are typed b
 
 1. Create an application for subscriptions, separate from the one that will charge.
 2. Create two test accounts for Argentina: one seller and one buyer.
-3. Load the seller's test credentials in a separate test service with its own empty database, never in production.
+3. Signed in as the test seller, create an application there and use its production credentials: Mercado Pago issues no test
+   credentials for subscriptions (`/subscriptions/integration-test`, read 2026-12-26). Load them in a separate test instance with
+   its own empty database, never in production. A test account from 2026-09-12 may already exist; look first.
+
+Charges are monthly in the code, so the renewal and the change of price cannot be seen in one session. The step by step for the
+owner is `docs/operations/activar-sentry-y-probar-mercado-pago.md`.
 
 Then, together: contract, reject a first payment, renew, reach the change of price (a short `MP_FOUNDER_MONTHS`), pause,
 cancel, and close an account. The full matrix is in `docs/runbooks/mercadopago-release.md`.
