@@ -276,6 +276,10 @@ public class PresupuestoService {
     }
 
     private List<ItemPresupuesto> mapItems(List<ItemPresupuestoDTO> items) {
+        boolean sinDesglose = items.stream().anyMatch(i -> i.tipoItem() == TipoItemPresupuesto.SIN_DESGLOSE);
+        if (sinDesglose && (items.size() > 1 || items.getFirst().cantidad() != 1)) {
+            throw new BadRequestException("Un presupuesto sin desglose lleva un único precio total.");
+        }
         return items.stream()
                 .map(i -> {
                     TipoItemPresupuesto tipoItem = i.tipoItem() != null ? i.tipoItem() : TipoItemPresupuesto.MANO_DE_OBRA;

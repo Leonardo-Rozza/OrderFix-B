@@ -69,6 +69,48 @@ class PresupuestoProTests extends IntegrationTestBase {
     }
 
     @Test
+    void precioTotalSinDesgloseNoFiguraComoManoDeObraNiRepuesto() throws Exception {
+        String t = registrar("Taller Total", "prestotal@test.com");
+        JsonNode ir = ingreso(t, "116104").get("reparacion");
+        String url = "/api/reparaciones/" + ir.get("id").asLong() + "/presupuestos";
+
+        JsonNode creado = node(authPost(url, t, json(Map.of("items", List.of(Map.of(
+                "descripcion", "Precio total", "cantidad", 1, "precioUnitario", 50000, "tipoItem", "SIN_DESGLOSE",
+                "calidad", "ORIGINAL"))))).andExpect(status().isCreated()));
+        assertThat(creado.get("total").asInt()).isEqualTo(50000);
+        assertThat(creado.get("manoDeObraTotal").asInt()).isZero();
+        assertThat(creado.get("repuestosTotal").asInt()).isZero();
+        assertThat(creado.get("items").get(0).get("tipoItem").asText()).isEqualTo("SIN_DESGLOSE");
+        assertThat(creado.get("items").get(0).get("calidad").isNull()).isTrue();
+
+        JsonNode clon = node(authPost(url + "/" + creado.get("id").asLong() + "/represupuestar", t)
+                .andExpect(status().isCreated()));
+        assertThat(clon.get("items").get(0).get("tipoItem").asText()).isEqualTo("SIN_DESGLOSE");
+
+        node(mvc.perform(post("/api/seguimiento/" + ir.get("codigoSeguimiento").asText() + "/presupuesto/aprobar")
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(json(Map.of("presupuestoId", clon.get("id").asLong())))).andExpect(status().isOk()));
+        assertThat(node(authGet("/api/reparaciones/" + ir.get("id").asLong(), t)).get("precioEstimado").asInt())
+                .isEqualTo(50000);
+    }
+
+    @Test
+    void precioTotalNoSeMezclaConUnDesglose() throws Exception {
+        String t = registrar("Taller Mezcla", "presmezcla@test.com");
+        String url = "/api/reparaciones/" + ingreso(t, "116105").get("reparacion").get("id").asLong() + "/presupuestos";
+        Map<String, Object> total = Map.of("descripcion", "Precio total", "cantidad", 1, "precioUnitario", 50000,
+                "tipoItem", "SIN_DESGLOSE");
+        Map<String, Object> dos = Map.of("descripcion", "Precio total", "cantidad", 2, "precioUnitario", 50000,
+                "tipoItem", "SIN_DESGLOSE");
+        Map<String, Object> pantalla = Map.of("descripcion", "Pantalla", "cantidad", 1, "precioUnitario", 100,
+                "tipoItem", "REPUESTO");
+
+        authPost(url, t, json(Map.of("items", List.of(total, pantalla)))).andExpect(status().isBadRequest());
+        authPost(url, t, json(Map.of("items", List.of(dos)))).andExpect(status().isBadRequest());
+        assertThat(node(authGet(url, t).andExpect(status().isOk())).size()).isZero();
+    }
+
+    @Test
     void represupuestarClonaLosItems() throws Exception {
         String t = registrar("Taller Repre", "represu@test.com");
         long repId = ingreso(t, "116102").get("reparacion").get("id").asLong();

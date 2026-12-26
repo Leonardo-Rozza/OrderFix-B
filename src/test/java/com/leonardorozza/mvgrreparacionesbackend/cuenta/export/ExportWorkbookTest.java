@@ -54,6 +54,7 @@ class ExportWorkbookTest {
                 .containsEntry("Anulado por", "lucia");
         assertThat(ExportWorkbookReader.rows(workbook, "Ítems de presupuestos").getFirst())
                 .containsEntry("Orden", "ORD-2026-0042").containsEntry("Tipo", "Mano de obra");
+        assertThat(ExportWorkbookReader.rows(workbook, "Ítems de presupuestos").get(1)).containsEntry("Tipo", "Sin desglose");
     }
 
     @Test
@@ -282,7 +283,7 @@ class ExportWorkbookTest {
                         + "\"mojado\":true,\"trabajo_en_placa\":false,\"precio_final\":null,\"fecha_ingreso\":\"2026-09-10\"},"
                         + "{\"id\":\"12\",\"numero_orden\":null,\"estado\":\"INGRESADO\",\"equipo_id\":\"7\"}]",
                 "presupuestos", "[{\"id\":\"21\",\"reparacion_id\":\"11\",\"tipo\":\"ORIGINAL\",\"estado\":\"PENDIENTE\",\"total\":\"100.00\"}]",
-                "presupuesto_items", "[{\"presupuesto_id\":\"21\",\"descripcion\":\"Cambio de fuente\",\"cantidad\":1,\"tipo_item\":\"MANO_DE_OBRA\"}]",
+                "presupuesto_items", "[{\"presupuesto_id\":\"21\",\"descripcion\":\"Cambio de fuente\",\"cantidad\":1,\"tipo_item\":\"MANO_DE_OBRA\"},{\"presupuesto_id\":\"21\",\"descripcion\":\"Precio total\",\"cantidad\":1,\"tipo_item\":\"SIN_DESGLOSE\"}]",
                 "cobros", "[{\"id\":\"31\",\"reparacion_id\":\"11\",\"monto\":\"48000.50\",\"metodo\":\"TRANSFERENCIA\",\"created_at\":\"2026-09-10T10:11:12\",\"anulado_por_id\":\"3\"}]",
                 "fotos_privadas", "[{\"id\":\"" + PHOTO + "\",\"reparacion_original_id\":\"11\",\"momento\":\"INGRESO\",\"asociada_en\":\"2026-09-11T15:30:00Z\",\"archivo_estado\":\"INCLUIDA\"},"
                         + "{\"id\":\"" + GONE + "\",\"reparacion_original_id\":\"11\",\"momento\":\"INGRESO\",\"archivo_estado\":\"NO_DISPONIBLE_EN_SNAPSHOT\"}]");

@@ -19,7 +19,7 @@ TDD on (JUnit through `./mvnw`, Vitest). Native review off in both clones. Deliv
 - Only images. Videos were already rejected by the web and the server; the message now says so.
 
 ## Tasks
-- [ ] T1 Server: item kind `SIN_DESGLOSE` (alone, quantity 1), its label in the Excel, tests.
+- [x] T1 Server: item kind `SIN_DESGLOSE` (alone, quantity 1), its label in the Excel, tests.
 - [ ] T2 Web: quote form (total or breakdown, optional labour detail, check box, focus), order detail and customer page.
 - [ ] T3 Web: photo queue, section, dialogs, notice of failures, message for videos.
 - [ ] T4 Full suites of both, browser tests, a look at phone size, mirror and memory.

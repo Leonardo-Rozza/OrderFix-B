@@ -30,7 +30,7 @@ public class ItemPresupuesto {
     @Column(name = "precio_unitario", nullable = false, precision = 10, scale = 2)
     private BigDecimal precioUnitario;
 
-    /** Mano de obra o repuesto (para discriminar el total). */
+    /** Mano de obra, repuesto o precio total sin desglose (para discriminar el total). */
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_item", nullable = false, length = 15)
     @Builder.Default
