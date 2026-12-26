@@ -38,8 +38,11 @@ public final class JsonLogFormatter implements StructuredLogFormatter<ILoggingEv
     private final JsonWriter<Map<String, Object>> writer = JsonWriter.<Map<String, Object>>standard().withNewLineAtEnd();
 
     public JsonLogFormatter(Environment environment) {
-        String commit = environment.getProperty("app.version", "");
-        version = commit.isBlank() ? "local" : commit.length() > 7 ? commit.substring(0, 7) : commit;
+        version = version(environment.getProperty("app.version", ""));
+    }
+
+    static String version(String commit) {
+        return commit.isBlank() ? "local" : commit.length() > 7 ? commit.substring(0, 7) : commit;
     }
 
     @Override public String format(ILoggingEvent event) {
@@ -111,7 +114,7 @@ public final class JsonLogFormatter implements StructuredLogFormatter<ILoggingEv
         if (omitted > 0) text.append("  (").append(omitted).append(" líneas omitidas)\n");
     }
 
-    private static boolean describesCode(String type) {
+    static boolean describesCode(String type) {
         return DESCRIBE_CODE.contains(type) || DESCRIBE_START.stream().anyMatch(type::startsWith);
     }
 }

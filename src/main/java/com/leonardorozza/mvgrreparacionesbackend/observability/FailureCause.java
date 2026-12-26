@@ -56,7 +56,7 @@ public final class FailureCause {
         return type.substring(type.lastIndexOf('.') + 1);
     }
 
-    private static String detail(Throwable failure) {
+    static String detail(Throwable failure) {
         if (failure instanceof SQLException sql && sql.getSQLState() != null) return "[" + sql.getSQLState() + "]";
         if (failure instanceof RestClientResponseException answer) return "[" + answer.getStatusCode().value() + "]";
         return "";
