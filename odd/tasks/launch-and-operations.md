@@ -85,6 +85,7 @@ Stages:
   Published on 2026-12-25 (backend `4684d87`, web `6612f48`): `odd/tasks/server-logs.md`, guide in `docs/operations/registros.md`.
 - [ ] L2 Sentry in server and web, joined by the request identifier, with the version and source maps. The owner creates the account
   and loads the DSN. Name the provider in the privacy text.
+  Code finished on 2026-12-26 on local branches, not published: `odd/tasks/sentry.md`.
 - [ ] L3 Few alerts, each with what to do: new error, payment not processed, email rejected, job that did not run. The external
   check starts when Railway stays on, because it would wake the service.
 - [ ] L4 Owner's status page (payments, emails, jobs, closures). Needs a role above the workshop, which does not exist today.
