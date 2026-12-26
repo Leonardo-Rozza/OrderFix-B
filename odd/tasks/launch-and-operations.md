@@ -35,8 +35,13 @@ Rules for the runs:
 5. Two workshops, one titular and one employee in each, plus an anonymous visitor.
 6. A finding counts only when it is reproduced by hand. Each confirmed one gets a test that fails first, then the fix.
 
-To check before the first run: how the sandbox reaches a target with a private address (its egress blocks them by default), the
-terms of the hosting provider for this kind of test, and the real cost with a small budget.
+Prepared on 2026-12-25, nothing contracted or run: `ops/security-lab/` and the guide `docs/operations/prueba-seguridad.md`.
+- Private address: allowed when the operator adds it to the task scope, never loopback nor Docker's own networks. The copy gets its
+  own address (`10.77.0.1`), closed for everything except the application.
+- Hosting: Amazon EC2 allows it on own machines; DigitalOcean needs written consent; Hetzner does not say.
+- Model: general models may refuse part of the work, and the access programs have conditions. A short trial decides.
+- Tried on the Mac without ARTEX: the copy, its two workshops and the check. `network.sh` and `setup.sh` never ran on Linux, and the
+  image was assembled from a packaged jar instead of the full Docker build. The real cost stays unknown until the short trial.
 
 ## A4: launch checklist
 - Owner: compare the two public example keys with Railway; monotributo and invoicing data; lawyer review; Mercado Pago production
@@ -71,10 +76,10 @@ Compared (official pages, 2026-12-25):
 An own log viewer is discarded: it would fail together with the application it has to explain.
 
 Stages:
-- [ ] L1 Server, no account needed: request identifier returned to the web and shown as a support code, one JSON line per event with
+- [x] L1 Server, no account needed: request identifier returned to the web and shown as a support code, one JSON line per event with
   workshop id, user id, route, duration and version, the silent failures above with their cause, and a filter with tests that no
   name, phone, email, PIN, token or tracking code gets out.
-  Built on 2026-12-25, not published: `odd/tasks/server-logs.md`, guide in `docs/operations/registros.md`.
+  Published on 2026-12-25 (backend `4684d87`, web `6612f48`): `odd/tasks/server-logs.md`, guide in `docs/operations/registros.md`.
 - [ ] L2 Sentry in server and web, joined by the request identifier, with the version and source maps. The owner creates the account
   and loads the DSN. Name the provider in the privacy text.
 - [ ] L3 Few alerts, each with what to do: new error, payment not processed, email rejected, job that did not run. The external

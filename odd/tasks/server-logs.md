@@ -1,6 +1,6 @@
 # Server logs with a support code (stage L1 of A5)
 
-Status: built and verified, waiting for the yes to publish. Authorized by the owner on 2026-12-25 ("Dale, arrancá con la etapa 1"), on a branch, without publishing.
+Status: published on 2026-12-25, backend `4684d87` and then web `6612f48`. Production answers `X-Support-Code`. Authorized by the owner on 2026-12-25 ("Dale, arrancá con la etapa 1"), on a branch, without publishing.
 Parent plan: `odd/tasks/launch-and-operations.md`, block A5.
 
 ## Objective
