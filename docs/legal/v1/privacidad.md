@@ -69,7 +69,7 @@ Trabajamos con proveedores que nos ayudan a prestar el servicio y solo reciben l
 - **Resend:** envío de emails.
 - **Cloudflare:** almacenamiento de fotos, cuando se usan.
 - **Mercado Pago:** cobro de la suscripción PRO. Trata los datos del pago según su propia política.
-- **Sentry:** informes de errores de la aplicación, cuando está activo. Puede recibir el email de la cuenta que tuvo el error.
+- **Sentry:** informes de errores de la aplicación, cuando está activo. Recibe datos técnicos del error y números internos del taller y del usuario, sin nombre, teléfono ni email. Los guarda en la Unión Europea, aunque algunos datos de administración pueden estar en los Estados Unidos.
 - **Google Fonts:** tipografías del sitio. Recibe la dirección IP al cargar la página.
 
 Cuando un taller usa el botón de WhatsApp, el mensaje se abre en su propia aplicación y se aplica la política de WhatsApp.

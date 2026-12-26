@@ -60,16 +60,36 @@ No se registran nombres, teléfonos, emails, PIN, patrones, contraseñas, tokens
 El filtro reconoce formas, no nombres de personas. Al agregar un registro nuevo no se deben incluir textos escritos por
 los usuarios (motivos, notas, nombres): se anotan el identificador y qué ocurrió.
 
+## Avisos de errores (Sentry)
+
+Los registros responden cuando alguien pregunta; Sentry avisa solo. Está apagado hasta cargar las variables: pasos en
+[activar Sentry](activar-sentry-y-probar-mercado-pago.md).
+
+| | Servidor (`ordenfix-api`) | Web (`ordenfix-web`) |
+| --- | --- | --- |
+| Qué se avisa | Líneas `error`. De una librería, solo si trae una excepción | Pantallas que se rompen, respuestas 500 o más y un corte de conexión por carga |
+| Qué no | `warn`: se reintenta o se respondió bien | Rechazos esperados (4xx) y extensiones del navegador |
+| Tope por hora | 5 por falla, 30 en total | 3 por falla, 20 en total, en cada pestaña |
+| Quién | Números de taller y de persona | Número de taller |
+
+- **Buscar en los registros:** el aviso trae `supportCode`; con ese código se usa la consulta de arriba.
+- **Los topes** cuidan los 5.000 avisos mensuales. Por eso Sentry dice que algo falla, no cuántas veces: eso está en los registros.
+- **Datos:** el servidor manda solo los campos elegidos en `FailureReport`, con los mismos filtros que el registro. La web quita del
+  aviso búsquedas, emails, teléfonos, clics y consola (`src/lib/sentrySanitize.ts`). El filtro reconoce formas, no nombres de personas.
+- **No avisa** si el servidor está caído, si un trabajo programado no corrió ni si se mostró un dato ajeno.
+
 ## Configuración
 
-No hay variables nuevas para cargar en Railway.
+Los registros no necesitan variables en Railway.
 
 - `LOG_FORMAT=` (vacía) vuelve al texto plano; sirve para leer la consola en desarrollo.
 - `LOG_LEVEL=DEBUG` muestra más detalle. No usar en producción.
-- `RAILWAY_GIT_COMMIT_SHA` la informa Railway en cada publicación.
+- `SENTRY_DSN` enciende los avisos; `SENTRY_TEST_FAILURE=true` manda una falla de prueba en cada arranque.
+- `RAILWAY_GIT_COMMIT_SHA` y `RAILWAY_ENVIRONMENT_NAME` las informa Railway en cada publicación.
 
 ## Agregar un registro
 
+- Un `log.error` también llega a Sentry: usarlo solo si alguien tiene que mirarlo.
 - Falla inesperada de un pedido: no hace falta nada, `GlobalExceptionHandler` y `RequestLogFilter` la anotan.
 - Falla que se atrapa y se sigue: registrar `FailureCause.of(failure)` en el texto, nunca la excepción.
 - Falla que se convierte en "no disponible": `HiddenFailure.note("Qué se estaba haciendo", failure)`.

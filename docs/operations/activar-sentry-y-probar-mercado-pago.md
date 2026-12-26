@@ -8,7 +8,7 @@ Paso a paso para hacer juntos. Orden: Sentry, Mercado Pago y, otro día, [ARTEX]
 | Herramienta | Responde a |
 | --- | --- |
 | Registros (activos) | Qué pasó con este código de ayuda |
-| Sentry | Está fallando algo ahora, dónde y cuántas veces |
+| Sentry | Está fallando algo ahora, dónde y a cuántos talleres |
 | Prueba de Mercado Pago | Cobra, renueva y da de baja bien |
 | ARTEX y las pruebas de aislamiento | Un taller puede ver datos de otro |
 
@@ -17,27 +17,56 @@ que el servidor está caído; eso es la comprobación externa de la etapa L3.
 
 ## Parte 1: Sentry
 
-**Antes de cargar cualquier dirección (DSN):** el código tiene que estar listo. Hoy la web enviaría el email del usuario; tiene
-que enviar solo el número interno.
+El código está preparado en las ramas `feat/sentry-servidor` y `feat/sentry-web`. Sin las variables de abajo no envía nada. Qué
+informa y qué no: [registros](registros.md#avisos-de-errores-sentry).
 
-Titular de la cuenta:
+### Cuenta (titular)
 
 1. Crear la cuenta en sentry.io con el plan gratis (*Developer*). Las cuentas nuevas arrancan con 14 días del plan Business y
    después pasan solas al gratis. Si pide una tarjeta, frenar: la documentación no lo aclara.
 2. En *Data Storage Location* elegir **EU (Frankfurt)**. [No se puede cambiar después](https://docs.sentry.io/organization/data-storage-location/).
    Se prefiere la Unión Europea por la protección de datos personales; confirmarlo en la revisión legal. Los datos de la cuenta
    y algunos datos de los proyectos pueden guardarse igual en Estados Unidos.
-3. Crear dos proyectos: `ordenfix-web` (React) y `ordenfix-api` (Spring Boot).
+3. Crear dos proyectos con estos nombres exactos: `ordenfix-web` (plataforma React) y `ordenfix-api` (Java o Spring Boot). Saltear las
+   instrucciones de instalación que muestra Sentry: ya está hecho.
 4. En *Organization Settings → Security & Privacy*, dejar encendido *Data Scrubbing* e impedir que se guarden direcciones IP.
-5. Copiar el DSN de cada proyecto (*Client Keys*) y cargarlo:
-   - `VITE_SENTRY_DSN` en las variables de compilación de Cloudflare;
-   - `SENTRY_DSN` en Railway.
+5. Crear un token de organización (*Organization Tokens*) para subir los mapas del código.
 
-   [No es secreto](https://docs.sentry.io/concepts/key-terms/dsn-explainer/), porque solo permite enviar errores.
-6. El token para subir los mapas del código sí es secreto: va solo en las variables de compilación de Cloudflare.
+### Variables (titular)
 
-Después, juntos: publicar, provocar un error a propósito en la web y otro en el servidor, y comprobar que llegan con la pantalla,
-la versión y el código de ayuda, sin nombre, teléfono ni email.
+Cargarlas **antes de publicar**, así alcanza con una sola publicación. No relanzar una compilación vieja de la web con el DSN
+cargado: ese código enviaría el email del usuario.
+
+| Dónde | Variable | Valor |
+| --- | --- | --- |
+| Cloudflare, variables de compilación | `VITE_SENTRY_DSN` | DSN de `ordenfix-web` (*Client Keys*) |
+| Cloudflare, variables de compilación | `SENTRY_ORG` | Nombre corto de la organización, el que aparece en la dirección de Sentry |
+| Cloudflare, variables de compilación, como secreto | `SENTRY_AUTH_TOKEN` | El token del paso 5 |
+| Railway | `SENTRY_DSN` | DSN de `ordenfix-api` |
+| Railway, solo para la prueba | `SENTRY_TEST_FAILURE` | `true` |
+
+El DSN [no es secreto](https://docs.sentry.io/concepts/key-terms/dsn-explainer/), porque solo permite enviar errores. El token sí.
+
+### Comprobación (juntos)
+
+1. Publicar primero el servidor y después la web, con el visto bueno del titular.
+2. **Servidor:** al arrancar llega `Prueba de Sentry` al proyecto `ordenfix-api`, con la versión publicada y entorno `production`. Quitar
+   `SENTRY_TEST_FAILURE`.
+3. **Web:** con la sesión iniciada, abrir la consola del navegador y ejecutar:
+
+   ```js
+   setTimeout(() => { throw new Error('Prueba de Sentry') })
+   ```
+
+   Llega a `ordenfix-web` con el número de taller y la versión. Un bloqueador de publicidad puede impedir el envío: probar sin él.
+4. En los dos avisos revisar que no figuren nombre, teléfono, email ni dirección IP.
+5. En la compilación de Cloudflare no tiene que aparecer `No se subieron los mapas a Sentry`. Si aparece, la página se publica igual, pero
+   los errores muestran el código comprimido: revisar el token y `SENTRY_ORG`.
+6. Confirmar que Sentry avisa por email ante un problema nuevo.
+
+El código de ayuda solo aparece cuando falla un pedido real, por eso no está en estas dos pruebas. Se comprobó en la Mac.
+
+Para apagarlo: borrar `SENTRY_DSN` en Railway y `VITE_SENTRY_DSN` en Cloudflare, y volver a compilar la web.
 
 El plan gratis incluye [5.000 errores por mes, 30 días y un usuario](https://sentry.io/pricing/).
 
