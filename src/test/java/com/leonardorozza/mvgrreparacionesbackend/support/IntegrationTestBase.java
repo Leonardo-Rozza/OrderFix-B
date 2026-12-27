@@ -36,6 +36,8 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import java.util.Base64;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 
 import static org.mockito.Mockito.*;
@@ -130,11 +132,20 @@ public abstract class IntegrationTestBase {
                 "telefonoTaller", "1100000000",
                 "nombreAdmin", "Admin",
                 "email", email,
-                "password", "secret123"));
+                "password", "secret123",
+                "documentosAceptados", documentosPublicados()));
         String resp = mvc.perform(post("/api/auth/register").contentType(APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return token(resp);
+    }
+
+    /** What the checkbox of the form accepts: the published documents, none on a schema without migrations. */
+    private List<Long> documentosPublicados() throws Exception {
+        List<Long> ids = new ArrayList<>();
+        node(mvc.perform(get("/api/legales/documentos")).andExpect(status().isOk()))
+                .forEach(documento -> ids.add(documento.get("id").asLong()));
+        return ids;
     }
 
     protected void verificarEmail(String email) throws Exception {
