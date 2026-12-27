@@ -186,6 +186,11 @@ no apagarlo mientras haya suscripciones vigentes. Un checkout interrumpido antes
 recibir el ID de Mercado Pago queda pendiente de revisión manual; si el taller vuelve,
 no puede contratar hasta resolverlo.
 
+Si el titular restaura el taller dentro de los 7 días, conserva PRO hasta la fecha
+pagada (y la cortesía, si tenía), sin margen y con la renovación cancelada; puede
+volver a activarla desde Plan cuando la cancelación esté confirmada. Si mientras
+tanto se le reembolsó el último cobro, vuelve al plan gratis.
+
 ## Verificación técnica previa
 
 La preparación MP-A ejecutó 53 pruebas focalizadas con transporte simulado/H2; el

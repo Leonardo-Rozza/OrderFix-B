@@ -101,7 +101,7 @@ public class MercadoPagoSubscriptionStateService {
         // New metadata is never mutated after restriction or on a closure-retired link.
         if (!isOperational(suscripcion) || closureEffects.blocksRenewal(link.getId())) {
             if (isOperational(suscripcion) && isCanceledStatus(status)) {
-                downgradeToFree(suscripcion);
+                retainPaidAccessOrDowngrade(suscripcion, link);
             }
             suscripcionRepository.save(suscripcion);
             return;
@@ -362,7 +362,7 @@ public class MercadoPagoSubscriptionStateService {
                 }
             } else {
                 // Existing closed-workshop provider cancellation remains admissible, without new metadata.
-                downgradeToFree(subscription);
+                retainPaidAccessOrDowngrade(subscription, current);
             }
             current.setStatus("canceled");
             current.setUpdatedAt(clock.instant());
@@ -534,8 +534,7 @@ public class MercadoPagoSubscriptionStateService {
         var paidLink = subscription.getProPaidProviderLink();
         if (paidLink == null || !Objects.equals(paidLink.getId(), link.getId())
                 || !Objects.equals(subscription.getMpLastAuthorizedPaymentId(), payment.getExternalAuthorizedPaymentId())
-                || "rejected".equals(payment.getPaymentStatus())
-                || !isBlockingPaymentStatus(payment.getPaymentStatus(), payment.getStatusDetail())
+                || !SubscriptionEntitlementPolicy.wasGivenBack(payment)
                 || !isOperational(subscription) || subscription.getPlan() != PlanType.PRO) return;
         var duplicated = chargeLeftAfterRefund(subscription, payment, subscription.getMpLastPaymentAt());
         if (duplicated.isPresent()) {
@@ -551,10 +550,7 @@ public class MercadoPagoSubscriptionStateService {
     /** Giving back a duplicated charge leaves the month paid with the other one. */
     private Optional<SubscriptionPayment> chargeLeftAfterRefund(Suscripcion subscription, SubscriptionPayment returned,
                                                                 Instant billingAt) {
-        if (returned.getId() == null || "rejected".equals(returned.getPaymentStatus())
-                || !isBlockingPaymentStatus(returned.getPaymentStatus(), returned.getStatusDetail())) {
-            return Optional.empty();
-        }
+        if (returned.getId() == null || !SubscriptionEntitlementPolicy.wasGivenBack(returned)) return Optional.empty();
         Instant charged = returned.getApprovedAt() == null ? billingAt : returned.getApprovedAt();
         if (charged == null) return Optional.empty();
         return paymentRepository.findOtherChargesApprovedBetween(subscription.getId(), returned.getId(),

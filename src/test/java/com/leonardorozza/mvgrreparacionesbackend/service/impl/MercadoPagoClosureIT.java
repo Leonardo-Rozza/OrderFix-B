@@ -42,6 +42,8 @@ class MercadoPagoClosureIT {
     @Autowired WorkshopClosureEffects effects;
     @Autowired Clock clock;
     @Autowired MercadoPagoApprovedPaymentEvidenceClient approvalEvidence;
+    @Autowired SubscriptionEntitlementService entitlements;
+    @Autowired com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository subscriptions;
     long workshop;
     @DynamicPropertySource static void database(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url",PG::getJdbcUrl);registry.add("spring.datasource.username",PG::getUsername);
@@ -94,7 +96,7 @@ class MercadoPagoClosureIT {
         assertThat(jdbc.queryForObject("SELECT cierre_estado FROM talleres WHERE id=?",String.class,workshop)).isEqualTo("RESTRINGIDO");
         assertThatThrownBy(()->checkout.prepare(workshop)).isInstanceOf(WorkshopClosureBlockedException.class);
     }
-    @Test void verifiedRemoteCancellationAfterRestorePreservesExistingCancellationSemantics() {
+    @Test void restoringKeepsThePaidDaysAndTheRenewalCanBeStartedAgain() {
         var preparation=checkout.prepare(workshop);String providerId="pre-"+UUID.randomUUID();
         checkout.complete(preparation.linkId(),preapproval(providerId,preparation.externalReference(),"pending"));
         observations.applyPreapproval(providerId,preapproval(providerId,preparation.externalReference(),"authorized"));
@@ -108,12 +110,52 @@ class MercadoPagoClosureIT {
         assertThat(jdbc.queryForObject("SELECT plan FROM suscripciones WHERE taller_id=?",String.class,workshop)).isEqualTo("PRO");
         observations.applyPreapproval(providerId,preapproval(providerId,preparation.externalReference(),"canceled"));
         assertThat(jdbc.queryForMap("SELECT plan,estado,mp_status FROM suscripciones WHERE taller_id=?",workshop))
-                .containsEntry("plan","FREE").containsEntry("estado","ACTIVA").containsEntry("mp_status","canceled");
+                .containsEntry("plan","PRO").containsEntry("estado","ACTIVA").containsEntry("mp_status","canceled");
+        var restored=resolved();
+        assertThat(restored.tieneAccesoPro()).isTrue();
+        assertThat(restored.renovacionCancelada()).isTrue();
         assertThat(jdbc.queryForObject("SELECT cierre_estado FROM talleres WHERE id=?",String.class,workshop)).isEqualTo("ABIERTO");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta_cierre_efectos WHERE link_id=?",Long.class,preparation.linkId())).isEqualTo(1);
         assertThat(jdbc.queryForMap("SELECT pro_paid_through,pro_paid_provider_link_id FROM suscripciones WHERE taller_id=?", workshop))
                 .isEqualTo(before);
         assertThat(jdbc.queryForObject("SELECT cancellation_confirmed_at FROM subscription_provider_links WHERE id=?", Instant.class, preparation.linkId())).isNull();
+
+        assertThatThrownBy(()->checkout.prepare(workshop)).hasMessageContaining("Probá de nuevo en unos minutos");
+        jdbc.update("UPDATE cuenta_cierre_efectos SET estado='CONFIRMADO',confirmed_at=now() WHERE link_id=?",preparation.linkId());
+        var again=checkout.prepare(workshop);
+        assertThat(again.firstCharge()).as("the days left are not charged again").isNotNull();
+        assertThat(resolved().tieneAccesoPro()).isTrue();
+        String newId="pre-"+UUID.randomUUID();
+        checkout.complete(again.linkId(),preapproval(newId,again.externalReference(),"pending"));
+        observations.applyPreapproval(newId,preapproval(newId,again.externalReference(),"authorized"));
+        assertThat(resolved().tieneAccesoPro()).isTrue();
+        assertThat(resolved().renovacionCancelada()).isFalse();
+    }
+    @Test void aRefundWhileClosedEndsThePaidDays() {
+        var preparation=checkout.prepare(workshop);String providerId="pre-"+UUID.randomUUID();
+        checkout.complete(preparation.linkId(),preapproval(providerId,preparation.externalReference(),"pending"));
+        observations.applyPreapproval(providerId,preapproval(providerId,preparation.externalReference(),"authorized"));
+        establishActualPaidTerm(providerId, preparation.externalReference());
+        String mark=UUID.randomUUID().toString();
+        long owner=jdbc.queryForObject("INSERT INTO users(username,email,password,role,taller_id,active,email_verificado,token_version) VALUES(?,?,?,'ADMIN',?,true,true,0) RETURNING id",
+                Long.class,mark,mark+"@synthetic.invalid","fixture-password-not-for-login",workshop);
+        UUID reference=UUID.randomUUID();closureTransition(owner,reference,false);
+        var paid=jdbc.queryForMap("SELECT external_authorized_payment_id AS invoice,external_payment_id AS payment FROM subscription_payments WHERE provider_link_id=?",preparation.linkId());
+        var billed=OffsetDateTime.now(ZoneOffset.UTC).minusDays(3);
+        String invoice=(String)paid.get("invoice");
+        observations.applyAuthorizedPayment(invoice,new MercadoPagoAuthorizedPaymentResponse(invoice,providerId,
+                preparation.externalReference(),"ARS",new BigDecimal("24900.00"),"processed","",0,billed.plusMinutes(1),billed,
+                OffsetDateTime.now(ZoneOffset.UTC).plusSeconds(1),
+                new MercadoPagoAuthorizedPaymentResponse.Payment((String)paid.get("payment"),"refunded","refunded")));
+        assertThat(resolved().tieneAccesoPro()).isFalse();
+        closureTransition(owner,reference,true);
+        assertThat(resolved().plan()).hasToString("FREE");
+        assertThat(resolved().permiteReparaciones()).isTrue();
+        observations.applyPreapproval(providerId,preapproval(providerId,preparation.externalReference(),"canceled"));
+        assertThat(resolved().plan()).hasToString("FREE");
+    }
+    private SubscriptionEntitlementPolicy.Entitlement resolved() {
+        return new TransactionTemplate(manager).execute(status->entitlements.resolve(subscriptions.findByTallerId(workshop).orElseThrow()));
     }
 
     private void establishActualPaidTerm(String providerId, String reference) {

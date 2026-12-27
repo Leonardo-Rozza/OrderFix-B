@@ -257,6 +257,18 @@ class MercadoPagoPaidPeriodStateTest {
         assertThat(subscription.getPlan()).isEqualTo(PlanType.FREE);
     }
 
+    @ParameterizedTest
+    @CsvSource({"RESTRINGIDO", "ABIERTO"})
+    void closingKeepsThePaidDaysWhenItsRenewalIsCancelled(String closureState) {
+        approve("invoice-1", APPROVED);
+        subscription.getTaller().setCierreEstado(closureState);
+        when(closure.blocksRenewal(11L)).thenReturn(true);
+        state.applyPreapproval("pre-1", preapproval("canceled"));
+        state.applyLocalCancellation(7L, state.cancellationState(7L));
+        assertThat(subscription.getPlan()).isEqualTo(PlanType.PRO);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+    }
+
     @Test void restrictedObservationsCannotChangeNewPaidMetadata() {
         approve("invoice-1", APPROVED);
         subscription.getTaller().setCierreEstado("RESTRINGIDO");

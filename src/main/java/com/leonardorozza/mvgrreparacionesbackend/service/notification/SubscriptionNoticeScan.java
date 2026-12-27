@@ -111,14 +111,16 @@ public class SubscriptionNoticeScan {
                     : SubscriptionEntitlementPolicy.carriesPaidTerm(subscription, link)
                             ? subscription.getProPaidProviderLink().getCancellationConfirmedAt()
                             : link.getCancellationConfirmedAt();
-            if (cancelledAt != null && now.isBefore(paidThrough)
+            // Without a date it was stopped by closing the account, and no other email announced this end.
+            if (entitlement.renovacionCancelada() && now.isBefore(paidThrough)
                     && !paidThrough.isAfter(now.plus(ENDING_SOON))
-                    && cancelledAt.isBefore(paidThrough.minus(ENDING_SOON))) {
+                    && (cancelledAt == null || cancelledAt.isBefore(paidThrough.minus(ENDING_SOON)))) {
                 capture.enqueue(workshopId, SubscriptionEmailType.PRO_POR_TERMINAR, key, null, null, paidThrough);
             }
             return;
         }
-        Instant end = SubscriptionEntitlementPolicy.accessUntil(paidThrough, link);
+        Instant end = entitlement.renovacionCancelada() ? paidThrough
+                : SubscriptionEntitlementPolicy.accessUntil(paidThrough, link);
         if (!end.isAfter(now) && end.isAfter(now.minus(SubscriptionEmailCapture.RECENT))
                 && ranOut(subscription)) {
             capture.enqueue(workshopId, SubscriptionEmailType.PRO_TERMINADO, key, null, null, paidThrough);

@@ -120,6 +120,27 @@ class SubscriptionNoticeScanIT extends SubscriptionBillingFixture {
         assertThat(scanned()).containsExactly("PRO_TERMINADO");
     }
 
+    /** Closing the account sent no email about this end, and a restored workshop still has its paid days. */
+    @Test
+    void aTermWhoseRenewalWasStoppedByClosingIsRemindedAndEndsOnItsPaidDate() {
+        paidThrough(now().plus(Duration.ofDays(2)));
+        withoutGuards(() -> jdbc.update("INSERT INTO cuenta_cierre_efectos(efecto_id,operacion_id,cierre_referencia,"
+                + "taller_id,usuario_id,tipo,link_id,expected_external_reference,estado,available_at,created_at) "
+                + "VALUES(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),?,1,'CANCELAR_RENOVACION',?,"
+                + "'ofx-fixture','PENDIENTE',now(),now())", workshop, linkId));
+        assertThat(scanned()).containsExactly("PRO_POR_TERMINAR");
+        withoutGuards(() -> paidThrough(now().minusSeconds(3600)));
+        assertThat(scanned()).containsExactlyInAnyOrder("PRO_POR_TERMINAR", "PRO_TERMINADO");
+    }
+
+    /** A real closing goes through its own service, which has its tests. */
+    private void withoutGuards(Runnable fixture) {
+        new org.springframework.transaction.support.TransactionTemplate(manager).executeWithoutResult(status -> {
+            jdbc.execute("SET LOCAL session_replication_role=replica");
+            fixture.run();
+        });
+    }
+
     @Test
     void aRenewingTermEndsOnlyAfterTheMargin() {
         paidThrough(now().minus(Duration.ofDays(3)).plusSeconds(3600));

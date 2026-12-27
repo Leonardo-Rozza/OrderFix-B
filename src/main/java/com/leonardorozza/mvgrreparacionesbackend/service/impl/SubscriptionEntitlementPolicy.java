@@ -29,20 +29,28 @@ public class SubscriptionEntitlementPolicy {
      */
     public Entitlement resolve(Suscripcion subscription, SubscriptionProviderLink current,
                                boolean closureBlocked, Instant now, LocalDate today) {
+        return resolve(subscription, current, closureBlocked, false, now, today);
+    }
+
+    /** @param refundedWhileClosed the stored plan cannot change while the account is closed, so a refund is read here */
+    public Entitlement resolve(Suscripcion subscription, SubscriptionProviderLink current, boolean closureBlocked,
+                               boolean refundedWhileClosed, Instant now, LocalDate today) {
         boolean operational = isOperational(subscription);
         boolean bound = isCurrentBinding(subscription, current);
         boolean carried = carriesPaidTerm(subscription, current);
         Instant paidThrough = paidThrough(subscription, current);
         // Opening a payment page does not start the renewal again: Mercado Pago has to authorize it.
         boolean renewalCanceled = bound && current.getCancellationConfirmedAt() != null
-                || carried && !hasStatus(current, "authorized", "paused");
+                || carried && !hasStatus(current, "authorized", "paused")
+                // Closing the account stopped it, and restoring the workshop does not start it again.
+                || closureBlocked;
         PlanType plan = subscription.getPlan();
         EstadoSuscripcion state = subscription.getEstado();
         if (!operational) {
             return new Entitlement(plan, state, paidThrough, renewalCanceled, false, false);
         }
         LocalDate courtesyUntil = subscription.getCortesiaProHasta();
-        if (!closureBlocked && courtesyUntil != null && !courtesyUntil.isBefore(today)) {
+        if (courtesyUntil != null && !courtesyUntil.isBefore(today)) {
             // Courtesy is an OR on top of the stored subscription: it never reads or writes MercadoPago fields.
             return new Entitlement(PlanType.PRO, EstadoSuscripcion.ACTIVA, paidThrough, renewalCanceled,
                     true, true, courtesyUntil);
@@ -56,10 +64,10 @@ public class SubscriptionEntitlementPolicy {
             return new Entitlement(plan, state, null, renewalCanceled, true, true);
         }
         // The margin only lengthens a term that would still grant PRO: a refunded one ends at once.
-        boolean granting = !closureBlocked && plan == PlanType.PRO && state == EstadoSuscripcion.ACTIVA;
+        boolean granting = plan == PlanType.PRO && state == EstadoSuscripcion.ACTIVA;
         Instant until = paidThrough == null ? null
-                : granting ? accessUntil(paidThrough, current) : paidThrough;
-        if (until != null && !now.isBefore(until)) {
+                : granting && !closureBlocked ? accessUntil(paidThrough, current) : paidThrough;
+        if (until != null && (refundedWhileClosed || !now.isBefore(until))) {
             return new Entitlement(PlanType.FREE, EstadoSuscripcion.ACTIVA,
                     paidThrough, renewalCanceled, false, true);
         }
@@ -105,6 +113,16 @@ public class SubscriptionEntitlementPolicy {
     public static boolean renewalStopped(SubscriptionProviderLink link) {
         return link.getCancellationConfirmedAt() != null || "canceled".equalsIgnoreCase(link.getStatus())
                 || "cancelled".equalsIgnoreCase(link.getStatus());
+    }
+
+    /** The workshop got its money back, by a refund (also a partial one) or a chargeback the seller did not win. */
+    public static boolean wasGivenBack(SubscriptionPayment payment) {
+        String status = payment.getPaymentStatus();
+        return status != null && switch (status) {
+            case "cancelled", "canceled", "refunded", "partially_refunded" -> true;
+            case "charged_back" -> !"reimbursed".equals(payment.getStatusDetail());
+            default -> false;
+        };
     }
 
     /** What the plan screen needs to explain a late or rejected renewal. */

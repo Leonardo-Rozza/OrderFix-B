@@ -119,14 +119,20 @@ class SubscriptionEntitlementPolicyTests {
                 null, false, NOW, TODAY);
         var closing = policy.resolve(withCourtesy(PlanType.FREE, EstadoSuscripcion.ACTIVA, TODAY, true, "CERRANDO"),
                 null, false, NOW, TODAY);
-        var blocked = policy.resolve(withCourtesy(PlanType.FREE, EstadoSuscripcion.ACTIVA, TODAY, true, "ABIERTO"),
-                null, true, NOW, TODAY);
-        for (var result : java.util.List.of(inactive, closing, blocked)) {
+        for (var result : java.util.List.of(inactive, closing)) {
             assertThat(result.tieneAccesoPro()).isFalse();
             assertThat(result.cortesiaProHasta()).isNull();
         }
         assertThat(inactive.permiteReparaciones()).isFalse();
         assertThat(closing.permiteReparaciones()).isFalse();
+    }
+
+    @Test
+    void aRestoredWorkshopKeepsItsCourtesy() {
+        var restored = policy.resolve(withCourtesy(PlanType.FREE, EstadoSuscripcion.ACTIVA, TODAY, true, "ABIERTO"),
+                null, true, NOW, TODAY);
+        assertThat(restored.tieneAccesoPro()).isTrue();
+        assertThat(restored.cortesiaProHasta()).isEqualTo(TODAY);
     }
 
     private static final Instant PAID_UNTIL = Instant.parse("2026-12-17T12:00:00Z");

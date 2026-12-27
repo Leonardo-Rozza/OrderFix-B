@@ -36,7 +36,7 @@ class SubscriptionEntitlementServiceTest {
     private final TenantService tenant = mock(TenantService.class);
     private final MutableClock clock = new MutableClock(EXPIRY.minusNanos(1));
     private final SubscriptionEntitlementService entitlements = new SubscriptionEntitlementService(
-            links, new SubscriptionEntitlementPolicy(), effects, clock, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
+            links, payments, new SubscriptionEntitlementPolicy(), effects, clock, new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
     private Suscripcion subscription;
     private SubscriptionProviderLink link;
 
@@ -232,7 +232,7 @@ class SubscriptionEntitlementServiceTest {
         assertThat(entitlements.resolve(subscription).accesoProHasta()).isEqualTo(EXPIRY);
 
         when(effects.blocksRenewal(12L)).thenReturn(true);
-        assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isFalse();
+        assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isTrue();
         when(effects.blocksRenewal(12L)).thenReturn(false);
         clock.now = EXPIRY;
         assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isFalse();
@@ -249,10 +249,14 @@ class SubscriptionEntitlementServiceTest {
         assertThat(result.permiteReparaciones()).isFalse();
     }
 
-    @Test void closureRenewalFenceSurvivesWorkshopRestoration() {
+    /** Closing stops the next charges, not the days already paid; without a charge to wait for there is no margin. */
+    @Test void aRestoredWorkshopKeepsThePaidDaysWithItsRenewalCancelled() {
         when(effects.blocksRenewal(11L)).thenReturn(true);
-        assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isFalse();
-        assertThat(entitlements.resolve(subscription).permiteReparaciones()).isTrue();
+        assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isTrue();
+        assertThat(entitlements.resolve(subscription).renovacionCancelada()).isTrue();
+        assertThat(entitlements.resolve(subscription).accesoProHasta()).isEqualTo(EXPIRY);
+        clock.now = EXPIRY;
+        assertThat(entitlements.resolve(subscription).plan()).isEqualTo(PlanType.FREE);
     }
 
     @Test void trialStillHasProWithoutFabricatedPaymentMetadata() {

@@ -63,7 +63,8 @@ public class MercadoPagoCheckoutStateService {
         }
         boolean retiredByClosure=current!=null && closureEffects.blocksRenewal(current.getId());
         if(retiredByClosure && !closureEffects.cancellationConfirmed(current.getId())) {
-            throw new ConflictException("La renovación anterior necesita coordinación antes de iniciar otra suscripción.");
+            throw new ConflictException("Todavía no confirmamos en Mercado Pago la cancelación de la renovación anterior. "
+                    + "Probá de nuevo en unos minutos; si sigue igual, escribinos.");
         }
         String currentStatus = current == null ? null : normalize(current.getStatus());
         ContractedPrice offered = pricing.offer(suscripcion).price();
@@ -109,9 +110,9 @@ public class MercadoPagoCheckoutStateService {
         var entitlement = entitlementService.resolve(suscripcion);
         boolean pro = entitlement.plan() == PlanType.PRO && entitlement.tieneAccesoPro();
         // The previous one is over in Mercado Pago or never reached it: it cannot charge again.
-        boolean reactivation = pro && !retiredByClosure && current != null && entitlement.renovacionCancelada()
+        boolean reactivation = pro && current != null && entitlement.renovacionCancelada()
                 && entitlement.cortesiaProHasta() == null && entitlement.accesoProHasta() != null
-                && (current.getCancellationConfirmedAt() != null || !hasText(current.getExternalSubscriptionId()));
+                && (retiredByClosure || current.getCancellationConfirmedAt() != null || !hasText(current.getExternalSubscriptionId()));
         if (pro && !reactivation) {
             throw new ConflictException("El taller ya tiene una suscripción PRO activa.");
         }
