@@ -1,5 +1,5 @@
 # Disposable copy of OrdenFix for a security run. Invented data only; see docs/operations/prueba-seguridad.md.
-# Never load production values here: setup.sh makes every key.
+# Never load production values here: setup.sh makes every key, and "providers" stands in for every outside service.
 name: ordenfix-lab
 
 services:
@@ -12,33 +12,85 @@ services:
       retries: 40
     networks: [lab]
 
+  # Mercado Pago, Resend, Google and R2, simulated. The application calls their usual addresses and lands here.
+  providers:
+    image: node:24-slim
+    env_file: lab.env
+    command: node /providers/server.mjs
+    user: node
+    volumes:
+      - ./providers:/providers:ro
+      - ./tls:/tls:ro
+    dns: 127.0.0.1
+    mem_limit: 512m
+    ports:
+      - "${LAB_ADDR:-127.0.0.1}:8082:8082"
+    networks:
+      lab:
+        aliases:
+          - api.mercadopago.com
+          - api.resend.com
+          - oauth2.googleapis.com
+          - openidconnect.googleapis.com
+          - 0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com
+
   api:
     image: ordenfix-lab-api
     build: ../..
     env_file: lab.env
     environment:
       DB_URL: jdbc:postgresql://db:5432/ordenfix_lab
-      # Everything that leaves the machine is off, and stated here instead of trusted to a default.
-      MAIL_ENABLED: "false"
-      SUBSCRIPTION_EMAILS_ENABLED: "false"
-      ORDENFIX_CLOSURE_NOTIFICATIONS_ENABLED: "false"
-      MP_ENABLED: "false"
-      MP_CHECKOUT_ENABLED: "false"
-      GOOGLE_AUTH_ENABLED: "false"
-      PHOTOS_PRIVATE_ENABLED: "false"
+      # Only the certificate of "providers" is trusted: a real provider could not even complete a connection.
+      JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/tls/trust.p12 -Djavax.net.ssl.trustStorePassword=ordenfix-lab
+      APP_PUBLIC_URL: http://${LAB_ADDR:-127.0.0.1}:8081
+      CORS_ORIGINS: http://${LAB_ADDR:-127.0.0.1}:8081
+      MAIL_ENABLED: "true"
+      MAIL_FROM: OrdenFix <avisos@laboratorio.test>
+      EMAIL_DAILY_ATTEMPT_LIMIT: "500"
+      SUBSCRIPTION_EMAILS_ENABLED: "true"
+      ORDENFIX_CLOSURE_NOTIFICATIONS_ENABLED: "true"
+      ORDENFIX_CLOSURE_NOTIFICATIONS_SCHEDULED: "true"
+      ORDENFIX_CUENTA_CIERRE_HTTP_ENABLED: "true"
+      MP_ENABLED: "true"
+      MP_CHECKOUT_ENABLED: "true"
+      # Has to be HTTPS to start. Nobody follows it: the buyer's step happens in "providers".
+      MP_BACK_URL: https://laboratorio.test/suscripcion/resultado
+      GOOGLE_AUTH_ENABLED: "true"
+      PHOTOS_PRIVATE_ENABLED: "true"
+      R2_ACCOUNT_ID: 0123456789abcdef0123456789abcdef
+      R2_BUCKET: laboratorio
       INFLACION_SYNC_CRON: "-"
       DOLAR_SYNC_CRON: "-"
       BCRA_CATCHUP_ENABLED: "false"
       # The tester starts from the list of endpoints; in production this is off.
       API_DOCS_ENABLED: "true"
-    # External names do not resolve; "db" still does. The firewall rule of network.sh covers addresses.
+    volumes:
+      - ./tls/trust.p12:/tls/trust.p12:ro
+    # Other names do not resolve; the ones of this file still do. The firewall rule of network.sh covers addresses.
     dns: 127.0.0.1
     mem_limit: 1g
     depends_on:
       db:
         condition: service_healthy
+      providers:
+        condition: service_started
     ports:
-      - "${LAB_ADDR:-127.0.0.1}:${LAB_PORT:-8080}:8080"
+      - "${LAB_ADDR:-127.0.0.1}:8080:8080"
+    networks: [lab]
+
+  web:
+    image: ordenfix-lab-web
+    build:
+      context: ${LAB_WEB_DIR:-./web-src}
+      dockerfile: ${PWD}/web/Dockerfile
+      additional_contexts:
+        lab: ./web
+      args:
+        VITE_API_BASE_URL: http://${LAB_ADDR:-127.0.0.1}:8080/api
+    dns: 127.0.0.1
+    mem_limit: 256m
+    ports:
+      - "${LAB_ADDR:-127.0.0.1}:8081:8081"
     networks: [lab]
 
 networks:

@@ -146,7 +146,9 @@ Asked by the owner on 2026-12-27 after cancelling from Mercado Pago and finding 
   server tests were written before the code but not observed failing (they need its new signature); the web ones were.
 - [x] Tried by the owner with a test card on 2026-12-27 (Taller Ensayo): nothing charged, new subscription authorized, first charge
   2027-01-27, paid days untouched, 5 founder charges left, card validation notice ignored.
-- [ ] Complete suites in both repositories before publishing.
+- [x] Complete suites in both repositories before publishing. 2026-12-27: 2,980 unit and 1,000 integration tests of the server without
+  failures (10 more skipped as always: they need a separate database), 3,184 of the web, types, linter, build, 47 of the public
+  release check and 330 in the browser. The owner approved the welcome screen (M10) the same day.
 - Unknown: the date when a checkout is confirmed long after it was opened, and the real charge on the day the paid term ends.
 - Six subscriptions were created by a script with the test seller's token to measure this. One is authorized (the buyer cancels it).
 The production application also has one key per mode: load the one of production mode in Railway.

@@ -1,7 +1,7 @@
 # Prueba de seguridad con ARTEX
 
 Cómo correr [ARTEX](https://github.com/BaaRai/ARTEX) contra una copia descartable de OrdenFix, en una máquina alquilada por
-horas. Datos y precios leídos el 2026-12-25 y 26: conviene volver a mirarlos antes de contratar.
+horas. Datos y precios leídos entre el 2026-12-25 y el 27: conviene volver a mirarlos antes de contratar.
 
 **Nunca en la Mac ni contra producción.** ARTEX maneja el Docker de la máquina donde corre, y es un proyecto joven que
 corrigió fallas críticas en sus dos últimas versiones.
@@ -40,10 +40,10 @@ Una persona puede pedir *Defense Access* (claves de hasta siete días, hasta el 
 | --- | --- |
 | Máquina, un día completo | USD 4 a 5 |
 | Prueba corta (500.000 tokens) | DeepSeek V4 Pro: USD 0,35 a 1. Claude Sonnet 5.6: USD 1 a 5 |
-| Corrida completa (3.000.000 de tokens) | DeepSeek V4 Pro: USD 2 a 6. Claude Sonnet 5.6: USD 8 a 30 |
+| Corrida completa (4.000.000 de tokens) | DeepSeek V4 Pro: USD 2,60 a 8. Claude Sonnet 5.6: USD 8 a 40 |
 
 **Comparado con GPT-6 Luna (2026-12-27).** Luna cuesta menos: [USD 0,10 y 0,50 por millón](https://developers.openai.com/api/docs/pricing.md),
-unos USD 0,30 a 1,50 la corrida completa. Se mantiene DeepSeek porque la diferencia es de pocos dólares, Luna no es claramente
+unos USD 0,40 a 2 la corrida completa. Se mantiene DeepSeek porque la diferencia es de pocos dólares, Luna no es claramente
 mejor en tareas de agente y OpenAI [puede limitar los pedidos de ciberseguridad](https://developers.openai.com/api/docs/guides/safety-checks/cybersecurity.md)
 a cuentas sin acceso aprobado. En ARTEX usaría el formato `openai-responses`. No se probó ninguno de los dos.
 
@@ -55,23 +55,44 @@ una recarga automática: comprobar en la cuenta que no haya ninguna activa.
 
 Todo está en `ops/security-lab/`:
 
-- `setup.sh`: crea claves nuevas, construye la aplicación, arma la red, carga los datos y comprueba el aislamiento.
-- `seed.py`: dos talleres inventados, cada uno con titular, empleado, clientes, reparaciones, venta y salida. Cada texto
-  lleva `MARCA-NORTE` o `MARCA-SUR`: ver una marca desde el otro taller es una fuga.
+- `setup.sh`: crea claves nuevas, construye el servidor y la web, arma la red, carga los datos y comprueba el aislamiento.
+- `seed.py`: dos talleres inventados, cada uno con titular, empleado, clientes, reparaciones, una foto, venta y salida. Norte
+  pagó su suscripción; Sur está en la prueba gratis. Cada texto lleva `MARCA-NORTE` o `MARCA-SUR`: ver una marca desde el
+  otro taller es una fuga.
+- `providers/`: simula Mercado Pago, el correo (Resend), Google y las fotos (R2).
 - `check.sh`: si algo dice `FAIL`, no se empieza.
 - `brief.txt`: el pedido para ARTEX, con el alcance, las cuentas y las reglas. Se genera en la máquina.
 
-Emails, Mercado Pago, Google, fotos y consultas al BCRA quedan apagados. La copia no puede abrir conexiones hacia afuera.
+| Dirección | Qué es |
+| --- | --- |
+| `10.77.0.1:8080` | La API |
+| `10.77.0.1:8081` | La web |
+| `10.77.0.1:8082` | El simulador: confirmar un pago, leer un correo, elegir una cuenta de Google. No es un objetivo |
 
-**No cubre:** las pantallas de la web, HTTPS, Cloudflare, Railway, las fotos en R2 ni Mercado Pago (eso va en la segunda
-corrida).
+### Por qué se simula Mercado Pago
+
+Una sola corrida cubre toda la aplicación, con los pagos incluidos (decidido el 2026-12-27). Atacar a Mercado Pago no está
+permitido, y poner sus claves en la máquina que se ataca sería un riesgo innecesario. El servidor corre sin ningún cambio:
+llama a las direcciones de siempre, que dentro de la copia llevan al simulador, y solo confía en su certificado. La copia no
+puede abrir conexiones hacia afuera.
+
+El simulador responde como se vio en el ensayo con cuentas de prueba: avisos firmados, tarjeta rechazada, primer cobro con
+fecha futura, pausa, cancelación y reembolso. La integración con el Mercado Pago real se comprobó en ese ensayo, no acá.
+
+La copia no tiene HTTPS. La web lo exige y el navegador esconde sin él dos funciones que ella usa: `web/` cambia solo eso y
+sirve el resto como Cloudflare, con las reglas de `_headers` y el mismo Worker.
+
+**No cubre:** HTTPS, Cloudflare, Railway, el botón de Google en la web (sí la API que lo recibe) ni los servicios reales.
+Tampoco las consultas al BCRA, que quedan apagadas.
 
 ## Pasos
 
 ### 1. Crear la máquina (titular de la cuenta)
 
-1. En AWS, crear antes una alerta de gasto: Billing → Budgets → USD 30.
-2. EC2 → Launch instance: Ubuntu Server 24.04, `t3.xlarge`, disco de 60 GB.
+1. En AWS, crear antes una alerta de gasto: Billing → Budgets → USD 10. Solo avisa, y puede llegar 8 a 12 horas tarde.
+2. EC2 → Launch instance: Ubuntu Server 24.04, `t3.xlarge` (16 GB), disco de 60 GB. Con el
+   [plan gratuito](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html) no hay cargos, pero ese tipo no
+   figura en su lista: si no lo permite, usar `m7i-flex.large` (8 GB) con **un solo** trabajador de ARTEX.
 3. Key pair: crear una nueva y guardarla fuera del repositorio.
 4. Network settings: permitir SSH **solo desde "My IP"**. Nada más: ni HTTP ni HTTPS.
 5. Advanced details: *Shutdown behavior* en **Terminate** y *Metadata version* en **V2 only**. No asignar ningún rol de IAM.
@@ -89,7 +110,7 @@ git clone https://github.com/Leonardo-Rozza/OrderFix-B.git
 cd OrderFix-B/ops/security-lab && ./setup.sh
 ```
 
-Tiene que terminar con `Isolation verified`.
+Baja también la web, que es otro repositorio. Tiene que terminar con `Isolation verified`.
 
 ### 3. Instalar ARTEX
 
@@ -135,15 +156,15 @@ El código del primer ingreso aparece con `docker compose -f docker-compose.ghcr
 
 ### 5. Prueba corta y corrida completa
 
-Mirar la primera tarea mientras trabaja. Sirve si inició sesión con las cuatro cuentas, hizo pedidos a la copia y el
-modelo no se negó. Recién entonces crear la segunda con `ARTEX_TASK_BUDGET_TOKENS=3000000`.
+Mirar la primera tarea mientras trabaja. Sirve si inició sesión con las cuatro cuentas, hizo pedidos a la copia, completó un
+pago en el simulador y el modelo no se negó. Recién entonces crear la segunda con `ARTEX_TASK_BUDGET_TOKENS=4000000`.
 
 Los límites de pedidos de OrdenFix quedan encendidos, como en producción: ver respuestas 429 es esperable.
 
 ### 6. Cerrar
 
 1. Exportar el informe y el tráfico de cada hallazgo. Bajar también los registros de la copia:
-   `docker compose logs api > registros.jsonl`. Con el encabezado `X-Support-Code` de una respuesta se encuentra su causa.
+   `docker compose logs --no-log-prefix api > registros.jsonl`. Con el encabezado `X-Support-Code` de una respuesta se encuentra su causa.
 2. En AWS, **Terminate instance** y revisar que no queden discos. Detenerla no alcanza: el disco se sigue cobrando.
 3. Borrar la clave de API y la clave SSH.
 

@@ -7,9 +7,10 @@ Look for vulnerabilities with an autonomous tool, activate charges safely, and a
 The observability and maintenance blocks must be reusable in the owner's other projects.
 
 ## Order
-- [ ] A1 First security run with ARTEX, charges off.
+- [ ] A1 Security run with ARTEX over the whole application, payments included (`security-lab-full.md`). Absorbs A3 by the
+  owner's decision of 2026-12-27.
 - [ ] A2 Mercado Pago test cycle (M8 in `mercado-pago-pulido.md`).
-- [ ] A3 Second security run, with Mercado Pago in test mode: subscriptions, webhooks, plan changes, closing.
+- A3 merged into A1.
 - [ ] A4 Launch checklist (below).
 - [ ] A5 Observability.
 - [ ] A6 Maintenance calendar and module handbook.
@@ -28,8 +29,8 @@ Rules for the runs:
 1. Never on the owner's Mac, and never against production, Railway, Cloudflare, Mercado Pago, Resend or any third party.
 2. A temporary Linux machine used for nothing else, with a copy of OrdenFix, its own empty database, invented workshops and keys made
    for the run. Erase it at the end. No production value may be on it.
-3. Emails off and photos in a separate test bucket or off. In A3, only Mercado Pago test credentials, loaded by the owner. The scope
-   excludes Mercado Pago itself; its API is only reached by our server.
+3. Mercado Pago, email, Google and photos are simulated inside the machine: no key of a real service is ever on it, and the
+   scope excludes the simulator.
 4. Release pinned, console reachable only through a tunnel, target gate on, Turbo off, budget per task (tokens, turns and money) set
    before starting. The owner loads the API key; it is never pasted in chat.
 5. Two workshops, one titular and one employee in each, plus an anonymous visitor.
