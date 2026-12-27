@@ -94,7 +94,9 @@ El 2026-09-12 se verificó una credencial de una cuenta de prueba argentina: pri
 
 En la aplicación del vendedor de prueba: **Webhooks → Configurar notificaciones**, con la dirección temporal terminada en
 `/api/pagos/webhook`, tanto en modo pruebas como en modo producción. Marcar **Planes y suscripciones** y **Pagos**, guardar y cargar
-la clave secreta en el mismo archivo.
+la clave secreta en el mismo archivo. **Cada modo tiene su propia clave: va la de modo producción**, porque las suscripciones de prueba
+usan las credenciales de producción del vendedor. Con la de modo pruebas todos los avisos se rechazan con 401. El evento de pagos figura
+como **Pagos (legacy)**.
 
 La documentación se contradice: una página dice que este panel no sirve para suscripciones y otra lo pide. Solo la prueba lo
 aclara. Si los avisos no llegan, la conciliación tiene que recuperar el pago igual; eso también se prueba.

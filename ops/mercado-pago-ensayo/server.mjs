@@ -18,6 +18,8 @@ const forward = (req, res, isNotice) => {
     res.writeHead(503).end();
     return;
   }
+  // What Mercado Pago signed, to check a rejected signature by hand. Test accounts only, and it stays in the ignored folder.
+  if (isNotice) appendFileSync(join(local, 'firmas.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), url: req.url, headers: req.headers })}\n`);
   const upstream = request({ host: '127.0.0.1', port: backendPort, path: req.url, method: req.method, headers: req.headers },
     (answer) => {
       note(answer.statusCode);

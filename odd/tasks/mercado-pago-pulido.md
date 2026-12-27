@@ -81,6 +81,12 @@ many times a rejected charge is retried, and that the new amount reaches the nex
 - `1afcb4d`: charges were searched with `limit=50` and Mercado Pago answers 400 from 20 up, so every reconciliation failed. Now 12.
   The order `sort=date_created&criteria=desc` is accepted, but whether it is honoured is still unchecked: it needs two charges.
 Case 1 (open and leave): checkout created as pending, no charge, free trial untouched.
+Case 2 (rejected, `FUND`): no PRO, trial untouched, charge stored as `cc_rejected_insufficient_amount`. Mercado Pago cancels the
+subscription after that first rejection, so trying again creates a new one. The notices were rejected (key of the wrong mode) and the
+reconciliation found it alone in about two minutes: half of case 4, still to be seen with an approved charge.
+An unpaid checkout with other terms was cancelled in Mercado Pago and replaced by the app.
+Case 3 (approved, `APRO`): $14.900 charged, PRO active until 2027-01-27, next charge the same day, the four notices valid and processed.
+The production application also has one key per mode: load the one of production mode in Railway.
 
 2026-12-27: the local stack is ready (`ops/mercado-pago-ensayo`, checked with `--sin-mp`: V72 on an empty database, web and API under one
 address, notices logged and switchable, everything stops together). Missing: the two test accounts and their application (owner),
