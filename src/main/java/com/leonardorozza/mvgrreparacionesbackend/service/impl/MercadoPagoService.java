@@ -479,7 +479,8 @@ public class MercadoPagoService {
     }
 
     private void processAuthorizedPaymentsForSubscription(String preapprovalId) {
-        final int pageSize = 50;
+        // Mercado Pago answers 400 "Invalid value for limit" from 20 up; 12 is the page it uses by itself.
+        final int pageSize = 12;
         int offset = 0;
         for (int page = 0; page < props.getReconciliationMaxPaymentPages(); page++) {
             MercadoPagoAuthorizedPaymentsSearchResponse response;

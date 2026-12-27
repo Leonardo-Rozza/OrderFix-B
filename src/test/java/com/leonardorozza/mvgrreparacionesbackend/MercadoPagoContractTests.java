@@ -806,10 +806,10 @@ class MercadoPagoContractTests {
                         MediaType.APPLICATION_JSON));
         server.expect(requestTo(API_URL
                         + "/authorized_payments/search?preapproval_id=pre-1&sort=date_created"
-                        + "&criteria=desc&offset=0&limit=50"))
+                        + "&criteria=desc&offset=0&limit=12"))
                 .andRespond(withSuccess("""
                         {
-                          "paging":{"offset":0,"limit":50,"total":1},
+                          "paging":{"offset":0,"limit":12,"total":1},
                           "results":[%s]
                         }
                         """.formatted(authorizedPaymentJson()), MediaType.APPLICATION_JSON));
@@ -904,7 +904,7 @@ class MercadoPagoContractTests {
                 .andRespond(withSuccess(preapprovalJson("pre-1", "authorized", "14900.00"), MediaType.APPLICATION_JSON));
         server.expect(requestTo(org.hamcrest.Matchers.containsString("/authorized_payments/search")))
                 .andRespond(withSuccess("""
-                        {"paging":{"offset":0,"limit":50,"total":1},"results":[
+                        {"paging":{"offset":0,"limit":12,"total":1},"results":[
                           {"id":9009,"preapproval_id":"pre-1","status":"scheduled","currency_id":"ARS",
                            "transaction_amount":"14900.00","debit_date":"2026-09-14T01:00:00Z"}]}
                         """, MediaType.APPLICATION_JSON));
