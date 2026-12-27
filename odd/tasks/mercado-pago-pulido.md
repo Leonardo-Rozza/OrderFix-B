@@ -87,7 +87,8 @@ reconciliation found it alone in about two minutes: half of case 4, still to be 
 An unpaid checkout with other terms was cancelled in Mercado Pago and replaced by the app.
 Case 3 (approved, `APRO`): $14.900 charged, PRO active until 2027-01-27, next charge the same day, the four notices valid and processed.
 Case 6 (cancelled from the Plan screen): cancelled in Mercado Pago in the same request, PRO kept until 2027-01-27, notice processed.
-Pending: 4 with an approved charge and 5 and 7, with a second invented workshop. Text to fix in the web: the free plan says
+Case 4 (approved, every notice answered 503): the reconciliation found the charge alone and gave PRO until 2027-01-27, second workshop.
+Pending: 5 and 7, with that same workshop. Text to fix in the web: the free plan says
 "1 Empleados" and the server allows only the owner there.
 The production application also has one key per mode: load the one of production mode in Railway.
 
