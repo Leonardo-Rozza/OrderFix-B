@@ -166,7 +166,7 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
     }
 
     @Test
-    void estadosDePreapprovalUsanFechaRemotaYCierranEntitlementAlPausar() throws Exception {
+    void estadosDePreapprovalUsanFechaRemotaYLaPausaConservaLoPagado() throws Exception {
         configureExpectedAccount();
         String token = registrar("Taller MP Estados", "mp-estados-" + UUID.randomUUID() + "@test.com");
         long tallerId = tallerId(token);
@@ -207,14 +207,14 @@ class MercadoPagoPersistenceTests extends IntegrationTestBase {
 
         var paused = suscripcionRepository.findByTallerId(tallerId).orElseThrow();
         assertThat(paused.getPlan()).isEqualTo(PlanType.PRO);
-        assertThat(paused.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+        assertThat(paused.getEstado()).as("la pausa no quita los días ya pagados").isEqualTo(EstadoSuscripcion.ACTIVA);
 
         observeInvoice("invoice-paused",
                 authorizedPayment("invoice-paused", "pre-states", preparation.externalReference(),
                         "approved", OffsetDateTime.parse("2026-10-01T01:00:00Z")));
         assertThat(suscripcionRepository.findByTallerId(tallerId).orElseThrow().getEstado())
-                .as("un cobro no reactiva por sí solo un preapproval pausado")
-                .isEqualTo(EstadoSuscripcion.VENCIDA);
+                .as("un cobro que ya estaba en curso al pausar vale por su período")
+                .isEqualTo(EstadoSuscripcion.ACTIVA);
 
         subscriptionStateService.applyLocalCancellation(tallerId, subscriptionStateService.cancellationState(tallerId));
         observeInvoice("invoice-after-cancel",

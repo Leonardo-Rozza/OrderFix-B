@@ -176,21 +176,23 @@ public class PrecioFundadorTests extends IntegrationTestBase {
     }
 
     @Test
-    void aPausedSubscriptionIsShownAndLeavesTheFreeQuota() throws Exception {
+    void aPausedSubscriptionIsShownAndKeepsThePaidDays() throws Exception {
         String token = workshop();
         var contract = subscribe(token);
         pay(contract, FOUNDER, 0);
         state.applyPreapproval(contract.id(), remote(contract, "paused", FOUNDER));
         var plan = plan(token);
         assertThat(plan.path("renovacion").path("estado").asText()).isEqualTo("PAUSADA");
-        assertThat(plan.path("estado").asText()).isEqualTo("VENCIDA");
-        assertThat(plan.path("limiteReparacionesMes").isNull()).isFalse();
+        assertThat(plan.path("plan").asText()).isEqualTo("PRO");
+        assertThat(plan.path("estado").asText()).isEqualTo("ACTIVA");
+        assertThat(plan.path("limiteReparacionesMes").isNull()).isTrue();
         assertThat(state.duePriceChange(contract.id())).isEmpty();
 
         cancel(contract);
         plan = plan(token);
         assertThat(plan.path("renovacion").isNull()).isTrue();
-        assertThat(plan.path("plan").asText()).isEqualTo("FREE");
+        assertThat(plan.path("renovacionCancelada").asBoolean()).isTrue();
+        assertThat(plan.path("plan").asText()).isEqualTo("PRO");
         assertThat(plan.path("estado").asText()).isEqualTo("ACTIVA");
     }
 

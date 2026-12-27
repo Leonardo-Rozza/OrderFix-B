@@ -111,6 +111,16 @@ class SubscriptionNoticeScanIT extends SubscriptionBillingFixture {
     }
 
     @Test
+    void aPausedTermEndsOnItsPaidDate() {
+        jdbc.update("UPDATE subscription_provider_links SET status='paused' WHERE is_current AND suscripcion_id="
+                + "(SELECT id FROM suscripciones WHERE taller_id=?)", workshop);
+        paidThrough(now().plusSeconds(3600));
+        assertThat(scanned()).isEmpty();
+        paidThrough(now().minusSeconds(3600));
+        assertThat(scanned()).containsExactly("PRO_TERMINADO");
+    }
+
+    @Test
     void aRenewingTermEndsOnlyAfterTheMargin() {
         paidThrough(now().minus(Duration.ofDays(3)).plusSeconds(3600));
         assertThat(scanned()).isEmpty();

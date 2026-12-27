@@ -55,7 +55,7 @@ public class SubscriptionEntitlementPolicy {
             }
             return new Entitlement(plan, state, null, renewalCanceled, true, true);
         }
-        // The margin only lengthens a term that would still grant PRO: a paused or refunded one ends on its date.
+        // The margin only lengthens a term that would still grant PRO: a refunded one ends at once.
         boolean granting = !closureBlocked && plan == PlanType.PRO && state == EstadoSuscripcion.ACTIVA;
         Instant until = paidThrough == null ? null
                 : granting ? accessUntil(paidThrough, current) : paidThrough;
@@ -67,7 +67,7 @@ public class SubscriptionEntitlementPolicy {
         if (plan == PlanType.PRO && state == EstadoSuscripcion.ACTIVA && !pro) {
             state = EstadoSuscripcion.VENCIDA;
         }
-        // An unpaid or paused PRO is never worse than the free plan: its monthly quota still applies.
+        // An unpaid PRO is never worse than the free plan: its monthly quota still applies.
         return new Entitlement(plan, state, paidThrough, renewalCanceled, pro, true);
     }
 
@@ -120,7 +120,7 @@ public class SubscriptionEntitlementPolicy {
         Instant paidThrough = entitlement.accesoProHasta();
         boolean proFromPayment = entitlement.tieneAccesoPro() && entitlement.cortesiaProHasta() == null
                 && entitlement.estado() != EstadoSuscripcion.TRIAL && paidThrough != null;
-        Instant marginUntil = proFromPayment && (rejected || !now.isBefore(paidThrough))
+        Instant marginUntil = proFromPayment && hasStatus(current, "authorized") && (rejected || !now.isBefore(paidThrough))
                 ? paidThrough.plus(MARGIN) : null;
         return new RenewalNotice(rejected, marginUntil);
     }

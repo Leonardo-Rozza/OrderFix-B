@@ -98,9 +98,11 @@ Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while 
 ### M12: what the third workshop showed (2026-12-27)
 - [x] Paid $14.900 and paused by the owner. The buyer has no pause option; the seller has it in "Planes de suscripción", Clientes.
   The notice arrived at once: PRO closed, free quota, `renovacion.estado = PAUSADA`.
-- [ ] A pause takes PRO away with a month already paid, while a cancellation keeps it until its date. Recommended: keep it until that
-  date too. Waits for the owner's yes.
-- [ ] The plan screen tells a paused workshop to reactivate in Mercado Pago. Check that the buyer has that option.
+- [x] A pause took PRO away with a month already paid, while a cancellation kept it until its date. The owner decided on 2026-12-27 that a
+  pause keeps it too, without the 3-day margin, and that a refund ends it at once.
+- [x] The plan screen told a paused workshop to reactivate in Mercado Pago, which depends on the seller. It now says until when PRO lasts
+  and how to go on from OrdenFix: cancel and start the renewal again.
+- [ ] A refund ends PRO but does not cancel the renewal, so the next month would be charged. For now both are done by hand (runbook).
 - [x] Mercado Pago sent the payment notices before its invoice existed (404). The retry came a minute later in the trial and would take up
   to five in production, while the return screen gives up at 60 seconds. Now it is tried again after 5, 10 and 20 seconds, never after
   a 429; the default attempts went from 8 to 11 to keep the later ones.

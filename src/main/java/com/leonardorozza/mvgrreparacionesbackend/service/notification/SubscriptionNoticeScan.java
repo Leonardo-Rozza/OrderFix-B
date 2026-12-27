@@ -120,14 +120,13 @@ public class SubscriptionNoticeScan {
         }
         Instant end = SubscriptionEntitlementPolicy.accessUntil(paidThrough, link);
         if (!end.isAfter(now) && end.isAfter(now.minus(SubscriptionEmailCapture.RECENT))
-                && ranOut(subscription, link)) {
+                && ranOut(subscription)) {
             capture.enqueue(workshopId, SubscriptionEmailType.PRO_TERMINADO, key, null, null, paidThrough);
         }
     }
 
-    /** A pause, refund or chargeback removed access earlier: nothing ran out on this date. */
-    private boolean ranOut(Suscripcion subscription, SubscriptionProviderLink link) {
-        if ("paused".equalsIgnoreCase(link.getStatus())) return false;
+    /** A refund or chargeback removed access earlier: nothing ran out on this date. */
+    private boolean ranOut(Suscripcion subscription) {
         return !Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM public.subscription_payments
                                WHERE suscripcion_id = ? AND external_authorized_payment_id = ?

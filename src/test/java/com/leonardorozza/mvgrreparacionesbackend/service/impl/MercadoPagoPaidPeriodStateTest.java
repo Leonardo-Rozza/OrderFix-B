@@ -362,6 +362,31 @@ class MercadoPagoPaidPeriodStateTest {
         verify(emails, never()).priceChanging(any(), any(), any(), any());
     }
 
+    @Test void aPauseKeepsThePaidDaysAndNothingElse() {
+        approve("invoice-1", APPROVED);
+        // As the previous rule left it.
+        subscription.setEstado(EstadoSuscripcion.VENCIDA);
+        state.applyPreapproval("pre-1", preapproval("paused"));
+        assertThat(subscription.getPlan()).isEqualTo(PlanType.PRO);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.ACTIVA);
+
+        clock.now = EXPIRY;
+        state.applyPreapproval("pre-1", preapproval("paused"));
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"refunded,refunded", "partially_refunded,accredited", "charged_back,in_process"})
+    void givingTheMoneyBackEndsAPausedPro(String status, String detail) {
+        approve("invoice-1", APPROVED);
+        state.applyPreapproval("pre-1", preapproval("paused"));
+        clock.now = clock.now.plusSeconds(1);
+        observe("invoice-1", status, detail);
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+        state.applyPreapproval("pre-1", preapproval("paused"));
+        assertThat(subscription.getEstado()).isEqualTo(EstadoSuscripcion.VENCIDA);
+    }
+
     @Test void aRejectedFirstPaymentNeverEndsTheTrial() {
         subscription.setEstado(EstadoSuscripcion.TRIAL);
         rejectRenewal("invoice-1");

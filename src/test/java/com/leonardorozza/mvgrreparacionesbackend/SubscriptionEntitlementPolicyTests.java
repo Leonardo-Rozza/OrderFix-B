@@ -180,6 +180,18 @@ class SubscriptionEntitlementPolicyTests {
         assertThat(after.permiteReparaciones()).isTrue();
     }
 
+    @Test
+    void aPausedRenewalEndsOnThePaidDateAndPromisesNoMargin() {
+        var subscription = paid(EstadoSuscripcion.ACTIVA);
+        var link = link(subscription, "paused", null);
+        var before = policy.resolve(subscription, link, false, PAID_UNTIL.minusNanos(1), TODAY);
+        assertThat(before.tieneAccesoPro()).isTrue();
+        assertThat(policy.resolve(subscription, link, false, PAID_UNTIL, TODAY).plan()).isEqualTo(PlanType.FREE);
+        var rejected = com.leonardorozza.mvgrreparacionesbackend.persistence.entity.SubscriptionPayment.builder()
+                .paymentStatus("rejected").build();
+        assertThat(policy.renewalNotice(subscription, link, rejected, before, PAID_UNTIL.minusNanos(1)).margenHasta()).isNull();
+    }
+
     /** Being behind on a payment is never worse than not having contracted. */
     @Test
     void anUnpaidOrPausedProKeepsTheFreeQuota() {

@@ -83,7 +83,7 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
 | Respuesta con vendedor, app, referencia, importe o moneda ajenos | Rechazo sin conceder PRO |
 | Firma ausente/alterada/vencida/replay | `401` o deduplicación; sin mutación de estado |
 | Preapproval `authorized` | No acredita un pago; PRO exige evidencia estricta vigente del vínculo actual y ausencia de bloqueo por cierre |
-| Preapproval `paused` | PRO cerrado (`PRO + VENCIDA`) con el cupo mensual del plan gratis; se puede cancelar desde Plan |
+| Preapproval `paused` (solo lo pausa el vendedor) | PRO sigue hasta la fecha pagada, sin margen; se puede cancelar desde Plan y volver a activar |
 | Preapproval `cancelled` | Confirmación vinculada conserva el PRO ya pagado hasta su vencimiento; no elimina evidencia ni IDs históricos |
 | Pago real aprobado | Factura, pago y vínculo vinculados; reembolso explícito cero y `date_approved` válido fijan un mes calendario UTC |
 | Primer pago rechazado | factura/auditoría conservada; la prueba o el plan gratis siguen igual |
@@ -95,7 +95,7 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
 | Cierre de cuenta con renovación activa | La renovación queda cancelada en Mercado Pago dentro de los minutos siguientes |
 | Reintento posterior aprobado | Misma factura sin duplicado; solo evidencia estricta del vínculo actual puede establecer acceso pagado |
 | Evento genérico `payment` | valida el pago remoto y dispara conciliación; nunca confía en el payload del webhook |
-| Reembolso total o parcial | entitlement cerrado y evento preservado para revisión |
+| Reembolso total o parcial del último cobro | entitlement cerrado y evento preservado para revisión. **No cancela la renovación:** cancelarla también, o el mes siguiente se cobra otra vez |
 | Contracargo `in_process`/`settled` | entitlement cerrado |
 | Contracargo `reimbursed` favorable al vendedor | Solo restaura acceso ya evidenciado y no vencido del vínculo actual, sujeto a los bloqueos de cierre; no crea otro período |
 | Evento duplicado | una sola aplicación |
@@ -127,7 +127,7 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
   confirmación terminal ni reactiva la programación de cobros.
 - Mientras la renovación no esté cancelada, el acceso dura 3 días más que la
   fecha pagada; un cobro `rejected` no lo quita antes. Cancelada, termina en la
-  fecha pagada. Reembolsos, contracargos y pausa siguen quitando el acceso al
+  fecha pagada, igual que en pausa. Reembolsos y contracargos quitan el acceso al
   momento.
 - El DTO expone `accesoProHasta` (la fecha pagada), `renovacionCancelada`,
   `cobroRechazado` y `margenHasta`; `funciones` es la

@@ -105,8 +105,8 @@ public class MercadoPagoSubscriptionStateService {
         }
 
         switch (status) {
-            case "authorized" -> applyAuthorizedPreapproval(suscripcion, link);
-            case "paused" -> closeUnlessPaidBefore(suscripcion, link);
+            // A pause stops the next charges; the days already paid stay until their date.
+            case "authorized", "paused" -> applyPaidAccess(suscripcion, link);
             case "canceled" -> {
                 // A local abort can fence a late ACK, but cannot invent provider confirmation.
                 boolean confirmedNow = isCanceledStatus(observedStatus) && confirmCancellation(link, now);
@@ -444,10 +444,10 @@ public class MercadoPagoSubscriptionStateService {
     }
 
     /**
-     * Un preapproval puede seguir autorizado mientras la última factura está en mora.
+     * Un preapproval puede seguir autorizado, o en pausa, mientras la última factura está en mora o devuelta.
      * En ese caso el estado contractual se conserva, pero no se reabre el entitlement.
      */
-    private void applyAuthorizedPreapproval(Suscripcion subscription, SubscriptionProviderLink link) {
+    private void applyPaidAccess(Suscripcion subscription, SubscriptionProviderLink link) {
         String latestId = subscription.getMpLastAuthorizedPaymentId();
         SubscriptionPayment latest = latestId == null ? null
                 : paymentRepository.findByProviderAndExternalAuthorizedPaymentId(PROVIDER, latestId).orElse(null);
@@ -463,7 +463,7 @@ public class MercadoPagoSubscriptionStateService {
                                          SubscriptionPayment payment) {
         String status = link.getCancellationConfirmedAt() == null ? normalize(link.getStatus()) : "canceled";
         switch (status == null ? "unknown" : status) {
-            case "authorized", "canceled", "cancelled" -> {
+            case "authorized", "paused", "canceled", "cancelled" -> {
                 if (payment.getApprovedAt() != null && hasPaidAccess(subscription, link)
                         && isSuccessfulPaymentStatus(payment.getPaymentStatus(), payment.getStatusDetail())) {
                     activatePro(subscription);
@@ -475,7 +475,6 @@ public class MercadoPagoSubscriptionStateService {
                     closePreviouslyGrantedPro(subscription);
                 }
             }
-            case "paused" -> closeUnlessPaidBefore(subscription, link);
             default -> {
                 // Pending/creating/unknown remains observation-only.
             }
@@ -518,7 +517,7 @@ public class MercadoPagoSubscriptionStateService {
         suscripcionRepository.save(subscription);
     }
 
-    /** Only a workshop that had PRO can lose it: a rejected or paused first payment changes nothing. */
+    /** Only a workshop that had PRO can lose it: a rejected first payment, or a pause before it, changes nothing. */
     private void closePreviouslyGrantedPro(Suscripcion suscripcion) {
         if (suscripcion.getPlan() == PlanType.PRO) {
             suscripcion.setEstado(EstadoSuscripcion.VENCIDA);
