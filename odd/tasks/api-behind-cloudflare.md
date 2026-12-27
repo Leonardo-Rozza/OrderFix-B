@@ -1,6 +1,6 @@
 # The API behind Cloudflare
 
-Status: finished on `feat/api-detras-de-cloudflare`, not published. Asked by the owner on 2026-12-27 ("sigamos con lo de Cloudflare"). It is C4 of
+Status: live since 2026-12-27 (`053530e`, CI green); `EDGE_REQUIRED` pending until Vercel is off. Asked by the owner on 2026-12-27 ("sigamos con lo de Cloudflare"). It is C4 of
 `odd/tasks/cloudflare-hosting.md` in the web repository. Publishing needs its own yes.
 
 ## Objective
@@ -32,5 +32,9 @@ On (project configuration). Runner: `./mvnw … test -Dtest=…`, closing with `
 - [x] T4 Full suite: 2944 unit, 992 integration (10 skipped, as before) including 39 heavy, 0 failures. Real run of the jar with the check on: direct
   calls and a wrong secret 403, health 200, preflight and API 200 with the secret, the eleventh sign-in of one visitor 429 while another goes on.
   Not tried yet against the real Cloudflare and Railway.
-- [ ] T5 Publish (own yes), then with the owner: domain in Railway, DNS and rules in Cloudflare, `VITE_API_BASE_URL`, and `EDGE_REQUIRED` last.
+- [x] T5 Published with the owner's yes. Domain, DNS, rules, secret, proxy and `VITE_API_BASE_URL` set by the owner. Checked from outside: secret
+  recognized, CORS, nothing cached, a forged `CF-Connecting-IP` gets 403 from Cloudflare, IPv4 and IPv6 visitors count apart. The live web
+  calls `https://api.orden-fix.com.ar`. On the Railway address the count jumps between requests, which suggests it groups visitors by proxy.
+- [ ] T6 Owner: sign in with password and Google, save a photo.
+- [ ] T7 From 2026-12-30, with Vercel off: `EDGE_REQUIRED=true` and check that the Railway address answers 403.
 - `EDGE_REQUIRED` waits until Vercel is off (from 2026-12-30): its copy of the web still calls the Railway address.
