@@ -104,7 +104,9 @@ Asked by the owner on 2026-12-27 after cancelling from Mercado Pago and finding 
 - [x] Web: button, price and date on the plan screen; the return screen waits for the renewal, not just for PRO.
 - Checks: 318 focused server tests, 24 on PostgreSQL, web unit tests of the changed screens, 7 browser tests of the plan screen. The new
   server tests were written before the code but not observed failing (they need its new signature); the web ones were.
-- [ ] The owner tries it in the trial copy. [ ] Complete suites in both repositories before publishing.
+- [x] Tried by the owner with a test card on 2026-12-27 (Taller Ensayo): nothing charged, new subscription authorized, first charge
+  2027-01-27, paid days untouched, 5 founder charges left, card validation notice ignored.
+- [ ] Complete suites in both repositories before publishing.
 - Unknown: the date when a checkout is confirmed long after it was opened, and the real charge on the day the paid term ends.
 - Six subscriptions were created by a script with the test seller's token to measure this. One is authorized (the buyer cancels it).
 The production application also has one key per mode: load the one of production mode in Railway.
