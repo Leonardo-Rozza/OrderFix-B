@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.filter.TrustedProxyClientAddressResolver;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.TooManyLoginAttemptsException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -147,7 +148,7 @@ public class LoginAttemptLimiter {
     private static String key(String email, String clientAddress) {
         String normalized = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         if (normalized.length() > MAX_KEY_LENGTH) normalized = normalized.substring(0, MAX_KEY_LENGTH);
-        String address = clientAddress == null ? "unknown" : clientAddress.trim();
+        String address = clientAddress == null ? "unknown" : TrustedProxyClientAddressResolver.limitKey(clientAddress.trim());
         if (address.length() > MAX_ADDRESS_LENGTH) address = address.substring(0, MAX_ADDRESS_LENGTH);
         return normalized + '|' + address;
     }

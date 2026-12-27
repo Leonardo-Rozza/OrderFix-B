@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.List;
 
@@ -13,6 +14,7 @@ import java.util.List;
  * the socket peer belongs to a configured trusted proxy CIDR; the chain is then walked from the
  * right (closest hop) skipping trusted proxies, and the first untrusted entry is the client.
  * The walk stops at the first malformed token; a missing or unbounded header falls back to the socket peer.
+ * A visitor named by our verified Cloudflare zone (see {@link EdgeFilter}) goes first.
  * Every returned address is canonicalized. No DNS lookups happen: literals are parsed strictly
  * by hand, never through {@code InetAddress.getByName}.
  */
@@ -39,6 +41,8 @@ public final class TrustedProxyClientAddressResolver {
     }
 
     public String resolve(HttpServletRequest request) {
+        byte[] visitor = request.getAttribute(EdgeFilter.VISITOR_ATTRIBUTE) instanceof String named ? parseLiteral(named) : null;
+        if (visitor != null) return canonical(visitor);
         byte[] peerBytes = parseLiteral(request.getRemoteAddr());
         String peer = peerBytes != null ? canonical(peerBytes) : bounded(request.getRemoteAddr());
         if (trustedProxies.isEmpty() || peerBytes == null || !isTrusted(peerBytes)) {
@@ -58,6 +62,17 @@ public final class TrustedProxyClientAddressResolver {
             }
         }
         return peer;
+    }
+
+    /**
+     * What a limit counts: an IPv4 address, or the /64 network of an IPv6 one. A single home or server owns the whole
+     * network, so counting each address would let it start again as many times as it wants.
+     */
+    public static String limitKey(String address) {
+        byte[] bytes = parseLiteral(address);
+        if (bytes == null || bytes.length == 4) return address;
+        Arrays.fill(bytes, 8, 16, (byte) 0);
+        return canonical(bytes) + "/64";
     }
 
     /** One textual form per address so the same client always maps to the same bucket. */

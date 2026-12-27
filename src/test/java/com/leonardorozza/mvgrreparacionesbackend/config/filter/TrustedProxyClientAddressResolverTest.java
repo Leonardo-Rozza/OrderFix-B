@@ -132,4 +132,13 @@ class TrustedProxyClientAddressResolverTest {
         assertThat(TrustedProxyClientAddressResolver.parseLiteral("::ffff:1.2.3.4")).containsExactly(1, 2, 3, 4);
         assertThat(TrustedProxyClientAddressResolver.parseLiteral("64:ff9b::1.2.3.4")).hasSize(16).endsWith((byte) 4);
     }
+
+    @Test
+    void limitsCountTheNetworkOfAnIpv6Visitor() {
+        assertThat(TrustedProxyClientAddressResolver.limitKey("2001:db8:1:2::9"))
+                .isEqualTo(TrustedProxyClientAddressResolver.limitKey("2001:db8:1:2:ffff:1:2:3"))
+                .isNotEqualTo(TrustedProxyClientAddressResolver.limitKey("2001:db8:1:3::9"));
+        assertThat(TrustedProxyClientAddressResolver.limitKey("203.0.113.9")).isEqualTo("203.0.113.9");
+        assertThat(TrustedProxyClientAddressResolver.limitKey("unknown")).isEqualTo("unknown");
+    }
 }

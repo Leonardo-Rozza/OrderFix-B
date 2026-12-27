@@ -56,6 +56,13 @@ class LoginAttemptLimiterTest {
     }
 
     @Test
+    void changingTheAddressInsideAnIpv6NetworkDoesNotStartAgain() {
+        for (int index = 1; index <= 5; index++) fail("a@x.com", "2001:db8:1:2::" + index, 1);
+        assertThatThrownBy(() -> limiter.reserveAttempt("a@x.com", "2001:db8:1:2::99"))
+                .isInstanceOf(TooManyLoginAttemptsException.class);
+    }
+
+    @Test
     void sixthAttemptAfterFiveFailuresIsRejectedWithRetryAfter() {
         fail("a@x.com", 5);
         assertThatThrownBy(() -> limiter.reserveAttempt("a@x.com", IP))

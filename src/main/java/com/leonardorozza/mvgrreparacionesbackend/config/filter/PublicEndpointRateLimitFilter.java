@@ -128,7 +128,7 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
     }
 
     private String clientAddress(HttpServletRequest request) {
-        return addressResolver.resolve(request);
+        return TrustedProxyClientAddressResolver.limitKey(addressResolver.resolve(request));
     }
 
     private void cleanupOccasionally(long now) {

@@ -205,6 +205,14 @@ class PublicEndpointRateLimitFilterTests {
         return response;
     }
 
+    @Test
+    void anIpv6NetworkSharesOneLimitWhicheverAddressItUses() throws Exception {
+        int status = 0;
+        for (int index = 1; index <= 11; index++) status = execute("2001:db8:1:2::" + index).getStatus();
+        assertThat(status).isEqualTo(429);
+        assertThat(execute("2001:db8:1:3::1").getStatus()).isEqualTo(200);
+    }
+
     private static final class MutableClock extends Clock {
         private Instant current = Instant.parse("2026-09-05T00:00:00Z");
 

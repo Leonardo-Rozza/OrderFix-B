@@ -1,0 +1,34 @@
+# The API behind Cloudflare
+
+Status: in progress on `feat/api-detras-de-cloudflare`, not published. Asked by the owner on 2026-12-27 ("sigamos con lo de Cloudflare"). It is C4 of
+`odd/tasks/cloudflare-hosting.md` in the web repository. Publishing needs its own yes.
+
+## Objective
+Requests to the API go through Cloudflare, and nobody can skip it by calling the Railway address.
+
+## Why
+Today the browser calls Railway directly, so Cloudflare protects the page but not the data. Moving only the address is not enough:
+- The Railway address would stay open beside it.
+- The limits of sign-in attempts use the visitor's address. Railway does not document what it does with `X-Forwarded-For` behind another
+  proxy. If the server saw Cloudflare's address, all the workshops would share ten sign-ins a minute.
+
+## Decisions
+- Cloudflare adds a secret header (`X-OrdenFix-Edge`, a request header transform rule, free plan). Cloudflare's address ranges prove nothing by
+  themselves: any Cloudflare customer can reach Railway from them.
+- Only with that secret the server believes `CF-Connecting-IP`. Without it everything works as before.
+- Two switches, so the change has no cut: `EDGE_SHARED_SECRET` recognizes Cloudflare; `EDGE_REQUIRED=true`, last, refuses the rest except
+  `/actuator/health`, which Railway calls by itself.
+- The answer carries `X-Edge-Verified: true` when the secret matched. It lets anyone check the setup without seeing the secret.
+- IPv6 visitors count by their /64 network in the limits, because one home or server owns all of it. The consent evidence keeps the full address.
+- Bot Fight Mode stays off: it cannot be skipped for one path and would stop the Mercado Pago notifications.
+
+## TDD
+On (project configuration). Runner: `./mvnw … test -Dtest=…`, closing with `clean verify`.
+
+## Tasks
+- [x] T1 Server: recognize Cloudflare, its visitor address and the optional refusal of direct calls. RED observed as a compilation error, then green.
+- [x] T2 Server: limits by /64 for IPv6. Needed now: Railway has no IPv6 address and Cloudflare does. The tests were written with the code, no RED observed.
+- [x] T3 Guide for the owner (`docs/operations/api-detras-de-cloudflare.md`), variables in `DEPLOY.md`.
+- [ ] T4 Full suite.
+- [ ] T5 Publish (own yes), then with the owner: domain in Railway, DNS and rules in Cloudflare, `VITE_API_BASE_URL`, and `EDGE_REQUIRED` last.
+- `EDGE_REQUIRED` waits until Vercel is off (from 2026-12-30): its copy of the web still calls the Railway address.

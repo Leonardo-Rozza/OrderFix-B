@@ -105,6 +105,8 @@ internet hacia `oauth2.googleapis.com` y `openidconnect.googleapis.com`. Si Goog
 |----------|---------|---------|
 | `RATE_LIMIT_ENABLED` | `true` | Activa el limitador local por instancia |
 | `TRUSTED_PROXY_CIDRS` | _(vacío)_ | CIDR (IPv4/IPv6, separados por comas) de los proxies que pueden enviar `X-Forwarded-For`; vacío = solo el peer del socket |
+| `EDGE_SHARED_SECRET` | _(vacío)_ | Clave que Cloudflare agrega a cada pedido, de 32 caracteres o más. Con ella el servidor cree la IP que informa Cloudflare. Ver [guía](docs/operations/api-detras-de-cloudflare.md) |
+| `EDGE_REQUIRED` | `false` | En `true` rechaza con 403 los pedidos sin esa clave, salvo `/actuator/health` |
 | `TRUST_FORWARDED_HEADERS` | _(obsoleta)_ | Ya no tiene efecto; si está en `true` se registra un WARN. Usá `TRUSTED_PROXY_CIDRS` |
 | `RATE_LIMIT_LOGIN_REQUESTS` / `RATE_LIMIT_LOGIN_WINDOW` | `10` / `1m` | Login |
 | `RATE_LIMIT_GOOGLE_REQUESTS` / `RATE_LIMIT_GOOGLE_WINDOW` | `10` / `1m` | Entrar o registrarse con Google (`POST /api/auth/google`) |
