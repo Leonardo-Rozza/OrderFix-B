@@ -115,6 +115,8 @@ class LegacyRegistrationPostCommitIT {
     }
 
     @BeforeEach void beginObservation() {
+        // Registration without published documents: the acceptance has its own tests in ConsentHttpIT.
+        owner().execute("TRUNCATE legal_acceptance, legal_document");
         PROBE.reset(); PROBE.factory = entityManagerFactory; PROBE.active = true;
         assertThat(dataSource).isInstanceOf(ObservedDataSource.class);
         assertThat(applicationContext.getBean(EmailSender.class)).isSameAs(emails);

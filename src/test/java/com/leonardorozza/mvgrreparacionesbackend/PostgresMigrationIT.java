@@ -109,7 +109,7 @@ class PostgresMigrationIT {
                 .map(Object::toString))
                 .contains("17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "60");
 
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("70");
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("72");
 
         // V58: the part cost is optional but never negative.
         assertThat(jdbcTemplate.queryForObject(
@@ -353,7 +353,9 @@ class PostgresMigrationIT {
                   AND table_name LIKE 'legal_%'
                 """, String.class);
         assertThat(tablasLegales).containsExactlyInAnyOrderElementsOf(TABLAS_LEGALES_LATEST);
-        assertTablasLegalesVacias(jdbcTemplate, "public", TABLAS_LEGALES_LATEST);
+        // V72 publishes the documents; nobody accepted them yet.
+        assertTablasLegalesVacias(jdbcTemplate, "public", Set.of("legal_acceptance"));
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM legal_document", Integer.class)).isEqualTo(2);
 
         var tablasFotosPrivadas = Set.of("reparacion_fotos_privadas", "reparacion_foto_eliminaciones");
         var tablasFotosMigradas = jdbcTemplate.queryForList("""

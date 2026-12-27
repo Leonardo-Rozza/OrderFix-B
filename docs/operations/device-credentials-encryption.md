@@ -37,7 +37,8 @@ El resultado operativo esperado es que no existan filas con versión `0`.
   PIN/patrón. Altas, actualizaciones, cambios de estado, listados, dashboard y
   seguimiento público no los incluyen.
 - En un `PUT`, omitir el campo conserva su valor; enviar una cadena vacía lo borra.
-- Al pasar a `ENTREGADO`, ambos ciphertexts se eliminan en la misma transacción.
+- Al cerrarse la orden (`ENTREGADO`, `CANCELADO` o `ABANDONADO`), ambos ciphertexts se eliminan en la misma
+  transacción. V71 los borró también de las órdenes que ya estaban cerradas.
 - No cambiar la clave de entorno directamente: los datos existentes dejarían de
   autenticar y el arranque fallaría. La rotación requiere una migración controlada
   que descifre con la clave anterior y vuelva a cifrar con la nueva.

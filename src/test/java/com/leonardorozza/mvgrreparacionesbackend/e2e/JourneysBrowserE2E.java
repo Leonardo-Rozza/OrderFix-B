@@ -139,6 +139,7 @@ class JourneysBrowserE2E {
         assertThat(port).isPositive();
 
         // Legacy accounts are created while nothing is published (registration would otherwise demand the documents).
+        jdbc.execute("TRUNCATE legal_acceptance, legal_document RESTART IDENTITY");
         Map<String, Identity> repairAccounts = prepareFreeRepairAccounts();
         BaselineAccount otherWorkshop = baselineAccount();
         // Two synthetic published documents: from here registration requires the checkbox.
