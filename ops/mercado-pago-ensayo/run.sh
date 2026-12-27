@@ -24,7 +24,7 @@ if $MP; then
   command -v cloudflared >/dev/null || { echo "Falta cloudflared"; exit 1; }
 fi
 set +a
-PIDS=(); trap 'kill ${PIDS[@]+"${PIDS[@]}"} 2>/dev/null; docker stop $DB >/dev/null 2>&1 || true' EXIT
+PIDS=(); JAVA=; trap 'kill ${JAVA:-} ${PIDS[@]+"${PIDS[@]}"} 2>/dev/null; docker stop $DB >/dev/null 2>&1 || true' EXIT
 
 docker inspect $DB >/dev/null 2>&1 || docker create --name $DB -p 127.0.0.1:55470:5432 \
   -e POSTGRES_USER=ordenfix -e POSTGRES_DB=ordenfix_mp -e POSTGRES_PASSWORD="$DB_PASSWORD" postgres:18.7 >/dev/null
@@ -49,8 +49,14 @@ export TRUSTED_PROXY_CIDRS=127.0.0.1/32 MAIL_ENABLED=false PHOTOS_PRIVATE_ENABLE
 export MP_ENABLED=$MP MP_CHECKOUT_ENABLED=$MP MP_BACK_URL=$URL/suscripcion/resultado
 # Short waits: production reconciles every 6 hours and here case 4 has to be seen the same day.
 export MP_WEBHOOK_RETRY_DELAY=1m MP_RECONCILIATION_INITIAL_DELAY=1m MP_RECONCILIATION_DELAY=3m
-"$(/usr/libexec/java_home -v 21)/bin/java" -jar .local/app.jar > .local/api.log 2>&1 & PIDS+=($!); JAVA=$!
-until curl -sf http://127.0.0.1:$API/actuator/health >/dev/null; do kill -0 $JAVA 2>/dev/null || { echo "El servidor no arrancó: ver .local/api.log"; exit 1; }; sleep 1; done
-echo "Listo: $URL"
-$MP && echo "Avisos de Mercado Pago: $URL/api/pagos/webhook"
-wait $JAVA
+while :; do
+  "$(/usr/libexec/java_home -v 21)/bin/java" -jar .local/app.jar >> .local/api.log 2>&1 & JAVA=$!; echo $JAVA > .local/api.pid
+  until curl -sf http://127.0.0.1:$API/actuator/health >/dev/null; do kill -0 $JAVA 2>/dev/null || { echo "El servidor no arrancó: ver .local/api.log"; exit 1; }; sleep 1; done
+  echo "Listo: $URL"
+  $MP && echo "Avisos de Mercado Pago: $URL/api/pagos/webhook"
+  wait $JAVA || true
+  # Restart with new keys and the same tunnel address: touch .local/reiniciar && kill $(cat .local/api.pid)
+  [ -f .local/reiniciar ] || break
+  rm .local/reiniciar
+  if $MP; then set -a; . ./claves.env; set +a; fi
+done
