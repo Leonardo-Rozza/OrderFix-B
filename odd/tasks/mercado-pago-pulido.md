@@ -76,6 +76,10 @@ Whether the payer must use the same email as the workshop's contact, whether the
 many times a rejected charge is retried, and that the new amount reaches the next charge. The documentation does not say.
 
 ## M8: what the test cycle needs
+2026-12-27: the local stack is ready (`ops/mercado-pago-ensayo`, checked with `--sin-mp`: V72 on an empty database, web and API under one
+address, notices logged and switchable, everything stops together). Missing: the two test accounts and their application (owner),
+`claves.env`, and installing `cloudflared` (owner's yes).
+
 
 The owner's part, in their Mercado Pago developer panel (credentials are typed by the owner, never pasted in a chat):
 
