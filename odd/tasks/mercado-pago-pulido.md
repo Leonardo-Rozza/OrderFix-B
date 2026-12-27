@@ -107,8 +107,9 @@ Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while 
   cancellation is retried with the notice. A partial refund or a chargeback ends PRO and leaves the renewal as it is.
 - [x] Refunding a duplicated charge took PRO away, against the published terms. The other charge (within 15 days) now keeps it.
 - [ ] A real refund has not been tried in the trial yet.
-- [ ] Case 7: closing the workshop account is switched on only in the trial copy (`ORDENFIX_CUENTA_CIERRE_HTTP_ENABLED`,
-  `VITE_WORKSHOP_CLOSURE_ENABLED`); the owner closes CeluShop. It stays off in production, where closures are handled by hand.
+- [x] Case 7 seen with real notices on 2026-12-27: the owner closed CeluShop at 20:48 UTC, the renewal was cancelled in Mercado Pago two
+  minutes later (read there too, `cancelled`) and its notice was processed. Restored by the owner: PRO until 27/01/2027, renewal cancelled,
+  and the button to start it again. Closing by oneself stays off in production, where closures are handled by hand.
 - [x] Closing cancels the renewal, and restoring within the 7 days left the workshop on the free plan with paid days left. The owner decided
   on 2026-12-27 that it keeps PRO until the paid date (and its courtesy), renewal cancelled and ready to start again. A refund received while
   closed is read when it is restored, because the database does not let the plan change while the account is closed.
