@@ -92,9 +92,9 @@ Extra case: that one was cancelled from Mercado Pago, not from OrdenFix; the not
 Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while the server allows only the owner: fixed in the web.
 
 ### M11: Mercado Pago limits the reconciliation
-- [ ] On 2026-12-27 at 19:00 UTC the scheduled reconciliation of the trial got three 429 answers in a second, with only a few subscriptions.
-  It was logged and left for the next run. The trial reconciles every 3 minutes and production every 6 hours, so part of it comes from
-  the trial. Check the pace between requests before opening payments.
+- [x] On 2026-12-27 at 19:00 UTC the scheduled reconciliation of the trial got three 429 answers in a second, with only three
+  subscriptions: the first request was already refused and the cycle kept asking. Now a 429 ends the cycle, the ones left go first in the
+  next one, and there is a second between subscriptions (`MP_RECONCILIATION_PAUSE`). The limit itself is not documented for us.
 
 ### M12: what the third workshop showed (2026-12-27)
 - [x] Paid $14.900 and paused by the owner. The buyer has no pause option; the seller has it in "Planes de suscripción", Clientes.
@@ -106,7 +106,9 @@ Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while 
 - [x] A refund ended PRO but left the renewal charging. A full refund of the last month now cancels it too (owner, 2026-12-27); a failed
   cancellation is retried with the notice. A partial refund or a chargeback ends PRO and leaves the renewal as it is.
 - [x] Refunding a duplicated charge took PRO away, against the published terms. The other charge (within 15 days) now keeps it.
-- [ ] A real refund has not been tried in the trial yet.
+- [x] Real refund on 2026-12-27: the owner started the renewal of CeluShop again after restoring it (nothing charged, next charge
+  2027-01-27) and refunded its $14.900 from the seller's account. Within 2 seconds of the first notice the workshop was on the free plan and
+  the new renewal was cancelled, in OrdenFix and in Mercado Pago.
 - [x] Case 7 seen with real notices on 2026-12-27: the owner closed CeluShop at 20:48 UTC, the renewal was cancelled in Mercado Pago two
   minutes later (read there too, `cancelled`) and its notice was processed. Restored by the owner: PRO until 27/01/2027, renewal cancelled,
   and the button to start it again. Closing by oneself stays off in production, where closures are handled by hand.

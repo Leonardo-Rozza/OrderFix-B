@@ -68,6 +68,9 @@ public class MercadoPagoProperties {
     /** Límite por ciclo para no concentrar toda la conciliación en una sola ejecución. */
     private int reconciliationBatchSize = 100;
 
+    /** Espera entre suscripciones, para no acercarse al límite de consultas de Mercado Pago. */
+    private Duration reconciliationPause = Duration.ofSeconds(1);
+
     /** Máximo de páginas de facturas consultadas por suscripción y ciclo. */
     private int reconciliationMaxPaymentPages = 5;
 
@@ -135,6 +138,11 @@ public class MercadoPagoProperties {
         if (reconciliationBatchSize < 1 || reconciliationBatchSize > 1_000) {
             throw new IllegalStateException(
                     "mercadopago.reconciliation-batch-size debe estar entre 1 y 1000.");
+        }
+        if (reconciliationPause == null || reconciliationPause.isNegative()
+                || reconciliationPause.compareTo(Duration.ofSeconds(10)) > 0) {
+            throw new IllegalStateException(
+                    "mercadopago.reconciliation-pause debe estar entre 0 y 10 segundos.");
         }
         if (reconciliationMaxPaymentPages < 1 || reconciliationMaxPaymentPages > 20) {
             throw new IllegalStateException(

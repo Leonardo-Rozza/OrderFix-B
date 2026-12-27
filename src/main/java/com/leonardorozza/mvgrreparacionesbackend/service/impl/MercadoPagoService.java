@@ -212,7 +212,9 @@ public class MercadoPagoService {
         if (!subscriptions.isEmpty()) {
             log.info("Conciliando {} suscripciones de Mercado Pago.", subscriptions.size());
         }
-        for (String preapprovalId : subscriptions) {
+        for (int index = 0; index < subscriptions.size(); index++) {
+            if (index > 0 && !pauseBetweenSubscriptions()) return;
+            String preapprovalId = subscriptions.get(index);
             try {
                 subscriptionStateService.markReconciliationStarted(preapprovalId);
                 processPreapproval(preapprovalId);
@@ -228,8 +230,28 @@ public class MercadoPagoService {
                 }
                 log.warn("Conciliación MP incompleta para la suscripción {}; se reintentará (causa: {}).",
                         shortId(preapprovalId), FailureCause.of(ex));
+                if (isRequestLimit(ex)) {
+                    // The ones left keep their place: the next cycle starts with them.
+                    log.warn("Mercado Pago limitó las consultas; quedan {} suscripciones para la próxima conciliación.",
+                            subscriptions.size() - index - 1);
+                    return;
+                }
             }
         }
+    }
+
+    private boolean pauseBetweenSubscriptions() {
+        try {
+            Thread.sleep(props.getReconciliationPause());
+            return true;
+        } catch (InterruptedException shuttingDown) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private static boolean isRequestLimit(RuntimeException failure) {
+        return failure.getCause() instanceof HttpClientErrorException.TooManyRequests;
     }
 
     public void cancelarSuscripcion() {
@@ -348,7 +370,7 @@ public class MercadoPagoService {
     private void retrySoon(Long eventId, int attempts, RuntimeException failure) {
         // More requests are the wrong answer to a request limit.
         if (attempts < 1 || attempts > FIRST_RETRIES.size()
-                || failure.getCause() instanceof HttpClientErrorException.TooManyRequests) return;
+                || isRequestLimit(failure)) return;
         try {
             scheduler.schedule(() -> eventTaskExecutor.execute(() -> retryPersistedEvent(eventId)),
                     Instant.now().plus(FIRST_RETRIES.get(attempts - 1)));

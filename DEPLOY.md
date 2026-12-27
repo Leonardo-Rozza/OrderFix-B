@@ -85,6 +85,7 @@ pueden recuperar. No la guardes en Git, en la imagen ni en logs.
 | `MP_RECONCILIATION_DELAY` | ⬜ | `6h` | Intervalo entre conciliaciones con MP |
 | `MP_RECONCILIATION_INITIAL_DELAY` | ⬜ | `5m` | Espera después del arranque antes de conciliar |
 | `MP_RECONCILIATION_BATCH_SIZE` | ⬜ | `100` | Suscripciones por ciclo; rango 1–1000 |
+| `MP_RECONCILIATION_PAUSE` | ⬜ | `1s` | Espera entre suscripciones de un mismo ciclo; máximo 10 s |
 | `MP_RECONCILIATION_MAX_PAYMENT_PAGES` | ⬜ | `5` | Páginas de pagos por suscripción; rango 1–20 |
 
 ### Inicio de sesión con Google

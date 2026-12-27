@@ -930,6 +930,35 @@ class MercadoPagoContractTests {
         server.verify();
     }
 
+    /** Insisting only makes the limit last longer; the ones not asked go first in the next cycle. */
+    @Test
+    void aRequestLimitEndsTheReconciliationCycle() {
+        when(subscriptionStateService.reconciliationCandidates(100)).thenReturn(List.of("pre-1", "pre-2"));
+        server.expect(requestTo(API_URL + "/preapproval/pre-1"))
+                .andRespond(withStatus(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS));
+
+        service.reconcileCurrentSubscriptions();
+
+        verify(subscriptionStateService).markReconciliationFailed(eq("pre-1"), isA(PagoException.class));
+        verify(subscriptionStateService, never()).markReconciliationStarted("pre-2");
+        server.verify();
+    }
+
+    @Test
+    void anotherFailureGoesOnWithTheNextSubscriptionAfterAPause() {
+        properties.setReconciliationPause(java.time.Duration.ofMillis(300));
+        when(subscriptionStateService.reconciliationCandidates(100)).thenReturn(List.of("pre-1", "pre-2"));
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andRespond(withServerError());
+        server.expect(requestTo(API_URL + "/preapproval/pre-2")).andRespond(withServerError());
+
+        long start = System.nanoTime();
+        service.reconcileCurrentSubscriptions();
+
+        assertThat(System.nanoTime() - start).isGreaterThanOrEqualTo(300_000_000L);
+        verify(subscriptionStateService).markReconciliationFailed(eq("pre-2"), isA(PagoException.class));
+        server.verify();
+    }
+
     /** What the workshop accepted is what Mercado Pago is asked to charge, not today's configuration. */
     @Test
     void checkoutChargesTheContractedPriceEvenIfTheConfiguredOneChanged() {

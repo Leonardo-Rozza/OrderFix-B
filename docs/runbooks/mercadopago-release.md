@@ -35,6 +35,7 @@ disparada por eventos `payment`.
 | `MP_WEBHOOK_MAX_ATTEMPTS` | default `11`: tres reintentos en los primeros segundos y el resto cada `MP_WEBHOOK_RETRY_DELAY` |
 | `MP_RECONCILIATION_DELAY` | default `6h` |
 | `MP_RECONCILIATION_BATCH_SIZE` | default `100` |
+| `MP_RECONCILIATION_PAUSE` | default `1s` entre suscripciones; ante un 429 el ciclo termina y el siguiente empieza por las que faltaron |
 
 El sitio público muestra los mismos importes desde `src/config/precioPublico.ts` del frontend, sin consultar al API. Si
 cambian `MP_AMOUNT` o `MP_FOUNDER_*`, actualizar ese archivo en la misma salida. Al activar los cobros, pasar
