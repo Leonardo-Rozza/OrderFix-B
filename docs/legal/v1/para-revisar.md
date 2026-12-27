@@ -1,6 +1,6 @@
 # OrdenFix: textos legales para revisar
 
-Borrador del 27 de diciembre de 2026. No está publicado ni vigente.
+Borrador del 27 de diciembre de 2026. Mientras se revisa, la aplicación muestra una versión provisoria casi igual, que no incluye los datos del titular y aclara que PRO todavía no se puede contratar. El texto revisado la reemplaza.
 
 OrdenFix es un sistema online para talleres que reparan celulares y electrónica en la Argentina. El taller carga sus clientes, equipos, reparaciones, cobros y ventas. Sus clientes reciben un enlace para seguir la reparación y no tienen cuenta.
 
