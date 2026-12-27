@@ -1,6 +1,6 @@
 # The API behind Cloudflare
 
-Status: in progress on `feat/api-detras-de-cloudflare`, not published. Asked by the owner on 2026-12-27 ("sigamos con lo de Cloudflare"). It is C4 of
+Status: finished on `feat/api-detras-de-cloudflare`, not published. Asked by the owner on 2026-12-27 ("sigamos con lo de Cloudflare"). It is C4 of
 `odd/tasks/cloudflare-hosting.md` in the web repository. Publishing needs its own yes.
 
 ## Objective
@@ -29,6 +29,8 @@ On (project configuration). Runner: `./mvnw … test -Dtest=…`, closing with `
 - [x] T1 Server: recognize Cloudflare, its visitor address and the optional refusal of direct calls. RED observed as a compilation error, then green.
 - [x] T2 Server: limits by /64 for IPv6. Needed now: Railway has no IPv6 address and Cloudflare does. The tests were written with the code, no RED observed.
 - [x] T3 Guide for the owner (`docs/operations/api-detras-de-cloudflare.md`), variables in `DEPLOY.md`.
-- [ ] T4 Full suite.
+- [x] T4 Full suite: 2944 unit, 992 integration (10 skipped, as before) including 39 heavy, 0 failures. Real run of the jar with the check on: direct
+  calls and a wrong secret 403, health 200, preflight and API 200 with the secret, the eleventh sign-in of one visitor 429 while another goes on.
+  Not tried yet against the real Cloudflare and Railway.
 - [ ] T5 Publish (own yes), then with the owner: domain in Railway, DNS and rules in Cloudflare, `VITE_API_BASE_URL`, and `EDGE_REQUIRED` last.
 - `EDGE_REQUIRED` waits until Vercel is off (from 2026-12-30): its copy of the web still calls the Railway address.
