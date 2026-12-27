@@ -93,7 +93,8 @@ Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while 
 
 ### M11: Mercado Pago limits the reconciliation
 - [ ] On 2026-12-27 at 19:00 UTC the scheduled reconciliation of the trial got three 429 answers in a second, with only a few subscriptions.
-  It was logged and left for the next run. Check the pace, the retry and the 6-hour wait before opening payments.
+  It was logged and left for the next run. The trial reconciles every 3 minutes and production every 6 hours, so part of it comes from
+  the trial. Check the pace between requests before opening payments.
 
 ### M12: what the third workshop showed (2026-12-27)
 - [x] Paid $14.900 and paused by the owner. The buyer has no pause option; the seller has it in "Planes de suscripción", Clientes.
