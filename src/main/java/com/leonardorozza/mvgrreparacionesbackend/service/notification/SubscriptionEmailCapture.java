@@ -54,7 +54,7 @@ public class SubscriptionEmailCapture {
                 || subscription.getEstado() == EstadoSuscripcion.VENCIDA) return;
         Instant paidThrough = SubscriptionEntitlementPolicy.paidThrough(subscription, link);
         if (paidThrough == null) return;
-        insert(subscription, approvalType(subscription.getId(), invoiceId, previousStatus, approvedAt),
+        insert(subscription, approvalType(subscription.getId(), link, invoiceId, previousStatus, approvedAt),
                 invoiceKey(invoiceId), amount, currency, paidThrough);
     }
 
@@ -94,10 +94,20 @@ public class SubscriptionEmailCapture {
         return happenedAt != null && !happenedAt.isBefore(clock.instant().minus(RECENT));
     }
 
-    record PreviousApproval(Instant approvedAt, String status, String detail, boolean stopped) { }
+    record PreviousApproval(Instant approvedAt, String status, String detail, boolean stopped) {
+        Instant paidUntil() {
+            return approvedAt.atZone(ZoneOffset.UTC).plusMonths(1).toInstant();
+        }
 
-    private SubscriptionEmailType approvalType(Long subscriptionId, String invoiceId, String previousStatus,
-                                               Instant approvedAt) {
+        /** A renewal started again before its paid days ended never stopped for the workshop. */
+        PreviousApproval followedBy(Instant contractedAt) {
+            return stopped && contractedAt != null && contractedAt.isBefore(paidUntil())
+                    ? new PreviousApproval(approvedAt, status, detail, false) : this;
+        }
+    }
+
+    private SubscriptionEmailType approvalType(Long subscriptionId, SubscriptionProviderLink link, String invoiceId,
+                                               String previousStatus, Instant approvedAt) {
         var previous = jdbc.query("""
                 SELECT p.approved_at, p.payment_status, p.status_detail,
                        l.cancellation_confirmed_at IS NOT NULL
@@ -111,7 +121,7 @@ public class SubscriptionEmailCapture {
                         row.getString(3), row.getBoolean(4)),
                 subscriptionId, invoiceId, Timestamp.from(approvedAt));
         if (previous.isEmpty()) return SubscriptionEmailType.PRO_ACTIVADO;
-        PreviousApproval last = previous.getFirst();
+        PreviousApproval last = previous.getFirst().followedBy(link.getCreatedAt());
         boolean rejected = "rejected".equals(previousStatus)
                 || rejectedSince(subscriptionId, invoiceId, last.approvedAt());
         return typeAfter(last, rejected, approvedAt);
@@ -119,7 +129,7 @@ public class SubscriptionEmailCapture {
 
     /** A later approval: recovered when something was wrong before it, otherwise an ordinary renewal. */
     static SubscriptionEmailType typeAfter(PreviousApproval last, boolean rejectedSince, Instant approvedAt) {
-        Instant end = last.approvedAt().atZone(ZoneOffset.UTC).plusMonths(1).toInstant();
+        Instant end = last.paidUntil();
         if (!last.stopped()) end = end.plus(SubscriptionEntitlementPolicy.MARGIN);
         return rejectedSince || !approvedAt.isBefore(end) || removedAccess(last)
                 ? SubscriptionEmailType.PRO_RECUPERADO : SubscriptionEmailType.PAGO_RECIBIDO;

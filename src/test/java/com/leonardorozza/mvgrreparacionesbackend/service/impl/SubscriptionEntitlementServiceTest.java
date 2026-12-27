@@ -138,12 +138,16 @@ class SubscriptionEntitlementServiceTest {
 
     @Test void checkoutWaitsForExactPaidExpiryThenStartsANewIndependentLink() {
         var checkout = checkoutService();
+        // Cancelled here but never confirmed by Mercado Pago: a second subscription could charge twice.
+        Instant confirmed = link.getCancellationConfirmedAt();
+        link.setCancellationConfirmedAt(null);
         when(links.saveAndFlush(any())).thenAnswer(invocation -> {
             SubscriptionProviderLink created = invocation.getArgument(0);
             created.setId(12L); return created;
         });
         assertThatThrownBy(() -> checkout.prepare(7L)).isInstanceOf(ConflictException.class);
         verify(links, never()).saveAndFlush(any());
+        link.setCancellationConfirmedAt(confirmed);
         clock.now = EXPIRY;
         var preparation = checkout.prepare(7L);
         assertThat(preparation.linkId()).isEqualTo(12L);
@@ -170,7 +174,8 @@ class SubscriptionEntitlementServiceTest {
 
     private MercadoPagoCheckoutStateService checkoutService() {
         return new MercadoPagoCheckoutStateService(subscriptions, links, new MercadoPagoProperties(), clock,
-                mock(WorkshopClosureGate.class), effects, entitlements, pricing());
+                mock(WorkshopClosureGate.class), effects, entitlements, pricing(),
+                new com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar(clock, "America/Argentina/Buenos_Aires", java.time.ZoneOffset.UTC));
     }
 
     private ProPricingService pricing() {
@@ -217,13 +222,23 @@ class SubscriptionEntitlementServiceTest {
         assertThat(result.estado()).isEqualTo(EstadoSuscripcion.VENCIDA);
     }
 
-    @Test void replacedLinkCannotReuseThePreviousPaidAssociation() {
+    @Test void theNextSubscriptionCarriesThePaidDaysOnlyUntilTheirDate() {
         var current = SubscriptionProviderLink.builder().id(12L).suscripcion(subscription).provider("MERCADO_PAGO")
-                .externalSubscriptionId("pre-2").externalReference("ref-2").current(true).build();
-        subscription.setMpPreapprovalId("pre-2"); subscription.setMpExternalReference("ref-2");
+                .externalReference("ref-2").status("creating").current(true).build();
+        subscription.setMpPreapprovalId(null); subscription.setMpExternalReference("ref-2");
         when(links.findFirstBySuscripcionIdAndCurrentTrueOrderByIdDesc(5L)).thenReturn(Optional.of(current));
+        assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isTrue();
+        assertThat(entitlements.resolve(subscription).renovacionCancelada()).isTrue();
+        assertThat(entitlements.resolve(subscription).accesoProHasta()).isEqualTo(EXPIRY);
+
+        when(effects.blocksRenewal(12L)).thenReturn(true);
         assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isFalse();
-        assertThat(entitlements.resolve(subscription).accesoProHasta()).isNull();
+        when(effects.blocksRenewal(12L)).thenReturn(false);
+        clock.now = EXPIRY;
+        assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isFalse();
+        clock.now = EXPIRY.minusNanos(1);
+        subscription.setProPaidProviderLink(null);
+        assertThat(entitlements.resolve(subscription).tieneAccesoPro()).isFalse();
     }
 
     @ParameterizedTest @ValueSource(strings = {"RESTRINGIDO", "ELIMINADO", "UNKNOWN"})

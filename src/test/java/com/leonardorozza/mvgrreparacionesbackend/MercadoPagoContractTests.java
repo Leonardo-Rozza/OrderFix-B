@@ -24,6 +24,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.io.IOException;
 import java.util.stream.Stream;
 import java.util.ArrayList;
@@ -162,7 +163,7 @@ class MercadoPagoContractTests {
         CheckoutResponseDto existing = new CheckoutResponseDto("pre-existing", checkoutUrl("pre-existing"));
         when(checkoutStateService.prepare(7L)).thenReturn(
                 new MercadoPagoCheckoutStateService.CheckoutPreparation(
-                        true, existing, null, null, null, null, null, null, false));
+                        true, existing, null, null, null, null, null, null, false, null));
 
         assertThat(service.crearCheckoutSuscripcion()).isEqualTo(existing);
         verify(checkoutStateService, never()).complete(anyLong(), any());
@@ -657,6 +658,24 @@ class MercadoPagoContractTests {
         server.verify();
     }
 
+    /** Mercado Pago checks the card with a $0 payment that has no invoice when the first charge comes later. */
+    @Test
+    void aCardValidationIsNotAChargeAndIsNotRetried() {
+        when(inboxService.register(anyString(), anyString(), anyString(), anyString(), anyInt()))
+                .thenReturn(new PaymentEventInboxService.EventClaim(true, 38L, "payment", "7009"));
+        server.expect(requestTo(API_URL + "/v1/payments/7009")).andRespond(withSuccess("""
+                {"id":"7009","status":"approved","status_detail":"accredited","operation_type":"card_validation",
+                 "collector_id":%d,"currency_id":"ARS","transaction_amount":0,"transaction_amount_refunded":0}
+                """.formatted(properties.getCollectorId()), MediaType.APPLICATION_JSON));
+
+        service.procesarNotificacion("payments", "7009", "event-9", "request-9");
+
+        verify(inboxService).markIgnored(eq(38L), contains("tarjeta"));
+        verify(inboxService, never()).markFailed(anyLong(), any());
+        verifyNoInteractions(subscriptionStateService);
+        server.verify();
+    }
+
     @Test
     void paymentSinFacturaUnicaQuedaFallidoParaReintento() {
         var claim = new PaymentEventInboxService.EventClaim(true, 37L, "payment", "7003");
@@ -847,6 +866,22 @@ class MercadoPagoContractTests {
         server.verify();
     }
 
+    @Test
+    void aReactivatedRenewalAsksForItsFirstChargeOnThatDate() {
+        when(tenantService.currentTallerId()).thenReturn(7L);
+        when(checkoutStateService.prepare(7L)).thenReturn(preparation(FOUNDER, Instant.parse("2027-01-27T18:22:07.123456Z")));
+        when(checkoutStateService.complete(eq(11L), any()))
+                .thenReturn(new CheckoutResponseDto("pre-1", checkoutUrl("pre-1")));
+        server.expect(requestTo(API_URL + "/preapproval")).andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                        {"auto_recurring":{"transaction_amount":14900.00,"start_date":"2027-01-27T18:22:07.123Z"}}
+                        """))
+                .andRespond(withSuccess(preapprovalJson("pre-1", "pending", "14900.00"), MediaType.APPLICATION_JSON));
+
+        assertThat(service.crearCheckoutSuscripcion().preapprovalId()).isEqualTo("pre-1");
+        server.verify();
+    }
+
     /** The unpaid one is cancelled in Mercado Pago first: nobody may end up with two payable checkouts. */
     @Test
     void anUnpaidCheckoutWithAnotherPriceIsCancelledBeforeOpeningANewOne() {
@@ -924,7 +959,7 @@ class MercadoPagoContractTests {
 
     private MercadoPagoCheckoutStateService.CheckoutPreparation outdated() {
         return new MercadoPagoCheckoutStateService.CheckoutPreparation(
-                false, null, 11L, null, null, null, null, null, true);
+                false, null, 11L, null, null, null, null, null, true, null);
     }
 
     private MercadoPagoCheckoutStateService.CheckoutPreparation preparation() {
@@ -932,8 +967,12 @@ class MercadoPagoContractTests {
     }
 
     private MercadoPagoCheckoutStateService.CheckoutPreparation preparation(ContractedPrice price) {
+        return preparation(price, null);
+    }
+
+    private MercadoPagoCheckoutStateService.CheckoutPreparation preparation(ContractedPrice price, Instant firstCharge) {
         return new MercadoPagoCheckoutStateService.CheckoutPreparation(
-                false, null, 11L, 21L, "admin@taller.test", EXTERNAL_REFERENCE, "idem-1", price, false);
+                false, null, 11L, 21L, "admin@taller.test", EXTERNAL_REFERENCE, "idem-1", price, false, firstCharge);
     }
 
     private String checkoutUrl(String id) {

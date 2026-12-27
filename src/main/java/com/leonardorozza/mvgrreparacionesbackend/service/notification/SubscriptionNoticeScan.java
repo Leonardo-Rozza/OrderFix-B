@@ -107,7 +107,10 @@ public class SubscriptionNoticeScan {
         if (paidThrough == null) return;
         String key = "paid:" + paidThrough.truncatedTo(ChronoUnit.MICROS);
         if (entitlement.tieneAccesoPro()) {
-            Instant cancelledAt = link.getCancellationConfirmedAt();
+            Instant cancelledAt = !entitlement.renovacionCancelada() ? null
+                    : SubscriptionEntitlementPolicy.carriesPaidTerm(subscription, link)
+                            ? subscription.getProPaidProviderLink().getCancellationConfirmedAt()
+                            : link.getCancellationConfirmedAt();
             if (cancelledAt != null && now.isBefore(paidThrough)
                     && !paidThrough.isAfter(now.plus(ENDING_SOON))
                     && cancelledAt.isBefore(paidThrough.minus(ENDING_SOON))) {

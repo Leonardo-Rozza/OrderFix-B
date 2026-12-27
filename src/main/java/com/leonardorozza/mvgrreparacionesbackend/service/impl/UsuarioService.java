@@ -50,7 +50,7 @@ public class UsuarioService {
         if (!planFeatureService.esPro(tallerId) && userRepository.countByTallerId(tallerId) >= 1) {
             throw new PlanLimitException(
                     "EMPLEADOS_PLAN_FREE",
-                    "Tu plan FREE permite 1 usuario. Pasá a PRO para agregar empleados.");
+                    "El plan gratis es para un solo usuario. Pasá a PRO para agregar empleados.");
         }
         String email = EmailNormalizer.normalize(request.getEmail());
         if (userRepository.existsByEmail(email)) {

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
+import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureGate;
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureEffects;
@@ -24,12 +25,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
+import java.time.temporal.ChronoUnit;
 
 @Service
 @RequiredArgsConstructor
 public class MercadoPagoCheckoutStateService {
 
     private static final String PROVIDER = "MERCADO_PAGO";
+    /** The days until the first charge are counted when the checkout is created, so it is not reused for long. */
+    static final Duration REACTIVATION_CHECKOUT_LIFE = Duration.ofHours(1);
 
     private final SuscripcionRepository suscripcionRepository;
     private final SubscriptionProviderLinkRepository linkRepository;
@@ -39,6 +43,7 @@ public class MercadoPagoCheckoutStateService {
     private final WorkshopClosureEffects closureEffects;
     private final SubscriptionEntitlementService entitlementService;
     private final ProPricingService pricing;
+    private final BusinessCalendar calendar;
 
     @Transactional
     public CheckoutPreparation prepare(Long tallerId) {
@@ -64,7 +69,8 @@ public class MercadoPagoCheckoutStateService {
         ContractedPrice offered = pricing.offer(suscripcion).price();
         // What the workshop sees now is what it is charged: an unpaid checkout with other terms is not reused.
         boolean outdated = !retiredByClosure && current != null && isCheckoutInProgressStatus(currentStatus)
-                && !ContractedPrice.of(current, properties).sameTermsAs(offered);
+                && (!ContractedPrice.of(current, properties).sameTermsAs(offered)
+                    || "pending".equals(currentStatus) && isOldReactivation(suscripcion, current));
         if (outdated && hasText(current.getExternalSubscriptionId())) {
             return CheckoutPreparation.outdated(current.getId());
         }
@@ -93,7 +99,7 @@ public class MercadoPagoCheckoutStateService {
             return CheckoutPreparation.pending(
                     current.getId(), suscripcion.getId(), payerEmail(suscripcion),
                     current.getExternalReference(), current.getIdempotencyKey(),
-                    ContractedPrice.of(current, properties));
+                    ContractedPrice.of(current, properties), firstCharge(suscripcion, current));
         }
 
         if (!retiredByClosure && current != null && !MercadoPagoPreapprovalClient.isCancelled(currentStatus)) {
@@ -101,10 +107,15 @@ public class MercadoPagoCheckoutStateService {
                     "Ya existe una suscripción de Mercado Pago vigente o pausada. Cancelala o reactivala antes de crear otra.");
         }
         var entitlement = entitlementService.resolve(suscripcion);
-        if (entitlement.plan() == PlanType.PRO && entitlement.tieneAccesoPro()) {
+        boolean pro = entitlement.plan() == PlanType.PRO && entitlement.tieneAccesoPro();
+        // The previous one is over in Mercado Pago or never reached it: it cannot charge again.
+        boolean reactivation = pro && !retiredByClosure && current != null && entitlement.renovacionCancelada()
+                && entitlement.cortesiaProHasta() == null && entitlement.accesoProHasta() != null
+                && (current.getCancellationConfirmedAt() != null || !hasText(current.getExternalSubscriptionId()));
+        if (pro && !reactivation) {
             throw new ConflictException("El taller ya tiene una suscripción PRO activa.");
         }
-        if (suscripcion.getPlan() == PlanType.PRO) {
+        if (suscripcion.getPlan() == PlanType.PRO && !reactivation) {
             // Its paid term is over and its date is cleared below: opening a checkout must not read as an overdue PRO.
             suscripcion.setPlan(PlanType.FREE);
             suscripcion.setEstado(EstadoSuscripcion.ACTIVA);
@@ -132,8 +143,12 @@ public class MercadoPagoCheckoutStateService {
                 .build();
         linkRepository.saveAndFlush(link);
 
-        suscripcion.setProPaidThrough(null);
-        suscripcion.setProPaidProviderLink(null);
+        if (!reactivation) {
+            suscripcion.setProPaidThrough(null);
+            suscripcion.setProPaidProviderLink(null);
+            suscripcion.setMpLastPaymentAt(null);
+            suscripcion.setMpLastAuthorizedPaymentId(null);
+        }
         suscripcion.setMpExternalReference(link.getExternalReference());
         suscripcion.setMpStatus("creating");
         // El vínculo anterior queda en el historial; el estado actual empieza limpio.
@@ -141,14 +156,29 @@ public class MercadoPagoCheckoutStateService {
         suscripcion.setMpPayerId(null);
         suscripcion.setMpCheckoutInitPoint(null);
         suscripcion.setMpNextPaymentAt(null);
-        suscripcion.setMpLastPaymentAt(null);
-        suscripcion.setMpLastAuthorizedPaymentId(null);
         suscripcion.setProximoCobro(null);
         suscripcionRepository.save(suscripcion);
 
         return CheckoutPreparation.pending(
                 link.getId(), suscripcion.getId(), payerEmail(suscripcion),
-                link.getExternalReference(), link.getIdempotencyKey(), offered);
+                link.getExternalReference(), link.getIdempotencyKey(), offered, firstCharge(suscripcion, link));
+    }
+
+    private boolean isOldReactivation(Suscripcion subscription, SubscriptionProviderLink link) {
+        return SubscriptionEntitlementPolicy.carriesPaidTerm(subscription, link)
+                && !clock.instant().isBefore(link.getCreatedAt().plus(REACTIVATION_CHECKOUT_LIFE));
+    }
+
+    /**
+     * When a renewal started again is charged for the first time: on the day the paid term ends. Null to charge at
+     * once. Mercado Pago only counts whole days, so it is this same hour on that day.
+     */
+    private Instant firstCharge(Suscripcion subscription, SubscriptionProviderLink link) {
+        if (!SubscriptionEntitlementPolicy.carriesPaidTerm(subscription, link)) return null;
+        var now = clock.instant().atZone(calendar.zone());
+        var lastPaidDay = subscription.getProPaidThrough().atZone(calendar.zone()).toLocalDate();
+        long days = ChronoUnit.DAYS.between(now.toLocalDate(), lastPaidDay);
+        return days <= 0 ? null : now.plusDays(days).toInstant();
     }
 
     @Transactional
@@ -261,15 +291,16 @@ public class MercadoPagoCheckoutStateService {
             String externalReference,
             String idempotencyKey,
             ContractedPrice price,
-            boolean outdated
+            boolean outdated,
+            Instant firstCharge
     ) {
         static CheckoutPreparation existing(Long linkId, CheckoutResponseDto response) {
-            return new CheckoutPreparation(true, response, linkId, null, null, null, null, null, false);
+            return new CheckoutPreparation(true, response, linkId, null, null, null, null, null, false, null);
         }
 
-        /** An unpaid checkout whose price is no longer the offered one: cancel it in Mercado Pago and prepare again. */
+        /** An unpaid checkout whose price or first charge is no longer the offered one: cancel it in Mercado Pago and prepare again. */
         static CheckoutPreparation outdated(Long linkId) {
-            return new CheckoutPreparation(false, null, linkId, null, null, null, null, null, true);
+            return new CheckoutPreparation(false, null, linkId, null, null, null, null, null, true, null);
         }
 
         static CheckoutPreparation pending(
@@ -278,9 +309,10 @@ public class MercadoPagoCheckoutStateService {
                 String payerEmail,
                 String externalReference,
                 String idempotencyKey,
-                ContractedPrice price) {
+                ContractedPrice price,
+                Instant firstCharge) {
             return new CheckoutPreparation(false, null, linkId, suscripcionId, payerEmail,
-                    externalReference, idempotencyKey, price, false);
+                    externalReference, idempotencyKey, price, false, firstCharge);
         }
     }
 }

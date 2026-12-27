@@ -31,8 +31,11 @@ public class SubscriptionEntitlementPolicy {
                                boolean closureBlocked, Instant now, LocalDate today) {
         boolean operational = isOperational(subscription);
         boolean bound = isCurrentBinding(subscription, current);
-        Instant paidThrough = bound ? paidThrough(subscription, current) : null;
-        boolean renewalCanceled = bound && current.getCancellationConfirmedAt() != null;
+        boolean carried = carriesPaidTerm(subscription, current);
+        Instant paidThrough = paidThrough(subscription, current);
+        // Opening a payment page does not start the renewal again: Mercado Pago has to authorize it.
+        boolean renewalCanceled = bound && current.getCancellationConfirmedAt() != null
+                || carried && !hasStatus(current, "authorized", "paused");
         PlanType plan = subscription.getPlan();
         EstadoSuscripcion state = subscription.getEstado();
         if (!operational) {
@@ -68,16 +71,35 @@ public class SubscriptionEntitlementPolicy {
         return new Entitlement(plan, state, paidThrough, renewalCanceled, pro, true);
     }
 
+    /**
+     * Whoever starts a cancelled renewal again keeps the days already paid. They stay tied to the subscription that
+     * charged them until the new one charges, so nothing that happens to the new one can take them away.
+     */
+    public static boolean carriesPaidTerm(Suscripcion subscription, SubscriptionProviderLink link) {
+        SubscriptionProviderLink paidLink = subscription.getProPaidProviderLink();
+        return paidLink != null && paidLink.getId() != null && subscription.getProPaidThrough() != null
+                && subscription.getId() != null && link != null && link.isCurrent() && link.getId() != null
+                && "MERCADO_PAGO".equals(link.getProvider()) && link.getSuscripcion() != null
+                && Objects.equals(subscription.getId(), link.getSuscripcion().getId())
+                && !Objects.equals(paidLink.getId(), link.getId());
+    }
+
     public static Instant paidThrough(Suscripcion subscription, SubscriptionProviderLink link) {
+        if (carriesPaidTerm(subscription, link)) return subscription.getProPaidThrough();
         SubscriptionProviderLink paidLink = subscription.getProPaidProviderLink();
         return isCurrentBinding(subscription, link) && paidLink != null
                 && Objects.equals(paidLink.getId(), link.getId())
                 ? subscription.getProPaidThrough() : null;
     }
 
-    /** A cancelled renewal ends on the paid date the customer was promised; otherwise the margin applies. */
+    /** The margin waits for a charge: a cancelled, paused or never confirmed renewal ends on the paid date. */
     public static Instant accessUntil(Instant paidThrough, SubscriptionProviderLink link) {
-        return renewalStopped(link) ? paidThrough : paidThrough.plus(MARGIN);
+        return !renewalStopped(link) && hasStatus(link, "authorized") ? paidThrough.plus(MARGIN) : paidThrough;
+    }
+
+    private static boolean hasStatus(SubscriptionProviderLink link, String... statuses) {
+        for (String status : statuses) if (status.equalsIgnoreCase(link.getStatus())) return true;
+        return false;
     }
 
     public static boolean renewalStopped(SubscriptionProviderLink link) {
@@ -88,10 +110,13 @@ public class SubscriptionEntitlementPolicy {
     /** What the plan screen needs to explain a late or rejected renewal. */
     public RenewalNotice renewalNotice(Suscripcion subscription, SubscriptionProviderLink current,
                                        SubscriptionPayment latest, Entitlement entitlement, Instant now) {
-        if (!isCurrentBinding(subscription, current) || renewalStopped(current)) {
+        if (!isCurrentBinding(subscription, current) || entitlement.renovacionCancelada() || renewalStopped(current)) {
             return RenewalNotice.NONE;
         }
-        boolean rejected = latest != null && "rejected".equals(latest.getPaymentStatus());
+        // A rejection from before this subscription was contracted says nothing about its charges.
+        boolean rejected = latest != null && "rejected".equals(latest.getPaymentStatus())
+                && (latest.getCreatedAt() == null || current.getCreatedAt() == null
+                    || !latest.getCreatedAt().isBefore(current.getCreatedAt()));
         Instant paidThrough = entitlement.accesoProHasta();
         boolean proFromPayment = entitlement.tieneAccesoPro() && entitlement.cortesiaProHasta() == null
                 && entitlement.estado() != EstadoSuscripcion.TRIAL && paidThrough != null;

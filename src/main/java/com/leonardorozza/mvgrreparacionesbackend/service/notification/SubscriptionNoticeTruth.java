@@ -35,7 +35,8 @@ public class SubscriptionNoticeTruth {
                                     key.substring("invoice:".length()))
                             .map(payment -> "rejected".equals(payment.getPaymentStatus())).orElse(false);
             case PRECIO_POR_CAMBIAR -> date != null && clock.instant().isBefore(date) && !renewalStopped(subscription);
-            case RENOVACION_CANCELADA -> date != null && clock.instant().isBefore(date);
+            case RENOVACION_CANCELADA -> date != null && clock.instant().isBefore(date)
+                    && entitlements.resolve(subscription).renovacionCancelada();
             case PRO_POR_TERMINAR -> {
                 var entitlement = entitlements.resolve(subscription);
                 yield date != null && clock.instant().isBefore(date) && entitlement.cortesiaProHasta() == null

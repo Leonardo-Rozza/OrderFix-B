@@ -71,6 +71,7 @@ public class MercadoPagoSubscriptionStateService {
         // Mercado Pago writes it with two l; it is stored one way so nothing has to compare both.
         String status = renewalStoppedLocally(link) || isCanceledStatus(observedStatus) ? "canceled" : observedStatus;
         Instant now = clock.instant();
+        boolean wasRenewing = isRenewing(link);
         link.setExternalSubscriptionId(dataId);
         link.setStatus(status);
         link.setUpdatedAt(now);
@@ -105,16 +106,16 @@ public class MercadoPagoSubscriptionStateService {
 
         switch (status) {
             case "authorized" -> applyAuthorizedPreapproval(suscripcion, link);
-            case "paused" -> closePreviouslyGrantedPro(suscripcion);
+            case "paused" -> closeUnlessPaidBefore(suscripcion, link);
             case "canceled" -> {
                 // A local abort can fence a late ACK, but cannot invent provider confirmation.
                 boolean confirmedNow = isCanceledStatus(observedStatus) && confirmCancellation(link, now);
                 retainPaidAccessOrDowngrade(suscripcion, link);
-                if (confirmedNow) noticeCancellation(suscripcion, link);
+                if (confirmedNow && wasRenewing) noticeCancellation(suscripcion, link);
             }
-            case "pending" -> closePreviouslyGrantedPro(suscripcion);
+            case "pending" -> closeUnlessPaidBefore(suscripcion, link);
             default -> {
-                closePreviouslyGrantedPro(suscripcion);
+                closeUnlessPaidBefore(suscripcion, link);
                 log.warn("Estado de preapproval MP no reconocido; no se concede acceso (status={}).", status);
             }
         }
@@ -216,7 +217,8 @@ public class MercadoPagoSubscriptionStateService {
         }
 
         if (!link.isCurrent()) {
-            log.info("Factura MP de un vínculo histórico persistida sin modificar el entitlement.");
+            endRefundedTerm(link, payment);
+            log.info("Factura MP de un vínculo histórico persistida sin modificar la suscripción vigente.");
             return;
         }
 
@@ -326,9 +328,10 @@ public class MercadoPagoSubscriptionStateService {
             }
             if (isOperational(subscription) && !closureEffects.blocksRenewal(current.getId())) {
                 if (captured.preapprovalId() != null && !captured.preapprovalId().isBlank()) {
+                    boolean wasRenewing = isRenewing(current);
                     boolean confirmedNow = confirmCancellation(current, clock.instant());
                     retainPaidAccessOrDowngrade(subscription, current);
-                    if (confirmedNow) noticeCancellation(subscription, current);
+                    if (confirmedNow && wasRenewing) noticeCancellation(subscription, current);
                 } else {
                     retainPaidAccessOrDowngrade(subscription, current);
                 }
@@ -372,6 +375,12 @@ public class MercadoPagoSubscriptionStateService {
         }
     }
 
+    /** False for a checkout nobody confirmed: dropping it cancels no renewal. */
+    private boolean isRenewing(SubscriptionProviderLink link) {
+        String status = normalize(link.getStatus());
+        return !"creating".equals(status) && !"retryable".equals(status) && !"pending".equals(status);
+    }
+
     private boolean hasUnexpiredPaidTerm(Suscripcion subscription, SubscriptionProviderLink link) {
         Instant deadline = SubscriptionEntitlementPolicy.paidThrough(subscription, link);
         return deadline != null && clock.instant().isBefore(deadline);
@@ -401,8 +410,11 @@ public class MercadoPagoSubscriptionStateService {
     }
 
     private void extendPaidTerm(Suscripcion subscription, SubscriptionProviderLink link, Instant approvedAt) {
-        Instant deadline = approvedAt.atZone(ZoneOffset.UTC).plusMonths(1).toInstant();
         Instant previous = SubscriptionEntitlementPolicy.paidThrough(subscription, link);
+        // The first charge of a renewal started again adds its month to the days still left, whatever its hour.
+        Instant from = SubscriptionEntitlementPolicy.carriesPaidTerm(subscription, link) && previous.isAfter(approvedAt)
+                ? previous : approvedAt;
+        Instant deadline = from.atZone(ZoneOffset.UTC).plusMonths(1).toInstant();
         if (previous == null || deadline.isAfter(previous)) {
             subscription.setProPaidProviderLink(link);
             subscription.setProPaidThrough(deadline);
@@ -463,7 +475,7 @@ public class MercadoPagoSubscriptionStateService {
                     closePreviouslyGrantedPro(subscription);
                 }
             }
-            case "paused" -> closePreviouslyGrantedPro(subscription);
+            case "paused" -> closeUnlessPaidBefore(subscription, link);
             default -> {
                 // Pending/creating/unknown remains observation-only.
             }
@@ -483,6 +495,27 @@ public class MercadoPagoSubscriptionStateService {
         }
         suscripcion.setProximoCobro(null);
         suscripcion.setMpNextPaymentAt(null);
+    }
+
+    /** The new subscription cannot take away days paid with the previous one. */
+    private void closeUnlessPaidBefore(Suscripcion subscription, SubscriptionProviderLink link) {
+        if (SubscriptionEntitlementPolicy.carriesPaidTerm(subscription, link)
+                && hasUnexpiredPaidTerm(subscription, link)) return;
+        closePreviouslyGrantedPro(subscription);
+    }
+
+    /** The paid days still belong to this previous subscription: giving that money back ends them. */
+    private void endRefundedTerm(SubscriptionProviderLink link, SubscriptionPayment payment) {
+        Suscripcion subscription = link.getSuscripcion();
+        var paidLink = subscription.getProPaidProviderLink();
+        if (paidLink == null || !Objects.equals(paidLink.getId(), link.getId())
+                || !Objects.equals(subscription.getMpLastAuthorizedPaymentId(), payment.getExternalAuthorizedPaymentId())
+                || "rejected".equals(payment.getPaymentStatus())
+                || !isBlockingPaymentStatus(payment.getPaymentStatus(), payment.getStatusDetail())
+                || !isOperational(subscription) || subscription.getPlan() != PlanType.PRO) return;
+        subscription.setPlan(PlanType.FREE);
+        subscription.setEstado(EstadoSuscripcion.ACTIVA);
+        suscripcionRepository.save(subscription);
     }
 
     /** Only a workshop that had PRO can lose it: a rejected or paused first payment changes nothing. */

@@ -176,6 +176,38 @@ class SubscriptionNoticeScanIT extends SubscriptionBillingFixture {
         assertThat(transport.sent).isEmpty();
     }
 
+    /** The paid days belong to the previous subscription until the new one charges. */
+    @Test
+    void aRenewalStartedAgainKeepsThePaidDaysAndItsNotices() {
+        cancelled(Duration.ofDays(10));
+        paidThrough(now().plus(Duration.ofDays(2)));
+        openAgain();
+        assertThat(scanned()).containsExactly("PRO_POR_TERMINAR");
+        assertThat(delivered()).containsExactly("ACEPTADO");
+
+        // Never confirmed: Mercado Pago drops it, and nobody cancelled a renewal.
+        state.applyPreapproval(preapproval, preapprovalResponse("cancelled"));
+        assertThat(scanned()).containsExactly("PRO_POR_TERMINAR");
+
+        jdbc.update("DELETE FROM suscripcion_email_eventos");
+        openAgain();
+        state.applyPreapproval(preapproval, preapprovalResponse("authorized"));
+        assertThat(scanned()).isEmpty();
+        approve("again-" + workshop, now().minusSeconds(5), now().minusSeconds(5));
+        assertThat(scanned()).containsExactly("PAGO_RECIBIDO");
+        assertThat(jdbc.queryForObject("SELECT pro_paid_provider_link_id FROM suscripciones WHERE taller_id=?",
+                Long.class, workshop)).isEqualTo(linkId);
+    }
+
+    private void openAgain() {
+        var prepared = checkout.prepare(workshop);
+        linkId = prepared.linkId();
+        reference = prepared.externalReference();
+        preapproval = "pre-" + java.util.UUID.randomUUID();
+        checkout.complete(linkId, preapprovalResponse("pending"));
+        state.applyPreapproval(preapproval, preapprovalResponse("pending"));
+    }
+
     @Test
     void theNewPriceIsAnnouncedOnceBeforeItsFirstChargeAndNotAfterCancelling() {
         priceChanging();

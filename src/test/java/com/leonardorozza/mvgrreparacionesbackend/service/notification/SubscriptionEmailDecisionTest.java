@@ -47,6 +47,16 @@ class SubscriptionEmailDecisionTest {
     }
 
     @Test
+    void aRenewalStartedAgainInTimeIsAnOrdinaryPayment() {
+        var last = previous("approved", "accredited", true);
+        Instant charged = PAID_UNTIL.plus(Duration.ofHours(6));
+        assertThat(SubscriptionEmailCapture.typeAfter(last.followedBy(PAID_UNTIL.minusNanos(1)), false, charged))
+                .isEqualTo(PAGO_RECIBIDO);
+        assertThat(SubscriptionEmailCapture.typeAfter(last.followedBy(PAID_UNTIL), false, charged))
+                .isEqualTo(PRO_RECUPERADO);
+    }
+
+    @Test
     void aRejectionOrARemovedPreviousTermMakesItARecovery() {
         assertThat(SubscriptionEmailCapture.typeAfter(previous("approved", "accredited", false), true, PREVIOUS))
                 .isEqualTo(PRO_RECUPERADO);

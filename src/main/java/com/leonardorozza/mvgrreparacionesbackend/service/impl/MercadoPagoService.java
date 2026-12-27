@@ -26,6 +26,8 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.List;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 
 /**
  * Adaptador de Mercado Pago para suscripciones recurrentes.
@@ -100,7 +102,7 @@ public class MercadoPagoService {
         if (preparation.outdated()) {
             retireOutdatedCheckout(tallerId);
             preparation = checkoutStateService.prepare(tallerId);
-            if (preparation.outdated()) throw new PagoException("El precio cambió recién. Probá de nuevo.");
+            if (preparation.outdated()) throw new PagoException("Las condiciones cambiaron recién. Probá de nuevo.");
         }
         if (preparation.existing()) {
             checkoutStateService.requireCheckoutDelivery(tallerId, preparation.linkId());
@@ -110,7 +112,9 @@ public class MercadoPagoService {
         MercadoPagoPreapprovalRequest request = new MercadoPagoPreapprovalRequest(
                 props.getReason(),
                 new MercadoPagoPreapprovalRequest.AutoRecurring(
-                        1, "months", preparation.price().amount(), preparation.price().currency()),
+                        1, "months", preparation.price().amount(), preparation.price().currency(),
+                        preparation.firstCharge() == null ? null
+                                : preparation.firstCharge().truncatedTo(ChronoUnit.MILLIS).toString()),
                 props.getBackUrl(),
                 preparation.payerEmail(),
                 "pending",
@@ -290,9 +294,9 @@ public class MercadoPagoService {
                 case TOPIC_PREAPPROVAL -> processPreapproval(claim.dataId());
                 case TOPIC_AUTHORIZED_PAYMENT -> processAuthorizedPayment(claim.dataId());
                 case TOPIC_PAYMENT -> {
-                    if (!processPayment(claim.dataId())) {
-                        eventInboxService.markIgnored(
-                                claim.eventId(), "Pago ajeno a la cuenta configurada");
+                    var ignored = processPayment(claim.dataId());
+                    if (ignored.isPresent()) {
+                        eventInboxService.markIgnored(claim.eventId(), ignored.get());
                         return;
                     }
                 }
@@ -369,10 +373,14 @@ public class MercadoPagoService {
         return invoice == null || invoice.payment() != null || !"scheduled".equalsIgnoreCase(invoice.status());
     }
 
-    private boolean processPayment(String dataId) {
+    /** @return why there is nothing to apply, empty once applied */
+    private Optional<String> processPayment(String dataId) {
         MercadoPagoPaymentResponse payment = readActualPayment(dataId);
+        if (payment != null && payment.cardValidation()) {
+            return Optional.of("Validación de tarjeta sin cobro");
+        }
         if (!responseValidator.validatePayment(payment, dataId)) {
-            return false;
+            return Optional.of("Pago ajeno a la cuenta configurada");
         }
 
         MercadoPagoAuthorizedPaymentsSearchResponse search;
@@ -398,7 +406,7 @@ public class MercadoPagoService {
         MercadoPagoAuthorizedPaymentResponse invoice = search.results().getFirst();
         responseValidator.validatePaymentInvoice(payment, invoice);
         applyPaymentObservation(invoice, payment);
-        return true;
+        return Optional.empty();
     }
 
     private void applyPaymentObservation(MercadoPagoAuthorizedPaymentResponse invoice,
