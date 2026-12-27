@@ -86,6 +86,9 @@ subscription after that first rejection, so trying again creates a new one. The 
 reconciliation found it alone in about two minutes: half of case 4, still to be seen with an approved charge.
 An unpaid checkout with other terms was cancelled in Mercado Pago and replaced by the app.
 Case 3 (approved, `APRO`): $14.900 charged, PRO active until 2027-01-27, next charge the same day, the four notices valid and processed.
+Case 6 (cancelled from the Plan screen): cancelled in Mercado Pago in the same request, PRO kept until 2027-01-27, notice processed.
+Pending: 4 with an approved charge and 5 and 7, with a second invented workshop. Text to fix in the web: the free plan says
+"1 Empleados" and the server allows only the owner there.
 The production application also has one key per mode: load the one of production mode in Railway.
 
 2026-12-27: the local stack is ready (`ops/mercado-pago-ensayo`, checked with `--sin-mp`: V72 on an empty database, web and API under one
