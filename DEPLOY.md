@@ -80,7 +80,7 @@ pueden recuperar. No la guardes en Git, en la imagen ni en logs.
 | `MP_READ_TIMEOUT` | ⬜ | `8s` | Timeout de lectura de la API |
 | `MP_WEBHOOK_TOLERANCE` | ⬜ | `5m` | Ventana anti-replay de la firma |
 | `MP_WEBHOOK_PROCESSING_TIMEOUT` | ⬜ | `1m` | Tiempo para considerar abandonado un procesamiento |
-| `MP_WEBHOOK_MAX_ATTEMPTS` | ⬜ | `8` | Máximo de intentos persistidos por evento |
+| `MP_WEBHOOK_MAX_ATTEMPTS` | ⬜ | `11` | Máximo de intentos persistidos por evento |
 | `MP_WEBHOOK_RETRY_DELAY` | ⬜ | `5m` | Intervalo del worker de reintentos |
 | `MP_RECONCILIATION_DELAY` | ⬜ | `6h` | Intervalo entre conciliaciones con MP |
 | `MP_RECONCILIATION_INITIAL_DELAY` | ⬜ | `5m` | Espera después del arranque antes de conciliar |

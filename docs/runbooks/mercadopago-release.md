@@ -32,7 +32,7 @@ disparada por eventos `payment`.
 | `MP_BACK_URL` | URL HTTPS del frontend del ambiente |
 | `MP_CONNECT_TIMEOUT` / `MP_READ_TIMEOUT` | defaults `3s` / `8s` |
 | `MP_WEBHOOK_TOLERANCE` | default `5m` |
-| `MP_WEBHOOK_MAX_ATTEMPTS` | default `8` |
+| `MP_WEBHOOK_MAX_ATTEMPTS` | default `11`: tres reintentos en los primeros segundos y el resto cada `MP_WEBHOOK_RETRY_DELAY` |
 | `MP_RECONCILIATION_DELAY` | default `6h` |
 | `MP_RECONCILIATION_BATCH_SIZE` | default `100` |
 

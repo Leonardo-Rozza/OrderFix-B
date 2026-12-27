@@ -63,7 +63,7 @@ public class MercadoPagoProperties {
     private Duration readTimeout = Duration.ofSeconds(8);
     private Duration webhookTolerance = Duration.ofMinutes(5);
     private Duration webhookProcessingTimeout = Duration.ofMinutes(1);
-    private int webhookMaxAttempts = 8;
+    private int webhookMaxAttempts = 11;
 
     /** Límite por ciclo para no concentrar toda la conciliación en una sola ejecución. */
     private int reconciliationBatchSize = 100;

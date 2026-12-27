@@ -17,12 +17,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.List;
@@ -43,6 +47,12 @@ public class MercadoPagoService {
     private static final String TOPIC_PREAPPROVAL = "subscription_preapproval";
     private static final String TOPIC_AUTHORIZED_PAYMENT = "subscription_authorized_payment";
     private static final String TOPIC_PAYMENT = "payment";
+    /**
+     * Mercado Pago announces a payment seconds before its invoice can be read, while the workshop looks at the
+     * return screen. After these, the ordinary retry schedule takes over.
+     */
+    private static final List<Duration> FIRST_RETRIES =
+            List.of(Duration.ofSeconds(5), Duration.ofSeconds(10), Duration.ofSeconds(20));
 
     private final MercadoPagoProperties props;
     private final RestClient mercadoPagoRestClient;
@@ -53,6 +63,7 @@ public class MercadoPagoService {
     private final MercadoPagoResponseValidator responseValidator;
     private final MercadoPagoWebhookSignatureValidator signatureValidator;
     private final TaskExecutor eventTaskExecutor;
+    private final TaskScheduler scheduler;
     private final MercadoPagoApprovedPaymentEvidenceClient approvalEvidenceClient;
     private final MercadoPagoPreapprovalClient preapprovalClient;
 
@@ -60,9 +71,10 @@ public class MercadoPagoService {
                               MercadoPagoCheckoutStateService checkoutStateService,
                               MercadoPagoSubscriptionStateService subscriptionStateService,
                               PaymentEventInboxService inboxService, MercadoPagoResponseValidator validator,
-                              MercadoPagoWebhookSignatureValidator signatureValidator, TaskExecutor executor) {
+                              MercadoPagoWebhookSignatureValidator signatureValidator, TaskExecutor executor,
+                              TaskScheduler scheduler) {
         this(props, restClient, tenantService, checkoutStateService, subscriptionStateService, inboxService,
-                validator, signatureValidator, executor,
+                validator, signatureValidator, executor, scheduler,
                 new MercadoPagoApprovedPaymentEvidenceClient(props, restClient, validator),
                 new MercadoPagoPreapprovalClient(props, restClient, validator));
     }
@@ -78,6 +90,7 @@ public class MercadoPagoService {
             MercadoPagoResponseValidator responseValidator,
             MercadoPagoWebhookSignatureValidator signatureValidator,
             @Qualifier("applicationTaskExecutor") TaskExecutor eventTaskExecutor,
+            TaskScheduler scheduler,
             MercadoPagoApprovedPaymentEvidenceClient approvalEvidenceClient,
             MercadoPagoPreapprovalClient preapprovalClient) {
         this.props = props;
@@ -89,6 +102,7 @@ public class MercadoPagoService {
         this.responseValidator = responseValidator;
         this.signatureValidator = signatureValidator;
         this.eventTaskExecutor = eventTaskExecutor;
+        this.scheduler = scheduler;
         this.approvalEvidenceClient = approvalEvidenceClient;
         this.preapprovalClient = preapprovalClient;
     }
@@ -327,6 +341,19 @@ public class MercadoPagoService {
         } else {
             log.warn("Evento MP {} quedó pendiente de reintento (tipo={}, intentos={}, causa: {}).",
                     claim.eventId(), claim.eventType(), attempts, FailureCause.of(failure));
+            retrySoon(claim.eventId(), attempts, failure);
+        }
+    }
+
+    private void retrySoon(Long eventId, int attempts, RuntimeException failure) {
+        // More requests are the wrong answer to a request limit.
+        if (attempts < 1 || attempts > FIRST_RETRIES.size()
+                || failure.getCause() instanceof HttpClientErrorException.TooManyRequests) return;
+        try {
+            scheduler.schedule(() -> eventTaskExecutor.execute(() -> retryPersistedEvent(eventId)),
+                    Instant.now().plus(FIRST_RETRIES.get(attempts - 1)));
+        } catch (RuntimeException rejected) {
+            log.debug("Reintento rápido del evento MP {} no programado; queda para el ciclo habitual.", eventId);
         }
     }
 

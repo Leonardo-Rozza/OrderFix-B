@@ -101,8 +101,11 @@ Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while 
 - [ ] A pause takes PRO away with a month already paid, while a cancellation keeps it until its date. Recommended: keep it until that
   date too. Waits for the owner's yes.
 - [ ] The plan screen tells a paused workshop to reactivate in Mercado Pago. Check that the buyer has that option.
-- [ ] Mercado Pago sent the payment notices before its invoice existed (404). The retry came a minute later, and the return screen gives
-  up at 60 seconds: a workshop that has just paid can read "Todavía no pudimos confirmarlo". Retry within seconds.
+- [x] Mercado Pago sent the payment notices before its invoice existed (404). The retry came a minute later in the trial and would take up
+  to five in production, while the return screen gives up at 60 seconds. Now it is tried again after 5, 10 and 20 seconds, never after
+  a 429; the default attempts went from 8 to 11 to keep the later ones.
+- [x] With PRO paused or expired the PRO card listed what the workshop had lost as if PRO did not include it. It now lists what PRO
+  includes, and a paused one reads "en pausa" instead of "vencido".
 
 ### M10: celebrate becoming PRO (asked on 2026-12-27, for later)
 The return screen only says "Ya sos PRO" and the owner wants something better: an animation and the new features to enjoy.

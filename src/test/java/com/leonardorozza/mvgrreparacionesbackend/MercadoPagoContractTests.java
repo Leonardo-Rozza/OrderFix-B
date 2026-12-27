@@ -19,6 +19,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -56,6 +57,7 @@ class MercadoPagoContractTests {
     private MercadoPagoWebhookSignatureValidator signatureValidator;
     private MockRestServiceServer server;
     private RestClient restClient;
+    private TaskScheduler scheduler;
     private MercadoPagoService service;
 
     @BeforeEach
@@ -80,6 +82,7 @@ class MercadoPagoContractTests {
         when(subscriptionStateService.paymentContext(anyString(), any())).thenReturn(
                 new MercadoPagoSubscriptionStateService.PaymentContext(7L, 21L, 11L, "pre-1", EXTERNAL_REFERENCE, PRICE));
         signatureValidator = mock(MercadoPagoWebhookSignatureValidator.class);
+        scheduler = mock(TaskScheduler.class);
 
         RestClient.Builder builder = RestClient.builder().baseUrl(API_URL);
         server = MockRestServiceServer.bindTo(builder).build();
@@ -93,7 +96,8 @@ class MercadoPagoContractTests {
                 inboxService,
                 responseValidator,
                 signatureValidator,
-                Runnable::run);
+                Runnable::run,
+                scheduler);
     }
 
     @Test
@@ -485,7 +489,8 @@ class MercadoPagoContractTests {
                 inboxService,
                 responseValidator,
                 signatureValidator,
-                queued::add);
+                queued::add,
+                scheduler);
         var claim = new PaymentEventInboxService.EventClaim(
                 true, 41L, "unsupported", "resource-1");
         when(inboxService.register(anyString(), anyString(), anyString(), anyString(), anyInt()))
@@ -524,6 +529,47 @@ class MercadoPagoContractTests {
         }
     }
 
+    /** Mercado Pago announces the payment before its invoice exists, and somebody is looking at the screen. */
+    @Test
+    void aNoticeThatArrivesBeforeItsInvoiceIsTriedAgainWithinSeconds() {
+        noticeOf("7009");
+        server.expect(ExpectedCount.manyTimes(), requestTo(API_URL + "/authorized_payments/7009")).andRespond(withResourceNotFound());
+        when(inboxService.claimRetry(52L, properties.getWebhookMaxAttempts()))
+                .thenReturn(new PaymentEventInboxService.EventClaim(true, 52L, "subscription_authorized_payment", "7009"));
+        when(inboxService.markFailed(eq(52L), any())).thenReturn(1, 2, 3, 4);
+
+        Instant start = Instant.now();
+        service.procesarNotificacion("subscription_authorized_payment", "7009", "event-52", "request-52");
+        var later = org.mockito.ArgumentCaptor.forClass(Runnable.class);
+        var when = org.mockito.ArgumentCaptor.forClass(Instant.class);
+        for (int retry = 1; retry <= 3; retry++) {
+            verify(scheduler, times(retry)).schedule(later.capture(), when.capture());
+            assertThat(when.getValue()).isAfter(start).isBefore(start.plusSeconds(30));
+            later.getValue().run();
+        }
+        // From here on the ordinary schedule takes it.
+        verify(inboxService, times(4)).markFailed(eq(52L), any());
+        verify(scheduler, times(3)).schedule(any(Runnable.class), any(Instant.class));
+    }
+
+    @Test
+    void aRequestLimitOfMercadoPagoIsNotAnsweredWithMoreRequests() {
+        noticeOf("7010");
+        server.expect(requestTo(API_URL + "/authorized_payments/7010"))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        when(inboxService.markFailed(eq(52L), any())).thenReturn(1);
+
+        service.procesarNotificacion("subscription_authorized_payment", "7010", "event-52", "request-52");
+
+        verify(inboxService).markFailed(eq(52L), any());
+        verifyNoInteractions(scheduler);
+    }
+
+    private void noticeOf(String invoice) {
+        when(inboxService.register(anyString(), anyString(), anyString(), anyString(), anyInt())).thenReturn(
+                new PaymentEventInboxService.EventClaim(true, 52L, "subscription_authorized_payment", invoice));
+    }
+
     @Test
     void webhookConColaSaturadaQuedaFallidoParaRecuperacion() {
         MercadoPagoService rejectingService = new MercadoPagoService(
@@ -537,7 +583,8 @@ class MercadoPagoContractTests {
                 signatureValidator,
                 task -> {
                     throw new IllegalStateException("cola saturada");
-                });
+                },
+                scheduler);
         var claim = new PaymentEventInboxService.EventClaim(
                 true, 43L, "payment", "7008");
         when(inboxService.register(anyString(), anyString(), anyString(), anyString(), anyInt()))
@@ -584,7 +631,7 @@ class MercadoPagoContractTests {
                 properties, restClient, responseValidator));
         var webhookService = new MercadoPagoService(
                 properties, restClient, tenantService, checkoutStateService, subscriptionStateService,
-                inboxService, responseValidator, signatureValidator, Runnable::run, approvalEvidence,
+                inboxService, responseValidator, signatureValidator, Runnable::run, scheduler, approvalEvidence,
                 new MercadoPagoPreapprovalClient(properties, restClient, responseValidator));
         var paymentFetches = new AtomicInteger();
 
