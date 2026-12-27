@@ -90,6 +90,7 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
 | Renovación rechazada | factura/auditoría conservada; PRO sigue hasta 3 días después de la fecha pagada |
 | Precio de fundador | Los primeros 6 pagos aprobados a $ 14.900; luego la conciliación pide $ 24.900 y el cobro siguiente llega por ese importe |
 | Cambio de `MP_AMOUNT` con suscripciones vigentes | Los cobros de quien ya contrató se siguen aceptando a su precio |
+| Renovación cancelada que se vuelve a activar | Suscripción nueva con `start_date` en el último día pagado; no cobra al autorizar y los días pagados siguen aunque se abandone, se pause o se cancele |
 | Checkout sin pagar y precio nuevo | Se cancela en Mercado Pago y se abre otro con el importe vigente |
 | Cierre de cuenta con renovación activa | La renovación queda cancelada en Mercado Pago dentro de los minutos siguientes |
 | Reintento posterior aprobado | Misma factura sin duplicado; solo evidencia estricta del vínculo actual puede establecer acceso pagado |

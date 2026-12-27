@@ -89,8 +89,24 @@ Case 3 (approved, `APRO`): $14.900 charged, PRO active until 2027-01-27, next ch
 Case 6 (cancelled from the Plan screen): cancelled in Mercado Pago in the same request, PRO kept until 2027-01-27, notice processed.
 Case 4 (approved, every notice answered 503): the reconciliation found the charge alone and gave PRO until 2027-01-27, second workshop.
 Extra case: that one was cancelled from Mercado Pago, not from OrdenFix; the notice came in and PRO stays until the paid date.
-Pending: 5 and 7, with a third workshop. Text to fix in the web: the free plan says
-"1 Empleados" and the server allows only the owner there.
+Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while the server allows only the owner: fixed in the web.
+
+### M9: start a cancelled renewal again
+Asked by the owner on 2026-12-27 after cancelling from Mercado Pago and finding no way back. Server `feat/mercado-pago-ensayo`, web
+`feat/reactivar-renovacion`, neither published.
+- [x] Measured first. `start_date` 45 minutes ahead is ignored and Mercado Pago charges at once; 31 days ahead becomes 31 free days,
+  authorizes without charging and keeps the first charge on that date (tried by the owner with a test card). It counts whole days.
+- [x] Server: a new subscription starts on the last paid day; on that same day it is charged at once and the month is added. The paid days
+  stay tied to the subscription that charged them until the new one charges, so dropping, pausing or cancelling the new one never takes
+  them. A refund of the paid month still ends them. No migration was needed.
+- [x] A reactivation checkout is replaced after an hour, because its days are counted when it is created.
+- [x] The $0 card validation Mercado Pago sends with a later first charge is ignored instead of failing and being retried.
+- [x] Web: button, price and date on the plan screen; the return screen waits for the renewal, not just for PRO.
+- Checks: 318 focused server tests, 24 on PostgreSQL, web unit tests of the changed screens, 7 browser tests of the plan screen. The new
+  server tests were written before the code but not observed failing (they need its new signature); the web ones were.
+- [ ] The owner tries it in the trial copy. [ ] Complete suites in both repositories before publishing.
+- Unknown: the date when a checkout is confirmed long after it was opened, and the real charge on the day the paid term ends.
+- Six subscriptions were created by a script with the test seller's token to measure this. One is authorized (the buyer cancels it).
 The production application also has one key per mode: load the one of production mode in Railway.
 
 2026-12-27: the local stack is ready (`ops/mercado-pago-ensayo`, checked with `--sin-mp`: V72 on an empty database, web and API under one
