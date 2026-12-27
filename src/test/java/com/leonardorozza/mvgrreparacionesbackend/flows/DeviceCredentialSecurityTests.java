@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.leonardorozza.mvgrreparacionesbackend.service.security.DeviceCredentialLegacyMigration;
 import com.leonardorozza.mvgrreparacionesbackend.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
@@ -127,6 +129,29 @@ class DeviceCredentialSecurityTests extends IntegrationTestBase {
         assertThat(delivered.get("estado").asText()).isEqualTo("ENTREGADO");
         assertThat(delivered.get("patronDesbloqueo").isNull()).isTrue();
         assertThat(delivered.get("pinDesbloqueo").isNull()).isTrue();
+    }
+
+    /** A closed order cannot be edited, so nobody could delete them afterwards. */
+    @ParameterizedTest
+    @CsvSource({"CANCELADO, '', 119705", "ABANDONADO, 'EN_PROCESO COMPLETADO', 119706"})
+    void borraCiphertextAlCancelarYAlAbandonar(String cierre, String previos, String telefono) throws Exception {
+        Scenario scenario = createWithCredentials(cierre.toLowerCase(), telefono);
+        String estado = "/api/reparaciones/" + scenario.repairId() + "/estado";
+        for (String previo : previos.isEmpty() ? new String[0] : previos.split(" ")) {
+            authPatch(estado, scenario.token(), json(Map.of("estado", previo))).andExpect(status().isOk());
+            assertThat(credentialRow(scenario.repairId()).get("pin_desbloqueo_cifrado")).isNotNull();
+        }
+
+        assertNoCredentials(node(authPatch(estado, scenario.token(), json(Map.of("estado", cierre, "precioFinal", 0)))
+                .andExpect(status().isOk())));
+
+        Map<String, Object> row = credentialRow(scenario.repairId());
+        assertThat(row.get("patron_desbloqueo_cifrado")).isNull();
+        assertThat(row.get("pin_desbloqueo_cifrado")).isNull();
+        JsonNode detail = node(authGet("/api/reparaciones/" + scenario.repairId(), scenario.token()).andExpect(status().isOk()));
+        assertThat(detail.get("estado").asText()).isEqualTo(cierre);
+        assertThat(detail.get("pinDesbloqueo").isNull()).isTrue();
+        assertThat(detail.get("patronDesbloqueo").isNull()).isTrue();
     }
 
     @Test

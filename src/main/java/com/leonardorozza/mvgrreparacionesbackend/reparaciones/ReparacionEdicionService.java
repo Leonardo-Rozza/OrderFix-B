@@ -140,7 +140,7 @@ public class ReparacionEdicionService {
         if (request.fechaConformidadEntrega() != null) {
             reparacion.setFechaConformidadEntrega(request.fechaConformidadEntrega());
         }
-        procesarEntrega(reparacion);
+        procesarCierre(reparacion);
 
         Reparacion saved = reparacionRepository.save(reparacion);
         readyEmailEnqueuer.capture(saved, previousState);
@@ -177,7 +177,7 @@ public class ReparacionEdicionService {
         requirePrecioFinalExplicitoParaCerrar(previousState, nuevoEstado, precioFinal);
         devolverStockSiSeCancela(reparacion, nuevoEstado, repuestosSinDevolver);
         reparacion.setEstado(nuevoEstado);
-        procesarEntrega(reparacion);
+        procesarCierre(reparacion);
 
         Reparacion saved = reparacionRepository.save(reparacion);
         readyEmailEnqueuer.capture(saved, previousState);
@@ -244,16 +244,20 @@ public class ReparacionEdicionService {
     }
 
     /**
-     * Al quedar ENTREGADA: sella la conformidad (si falta) y fija la garantía
-     * (inicio = hoy, fin = inicio + garantiaDias), una sola vez.
+     * Al cerrarse (ENTREGADA, CANCELADA o ABANDONADA) borra el PIN y el patrón: una orden cerrada ya no se edita,
+     * así que después nadie podría borrarlos. Al quedar ENTREGADA, además, sella la conformidad (si falta) y fija
+     * la garantía (inicio = hoy, fin = inicio + garantiaDias), una sola vez.
      */
-    private void procesarEntrega(Reparacion reparacion) {
-        if (reparacion.getEstado() != EstadoReparacion.ENTREGADO) {
+    private void procesarCierre(Reparacion reparacion) {
+        if (!reparacion.getEstado().esCerrado()) {
             return;
         }
         reparacion.setPatronDesbloqueoCifrado(null);
         reparacion.setPinDesbloqueoCifrado(null);
         reparacion.setCredencialesCifradoVersion((short) 1);
+        if (reparacion.getEstado() != EstadoReparacion.ENTREGADO) {
+            return;
+        }
         if (reparacion.getFechaEntrega() == null) {
             reparacion.setFechaEntrega(campos.hoy());
         }

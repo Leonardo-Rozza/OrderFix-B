@@ -70,7 +70,7 @@ class ReparacionCampos {
      * actual para no obligar al cliente a reenviar secretos; cadena vacía lo borra.
      */
     void actualizarCredenciales(Reparacion reparacion, String patron, String pin, boolean conservarSiOmitida) {
-        if (reparacion.getEstado() == EstadoReparacion.ENTREGADO) {
+        if (reparacion.getEstado().esCerrado()) {
             reparacion.setPatronDesbloqueoCifrado(null);
             reparacion.setPinDesbloqueoCifrado(null);
             reparacion.setCredencialesCifradoVersion((short) 1);

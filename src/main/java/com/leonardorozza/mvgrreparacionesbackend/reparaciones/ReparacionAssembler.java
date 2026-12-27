@@ -70,7 +70,7 @@ public class ReparacionAssembler {
         ReparacionResponse orden = responder(reparacion);
         String patron = null;
         String pin = null;
-        if (reparacion.getEstado() != EstadoReparacion.ENTREGADO) {
+        if (!reparacion.getEstado().esCerrado()) {
             patron = deviceCredentialCipher.decryptPattern(
                     reparacion.getPatronDesbloqueoCifrado(), reparacion.getId());
             pin = deviceCredentialCipher.decryptPin(
