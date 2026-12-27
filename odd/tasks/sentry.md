@@ -1,6 +1,6 @@
 # Sentry in the server and the web (stage L2 of A5)
 
-Status: finished on branches, not published. Authorized by the owner on 2026-12-26 ("Sí dale, dejalo listo y a la noche lo conectamos"): on a branch, without
+Status: live and connected in server and web since 2026-12-27. Authorized by the owner on 2026-12-26 ("Sí dale, dejalo listo y a la noche lo conectamos"): on a branch, without
 publishing. Parent plan: `odd/tasks/launch-and-operations.md`, block A5. Follows `odd/tasks/server-logs.md` (L1).
 
 ## Objective

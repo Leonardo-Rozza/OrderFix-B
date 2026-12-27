@@ -1,6 +1,6 @@
 # Simple quotes and photos saved in the background
 
-Status: finished, not published. Authorized by the owner on 2026-12-26 with two iPhone screenshots. Publishing needs its own yes.
+Status: published on 2026-12-26 (server `7b20451`, web `3ef9b11`); real iPhone check pending. Authorized by the owner on 2026-12-26 with two iPhone screenshots.
 Branches: backend `feat/presupuesto-simple` (on `feat/sentry-servidor`), web `feat/presupuesto-simple-y-fotos` (on `feat/sentry-web`).
 TDD on (JUnit through `./mvnw`, Vitest). Native review off in both clones. Delivery: single publication per repository.
 
