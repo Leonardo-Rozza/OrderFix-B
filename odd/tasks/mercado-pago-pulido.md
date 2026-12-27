@@ -122,11 +122,14 @@ Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while 
   includes, and a paused one reads "en pausa" instead of "vencido".
 
 ### M10: celebrate becoming PRO (asked on 2026-12-27, for later)
-The return screen only says "Ya sos PRO" and the owner wants something better: an animation and the new features to enjoy.
-- [ ] First payment: a short celebration and the unlocked features, each one opening its screen. Still with reduced motion.
-- [ ] Renewal started again: its own calmer message with the next charge, since nothing new was unlocked.
-- [ ] Screenshots or a preview for the owner before the long suites.
-Web file: `src/pages/SuscripcionResultadoPage.tsx`.
+The return screen only said "Ya sos PRO" and the owner wanted something better: an animation and the new features to enjoy.
+- [x] First payment: the crown lands, repair tags jump and the six PRO features light up one by one, each one opening its screen. Once per
+  payment; with reduced motion only the final state is shown.
+- [x] Renewal started again: its own calmer message with the next charge, since nothing new was unlocked. Opening the address by hand, or
+  coming back in another browser, shows a plain confirmation.
+- [x] What the owner went to do is kept in the browser when leaving for Mercado Pago (`retornoPago.ts`), because the server's answer does not
+  tell a first payment from a renewal.
+- [ ] The owner's opinion, with the captures and the trial copy, before the long suites.
 
 ### M9: start a cancelled renewal again
 Asked by the owner on 2026-12-27 after cancelling from Mercado Pago and finding no way back. Server `feat/mercado-pago-ensayo`, web
