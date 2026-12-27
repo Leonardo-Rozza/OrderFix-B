@@ -1,0 +1,5 @@
+# Copiar como claves.env (git lo ignora) y completar ahí. Solo valores del VENDEDOR DE PRUEBA, nunca los de la cuenta propia.
+MP_ACCESS_TOKEN=
+MP_APPLICATION_ID=
+MP_COLLECTOR_ID=
+MP_WEBHOOK_SECRET=

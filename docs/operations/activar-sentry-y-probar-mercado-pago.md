@@ -87,7 +87,8 @@ El 2026-09-12 se verificó una credencial de una cuenta de prueba argentina: pri
 5. En esa aplicación abrir **Credenciales de producción**. Es correcto: Mercado Pago
    [no emite credenciales de prueba para suscripciones](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/integration-test)
    y pide las de producción **del vendedor de prueba**. Antes de copiar, comprobar que la sesión sea la de prueba y no la propia.
-6. Cargar en el archivo local que se prepare para el ensayo: Access Token, número de aplicación y User ID del vendedor.
+6. Copiar `ops/mercado-pago-ensayo/claves.ejemplo` como `claves.env` en la misma carpeta (git lo ignora) y cargar ahí el Access Token,
+   el número de aplicación y el User ID del vendedor de prueba. No pegarlos en el chat ni en capturas.
 
 ### Avisos (juntos)
 
@@ -97,6 +98,13 @@ la clave secreta en el mismo archivo.
 
 La documentación se contradice: una página dice que este panel no sirve para suscripciones y otra lo pide. Solo la prueba lo
 aclara. Si los avisos no llegan, la conciliación tiene que recuperar el pago igual; eso también se prueba.
+
+### Cómo se levanta
+
+`ops/mercado-pago-ensayo/run.sh` crea una base propia y vacía en Docker, abre el túnel, publica la web y el servidor bajo esa única
+dirección y la muestra. La dirección cambia cada vez que se levanta: hay que actualizarla en Webhooks. `--sin-mp` revisa las piezas
+sin Mercado Pago ni túnel. En `.local/` quedan los registros; `avisos.log` dice qué avisos llegaron, y crear el archivo
+`.local/sin-avisos` los corta para el caso 4. La conciliación corre cada 3 minutos en lugar de cada 6 horas.
 
 ### Qué se prueba
 
