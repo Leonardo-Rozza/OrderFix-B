@@ -1,7 +1,7 @@
 # Publish the terms and the privacy policy
 
-Status: ready to publish on `feat/legal-publication` (server) and `feat/legal-placement` (web); waiting for the contact mailbox and the
-owner's confirmation. Asked by the owner on 2026-12-27. It continues L9b of `odd/tasks/legal-module-replacement.md`.
+Status: version 1.0 live since 2026-12-27, server `a357847` and web `173fb88`. P7 is open: the reviewed version 1.1, before charging.
+Asked by the owner on 2026-12-27. It continues L9b of `odd/tasks/legal-module-replacement.md`.
 
 Decision of 2026-12-27 (owner): publish now with our own wording, before the professional review, because nobody can pay yet. The
 reviewed text comes later as a new version, which everybody accepts again.
@@ -29,9 +29,11 @@ login, `/terminos`, `/privacidad`, re-acceptance by existing users and the accep
       to the contract button. RED 6 failed, GREEN 123 of 9 files; full run 3,171 Vitest, 329 Docker e2e, 47 release guard, build
 - [x] P5 Unlock PIN and pattern are deleted when a repair is cancelled or abandoned too. RED 2 failed, GREEN 12 of 3 classes
       (`f97654a`). V71 clears the rows already closed: it cannot be undone
-- [ ] P6 Publish. V72 seeds terms and privacy 1.0 (`253610f`); the published text is the one in that migration, and `docs/legal/v1`
-      stays as the draft under review. `PublicacionLegalMigrationIT` covers both migrations. Pending: mailbox
-      `contacto@orden-fix.com.ar`, the owner's yes, server first and then the web, live checks
+- [x] P6 Publish. V72 seeds terms and privacy 1.0 (`253610f`); the published text is the one in that migration, and `docs/legal/v1`
+      stays as the draft under review. `PublicacionLegalMigrationIT` covers both migrations. The owner
+      created the mailbox `contacto@orden-fix.com.ar` (Cloudflare Email Routing), received a test email, and confirmed the publication
+      with the deletion. Live: both documents served, checkbox at sign-up, `/terminos`, `/privacidad`, contact in the Cuenta bundle.
+      Not checked in production: a complete sign-up and the dialog of an existing user
       Checks at `313218b`: 2,946 unit, 996 integration (10 skipped), local database migrated from V70 to V72 with sign-up,
       Google step, documents, existing user, Cuenta and Plan on an iPhone size
 - [ ] P7 Version 1.1 with the review, the identity data and the jurisdiction, and without Vercel. Before charging
@@ -42,7 +44,7 @@ law" instead of a city, and Vercel in the list of providers while it is still on
 
 ## Before charging
 - P7 published.
-- Contact email variables in the web build; remove `ORDENFIX_RELEASE_GUARD=runtime`.
+- Remove `ORDENFIX_RELEASE_GUARD=runtime`.
 - Closing an account is done by hand on request: the screen is off and the automatic erasure too
   (`ORDENFIX_CLOSURE_PROFILE_ERASURE_ENABLED`). Somebody has to meet the 7 + 30 days.
 - Arrepentimiento and baja buttons, if the lawyer says they apply.
