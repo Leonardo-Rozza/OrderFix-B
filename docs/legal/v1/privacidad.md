@@ -21,6 +21,8 @@ Hay dos situaciones distintas:
 **De quienes tienen cuenta:**
 
 - nombre, email, contraseña (guardada de forma que no podemos leerla) y rol;
+- si ingresás con Google: tu nombre, tu email y el número interno con el que Google identifica tu cuenta. No recibimos tu contraseña de Google ni accedemos a tu correo, contactos o archivos;
+- lo que cada persona registra en el taller, como cobros, ventas, salidas y cierres de caja, con la fecha y quién lo hizo. El titular del taller puede verlo;
 - nombre, teléfono y datos de cobro del taller;
 - plan contratado y estado de los pagos de la suscripción. No guardamos datos de tarjetas: los maneja Mercado Pago;
 - documentos legales aceptados, con la fecha, la dirección IP y el navegador usados;
@@ -34,7 +36,9 @@ Hay dos situaciones distintas:
 - fotos del equipo, si el taller las carga con autorización del cliente;
 - PIN o patrón de desbloqueo, si el taller lo necesita para la reparación.
 
-El PIN y el patrón se guardan cifrados y **se eliminan cuando el equipo se marca como entregado**.
+Un taller también puede anotar pagos a sus empleados o proveedores entre sus salidas de dinero.
+
+El PIN y el patrón se guardan cifrados y **se eliminan cuando la reparación termina**: al marcarla como entregada, cancelada o abandonada.
 
 ## 3. Para qué los usamos
 
@@ -56,7 +60,7 @@ Cada taller decide qué datos les pide a sus clientes. Las fotos, el PIN y el pa
 
 ## 5. El enlace de seguimiento
 
-Cada reparación puede tener un enlace público para que el cliente vea su estado. Muestra el código de seguimiento, el nombre del taller, la marca y el modelo del equipo, el estado, las fechas y el presupuesto.
+Cada reparación puede tener un enlace público para que el cliente vea su estado. Muestra el código de seguimiento, el nombre y el teléfono del taller, la marca y el modelo del equipo, el estado, las fechas y el presupuesto.
 
 No muestra datos de contacto del cliente, IMEI, PIN, patrón ni fotos. Cualquiera que tenga el enlace puede verlo y responder el presupuesto, así que conviene no compartirlo.
 
@@ -65,12 +69,11 @@ No muestra datos de contacto del cliente, IMEI, PIN, patrón ni fotos. Cualquier
 Trabajamos con proveedores que nos ayudan a prestar el servicio y solo reciben lo necesario:
 
 - **Railway:** servidores y base de datos.
-- **Vercel:** publicación del sitio web.
 - **Resend:** envío de emails.
-- **Cloudflare:** almacenamiento de fotos, cuando se usan.
+- **Cloudflare:** publicación del sitio web, protección de las conexiones y almacenamiento de fotos. Todo lo que viaja entre tu navegador y OrdenFix pasa por su red, incluida tu dirección IP.
 - **Mercado Pago:** cobro de la suscripción PRO. Trata los datos del pago según su propia política.
 - **Sentry:** informes de errores de la aplicación, cuando está activo. Recibe datos técnicos del error y números internos del taller y del usuario, sin nombre, teléfono ni email. Los guarda en la Unión Europea, aunque algunos datos de administración pueden estar en los Estados Unidos.
-- **Google Fonts:** tipografías del sitio. Recibe la dirección IP al cargar la página.
+- **Google:** ingreso con cuenta de Google, si lo elegís, y tipografías del sitio. Recibe la dirección IP al cargar la página.
 
 Cuando un taller usa el botón de WhatsApp, el mensaje se abre en su propia aplicación y se aplica la política de WhatsApp.
 
@@ -83,8 +86,9 @@ Algunos de estos proveedores guardan o procesan datos en otros países, incluido
 ## 8. Cuánto tiempo los conservamos
 
 - **Datos de la cuenta y del taller:** mientras la cuenta esté activa.
-- **PIN y patrón:** hasta que el equipo se marca como entregado.
+- **PIN y patrón:** hasta que la reparación termina (entregada, cancelada o abandonada).
 - **Fotos:** hasta que el taller las elimine y, como máximo, 5 años desde que se cargan.
+- **Registros técnicos y de errores:** hasta 90 días.
 - **Constancias de documentos aceptados:** mientras exista la cuenta y durante el plazo en que puedan necesitarse ante un reclamo.
 - **Datos de facturación:** el plazo que exijan las normas fiscales.
 
@@ -92,7 +96,7 @@ Si se cierra la cuenta del taller, hay 7 días corridos para deshacerlo. Despué
 
 ## 9. Qué guardamos en tu navegador
 
-Usamos el almacenamiento del navegador para mantener tu sesión iniciada, recordar si preferís el tema claro u oscuro y evitar que un cobro se registre dos veces. No usamos cookies de publicidad ni herramientas de seguimiento comercial.
+Usamos el almacenamiento del navegador para mantener tu sesión iniciada, recordar tus preferencias (como el tema claro u oscuro), conservar una venta que estás armando y evitar que un cobro se registre dos veces. No usamos cookies de publicidad ni herramientas de seguimiento comercial.
 
 ## 10. Cómo protegemos los datos
 

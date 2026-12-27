@@ -42,6 +42,11 @@ Una persona puede pedir *Defense Access* (claves de hasta siete días, hasta el 
 | Prueba corta (500.000 tokens) | DeepSeek V4 Pro: USD 0,35 a 1. Claude Sonnet 5.6: USD 1 a 5 |
 | Corrida completa (3.000.000 de tokens) | DeepSeek V4 Pro: USD 2 a 6. Claude Sonnet 5.6: USD 8 a 30 |
 
+**Comparado con GPT-6 Luna (2026-12-27).** Luna cuesta menos: [USD 0,10 y 0,50 por millón](https://developers.openai.com/api/docs/pricing.md),
+unos USD 0,30 a 1,50 la corrida completa. Se mantiene DeepSeek porque la diferencia es de pocos dólares, Luna no es claramente
+mejor en tareas de agente y OpenAI [puede limitar los pedidos de ciberseguridad](https://developers.openai.com/api/docs/guides/safety-checks/cybersecurity.md)
+a cuentas sin acceso aprobado. En ARTEX usaría el formato `openai-responses`. No se probó ninguno de los dos.
+
 Es un cálculo, no una medición: el mínimo supone que todo es entrada y el máximo que todo es salida. DeepSeek, fuera del horario
 pico: USD 0,66 y 1,98 por millón. Cargar USD 10 de saldo. Su página dice que descuenta del saldo cargado, pero no aclara si existe
 una recarga automática: comprobar en la cuenta que no haya ninguna activa.

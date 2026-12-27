@@ -22,11 +22,11 @@ En adelante, "OrdenFix" o "nosotros".
 
 ## 3. Qué ofrece OrdenFix
 
-OrdenFix permite registrar clientes, equipos, reparaciones, presupuestos, cobros e inventario, y compartir con cada cliente un enlace para seguir el estado de su reparación.
+OrdenFix permite registrar clientes, equipos, reparaciones, presupuestos, cobros, ventas de mostrador, salidas de dinero, cierres de caja e inventario, y compartir con cada cliente un enlace para seguir el estado de su reparación.
 
 OrdenFix es una herramienta de gestión. No repara equipos, no interviene en la relación entre el taller y sus clientes y no es parte de los trabajos, precios, garantías o plazos que el taller acuerde con ellos.
 
-Los comprobantes y resúmenes que genera OrdenFix son constancias internas. **No son facturas ni reemplazan los comprobantes fiscales** que el taller deba emitir. Los cobros que registrás son anotaciones tuyas: OrdenFix no recibe ni administra el dinero de tus clientes.
+Los comprobantes, resúmenes y cierres de caja que genera OrdenFix son constancias internas. **No son facturas ni reemplazan los comprobantes fiscales** que el taller deba emitir. Los cobros que registrás son anotaciones tuyas: OrdenFix no recibe ni administra el dinero de tus clientes.
 
 Los reportes, las comparaciones entre períodos y las recomendaciones de compra se calculan automáticamente con lo que cargaste en tu cuenta. **Son estimaciones para ayudarte a decidir, no una indicación de comprar** ni un asesoramiento comercial, contable o financiero. No garantizan ventas ni ganancias futuras, y no tienen en cuenta lo que no registraste, las temporadas ni los pedidos que ya hiciste. Qué comprar, cuánto y cuándo lo decidís vos.
 
@@ -34,20 +34,26 @@ Los reportes, las comparaciones entre períodos y las recomendaciones de compra 
 
 - Tenés que ser mayor de 18 años y estar autorizado a actuar en nombre del taller.
 - Los datos del registro tienen que ser verdaderos y estar actualizados.
-- Sos responsable de cuidar tu contraseña y de lo que se haga con tu cuenta y con las de tus empleados.
+- Podés ingresar con email y contraseña o con tu cuenta de Google.
+- Sos responsable de cuidar tus accesos y de lo que se haga con tu cuenta y con las de tus empleados.
 - Cada persona debe usar su propio acceso. Si un empleado deja el taller, tenés que desactivar su cuenta.
 - Si sospechás que alguien accedió sin permiso, cambiá la contraseña y avisanos a [EMAIL DE CONTACTO].
 
 ## 5. Planes, prueba y pagos
 
-OrdenFix tiene un plan gratuito, con los límites que se informan en la aplicación, y un plan PRO pago. Las cuentas nuevas incluyen un período de prueba, cuya duración se informa al registrarte. No pedimos tarjeta para la prueba y, cuando termina, no se cobra nada automáticamente.
+OrdenFix tiene un plan gratis, con los límites que se informan en la aplicación, y un plan PRO pago. Las cuentas nuevas incluyen un período de prueba, cuya duración se informa al registrarte. No pedimos tarjeta para la prueba y, cuando termina, no se cobra nada automáticamente.
+
+Cuando termina la prueba o PRO, el taller pasa al plan gratis. **No se borra nada de lo que cargaste:** las funciones de PRO quedan en modo consulta, rige el límite mensual de reparaciones y los empleados no pueden ingresar hasta que vuelvas a activar PRO.
 
 Si contratás PRO:
 
 - el precio, la moneda y la periodicidad son los que se muestran antes de confirmar;
 - el pago se procesa a través de Mercado Pago y se renueva automáticamente hasta que lo canceles;
-- podés cancelar la renovación cuando quieras desde la sección Planes, y conservás PRO hasta el final del período que ya pagaste;
-- si el precio cambia, te avisamos por email con al menos 30 días de anticipación, y podés cancelar antes de que se aplique.
+- si un pago de renovación no se acredita, conservás PRO durante 3 días corridos más para que puedas resolverlo;
+- podés cancelar la renovación cuando quieras desde la sección Plan, y conservás PRO hasta el final del período que ya pagaste. Cancelar no genera una devolución por los días que quedan;
+- te devolvemos los cobros duplicados o hechos por error, y los que la ley indique;
+- si contratás con un precio promocional, antes de confirmar ves cuántos meses dura y qué precio sigue después. Ese paso al precio habitual forma parte de lo que contratás, y te lo recordamos por email antes de que ocurra;
+- si el precio habitual cambia, te avisamos por email con al menos 30 días de anticipación, y podés cancelar antes de que se aplique.
 
 Si contratás como consumidor, podés arrepentirte dentro de los 10 días corridos desde la contratación, sin costo y sin dar motivos, escribiendo a [EMAIL DE CONTACTO].
 
@@ -97,7 +103,7 @@ Respondemos por los daños que causemos por incumplir estos términos o la ley. 
 - datos incorrectos o cargados sin autorización por el taller;
 - las decisiones de compra, de precios o comerciales que el taller tome a partir de los reportes y las recomendaciones;
 - accesos indebidos causados por no cuidar las contraseñas;
-- fallas de servicios ajenos a nuestro control, como internet, WhatsApp o Mercado Pago.
+- fallas de servicios ajenos a nuestro control, como internet, Google, WhatsApp o Mercado Pago.
 
 Nada de estos términos limita los derechos que la ley te reconoce y que no se pueden renunciar, incluidos los de defensa del consumidor cuando correspondan.
 
