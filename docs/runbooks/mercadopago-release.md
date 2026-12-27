@@ -95,7 +95,9 @@ Ejecutar con usuarios y medios de pago de prueba de Mercado Pago. Guardar ID de 
 | Cierre de cuenta con renovación activa | La renovación queda cancelada en Mercado Pago dentro de los minutos siguientes |
 | Reintento posterior aprobado | Misma factura sin duplicado; solo evidencia estricta del vínculo actual puede establecer acceso pagado |
 | Evento genérico `payment` | valida el pago remoto y dispara conciliación; nunca confía en el payload del webhook |
-| Reembolso total o parcial del último cobro | entitlement cerrado y evento preservado para revisión. **No cancela la renovación:** cancelarla también, o el mes siguiente se cobra otra vez |
+| Reembolso total del último cobro | PRO se corta y la renovación se cancela en Mercado Pago; si no confirma, se reintenta con el mismo aviso |
+| Reembolso parcial del último cobro | PRO se corta y el evento queda preservado para revisión. **No cancela la renovación** |
+| Reembolso de un cobro duplicado (otro cobro vigente a menos de 15 días) | PRO y la renovación siguen con el cobro que queda |
 | Contracargo `in_process`/`settled` | entitlement cerrado |
 | Contracargo `reimbursed` favorable al vendedor | Solo restaura acceso ya evidenciado y no vencido del vínculo actual, sujeto a los bloqueos de cierre; no crea otro período |
 | Evento duplicado | una sola aplicación |

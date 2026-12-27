@@ -103,7 +103,10 @@ Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while 
   pause keeps it too, without the 3-day margin, and that a refund ends it at once.
 - [x] The plan screen told a paused workshop to reactivate in Mercado Pago, which depends on the seller. It now says until when PRO lasts
   and how to go on from OrdenFix: cancel and start the renewal again.
-- [ ] A refund ends PRO but does not cancel the renewal, so the next month would be charged. For now both are done by hand (runbook).
+- [x] A refund ended PRO but left the renewal charging. A full refund of the last month now cancels it too (owner, 2026-12-27); a failed
+  cancellation is retried with the notice. A partial refund or a chargeback ends PRO and leaves the renewal as it is.
+- [x] Refunding a duplicated charge took PRO away, against the published terms. The other charge (within 15 days) now keeps it.
+- [ ] A real refund has not been tried in the trial yet.
 - [x] Mercado Pago sent the payment notices before its invoice existed (404). The retry came a minute later in the trial and would take up
   to five in production, while the return screen gives up at 60 seconds. Now it is tried again after 5, 10 and 20 seconds, never after
   a 429; the default attempts went from 8 to 11 to keep the later ones.

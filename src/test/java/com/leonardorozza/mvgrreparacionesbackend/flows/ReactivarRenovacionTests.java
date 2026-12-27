@@ -189,6 +189,85 @@ public class ReactivarRenovacionTests extends IntegrationTestBase {
         assertThat(plan().path("plan").asText()).isEqualTo("PRO");
     }
 
+    /** Otherwise the workshop would be charged again for something it gave up. */
+    @Test
+    void refundingTheLastMonthAlsoStopsTheRenewal() throws Exception {
+        var again = complete(checkout.prepare(workshop));
+        observe(again, "authorized");
+        assertThat(state.renewalToStopAfterRefund(workshop)).isEmpty();
+
+        pay(first, firstInvoice, OffsetDateTime.now(ZoneOffset.UTC).minusDays(3), "refunded");
+        var toStop = state.renewalToStopAfterRefund(workshop).orElseThrow();
+        assertThat(toStop.preapprovalId()).isEqualTo(again.id());
+
+        state.applyLocalCancellation(workshop, toStop);
+        assertThat(state.renewalToStopAfterRefund(workshop)).isEmpty();
+        assertThat(plan().path("plan").asText()).isEqualTo("FREE");
+        assertThat(plan().path("estado").asText()).isEqualTo("ACTIVA");
+        assertThat(plan().path("renovacion").isNull()).isTrue();
+
+        var newContract = checkout.prepare(workshop);
+        assertThat(newContract.firstCharge()).isNull();
+        observe(complete(newContract), "authorized");
+        assertThat(state.renewalToStopAfterRefund(workshop)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"partially_refunded", "charged_back"})
+    void onlyAFullRefundStopsTheRenewal(String status) throws Exception {
+        observe(complete(checkout.prepare(workshop)), "authorized");
+        pay(first, firstInvoice, OffsetDateTime.now(ZoneOffset.UTC).minusDays(3), status);
+        assertThat(plan().path("plan").asText()).isEqualTo("FREE");
+        assertThat(state.renewalToStopAfterRefund(workshop)).isEmpty();
+    }
+
+    @Test
+    void refundingADuplicatedChargeKeepsProAndTheRenewal() throws Exception {
+        var again = complete(checkout.prepare(workshop));
+        observe(again, "authorized");
+        paidDaysEnded(Duration.ofHours(1));
+        jdbc.update("UPDATE subscription_payments SET approved_at = ? WHERE external_authorized_payment_id = ?",
+                Timestamp.from(Instant.now().minus(31, ChronoUnit.DAYS)), firstInvoice);
+        // Mercado Pago sends milliseconds; the database would round anything finer.
+        var at = OffsetDateTime.now(ZoneOffset.UTC).minusSeconds(60).truncatedTo(ChronoUnit.MILLIS);
+        String charge = pay(again, at, "approved");
+        String duplicate = pay(again, at.plusSeconds(30), "approved");
+
+        for (int observed = 0; observed < 2; observed++) {
+            pay(again, duplicate, at.plusSeconds(30), "refunded");
+            assertThat(plan().path("estado").asText()).isEqualTo("ACTIVA");
+            observe(again, "authorized");
+            assertThat(plan().path("plan").asText()).isEqualTo("PRO");
+            assertThat(plan().path("estado").asText()).isEqualTo("ACTIVA");
+            assertThat(state.renewalToStopAfterRefund(workshop)).isEmpty();
+        }
+
+        pay(again, charge, at, "refunded");
+        assertThat(plan().path("estado").asText()).isEqualTo("VENCIDA");
+        assertThat(state.renewalToStopAfterRefund(workshop)).isPresent();
+    }
+
+    @Test
+    void refundingADuplicateOfThePreviousSubscriptionKeepsThePaidDays() throws Exception {
+        var at = OffsetDateTime.now(ZoneOffset.UTC).minusDays(3).plusMinutes(1);
+        String duplicate = pay(first, at, "approved");
+        var again = complete(checkout.prepare(workshop));
+        observe(again, "authorized");
+        pay(first, duplicate, at, "refunded");
+        observe(again, "authorized");
+        assertThat(plan().path("plan").asText()).isEqualTo("PRO");
+        assertThat(state.renewalToStopAfterRefund(workshop)).isEmpty();
+    }
+
+    @Test
+    void theMonthBeforeIsNotADuplicateOfTheRefundedOne() throws Exception {
+        pay(first, OffsetDateTime.now(ZoneOffset.UTC).minusDays(20), "approved");
+        observe(complete(checkout.prepare(workshop)), "authorized");
+        pay(first, firstInvoice, OffsetDateTime.now(ZoneOffset.UTC).minusDays(3), "refunded");
+        assertThat(plan().path("plan").asText()).isEqualTo("FREE");
+        assertThat(state.renewalToStopAfterRefund(workshop)).isPresent();
+    }
+
     private void assertStillCancelledWithPro() throws Exception {
         var plan = plan();
         assertThat(plan.path("plan").asText()).isEqualTo("PRO");

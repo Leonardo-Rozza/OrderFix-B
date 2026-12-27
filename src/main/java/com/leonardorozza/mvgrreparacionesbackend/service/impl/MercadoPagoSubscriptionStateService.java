@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -39,6 +40,8 @@ import com.leonardorozza.mvgrreparacionesbackend.service.impl.MercadoPagoApprove
 public class MercadoPagoSubscriptionStateService {
 
     private static final String PROVIDER = "MERCADO_PAGO";
+    /** Two charges closer than this pay the same month: a late one is collected within days, the next comes a month later. */
+    private static final Duration SAME_MONTH = Duration.ofDays(15);
 
     private final SubscriptionProviderLinkRepository linkRepository;
     private final SubscriptionPaymentRepository paymentRepository;
@@ -230,10 +233,12 @@ public class MercadoPagoSubscriptionStateService {
             Instant billingAt = paymentBillingAt(response, now);
             if (isCurrentOrNewerPayment(suscripcion, dataId, billingAt)) {
                 currentCharge = true;
+                var duplicated = chargeLeftAfterRefund(suscripcion, payment, billingAt);
                 suscripcion.setMpLastPaymentAt(billingAt);
                 suscripcion.setMpLastAuthorizedPaymentId(dataId);
+                duplicated.ifPresent(charge -> keepAsLatest(suscripcion, charge));
                 if (isOperational(suscripcion) && !closureEffects.blocksRenewal(link.getId())) {
-                    applyPaymentEntitlement(suscripcion, link, payment);
+                    applyPaymentEntitlement(suscripcion, link, duplicated.orElse(payment));
                 }
             } else {
                 log.info("Factura MP histórica {} persistida sin revertir el estado vigente.", dataId);
@@ -304,6 +309,26 @@ public class MercadoPagoSubscriptionStateService {
         }
         return new CancellationState(subscription.getId(), link.getId(), link.getExternalSubscriptionId(),
                 link.getExternalReference(), link.getCancellationConfirmedAt() != null);
+    }
+
+    /**
+     * Present while the last month was given back in full and Mercado Pago would still charge the next one. It is read
+     * from what is stored, so a cancellation that failed is found again. A new contract starts without a last payment.
+     */
+    @Transactional(readOnly = true)
+    public Optional<CancellationState> renewalToStopAfterRefund(Long tallerId) {
+        Suscripcion subscription = suscripcionRepository.findByTallerId(tallerId).orElse(null);
+        if (subscription == null || subscription.getMpLastAuthorizedPaymentId() == null
+                || !isOperational(subscription)) return Optional.empty();
+        boolean refunded = paymentRepository.findByProviderAndExternalAuthorizedPaymentId(
+                        PROVIDER, subscription.getMpLastAuthorizedPaymentId())
+                .filter(payment -> "refunded".equals(payment.getPaymentStatus())).isPresent();
+        if (!refunded) return Optional.empty();
+        // A closed account stops its renewal on its own path.
+        return linkRepository.findFirstBySuscripcionIdAndCurrentTrueOrderByIdDesc(subscription.getId())
+                .filter(link -> link.getExternalSubscriptionId() != null && !renewalStoppedLocally(link)
+                        && !closureEffects.blocksRenewal(link.getId()))
+                .map(link -> cancellationState(tallerId));
     }
 
     /** Called only after a bound provider confirmation, or when no remote subscription exists. */
@@ -512,9 +537,35 @@ public class MercadoPagoSubscriptionStateService {
                 || "rejected".equals(payment.getPaymentStatus())
                 || !isBlockingPaymentStatus(payment.getPaymentStatus(), payment.getStatusDetail())
                 || !isOperational(subscription) || subscription.getPlan() != PlanType.PRO) return;
+        var duplicated = chargeLeftAfterRefund(subscription, payment, subscription.getMpLastPaymentAt());
+        if (duplicated.isPresent()) {
+            keepAsLatest(subscription, duplicated.get());
+            suscripcionRepository.save(subscription);
+            return;
+        }
         subscription.setPlan(PlanType.FREE);
         subscription.setEstado(EstadoSuscripcion.ACTIVA);
         suscripcionRepository.save(subscription);
+    }
+
+    /** Giving back a duplicated charge leaves the month paid with the other one. */
+    private Optional<SubscriptionPayment> chargeLeftAfterRefund(Suscripcion subscription, SubscriptionPayment returned,
+                                                                Instant billingAt) {
+        if (returned.getId() == null || "rejected".equals(returned.getPaymentStatus())
+                || !isBlockingPaymentStatus(returned.getPaymentStatus(), returned.getStatusDetail())) {
+            return Optional.empty();
+        }
+        Instant charged = returned.getApprovedAt() == null ? billingAt : returned.getApprovedAt();
+        if (charged == null) return Optional.empty();
+        return paymentRepository.findOtherChargesApprovedBetween(subscription.getId(), returned.getId(),
+                        charged.minus(SAME_MONTH), charged.plus(SAME_MONTH)).stream()
+                .filter(charge -> isSuccessfulPaymentStatus(charge.getPaymentStatus(), charge.getStatusDetail()))
+                .findFirst();
+    }
+
+    private void keepAsLatest(Suscripcion subscription, SubscriptionPayment charge) {
+        subscription.setMpLastPaymentAt(charge.getDebitAt() == null ? charge.getApprovedAt() : charge.getDebitAt());
+        subscription.setMpLastAuthorizedPaymentId(charge.getExternalAuthorizedPaymentId());
     }
 
     /** Only a workshop that had PRO can lose it: a rejected first payment, or a pause before it, changes nothing. */

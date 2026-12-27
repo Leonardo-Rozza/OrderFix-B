@@ -456,6 +456,16 @@ public class MercadoPagoService {
         }
         var currentInvoice = mergeCurrentPaymentState(invoice, actual);
         subscriptionStateService.applyAuthorizedPayment(currentInvoice.id(), currentInvoice, captured, evidence);
+        stopRenewalAfterRefund(captured.tallerId());
+    }
+
+    /** A month given back in full is not charged again. If Mercado Pago does not confirm it, the notice is retried. */
+    private void stopRenewalAfterRefund(Long tallerId) {
+        var renewal = subscriptionStateService.renewalToStopAfterRefund(tallerId).orElse(null);
+        if (renewal == null) return;
+        cancelRemote(renewal);
+        subscriptionStateService.applyLocalCancellation(tallerId, renewal);
+        log.info("Renovación del taller {} cancelada por el reembolso de su último cobro.", tallerId);
     }
 
     private MercadoPagoPaymentResponse readActualPayment(String paymentId) {

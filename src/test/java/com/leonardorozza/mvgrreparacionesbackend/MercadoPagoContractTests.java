@@ -810,6 +810,41 @@ class MercadoPagoContractTests {
         server.verify();
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aRefundThatEndsProCancelsTheRenewalOrIsRetried(boolean confirmed) {
+        when(inboxService.register(anyString(), anyString(), anyString(), anyString(), anyInt()))
+                .thenReturn(new PaymentEventInboxService.EventClaim(true, 41L, "payment", "7008"));
+        var renewal = new MercadoPagoSubscriptionStateService.CancellationState(21L, 11L, "pre-1", EXTERNAL_REFERENCE, false);
+        when(subscriptionStateService.renewalToStopAfterRefund(7L)).thenReturn(java.util.Optional.of(renewal));
+        server.expect(requestTo(API_URL + "/v1/payments/7008")).andRespond(withSuccess(
+                paymentJson("7008", 100200300L, "24900.00", "refunded", "refunded", "24900.00"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(API_URL + "/authorized_payments/search?payment_id=7008")).andRespond(withSuccess("""
+                {"paging":{"total":1},"results":[%s]}
+                """.formatted(authorizedPaymentJson("7008")), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(API_URL + "/preapproval/pre-1")).andExpect(method(HttpMethod.PUT))
+                .andExpect(content().json("{\"status\":\"cancelled\"}", true))
+                .andRespond(confirmed
+                        ? withSuccess(preapprovalJson("pre-1", "cancelled", "24900.00"), MediaType.APPLICATION_JSON)
+                        : withServerError());
+        if (!confirmed) stillAuthorizedWhenRead();
+
+        service.procesarNotificacion("payment.updated", "7008", "event-refund", "request-refund");
+
+        var order = inOrder(subscriptionStateService);
+        order.verify(subscriptionStateService).applyAuthorizedPayment(eq("9001"), any(), any(), nullable(
+                MercadoPagoApprovedPaymentEvidenceClient.ApprovedPaymentEvidence.class));
+        order.verify(subscriptionStateService).renewalToStopAfterRefund(7L);
+        if (confirmed) {
+            verify(subscriptionStateService).applyLocalCancellation(7L, renewal);
+            verify(inboxService).markProcessed(41L);
+        } else {
+            verify(subscriptionStateService, never()).applyLocalCancellation(anyLong(), any());
+            verify(inboxService).markFailed(eq(41L), isA(PagoException.class));
+        }
+        server.verify();
+    }
+
     @Test
     void chargebackConResolucionFavorableNoEsOcultadoPorElMontoReintegrado() {
         var claim = new PaymentEventInboxService.EventClaim(true, 42L, "payment", "7007");
