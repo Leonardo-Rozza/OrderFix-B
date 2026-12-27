@@ -1,6 +1,10 @@
 package com.leonardorozza.mvgrreparacionesbackend.config.mercadopago;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.env.PropertiesPropertySourceLoader;
+import org.springframework.core.io.FileSystemResource;
+
+import java.io.IOException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,6 +20,16 @@ class MercadoPagoPropertiesTests {
 
         assertThat(properties.getCurrency()).isEqualTo("ARS");
         assertThat(properties.getApiUrl()).isEqualTo("https://api.mercadopago.com");
+    }
+
+    /** Mercado Pago shows this text on the payment page, and Spring does not read .properties files as UTF-8. */
+    @Test
+    void elNombreDeLaSuscripcionLlegaConSusAcentos() throws IOException {
+        var source = new PropertiesPropertySourceLoader()
+                .load("main", new FileSystemResource("src/main/resources/application.properties")).getFirst();
+
+        assertThat(String.valueOf(source.getProperty("mercadopago.reason")))
+                .isEqualTo("${MP_REASON:OrdenFix PRO - Suscripción mensual}");
     }
 
     @Test
