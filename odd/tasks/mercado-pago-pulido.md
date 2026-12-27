@@ -91,6 +91,10 @@ Case 4 (approved, every notice answered 503): the reconciliation found the charg
 Extra case: that one was cancelled from Mercado Pago, not from OrdenFix; the notice came in and PRO stays until the paid date.
 Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while the server allows only the owner: fixed in the web.
 
+### M11: Mercado Pago limits the reconciliation
+- [ ] On 2026-12-27 at 19:00 UTC the scheduled reconciliation of the trial got three 429 answers in a second, with only a few subscriptions.
+  It was logged and left for the next run. Check the pace, the retry and the 6-hour wait before opening payments.
+
 ### M10: celebrate becoming PRO (asked on 2026-12-27, for later)
 The return screen only says "Ya sos PRO" and the owner wants something better: an animation and the new features to enjoy.
 - [ ] First payment: a short celebration and the unlocked features, each one opening its screen. Still with reduced motion.
