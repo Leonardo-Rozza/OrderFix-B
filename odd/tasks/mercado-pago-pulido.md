@@ -76,6 +76,12 @@ Whether the payer must use the same email as the workshop's contact, whether the
 many times a rejected charge is retried, and that the new amount reaches the next charge. The documentation does not say.
 
 ## M8: what the test cycle needs
+2026-12-27, trial running with the test seller and buyer. Found so far, both fixed with a failing test first, not published:
+- `e4201bf`: the subscription name reached the payment page as "SuscripciÃ³n" (Spring reads `.properties` as ISO-8859-1).
+- `1afcb4d`: charges were searched with `limit=50` and Mercado Pago answers 400 from 20 up, so every reconciliation failed. Now 12.
+  The order `sort=date_created&criteria=desc` is accepted, but whether it is honoured is still unchecked: it needs two charges.
+Case 1 (open and leave): checkout created as pending, no charge, free trial untouched.
+
 2026-12-27: the local stack is ready (`ops/mercado-pago-ensayo`, checked with `--sin-mp`: V72 on an empty database, web and API under one
 address, notices logged and switchable, everything stops together). Missing: the two test accounts and their application (owner),
 `claves.env`, and installing `cloudflared` (owner's yes).
