@@ -107,6 +107,10 @@ Pending: 5 and 7, with a third workshop. The free plan said "1 Empleados" while 
   cancellation is retried with the notice. A partial refund or a chargeback ends PRO and leaves the renewal as it is.
 - [x] Refunding a duplicated charge took PRO away, against the published terms. The other charge (within 15 days) now keeps it.
 - [ ] A real refund has not been tried in the trial yet.
+- [ ] Case 7: closing the workshop account is switched on only in the trial copy (`ORDENFIX_CUENTA_CIERRE_HTTP_ENABLED`,
+  `VITE_WORKSHOP_CLOSURE_ENABLED`); the owner closes CeluShop. It stays off in production, where closures are handled by hand.
+- [ ] Found reading the code: closing cancels the renewal, and restoring within the 7 days leaves the workshop on the free plan with paid
+  days left (`closureBlocked` in `SubscriptionEntitlementPolicy`), courtesies included. Waits for the owner's decision.
 - [x] Mercado Pago sent the payment notices before its invoice existed (404). The retry came a minute later in the trial and would take up
   to five in production, while the return screen gives up at 60 seconds. Now it is tried again after 5, 10 and 20 seconds, never after
   a 429; the default attempts went from 8 to 11 to keep the later ones.
