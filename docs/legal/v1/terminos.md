@@ -55,7 +55,7 @@ Si contratás PRO:
 - si contratás con un precio promocional, antes de confirmar ves cuántos meses dura y qué precio sigue después. Ese paso al precio habitual forma parte de lo que contratás, y te lo recordamos por email antes de que ocurra;
 - si el precio habitual cambia, te avisamos por email con al menos 30 días de anticipación, y podés cancelar antes de que se aplique.
 
-Si contratás como consumidor, podés arrepentirte dentro de los 10 días corridos desde la contratación, sin costo y sin dar motivos, escribiendo a [EMAIL DE CONTACTO].
+Si contratás como consumidor, podés arrepentirte dentro de los 10 días corridos desde la contratación, sin costo y sin dar motivos, desde el "Botón de arrepentimiento" del sitio o escribiendo a [EMAIL DE CONTACTO]. La ley prevé excepciones, como un servicio que ya usaste.
 
 ## 6. Uso permitido
 
@@ -113,7 +113,7 @@ El software, la marca y el diseño de OrdenFix son nuestros o tenemos derecho a 
 
 ## 11. Suspensión y baja
 
-Podés cerrar tu cuenta cuando quieras, desde la aplicación si la opción está disponible o escribiendo a [EMAIL DE CONTACTO]. El cierre se puede deshacer durante 7 días corridos. Después, eliminamos o anonimizamos los datos dentro de los 30 días siguientes, salvo los que la ley nos obligue a conservar.
+Podés cerrar tu cuenta cuando quieras, desde el "Botón de baja de servicio" del sitio, sin iniciar sesión, o escribiendo a [EMAIL DE CONTACTO]. Te damos un código en el momento y, antes de cerrarla, comprobamos que la cuenta sea tuya. El cierre se puede deshacer durante 7 días corridos. Después, eliminamos o anonimizamos los datos dentro de los 30 días siguientes, salvo los que la ley nos obligue a conservar.
 
 Podemos suspender una cuenta si incumple estos términos de forma grave, si hay un riesgo de seguridad o si lo ordena una autoridad. Salvo urgencia, te avisamos antes para que puedas responder o corregirlo. En todos los casos vas a poder pedir una copia de tus datos, excepto que la ley lo impida.
 

@@ -15,8 +15,8 @@ Al crear la cuenta hay una casilla sin marcar, con enlaces a los dos textos. Sin
 ## Preguntas para el abogado
 
 1. **Consumo.** Los clientes son talleres, muchos de una sola persona. ¿Se les aplica la Ley 24.240? De eso dependen los 10 días de arrepentimiento, la jurisdicción y los límites de responsabilidad.
-2. **Botones obligatorios.** ¿Hay que mostrar "Botón de arrepentimiento" y "Botón de baja de servicio" según la Disposición 954/2025, y cumplir el horario de atención que fija? Hoy la baja de PRO se hace dentro de la cuenta y el arrepentimiento es por email.
-3. **Devoluciones.** Cancelar no devuelve los días que quedan; sí se devuelven los cobros duplicados o erróneos. ¿Está bien expresado?
+2. **Botones obligatorios.** El sitio va a mostrar "Botón de arrepentimiento" y "Botón de baja de servicio" al pie y en el ingreso (Disposición 954/2025). Sin iniciar sesión se pide con un email y se recibe un código en el momento; después comprobamos quién lo pide y respondemos por email. ¿Están bien así, alcanza esa comprobación (Disposición 3/2026) y hay que cumplir el horario de atención que se fija?
+3. **Devoluciones.** ¿A quién que se arrepiente en los 10 días hay que devolverle el pago, si ya usó PRO o lo contrató para su taller? Además, cancelar no devuelve los días que quedan; sí se devuelven los cobros duplicados o erróneos. ¿Está bien expresado?
 4. **Precio promocional.** ¿Alcanza con mostrar el precio, los meses y el precio posterior antes de confirmar, y recordarlo por email?
 5. **Datos de los clientes del taller.** El texto dice que el taller es el responsable y OrdenFix actúa por cuenta suya. ¿Alcanza la sección 7 de los términos o hace falta un contrato aparte de tratamiento de datos?
 6. **PIN, patrón y fotos.** El taller se compromete a pedir la autorización de su cliente. ¿Es suficiente para OrdenFix, que los guarda?

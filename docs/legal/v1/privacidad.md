@@ -26,6 +26,7 @@ Hay dos situaciones distintas:
 - nombre, teléfono y datos de cobro del taller;
 - plan contratado y estado de los pagos de la suscripción. No guardamos datos de tarjetas: los maneja Mercado Pago;
 - documentos legales aceptados, con la fecha, la dirección IP y el navegador usados;
+- si pedís una baja o un arrepentimiento: el email y el comentario que escribas, con la fecha y el código del pedido, aunque no tengas cuenta;
 - dirección IP y registros técnicos, para proteger las cuentas y resolver fallas.
 
 **De los clientes de los talleres, cargados por cada taller:**
@@ -90,6 +91,7 @@ Algunos de estos proveedores guardan o procesan datos en otros países, incluido
 - **Fotos:** hasta que el taller las elimine y, como máximo, 5 años desde que se cargan.
 - **Registros técnicos y de errores:** hasta 90 días.
 - **Constancias de documentos aceptados:** mientras exista la cuenta y durante el plazo en que puedan necesitarse ante un reclamo.
+- **Pedidos de baja y arrepentimiento:** durante el plazo en que puedan necesitarse ante un reclamo, aunque se cierre la cuenta.
 - **Datos de facturación:** el plazo que exijan las normas fiscales.
 
 Si se cierra la cuenta del taller, hay 7 días corridos para deshacerlo. Después eliminamos o anonimizamos los datos dentro de los 30 días siguientes, salvo los que debamos conservar por ley. Las copias de respaldo se eliminan a medida que se renuevan.

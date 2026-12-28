@@ -55,6 +55,36 @@ de verificación deberá contrastar una fuente autorizada y no revelar datos a u
 destinatario alternativo propuesto sólo por quien escribe. Si no puede verificarse
 la cuenta por la vía habitual, asignar revisión humana y comunicar el siguiente paso.
 
+## Pedidos del botón de baja y del botón de arrepentimiento
+
+`/baja` y `/arrepentimiento` registran el pedido en `solicitudes_consumidor` y le muestran un código a la persona. Cada pedido
+manda dos emails: el comprobante a quien lo pidió y un aviso al buzón de `CONSUMER_REQUEST_EMAIL` con el estado de esa cuenta
+(taller, si es titular, plan, suscripción en Mercado Pago y último pago). **El pedido no ejecuta nada**: cualquiera puede
+escribir un email ajeno.
+
+1. Comprobar quién lo pide: responder al email de la cuenta, con el código, y esperar que confirme desde esa casilla. Para un
+   taller lo decide el titular; si lo pidió un empleado, orientarlo a Cuenta → Dar de baja mi acceso.
+2. Hacer lo pedido:
+   - `BAJA_PLAN`: el titular lo cancela en el momento desde Planes. Si no puede entrar, cancelar la suscripción en el panel de
+     Mercado Pago; el servidor toma el cambio por el aviso de Mercado Pago. PRO sigue hasta el final del período pagado.
+   - `BAJA_CUENTA`: seguir el pedido de cierre del taller de la tabla de arriba. La pantalla de cierre está apagada en producción.
+   - `ARREPENTIMIENTO`: comparar el último pago con la fecha del pedido (10 días corridos), cancelar la renovación y resolver la
+     devolución según lo que haya definido el abogado. La devolución se hace en Mercado Pago.
+3. Responder con lo que se hizo y dejarlo asentado:
+
+```sql
+UPDATE solicitudes_consumidor SET atendida_at = now(), resolucion = 'Qué se hizo'
+ WHERE codigo = 'BAJ-XXXX-XXXX' AND atendida_at IS NULL;
+```
+
+Los que faltan responder, y los emails que no salieron después de 12 intentos (también queda un error en los registros):
+
+```sql
+SELECT codigo, tipo, email, created_at FROM solicitudes_consumidor WHERE atendida_at IS NULL ORDER BY created_at;
+SELECT s.codigo, e.destino FROM solicitud_consumidor_emails e JOIN solicitudes_consumidor s ON s.id = e.solicitud_id
+ WHERE e.aceptado_at IS NULL AND e.intentos >= 12;
+```
+
 ## Seguimiento y respuesta
 
 El registro manual distingue recepción, verificación pendiente, revisión, ejecución

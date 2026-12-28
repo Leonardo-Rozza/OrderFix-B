@@ -29,12 +29,16 @@ and gets a code on the spot.
   the state of the account, and answers and closes the request following `docs/runbooks/solicitudes-datos-y-cierre.md`.
 
 ## Tasks
-- [ ] B1 Server: table (V73), public endpoint, code, limits and both emails
-- [ ] B2 Web: buttons on the public site, sign-in, Planes and Cuenta; `/baja` and `/arrepentimiento`
-- [ ] B3 Terms and privacy drafts (they go out in 1.1), questions for the lawyer and runbook
+- [x] B1 Server: table (V73), public endpoint, code, limits and both emails
+- [x] B2 Web: buttons on the public site, sign-in, Planes and Cuenta; `/baja` and `/arrepentimiento`
+- [x] B3 Terms and privacy drafts (they go out in 1.1), questions for the lawyer and runbook
 - [ ] B4 Screenshots and the owner's opinion, then the long suites
 - [ ] B5 Publish, server first: the web needs the endpoint. Needs the owner's yes
 
 TDD on. Runners: `./mvnw test`, `./mvnw verify` (JDK 21, Docker) and `npm test`, Playwright in the web.
 
 ## Evidence
+- B1 `c68ff43`: `ConsumerRequestIT` 16/16 on PostgreSQL with the real admission guard, `PostgresMigrationIT` 11/11 at V73, filters 27/27.
+- B2 (web): the new tests failed first for the missing screens, then 1409 of the focused web tests passed. `SuscripcionResultadoPage` failed
+  once under load and passed alone (11/11). Browser: the whole path from the landing passes at 320, 390, landscape and WebKit.
+- Pending: a run of web and server together, `./mvnw verify`, `npm test`, lint and the full `scripts/e2e-docker.sh`.
