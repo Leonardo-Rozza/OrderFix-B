@@ -386,6 +386,11 @@ Plan y consumo del taller actual. Úsalo para la pantalla de Planes y el banner 
 }
 ```
 
+**Según el rol:** el empleado (USER) recibe el mismo contrato con los datos de facturación en `null`:
+`proximoCobro`, `ofertaPro`, `accesoProHasta`, `renovacionCancelada`, `cortesiaProHasta`, `cobroRechazado`,
+`margenHasta` y `renovacion`. `null` significa "no informado", no "no". Plan, estado, prueba, consumo,
+`funciones` y `soloLectura` llegan igual que al titular.
+
 **Margen de renovación:** mientras la renovación no esté cancelada, el PRO pago sigue hasta 3 días después
 de `accesoProHasta`. Una renovación cancelada termina exactamente en `accesoProHasta`. `margenHasta` viene con
 valor mientras el PRO sale de un pago, la renovación no está cancelada y el cobro fue rechazado o ya pasó la
@@ -1537,7 +1542,7 @@ export interface Suscripcion {
   funciones: { inventario: boolean; cobros: boolean; empleadosMultiples: boolean };
   cortesiaProHasta?: string | null;
   accesoProHasta: string | null;
-  cobroRechazado: boolean;
+  cobroRechazado: boolean | null; // null para el empleado
   margenHasta: string | null;
 }
 export interface Cliente {

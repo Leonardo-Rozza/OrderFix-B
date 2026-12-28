@@ -6,6 +6,7 @@ import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.EstadoSuscripcion;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.PlanType;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.SuscripcionRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -13,6 +14,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -51,6 +55,8 @@ class SuscripcionServiceTest {
 
     @BeforeEach
     void prepararSuscripcionDelTaller() {
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated("owner", null, AuthorityUtils.createAuthorityList("ROLE_ADMIN")));
         suscripcion = Suscripcion.builder()
                 .plan(PlanType.FREE)
                 .estado(EstadoSuscripcion.ACTIVA)
@@ -71,6 +77,8 @@ class SuscripcionServiceTest {
                 .thenReturn(SubscriptionEntitlementPolicy.RenewalNotice.NONE);
         ReflectionTestUtils.setField(servicio, "freeMaxReparacionesMes", 25);
     }
+
+    @AfterEach void clearOwner() { SecurityContextHolder.clearContext(); }
 
     @ParameterizedTest
     @CsvSource({"false, false, false", "false, true, false", "true, false, false", "true, true, true"})

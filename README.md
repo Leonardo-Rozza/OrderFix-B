@@ -66,7 +66,7 @@ datos de otro (hay tests que lo garantizan). El frontend nunca manda `tallerId`.
 - **TRIAL** concede temporalmente el mismo entitlement que PRO y no consume el tope FREE. Un plan
   PRO pausado, vencido o cancelado no mantiene funciones abiertas por el solo nombre del plan.
 - `GET /api/suscripcion` expone el plan, el consumo y un mapa `funciones` para que el front
-  habilite/oculte secciones.
+  habilite/oculte secciones. Los datos de facturación llegan solo al ADMIN; al empleado, en `null`.
 
 ### Suscripción PRO (MercadoPago)
 - `POST /api/pagos/suscripcion` crea/reutiliza de forma idempotente un preapproval y devuelve el

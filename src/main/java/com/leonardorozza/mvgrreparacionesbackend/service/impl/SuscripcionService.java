@@ -2,6 +2,7 @@ package com.leonardorozza.mvgrreparacionesbackend.service.impl;
 
 import com.leonardorozza.mvgrreparacionesbackend.config.BusinessCalendar;
 import com.leonardorozza.mvgrreparacionesbackend.config.mercadopago.MercadoPagoProperties;
+import com.leonardorozza.mvgrreparacionesbackend.config.security.RolActual;
 import com.leonardorozza.mvgrreparacionesbackend.config.tenant.TenantService;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Suscripcion;
@@ -35,6 +36,7 @@ public class SuscripcionService {
     @Value("${plan.free.max-reparaciones-mes:25}")
     private int freeMaxReparacionesMes;
 
+    /** Every member needs the features to use the app; only the owner reads the billing. */
     @Transactional(readOnly = true)
     public SuscripcionResponseDto miSuscripcion() {
         Long tallerId = tenantService.currentTallerId();
@@ -54,7 +56,7 @@ public class SuscripcionService {
                 ? (int) ChronoUnit.DAYS.between(hoy, suscripcion.getFechaFinTrial()) : null;
         var renewal = renewalNotices.resolve(suscripcion, entitlement);
 
-        return new SuscripcionResponseDto(
+        var respuesta = new SuscripcionResponseDto(
                 entitlement.plan(),
                 entitlement.estado(),
                 suscripcion.getFechaInicio(),
@@ -73,6 +75,7 @@ public class SuscripcionService {
                 renewal.margenHasta(),
                 pricing.renewal(suscripcion)
         );
+        return RolActual.esAdmin() ? respuesta : respuesta.sinFacturacion();
     }
 
     /** The charge date as the workshop lives it (Argentine calendar), derived from the instant MP reported. */

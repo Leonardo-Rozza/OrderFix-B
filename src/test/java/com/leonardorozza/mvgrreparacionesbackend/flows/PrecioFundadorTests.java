@@ -21,14 +21,19 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** The whole life of a contracted price, seen from what the workshop reads on its plan screen. */
 public class PrecioFundadorTests extends IntegrationTestBase {
     private static final BigDecimal FOUNDER = new BigDecimal("14900.00");
     private static final BigDecimal REGULAR = new BigDecimal("24900.00");
+    private static final List<String> BILLING = List.of("proximoCobro", "ofertaPro", "accesoProHasta",
+            "renovacionCancelada", "cortesiaProHasta", "cobroRechazado", "margenHasta", "renovacion");
 
     @Autowired private MercadoPagoCheckoutStateService checkout;
     @Autowired private MercadoPagoSubscriptionStateService state;
@@ -213,6 +218,36 @@ public class PrecioFundadorTests extends IntegrationTestBase {
         assertThat(plan(token).path("plan").asText()).isEqualTo("FREE");
         state.applyPreapproval(again.id(), remote(again, "paused", FOUNDER));
         assertThat(plan(token).path("estado").asText()).isEqualTo("ACTIVA");
+    }
+
+    /** Security finding: the plan endpoint is open to employees, but what the workshop pays is not theirs to read. */
+    @Test
+    void anEmployeeReadsTheFeaturesButNeverTheBilling() throws Exception {
+        String owner = workshop();
+        String email = "empleado-" + UUID.randomUUID() + "@test.com";
+        authPost("/api/usuarios", owner, json(Map.of(
+                "username", "Empleado", "email", email, "password", "secret123")))
+                .andExpect(status().isCreated());
+        verificarEmail(email);
+        String employee = login(email, "secret123");
+        pay(subscribe(owner), FOUNDER, 0);
+
+        var full = plan(owner);
+        for (String field : List.of("proximoCobro", "ofertaPro", "accesoProHasta", "renovacion",
+                "renovacionCancelada", "cobroRechazado")) {
+            assertThat(full.path(field).isNull()).as("owner reads %s", field).isFalse();
+        }
+
+        var limited = plan(employee);
+        for (String field : BILLING) {
+            assertThat(limited.has(field)).as("%s stays in the contract", field).isTrue();
+            assertThat(limited.path(field).isNull()).as("employee does not read %s", field).isTrue();
+        }
+        for (String field : List.of("plan", "estado", "fechaInicio", "fechaFinTrial", "reparacionesEsteMes",
+                "limiteReparacionesMes", "funciones", "diasRestantesPrueba", "soloLectura")) {
+            assertThat(limited.path(field)).as("employee still reads %s", field).isEqualTo(full.path(field));
+        }
+        assertThat(limited.path("funciones").path("inventario").asBoolean()).isTrue();
     }
 
     private String workshop() throws Exception {

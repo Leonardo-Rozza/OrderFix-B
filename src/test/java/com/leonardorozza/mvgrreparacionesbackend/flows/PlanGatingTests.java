@@ -175,7 +175,7 @@ class PlanGatingTests extends IntegrationTestBase {
     }
 
     @Test
-    void ofertaPublicaSeLeeSinDarPermisosDeContratacionAlEmpleado() throws Exception {
+    void laOfertaEsDelTitularYElEmpleadoNoLaLeeNiContrata() throws Exception {
         String admin = registrar("Taller Oferta", "oferta-admin@test.com");
         activarPro(admin);
         authPost("/api/usuarios", admin, json(Map.of(
@@ -188,7 +188,7 @@ class PlanGatingTests extends IntegrationTestBase {
         JsonNode oferta = respuesta.get("ofertaPro");
         assertThat(oferta).isNotNull();
         assertThat(oferta.isObject()).isTrue();
-        // Exact list: nothing from the provider's private configuration may join the public offer.
+        // Exact list: nothing from the provider's private configuration may join the offer.
         assertThat(oferta.fieldNames()).toIterable().containsExactlyInAnyOrder(
                 "precioMensual", "moneda", "contratacionDisponible", "precioDespues", "mesesPromocion");
         assertThat(oferta.get("precioMensual").isNumber()).isTrue();
@@ -202,7 +202,9 @@ class PlanGatingTests extends IntegrationTestBase {
         assertThat(respuesta.get("plan").asText()).isEqualTo("PRO");
 
         JsonNode vistaEmpleado = node(authGet("/api/suscripcion", empleado).andExpect(status().isOk()));
-        assertThat(vistaEmpleado.get("ofertaPro")).isEqualTo(oferta);
+        // The offer depends on what this workshop already paid (months of promotion left), so it is billing.
+        assertThat(vistaEmpleado.get("ofertaPro").isNull()).isTrue();
+        assertThat(vistaEmpleado.get("funciones")).isEqualTo(respuesta.get("funciones"));
         authPost("/api/pagos/suscripcion", empleado).andExpect(status().isForbidden());
         authPost("/api/pagos/suscripcion/cancelar", empleado).andExpect(status().isForbidden());
         assertThat(node(authGet("/api/suscripcion", admin).andExpect(status().isOk())).get("plan").asText())

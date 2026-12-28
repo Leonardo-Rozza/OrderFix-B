@@ -7,6 +7,7 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.*;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.*;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.*;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.*;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,6 +18,9 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.*;
@@ -40,7 +44,11 @@ class SubscriptionEntitlementServiceTest {
     private Suscripcion subscription;
     private SubscriptionProviderLink link;
 
+    @AfterEach void clearOwner() { SecurityContextHolder.clearContext(); }
+
     @BeforeEach void setup() {
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated("owner", null, AuthorityUtils.createAuthorityList("ROLE_ADMIN")));
         subscription = Suscripcion.builder().id(5L).taller(Taller.builder().id(7L).emailContacto("test@synthetic.invalid").build())
                 .plan(PlanType.PRO).estado(EstadoSuscripcion.ACTIVA).mpPreapprovalId("pre-1")
                 .mpExternalReference("ref-1").proPaidThrough(EXPIRY).consumoMes("2026-11").reparacionesMes(1).build();

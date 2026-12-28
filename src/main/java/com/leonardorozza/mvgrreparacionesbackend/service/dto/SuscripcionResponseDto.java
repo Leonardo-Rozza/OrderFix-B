@@ -20,6 +20,7 @@ import java.util.Map;
  * margenHasta = end of the 3-day margin while PRO comes from payment, the renewal is not cancelled, and either
  * the charge was rejected or the paid date passed; otherwise null.
  * renovacion = the live Mercado Pago subscription and what it charges; null when there is none or it was cancelled.
+ * Employees get the same contract with the billing fields null (not told, never "false"): see sinFacturacion.
  */
 public record SuscripcionResponseDto(
         PlanType plan,
@@ -32,12 +33,19 @@ public record SuscripcionResponseDto(
         Map<String, Boolean> funciones,
         OfertaProResponseDto ofertaPro,
         Instant accesoProHasta,
-        boolean renovacionCancelada,
+        Boolean renovacionCancelada,
         Integer diasRestantesPrueba,
         boolean soloLectura,
         LocalDate cortesiaProHasta,
-        boolean cobroRechazado,
+        Boolean cobroRechazado,
         Instant margenHasta,
         RenovacionProResponseDto renovacion
 ) {
+
+    /** What an employee may read: plan, features and usage, without what the workshop pays, until when, or how it went. */
+    public SuscripcionResponseDto sinFacturacion() {
+        return new SuscripcionResponseDto(plan, estado, fechaInicio, fechaFinTrial, null, reparacionesEsteMes,
+                limiteReparacionesMes, funciones, null, null, null, diasRestantesPrueba, soloLectura,
+                null, null, null, null);
+    }
 }
