@@ -24,13 +24,14 @@ and gets a code on the spot.
 - The answer is the same whether or not there is an account with that email.
 - Nothing is executed from the public form: anybody can write somebody else's email. A person checks who asks and does it. Whoever is
   signed in is sent to Planes, where cancelling is immediate.
+- Not on the sign-in screen (owner, 2026-12-28): whoever goes in is not there to leave. The landing is the first access and has both.
 - Emails are repeated until the provider accepts them: a duplicate is better than a lost request.
 - No desk to answer from: OrdenFix has no role above the workshop (L4 of `launch-and-operations.md`). The operator gets an email with
   the state of the account, and answers and closes the request following `docs/runbooks/solicitudes-datos-y-cierre.md`.
 
 ## Tasks
 - [x] B1 Server: table (V73), public endpoint, code, limits and both emails
-- [x] B2 Web: buttons on the public site, sign-in, Planes and Cuenta; `/baja` and `/arrepentimiento`
+- [x] B2 Web: buttons on the public site and Planes, link in Cuenta; `/baja` and `/arrepentimiento`
 - [x] B3 Terms and privacy drafts (they go out in 1.1), questions for the lawyer and runbook
 - [ ] B4 Screenshots and the owner's opinion, then the long suites
 - [ ] B5 Publish, server first: the web needs the endpoint. Needs the owner's yes
