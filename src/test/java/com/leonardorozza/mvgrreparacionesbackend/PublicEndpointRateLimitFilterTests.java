@@ -45,7 +45,8 @@ class PublicEndpointRateLimitFilterTests {
     @ParameterizedTest
     @CsvSource({"POST,/api/auth/%6Cogin", "POST,/api/%61uth/login", "POST,/api/auth/%72egister",
             "POST,/api/auth/%70assword/olvide", "GET,/api/%73eguimiento/ABCD2345",
-            "POST,/api/pagos/%77ebhook", "GET,/api/legales/%64ocumentos", "POST,/api/cuenta/%62aja-acceso"})
+            "POST,/api/pagos/%77ebhook", "GET,/api/legales/%64ocumentos", "POST,/api/cuenta/%62aja-acceso",
+            "POST,/api/%73olicitudes"})
     void anEncodedPathReachesTheSameRouteSoItSpendsTheSameLimit(String method, String encoded) throws Exception {
         RateLimitProperties properties = new RateLimitProperties();
         var one = new RateLimitProperties.Limit(1, Duration.ofMinutes(1));
@@ -54,6 +55,7 @@ class PublicEndpointRateLimitFilterTests {
         properties.setAccountRecovery(one);
         properties.setPublicTrackingRead(one);
         properties.setMercadoPagoWebhook(one);
+        properties.setConsumerRequest(one);
         var target = new PublicEndpointRateLimitFilter(properties, new MutableClock());
         String plain = java.net.URLDecoder.decode(encoded, java.nio.charset.StandardCharsets.UTF_8);
 

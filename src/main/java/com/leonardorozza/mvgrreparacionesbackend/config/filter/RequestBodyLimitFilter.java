@@ -2,6 +2,7 @@ package com.leonardorozza.mvgrreparacionesbackend.config.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ApiError;
+import com.leonardorozza.mvgrreparacionesbackend.solicitudes.ConsumerRequestController;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -50,7 +51,7 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String path = RoutedPath.of(request);
         int limit = path.startsWith("/api/auth/") || path.startsWith("/api/seguimiento/")
-                || path.startsWith("/api/pagos/webhook") ? PUBLIC_BYTES : BYTES;
+                || path.startsWith("/api/pagos/webhook") || path.equals(ConsumerRequestController.PATH) ? PUBLIC_BYTES : BYTES;
         if (request.getContentLengthLong() > limit) {
             refuse(request, response);
             return;

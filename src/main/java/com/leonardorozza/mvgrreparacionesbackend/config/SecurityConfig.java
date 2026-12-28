@@ -5,6 +5,7 @@ import com.leonardorozza.mvgrreparacionesbackend.cuenta.export.http.ExportHttpGu
 import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.http.WorkshopClosureHttpGuardFilter;
 import com.leonardorozza.mvgrreparacionesbackend.config.filter.PublicEndpointRateLimitFilter;
 import com.leonardorozza.mvgrreparacionesbackend.config.filter.RequestBodyLimitFilter;
+import com.leonardorozza.mvgrreparacionesbackend.solicitudes.ConsumerRequestController;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -82,6 +83,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/pagos/webhook").permitAll()
                         .requestMatchers("/api/seguimiento/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, ConsumerRequestController.PATH).permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         //.requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated()

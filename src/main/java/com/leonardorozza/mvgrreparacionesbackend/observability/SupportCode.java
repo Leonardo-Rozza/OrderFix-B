@@ -3,14 +3,14 @@ package com.leonardorozza.mvgrreparacionesbackend.observability;
 import java.security.SecureRandom;
 
 /** Short enough to dictate, without letters or digits that look alike: {@code K7M2-9QXD}. */
-final class SupportCode {
+public final class SupportCode {
 
     private static final String ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private SupportCode() { }
 
-    static String next() {
+    public static String next() {
         var code = new StringBuilder(9);
         for (int index = 0; index < 8; index++) {
             if (index == 4) code.append('-');

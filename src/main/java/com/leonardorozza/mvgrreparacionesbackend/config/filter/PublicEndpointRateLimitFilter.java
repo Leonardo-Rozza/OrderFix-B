@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.leonardorozza.mvgrreparacionesbackend.controller.AccountAccessExitController;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.RateLimitProperties;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ApiError;
+import com.leonardorozza.mvgrreparacionesbackend.solicitudes.ConsumerRequestController;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -116,6 +117,9 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
         if ("POST".equals(method) && "/api/pagos/webhook".equals(path)) {
             return new Policy("mp-webhook", properties.getMercadoPagoWebhook());
         }
+        if ("POST".equals(method) && ConsumerRequestController.PATH.equals(path)) {
+            return new Policy("consumer-request", properties.getConsumerRequest());
+        }
         return null;
     }
 
@@ -148,7 +152,8 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
                 properties.getAccountRecovery(),
                 properties.getPublicTrackingRead(),
                 properties.getPublicTrackingAction(),
-                properties.getMercadoPagoWebhook()}) {
+                properties.getMercadoPagoWebhook(),
+                properties.getConsumerRequest()}) {
             if (limit.getWindow().compareTo(longest) > 0) {
                 longest = limit.getWindow();
             }

@@ -39,6 +39,7 @@ public class RateLimitProperties {
     private Limit publicTrackingRead = new Limit(60, Duration.ofMinutes(1));
     private Limit publicTrackingAction = new Limit(10, Duration.ofMinutes(10));
     private Limit mercadoPagoWebhook = new Limit(300, Duration.ofMinutes(1));
+    private Limit consumerRequest = new Limit(5, Duration.ofHours(1));
 
     @PostConstruct
     void validate() {
@@ -55,6 +56,7 @@ public class RateLimitProperties {
         validate("public-tracking-read", publicTrackingRead);
         validate("public-tracking-action", publicTrackingAction);
         validate("mercado-pago-webhook", mercadoPagoWebhook);
+        validate("consumer-request", consumerRequest);
     }
 
     private void validate(String name, Limit limit) {

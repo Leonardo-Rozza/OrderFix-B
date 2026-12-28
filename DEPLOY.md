@@ -116,6 +116,7 @@ internet hacia `oauth2.googleapis.com` y `openidconnect.googleapis.com`. Si Goog
 | `RATE_LIMIT_TRACKING_READ_REQUESTS` / `RATE_LIMIT_TRACKING_READ_WINDOW` | `60` / `1m` | Lectura de seguimiento público |
 | `RATE_LIMIT_TRACKING_ACTION_REQUESTS` / `RATE_LIMIT_TRACKING_ACTION_WINDOW` | `10` / `10m` | Aprobación/rechazo público |
 | `RATE_LIMIT_MP_WEBHOOK_REQUESTS` / `RATE_LIMIT_MP_WEBHOOK_WINDOW` | `300` / `1m` | Webhook de Mercado Pago |
+| `RATE_LIMIT_CONSUMER_REQUESTS` / `RATE_LIMIT_CONSUMER_WINDOW` | `5` / `1h` | Pedidos públicos de baja y arrepentimiento |
 
 El limitador vive en memoria: con varias réplicas, complementalo con un límite compartido en el
 load balancer/WAF/API gateway. `X-Forwarded-For` solo se interpreta si el peer del socket está dentro
@@ -155,6 +156,7 @@ Opt-ins por canal (todos requieren además `MAIL_ENABLED=true` y `API_KEY_RESEND
 | `ORDENFIX_REPARACIONES_EMAIL_ENABLED` | `false` | Captura eventos "equipo listo" para avisar al cliente |
 | `ORDENFIX_REPARACIONES_EMAIL_DELIVERYENABLED` | `false` | Registra el transporte HTTPS de esos avisos |
 | `ORDENFIX_REPARACIONES_EMAIL_SCHEDULERENABLED` | `false` | Agenda el worker que los envía |
+| `CONSUMER_REQUEST_EMAIL` | `contacto@orden-fix.com.ar` | Buzón que recibe cada pedido de baja o arrepentimiento |
 | `ORDENFIX_CLOSURE_NOTIFICATIONS_ENABLED` | `false` | Registra el adaptador de avisos de cierre de cuenta |
 | `ORDENFIX_CLOSURE_NOTIFICATIONS_SCHEDULED` | `false` | Agenda el envío de avisos de cierre |
 
