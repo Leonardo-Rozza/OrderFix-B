@@ -1,6 +1,6 @@
 # Leave whenever they want: baja and arrepentimiento buttons
 
-Status: live since 2026-12-28. The delivery of both emails is still to be seen in production.
+Status: live since 2026-12-28. Both emails seen in production by the owner, with the same code.
 Asked by the owner on 2026-12-28, taking Americanos (`src/modules/consumer-requests`, `/baja`, `/arrepentimiento`) as the model.
 
 ## Objective
@@ -35,7 +35,7 @@ and gets a code on the spot.
 - [x] B3 Terms and privacy drafts (they go out in 1.1), questions for the lawyer and runbook
 - [x] B4 Screenshots and the owner's opinion, then the long suites
 - [x] B5 Published 2026-12-28 with the owner's yes, server (`d5011c8`) first and then web (`7196cf2`)
-- [ ] B6 One real request in production: the code by email and the alert in the mailbox
+- [x] B6 One real request in production: the code by email and the alert in the mailbox (owner, 2026-12-28)
 
 TDD on. Runners: `./mvnw test`, `./mvnw verify` (JDK 21, Docker) and `npm test`, Playwright in the web.
 
