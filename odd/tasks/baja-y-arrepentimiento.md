@@ -1,6 +1,6 @@
 # Leave whenever they want: baja and arrepentimiento buttons
 
-Status: in progress on `feat/baja-y-arrepentimiento` in both repositories. Nothing published.
+Status: live since 2026-12-28. The delivery of both emails is still to be seen in production.
 Asked by the owner on 2026-12-28, taking Americanos (`src/modules/consumer-requests`, `/baja`, `/arrepentimiento`) as the model.
 
 ## Objective
@@ -34,7 +34,8 @@ and gets a code on the spot.
 - [x] B2 Web: buttons on the public site and Planes, link in Cuenta; `/baja` and `/arrepentimiento`
 - [x] B3 Terms and privacy drafts (they go out in 1.1), questions for the lawyer and runbook
 - [x] B4 Screenshots and the owner's opinion, then the long suites
-- [ ] B5 Publish, server first: the web needs the endpoint. Needs the owner's yes
+- [x] B5 Published 2026-12-28 with the owner's yes, server (`d5011c8`) first and then web (`7196cf2`)
+- [ ] B6 One real request in production: the code by email and the alert in the mailbox
 
 TDD on. Runners: `./mvnw test`, `./mvnw verify` (JDK 21, Docker) and `npm test`, Playwright in the web.
 
@@ -53,3 +54,4 @@ TDD on. Runners: `./mvnw test`, `./mvnw verify` (JDK 21, Docker) and `npm test`,
   `/var`, whose symlink on macOS breaks one of them; Playwright in Docker 331 passed and 3 more on the retry, all in screens this branch does
   not touch.
 - Not tried: real delivery of both emails, which are off locally.
+- Production: the server answers 400 to an empty request and accepts the site's origin; the landing links both pages; CI green in both.
