@@ -56,3 +56,5 @@ TDD on. Runners: `./mvnw test`, `./mvnw verify` (JDK 21, Docker) and `npm test`,
   not touch.
 - Not tried: real delivery of both emails, which are off locally.
 - Production: the server answers 400 to an empty request and accepts the site's origin; the landing links both pages; CI green in both.
+- Reply addresses (`33407b9`): the new tests failed first; then the full `./mvnw verify`, 2988 unit and 1017 integration tests, no failures, 10
+  skipped. Not published. Pressing reply on a real email is still to be tried.
