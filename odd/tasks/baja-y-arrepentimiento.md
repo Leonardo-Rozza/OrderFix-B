@@ -33,7 +33,7 @@ and gets a code on the spot.
 - [x] B1 Server: table (V73), public endpoint, code, limits and both emails
 - [x] B2 Web: buttons on the public site and Planes, link in Cuenta; `/baja` and `/arrepentimiento`
 - [x] B3 Terms and privacy drafts (they go out in 1.1), questions for the lawyer and runbook
-- [ ] B4 Screenshots and the owner's opinion, then the long suites
+- [x] B4 Screenshots and the owner's opinion, then the long suites
 - [ ] B5 Publish, server first: the web needs the endpoint. Needs the owner's yes
 
 TDD on. Runners: `./mvnw test`, `./mvnw verify` (JDK 21, Docker) and `npm test`, Playwright in the web.
@@ -42,4 +42,14 @@ TDD on. Runners: `./mvnw test`, `./mvnw verify` (JDK 21, Docker) and `npm test`,
 - B1 `c68ff43`: `ConsumerRequestIT` 16/16 on PostgreSQL with the real admission guard, `PostgresMigrationIT` 11/11 at V73, filters 27/27.
 - B2 (web): the new tests failed first for the missing screens, then 1409 of the focused web tests passed. `SuscripcionResultadoPage` failed
   once under load and passed alone (11/11). Browser: the whole path from the landing passes at 320, 390, landscape and WebKit.
-- Pending: a run of web and server together, `./mvnw verify`, `npm test`, lint and the full `scripts/e2e-docker.sh`.
+- Sign-in without the buttons (web `7196cf2`): its test failed first, then 37/37 with the public site and the requests.
+- Web and server together (2026-12-28, local, PostgreSQL, mail off): request from the landing at 393x670, 201, code on screen equal to the
+  stored one, both emails queued, sixth request from the same address answered 429.
+- Server, full `./mvnw verify`: 2981 unit and 1016 integration tests, no failures, 10 skipped.
+- Web: build and prerender; ESLint clean without the ignored `release-validation.local/`; 3200/3201 unit tests in two full
+  runs, one of them on an idle machine: `SuscripcionResultadoPage` fails in the full run and passes alone. It fails the same way on `main`:
+  Node blocks the test for 1.5 to 3.3 s while it loads a package from the external disk, so the 4 s poll lands past the 6 s wait. With a
+  longer wait the full run of `main` passes 3184/3184. Not a fault of the screen; the wait is left as it is, outside this feature; release checks 47/47 with `TMPDIR` outside
+  `/var`, whose symlink on macOS breaks one of them; Playwright in Docker 331 passed and 3 more on the retry, all in screens this branch does
+  not touch.
+- Not tried: real delivery of both emails, which are off locally.
