@@ -41,8 +41,9 @@ final class ConsumerRequestEmailTemplate {
         lines.add("Lo pidió: " + notice.email() + ", el " + format(MOMENT, notice.receivedAt(), zone) + ".");
         lines.add(account.map(found -> describe(found, zone)).orElse("No hay ninguna cuenta con ese email."));
         if (notice.reason() != null) lines.add("Comentario: " + notice.reason());
-        lines.add("Cualquiera puede escribir un email ajeno: comprobá quién lo pide antes de hacer algo, y respondele a su email"
-                + " con el código.");
+        lines.add("Cualquiera puede escribir un email ajeno: comprobá quién lo pide antes de hacer algo.");
+        lines.add("Si respondés este email, le llega a esa persona. Poné el código y borrá el texto citado: tiene datos del taller"
+                + " que quizá no le corresponde ver.");
         return render("Pedido de " + notice.type().label() + " · " + notice.code(), notice.code(),
                 "Hay un pedido para responder.", lines);
     }

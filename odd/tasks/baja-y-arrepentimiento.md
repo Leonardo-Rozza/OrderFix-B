@@ -35,6 +35,7 @@ and gets a code on the spot.
 - [x] B3 Terms and privacy drafts (they go out in 1.1), questions for the lawyer and runbook
 - [x] B4 Screenshots and the owner's opinion, then the long suites
 - [x] B5 Published 2026-12-28 with the owner's yes, server (`d5011c8`) first and then web (`7196cf2`)
+- [ ] B7 Answers reach the other side: `Reply-To` in both emails (asked by the owner 2026-12-28, `fix/respuestas-solicitudes`)
 - [x] B6 One real request in production: the code by email and the alert in the mailbox (owner, 2026-12-28)
 
 TDD on. Runners: `./mvnw test`, `./mvnw verify` (JDK 21, Docker) and `npm test`, Playwright in the web.

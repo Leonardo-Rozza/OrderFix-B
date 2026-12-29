@@ -39,8 +39,14 @@ public class ResendEmailSender implements EmailSender {
     @Override
     public EmailDeliveryOutcome enviarReservado(EmailDeliveryGuard.Permit permit, String para, String asunto,
                                                 String cuerpoTexto, String cuerpoHtml) {
+        return enviarReservado(permit, para, asunto, cuerpoTexto, cuerpoHtml, null);
+    }
+
+    @Override
+    public EmailDeliveryOutcome enviarReservado(EmailDeliveryGuard.Permit permit, String para, String asunto,
+                                                String cuerpoTexto, String cuerpoHtml, String responderA) {
         if (!enabled) return disabled();
-        return enviarMensaje(permit, para, asunto, cuerpoTexto, cuerpoHtml);
+        return enviarMensaje(permit, para, asunto, cuerpoTexto, cuerpoHtml, responderA);
     }
 
     private EmailDeliveryOutcome enviarDirecto(String para, String asunto, String cuerpoTexto,
@@ -50,11 +56,11 @@ public class ResendEmailSender implements EmailSender {
         try { admission = guard.reserve(para, EmailDeliveryGuard.Channel.ACCOUNT); }
         catch (RuntimeException unavailable) { return finish(EmailDeliveryOutcome.UNAVAILABLE); }
         if (admission == null || !admission.admitted()) return finish(denial(admission));
-        return enviarMensaje(admission.permit(), para, asunto, cuerpoTexto, cuerpoHtml);
+        return enviarMensaje(admission.permit(), para, asunto, cuerpoTexto, cuerpoHtml, null);
     }
 
     private EmailDeliveryOutcome enviarMensaje(EmailDeliveryGuard.Permit permit, String para, String asunto,
-                                               String cuerpoTexto, String cuerpoHtml) {
+                                               String cuerpoTexto, String cuerpoHtml, String responderA) {
         ResendEmailClient client;
         ResendEmailClient.Prepared prepared;
         try {
@@ -63,7 +69,7 @@ public class ResendEmailSender implements EmailSender {
                 log.warn("Email transaccional omitido: HTTPS no configurado.");
                 return finish(EmailDeliveryOutcome.PRE_SEND_FAILURE);
             }
-            prepared = client.prepare(new ResendEmailClient.Message(from, para, asunto, cuerpoTexto, cuerpoHtml));
+            prepared = client.prepare(new ResendEmailClient.Message(from, para, asunto, cuerpoTexto, cuerpoHtml, responderA));
         } catch (ResendEmailClient.InvalidMessageException invalid) {
             log.error("No se pudo enviar el email transaccional ({}).", describe(invalid.reason()));
             return finish(EmailDeliveryOutcome.PRE_SEND_FAILURE);

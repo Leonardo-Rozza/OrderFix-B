@@ -75,7 +75,9 @@ public class ConsumerRequestMailer {
         if (!admission.admitted()) return EmailDeliveryOutcome.UNAVAILABLE;
         var content = toOperator ? ConsumerRequestEmailTemplate.forOperator(notice, account(notice.email()), calendar.zone())
                 : ConsumerRequestEmailTemplate.forRequester(notice, operatorEmail);
-        return sender.enviarReservado(admission.permit(), recipient, content.subject(), content.plainText(), content.html());
+        // The sender reads no mail: each side answers the other.
+        return sender.enviarReservado(admission.permit(), recipient, content.subject(), content.plainText(), content.html(),
+                toOperator ? notice.email() : operatorEmail);
     }
 
     private Notice notice(UUID id) {

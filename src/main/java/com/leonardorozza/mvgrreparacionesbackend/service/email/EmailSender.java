@@ -17,4 +17,10 @@ public interface EmailSender {
                                                  String cuerpoTexto, String cuerpoHtml) {
         throw new UnsupportedOperationException("Reserved email delivery is not implemented");
     }
+
+    /** Same, for the emails a person may answer: the answer goes to {@code responderA} instead of the sender. */
+    default EmailDeliveryOutcome enviarReservado(EmailDeliveryGuard.Permit permit, String para, String asunto,
+                                                 String cuerpoTexto, String cuerpoHtml, String responderA) {
+        throw new UnsupportedOperationException("Reserved email delivery with a reply address is not implemented");
+    }
 }

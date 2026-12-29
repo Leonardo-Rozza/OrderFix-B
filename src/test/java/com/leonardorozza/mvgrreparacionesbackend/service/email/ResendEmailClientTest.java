@@ -121,6 +121,28 @@ class ResendEmailClientTest {
         assertThat(JSON.readTree(observed.getFirst().body()).has("text")).isFalse();
     }
 
+    @Test void repliesGoToTheAddressTheMessageNames() throws Exception {
+        ResendEmailClient client = client(Duration.ofSeconds(3));
+        reply(200, "{\"id\":\"accepted-with-reply\"}");
+        assertThat(client.send(client.prepare(new ResendEmailClient.Message(FROM, TO, SUBJECT, TEXT, HTML, "ana@synthetic.invalid"))))
+                .isEqualTo(ACCEPTED);
+        JsonNode body = JSON.readTree(observed.getFirst().body());
+        assertThat(body.path("reply_to").size()).isEqualTo(1);
+        assertThat(body.path("reply_to").path(0).textValue()).isEqualTo("ana@synthetic.invalid");
+        assertThat(body.get("to").get(0).textValue()).isEqualTo(TO);
+    }
+
+    /** Losing the email is worse than losing the shortcut to answer it. */
+    @ParameterizedTest @NullAndEmptySource
+    @ValueSource(strings = {"invalid@@synthetic.invalid", "a@synthetic.invalid, b@synthetic.invalid", "a@synthetic.invalid\r\nBcc: b@synthetic.invalid"})
+    void anUnusableReplyAddressIsLeftOutAndTheEmailStillLeaves(String replyTo) throws Exception {
+        ResendEmailClient client = client(Duration.ofSeconds(3));
+        reply(200, "{\"id\":\"accepted-without-reply\"}");
+        assertThat(client.send(client.prepare(new ResendEmailClient.Message(FROM, TO, SUBJECT, TEXT, HTML, replyTo))))
+                .isEqualTo(ACCEPTED);
+        assertThat(JSON.readTree(observed.getFirst().body()).has("reply_to")).isFalse();
+    }
+
     @ParameterizedTest @NullAndEmptySource @ValueSource(strings = {" ", "re_bad\r\nsecret", "re_bad key"})
     void missingOrInvalidKeyDoesNotBreakConstructionButPreparationFailsWithoutIo(String key) {
         ResendEmailClient client = new ResendEmailClient(key);

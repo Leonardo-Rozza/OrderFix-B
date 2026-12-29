@@ -3,6 +3,7 @@ package com.leonardorozza.mvgrreparacionesbackend.service.email;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 
 import static com.leonardorozza.mvgrreparacionesbackend.support.EmailDeliveryTestFixtures.admitting;
@@ -43,6 +44,19 @@ class ResendEmailAdmissionTest {
         order.verify(client).send(prepared);
         order.verify(guard).record(EmailDeliveryGuard.Channel.ACCOUNT, EmailDeliveryOutcome.ACCEPTED);
         order.verifyNoMoreInteractions();
+    }
+
+    @Test void onlyTheReservedSendThatNamesAReplyAddressCarriesOne() {
+        wire();
+        var permit = mock(EmailDeliveryGuard.Permit.class);
+        var sender = sender(admitting());
+        sender.enviarReservado(permit, RECIPIENT, "Verification", "text", "<p>Verification</p>", "ana@synthetic.invalid");
+        sender.enviarReservado(permit, RECIPIENT, "Verification", "text", "<p>Verification</p>");
+        sender.enviar(RECIPIENT, "Verification", "text", "<p>Verification</p>");
+        var sent = ArgumentCaptor.forClass(ResendEmailClient.Message.class);
+        verify(client, times(3)).prepare(sent.capture());
+        assertThat(sent.getAllValues()).extracting(ResendEmailClient.Message::replyTo)
+                .containsExactly("ana@synthetic.invalid", null, null);
     }
 
     @Test void directDeliveryReservesExactlyOnceBeforePreparingTheMessage() {
@@ -141,6 +155,8 @@ class ResendEmailAdmissionTest {
     @Test void aLegacySenderCannotSilentlyAcceptAReservedSend() {
         EmailSender legacy = (recipient, subject, html) -> { throw new AssertionError("Must not bypass reservation"); };
         assertThatThrownBy(() -> legacy.enviarReservado(null, RECIPIENT, "Verification", "text", "html"))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> legacy.enviarReservado(null, RECIPIENT, "Verification", "text", "html", "ana@synthetic.invalid"))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 

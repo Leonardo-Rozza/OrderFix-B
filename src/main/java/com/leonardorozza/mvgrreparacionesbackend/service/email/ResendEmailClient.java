@@ -87,6 +87,8 @@ public final class ResendEmailClient implements AutoCloseable {
             var payload = JSON.createObjectNode();
             payload.put("from", message.from());
             payload.putArray("to").add(message.recipient());
+            // Losing the email is worse than losing the shortcut to answer it, so an unusable address is left out.
+            if (isValidMailbox(message.replyTo())) payload.putArray("reply_to").add(message.replyTo());
             payload.put("subject", message.subject());
             if (message.text() != null) payload.put("text", message.text());
             payload.put("html", message.html());
@@ -150,7 +152,12 @@ public final class ResendEmailClient implements AutoCloseable {
         public Reason reason() { return reason; }
     }
 
-    public record Message(String from, String recipient, String subject, String text, String html) {
+    /** @param replyTo where the answers go, or null for the sender */
+    public record Message(String from, String recipient, String subject, String text, String html, String replyTo) {
+        public Message(String from, String recipient, String subject, String text, String html) {
+            this(from, recipient, subject, text, html, null);
+        }
+
         @Override public String toString() { return "ResendEmailMessage[redacted]"; }
     }
 

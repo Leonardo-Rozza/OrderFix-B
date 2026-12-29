@@ -62,8 +62,10 @@ manda dos emails: el comprobante a quien lo pidió y un aviso al buzón de `CONS
 (taller, si es titular, plan, suscripción en Mercado Pago y último pago). **El pedido no ejecuta nada**: cualquiera puede
 escribir un email ajeno.
 
-1. Comprobar quién lo pide: responder al email de la cuenta, con el código, y esperar que confirme desde esa casilla. Para un
-   taller lo decide el titular; si lo pidió un empleado, orientarlo a Cuenta → Dar de baja mi acceso.
+1. Comprobar quién lo pide: responder el aviso, que le llega al email del pedido, con el código, y esperar que confirme desde
+   esa casilla. Antes de enviar, **borrar el texto citado**: el aviso muestra el plan y los pagos del taller, y el pedido pudo ser
+   de un empleado. Enviar desde el buzón de contacto y no desde una dirección personal. Si la persona responde su comprobante, llega
+   al mismo buzón. Para un taller lo decide el titular; si lo pidió un empleado, orientarlo a Cuenta → Dar de baja mi acceso.
 2. Hacer lo pedido:
    - `BAJA_PLAN`: el titular lo cancela en el momento desde Planes. Si no puede entrar, cancelar la suscripción en el panel de
      Mercado Pago; el servidor toma el cambio por el aviso de Mercado Pago. PRO sigue hasta el final del período pagado.

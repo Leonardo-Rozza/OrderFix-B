@@ -58,7 +58,7 @@ class ConsumerRequestIT {
             .withDatabaseName("ordenfix_solicitudes").withUsername("ordenfix").withPassword("ordenfix");
     private static final String OPERATOR = "operador@synthetic.invalid";
 
-    record Sent(String to, String subject, String text, String html) { }
+    record Sent(String to, String subject, String text, String html, String replyTo) { }
 
     static final class RecordingSender implements EmailSender {
         final List<Sent> sent = new CopyOnWriteArrayList<>();
@@ -69,9 +69,9 @@ class ConsumerRequestIT {
         }
 
         @Override public EmailDeliveryOutcome enviarReservado(EmailDeliveryGuard.Permit permit, String para,
-                String asunto, String cuerpoTexto, String cuerpoHtml) {
+                String asunto, String cuerpoTexto, String cuerpoHtml, String responderA) {
             assertThat(permit).isNotNull();
-            sent.add(new Sent(para, asunto, cuerpoTexto, cuerpoHtml));
+            sent.add(new Sent(para, asunto, cuerpoTexto, cuerpoHtml, responderA));
             return outcome;
         }
     }
@@ -179,6 +179,17 @@ class ConsumerRequestIT {
         assertThat(operator.subject()).contains(code);
         assertThat(operator.text()).contains("ana@synthetic.invalid", "<b>Motivo</b> privado", "No hay ninguna cuenta con ese email");
         assertThat(operator.html()).contains("&lt;b&gt;Motivo&lt;/b&gt;").doesNotContain("<b>Motivo</b>");
+    }
+
+    /** The sender of the application reads no mail: each side answers the other. */
+    @Test
+    void answeringEitherEmailReachesTheOtherSide() throws Exception {
+        ask("BAJA_CUENTA", "ana@synthetic.invalid", null).andExpect(status().isCreated());
+        drain();
+
+        assertThat(to("ana@synthetic.invalid").replyTo()).isEqualTo(OPERATOR);
+        assertThat(to(OPERATOR).replyTo()).isEqualTo("ana@synthetic.invalid");
+        assertThat(to(OPERATOR).text()).contains("Si respondés este email, le llega a esa persona", "borrá el texto citado");
     }
 
     @Test
