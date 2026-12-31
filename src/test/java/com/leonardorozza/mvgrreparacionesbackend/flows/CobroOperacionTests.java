@@ -42,7 +42,7 @@ class CobroOperacionTests extends IntegrationTestBase {
     }
 
     @Test
-    void blankReferenceMatchesNullButObservationsRemainExact() throws Exception {
+    void blanksDoNotMakeAnotherChargeButOtherObservationsDo() throws Exception {
         String token = workshop("blank");
         long repair = repair(token);
         var request = payment(UUID.randomUUID());
@@ -52,6 +52,8 @@ class CobroOperacionTests extends IntegrationTestBase {
         request.remove("referencia");
         assertSameCharge(create(token, repair, request), original);
         request.put("observaciones", "Nota");
+        assertSameCharge(create(token, repair, request), original);
+        request.put("observaciones", "Otra nota");
         JsonNode error = node(authPost(path(repair), token, json(request))
                 .andExpect(status().isConflict()));
         assertThat(error.get("code").asText()).isEqualTo("COBRO_OPERACION_CONFLICTO");

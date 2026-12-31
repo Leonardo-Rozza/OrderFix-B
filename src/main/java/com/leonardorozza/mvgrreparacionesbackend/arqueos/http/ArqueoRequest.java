@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.arqueos.http;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
@@ -14,7 +15,7 @@ public record ArqueoRequest(
         @NotNull UUID operacionId,
         @NotNull @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal contado,
         @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal dejado,
-        @Size(max = 200) String nota,
+        @Size(max = 200) @Texto(renglones = true) String nota,
         BigDecimal esperado
 ) {
     public ArqueoRequest {

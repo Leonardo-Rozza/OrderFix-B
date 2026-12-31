@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.cobro;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MetodoPago;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
@@ -25,8 +26,10 @@ public class CobroRequestDTO {
     private MetodoPago metodo;
 
     @Size(max = 120)
+    @Texto
     private String referencia;
 
     @Size(max = 255)
+    @Texto(renglones = true)
     private String observaciones;
 }

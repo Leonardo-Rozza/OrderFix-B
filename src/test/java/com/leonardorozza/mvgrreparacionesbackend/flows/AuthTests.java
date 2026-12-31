@@ -84,7 +84,7 @@ class AuthTests extends IntegrationTestBase {
     void emailDuplicado400() throws Exception {
         registrar("Taller Dup", "auth-dup@test.com");
         mvc.perform(post("/api/auth/register").contentType(APPLICATION_JSON).content(json(Map.of(
-                        "nombreTaller", "Otro", "telefonoTaller", "1", "nombreAdmin", "A",
+                        "nombreTaller", "Otro", "telefonoTaller", "1155550000", "nombreAdmin", "A",
                         "email", "auth-dup@test.com", "password", "secret123"))))
                 .andExpect(status().isBadRequest());
     }

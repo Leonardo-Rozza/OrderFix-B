@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.reparaciones.http;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.SinEmojis;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.CuentaVinculada;
 import com.leonardorozza.mvgrreparacionesbackend.reparaciones.EstadoReparacion;
 import com.leonardorozza.mvgrreparacionesbackend.equipos.EquipoTipo;
@@ -24,17 +26,17 @@ import java.time.LocalDate;
  */
 public record IngresoRapidoRequest(
         // ----- Cliente (mínimo) -----
-        @NotBlank @Size(max = 60) String clienteNombre,
+        @NotBlank @Size(max = 60) @Texto String clienteNombre,
         /** Opcional en la carga rápida; se puede completar luego. */
-        @Size(max = 60) String clienteApellido,
-        @NotBlank @Size(max = 20) @TelefonoValido String clienteTelefono,
+        @Size(max = 60) @Texto String clienteApellido,
+        @NotBlank @Size(max = 20) @TelefonoValido @Texto String clienteTelefono,
         // ----- Equipo (mínimo) -----
-        @NotBlank @Size(max = 60) String equipoMarca,
-        @NotBlank @Size(max = 60) String equipoModelo,
+        @NotBlank @Size(max = 60) @Texto String equipoMarca,
+        @NotBlank @Size(max = 60) @Texto String equipoModelo,
         /** Optional: no category is inferred from brand, model or customer data. */
         EquipoTipo equipoTipo,
         // ----- Reparación (mínimo) -----
-        @NotBlank @Size(max = 255) String descripcionProblema,
+        @NotBlank @Size(max = 255) @Texto(renglones = true) String descripcionProblema,
         /** Opcional. */
         @PositiveOrZero @Digits(integer = 8, fraction = 2) BigDecimal precioEstimado,
         // ----- Detalles de la orden (todo opcional) -----
@@ -44,11 +46,11 @@ public record IngresoRapidoRequest(
         /** null = hoy. */
         LocalDate fechaIngreso,
         LocalDate fechaEstimadaEntrega,
-        @Size(max = 60) String patronDesbloqueo,
-        @Size(max = 20) String pinDesbloqueo,
-        @Size(max = 255) String accesorios,
-        @Size(max = 500) String condicionesIngreso,
-        @Size(max = 1000) String observaciones,
+        @Size(max = 60) @SinEmojis String patronDesbloqueo,
+        @Size(max = 20) @SinEmojis String pinDesbloqueo,
+        @Size(max = 255) @Texto String accesorios,
+        @Size(max = 500) @Texto(renglones = true) String condicionesIngreso,
+        @Size(max = 1000) @Texto(renglones = true) String observaciones,
         Boolean mojado,
         Boolean trabajoEnPlaca,
         Boolean noTesteableAlIngreso,
@@ -59,7 +61,7 @@ public record IngresoRapidoRequest(
         /** Técnico asignado: solo lo puede fijar el titular, igual que al editar. */
         Long tecnicoId,
         @Min(0) @Max(value = 3650, message = "La garantía máxima es de 3650 días.") Integer garantiaDias,
-        @Size(max = 1000) String garantiaCondiciones
+        @Size(max = 1000) @Texto(renglones = true) String garantiaCondiciones
 ) {
 
     /**

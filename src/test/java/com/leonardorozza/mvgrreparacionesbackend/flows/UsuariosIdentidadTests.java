@@ -30,7 +30,7 @@ class UsuariosIdentidadTests extends IntegrationTestBase {
     }
 
     private Map<String, String> registro(String email, String password) {
-        return Map.of("nombreTaller", "Taller", "telefonoTaller", "1", "nombreAdmin", "Admin",
+        return Map.of("nombreTaller", "Taller", "telefonoTaller", "1155550000", "nombreAdmin", "Admin",
                 "email", email, "password", password);
     }
 

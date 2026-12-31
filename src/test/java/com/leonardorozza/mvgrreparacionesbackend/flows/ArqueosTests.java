@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -129,7 +130,7 @@ public class ArqueosTests extends IntegrationTestBase {
         assertThat(codigo(authPost("/api/arqueos/inicio", ana, json(cuenta(1))).andExpect(status().isForbidden())))
                 .isEqualTo("ARQUEO_INICIO_SOLO_ADMIN");
 
-        JsonNode inicio = empezar(t, "20000.50");
+        JsonNode inicio = empezar(t, new BigDecimal("20000.50"));
         assertThat(inicio.get("tipo").asText()).isEqualTo("INICIO");
         assertThat(inicio.get("esperado").isNull()).isTrue();
         assertThat(inicio.get("diferencia").isNull()).isTrue();
@@ -146,7 +147,7 @@ public class ArqueosTests extends IntegrationTestBase {
     void theClosingComparesTheCountWithTheCashOfThePeriod() throws Exception {
         String t = taller();
         empezar(t, 10000);
-        venta(t, "8000.10", "EFECTIVO");
+        venta(t, new BigDecimal("8000.10"), "EFECTIVO");
         venta(t, 99999, "TRANSFERENCIA");
         anularVenta(t, venta(t, 7777, "EFECTIVO"));
         salida(t, 3000, "ENVIOS", "EFECTIVO", null);
@@ -160,7 +161,7 @@ public class ArqueosTests extends IntegrationTestBase {
         importe(actual, "anulaciones", "0");
         importe(actual, "esperado", "14500.10");
 
-        JsonNode cierre = node(cerrar(t, con(con(cuenta("14000.10"), "dejado", 5000), "nota", "  Falta un vuelto "))
+        JsonNode cierre = node(cerrar(t, con(con(cuenta(new BigDecimal("14000.10")), "dejado", 5000), "nota", "  Falta un vuelto "))
                 .andExpect(status().isCreated()));
         assertThat(cierre.get("tipo").asText()).isEqualTo("CIERRE");
         importe(cierre, "inicial", "10000");
@@ -191,7 +192,7 @@ public class ArqueosTests extends IntegrationTestBase {
         empezar(t, 0);
         venta(t, 100, "EFECTIVO");
         importe(cierre(t, 100), "dejado", "100");
-        assertThat(codigo(cerrar(t, con(cuenta(100), "dejado", "100.01")).andExpect(status().isBadRequest())))
+        assertThat(codigo(cerrar(t, con(cuenta(100), "dejado", new BigDecimal("100.01"))).andExpect(status().isBadRequest())))
                 .isEqualTo("ARQUEO_DEJADO_INVALIDO");
         importe(node(cerrar(t, con(cuenta(100), "dejado", 0)).andExpect(status().isCreated())), "dejado", "0");
         importe(actual(t), "inicial", "0");
@@ -205,7 +206,7 @@ public class ArqueosTests extends IntegrationTestBase {
     void whatIsNotACountIsRefused() throws Exception {
         String t = taller();
         empezar(t, 0);
-        for (Object contado : new Object[] {null, -1, "0.001", "100000000", "abc"}) {
+        for (Object contado : new Object[] {null, -1, new BigDecimal("0.001"), new BigDecimal("100000000"), "abc"}) {
             cerrar(t, cuenta(contado)).andExpect(status().isBadRequest());
             authPost("/api/arqueos/inicio", t, json(cuenta(contado))).andExpect(status().isBadRequest());
         }
@@ -213,7 +214,7 @@ public class ArqueosTests extends IntegrationTestBase {
         cerrar(t, con(cuenta(1), "dejado", -1)).andExpect(status().isBadRequest());
         cerrar(t, con(cuenta(1), "nota", "x".repeat(201))).andExpect(status().isBadRequest());
         assertThat(historial(t)).hasSize(1);
-        cerrar(t, con(cuenta("99999999.99"), "nota", "x".repeat(200))).andExpect(status().isCreated());
+        cerrar(t, con(cuenta(new BigDecimal("99999999.99")), "nota", "x".repeat(200))).andExpect(status().isCreated());
         assertThat(cierre(t, 0).get("nota").isNull()).isTrue();
     }
 
@@ -286,7 +287,7 @@ public class ArqueosTests extends IntegrationTestBase {
         ResultActions rechazo = cerrar(t, pedido).andExpect(status().isConflict());
         assertThat(codigo(rechazo)).isEqualTo("ARQUEO_CAMBIO");
         assertThat(historial(t)).hasSize(1);
-        importe(node(cerrar(t, con(con(pedido, "contado", 1250), "esperado", "1250.00")).andExpect(status().isCreated())), "diferencia", "0");
+        importe(node(cerrar(t, con(con(pedido, "contado", 1250), "esperado", new BigDecimal("1250.00"))).andExpect(status().isCreated())), "diferencia", "0");
     }
 
     @Test
@@ -301,7 +302,7 @@ public class ArqueosTests extends IntegrationTestBase {
         long id = idOf(cerrar(t, pedido).andExpect(status().isCreated()));
         // The answer was lost and meanwhile someone paid: it is still the same closing.
         venta(t, 1, "EFECTIVO");
-        assertThat(idOf(cerrar(t, con(pedido, "dejado", "1000.00")).andExpect(status().isCreated()))).isEqualTo(id);
+        assertThat(idOf(cerrar(t, con(pedido, "dejado", new BigDecimal("1000.00"))).andExpect(status().isCreated()))).isEqualTo(id);
         for (Map<String, Object> distinto : List.of(con(pedido, "contado", 1001), con(pedido, "dejado", 1), con(pedido, "nota", "Otra"))) {
             assertThat(codigo(cerrar(t, distinto).andExpect(status().isConflict()))).isEqualTo("ARQUEO_OPERACION_CONFLICTO");
         }
@@ -393,7 +394,7 @@ public class ArqueosTests extends IntegrationTestBase {
         pasan(admin, 1);
 
         // They bring back a part, and then the rest.
-        importe(cierre(ana, "700.50"), "diferencia", "200.50");
+        importe(cierre(ana, new BigDecimal("700.50")), "diferencia", "200.50");
         importe(actual(ana), "diferenciaAcumulada", "-299.50");
         JsonNode resto = node(cerrar(ana, con(cuenta(1000), "nota", "Me lo había llevado sin querer")).andExpect(status().isCreated()));
         importe(resto, "diferencia", "299.50");

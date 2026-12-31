@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.solicitudes;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,8 +33,8 @@ public class ConsumerRequestController {
     public record Request(
             @NotNull(message = "Elegí qué querés pedir.") ConsumerRequestType tipo,
             @NotBlank(message = "Ingresá tu email.") @Email(message = "Ingresá un email válido.")
-            @Size(max = 254, message = "El email es demasiado largo.") String email,
-            @Size(max = 1000, message = "Escribí hasta 1000 caracteres.") String motivo,
+            @Size(max = 254, message = "El email es demasiado largo.") @Texto String email,
+            @Size(max = 1000, message = "Escribí hasta 1000 caracteres.") @Texto(renglones = true) String motivo,
             @Size(max = 0, message = "No pudimos registrar el pedido. Recargá la página y probá de nuevo.") String sitioWeb) {
         public Request {
             email = EmailNormalizer.normalize(email);

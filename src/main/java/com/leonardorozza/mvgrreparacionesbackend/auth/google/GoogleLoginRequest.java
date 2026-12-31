@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.auth.google;
 
+import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.TelefonoValido;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,13 +17,14 @@ import java.util.List;
  */
 public record GoogleLoginRequest(
         @NotBlank @Size(max = 4096) String accessToken,
-        @Size(max = 120) String nombreTaller,
-        @Size(max = 50) String nombreAdmin,
-        @Size(max = 20) String telefonoTaller,
+        @Size(max = 120) @Texto String nombreTaller,
+        @Size(max = 50) @Texto String nombreAdmin,
+        @Size(max = 20) @TelefonoValido @Texto String telefonoTaller,
         @Size(max = 10) List<@NotNull @Positive Long> documentosAceptados
 ) {
     public GoogleLoginRequest {
         if (nombreTaller != null && nombreTaller.isBlank()) nombreTaller = null;
+        telefonoTaller = Textos.limpiarOpcional(telefonoTaller);
         if (documentosAceptados == null) documentosAceptados = List.of();
     }
 

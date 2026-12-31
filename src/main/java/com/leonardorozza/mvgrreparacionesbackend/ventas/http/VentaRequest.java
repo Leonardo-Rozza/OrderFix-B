@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.ventas.http;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MetodoPago;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -12,7 +13,7 @@ import java.util.UUID;
 public record VentaRequest(
         @NotNull UUID operacionId,
         @NotNull MetodoPago metodo,
-        @Size(max = 120) String referencia,
+        @Size(max = 120) @Texto String referencia,
         @NotEmpty @Size(max = 50, message = "Una venta admite hasta 50 productos distintos.") List<@Valid @NotNull Item> items
 ) {
     public VentaRequest {
@@ -25,7 +26,7 @@ public record VentaRequest(
      */
     public record Item(
             Long articuloId,
-            @Size(max = 120) String nombre,
+            @Size(max = 120) @Texto String nombre,
             @NotNull @Min(1) @Max(1000) Integer cantidad,
             @NotNull @Positive @Digits(integer = 8, fraction = 2) BigDecimal precio
     ) {

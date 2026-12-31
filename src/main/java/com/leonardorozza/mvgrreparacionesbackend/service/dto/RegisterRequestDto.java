@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto;
 
+import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.TelefonoValido;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
 import com.leonardorozza.mvgrreparacionesbackend.shared.PasswordBytes;
 import jakarta.validation.constraints.Email;
@@ -16,14 +19,15 @@ import java.util.List;
  * while documents are published.
  */
 public record RegisterRequestDto(
-        @NotBlank @Size(max = 120) String nombreTaller,
-        @Size(max = 20) String telefonoTaller,
-        @NotBlank @Size(max = 50) String nombreAdmin,
-        @NotBlank @Email String email,
+        @NotBlank @Size(max = 120) @Texto String nombreTaller,
+        @Size(max = 20) @TelefonoValido @Texto String telefonoTaller,
+        @NotBlank @Size(max = 50) @Texto String nombreAdmin,
+        @NotBlank @Email @Size(max = 254) @Texto String email,
         @NotBlank @Size(min = 6) @PasswordBytes String password,
         @Size(max = 10) List<@NotNull @Positive Long> documentosAceptados
 ) {
     public RegisterRequestDto {
+        telefonoTaller = Textos.limpiarOpcional(telefonoTaller);
         email = EmailNormalizer.normalize(email);
         if (documentosAceptados == null) documentosAceptados = List.of();
     }

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.auth.google;
 
+import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
 import com.leonardorozza.mvgrreparacionesbackend.config.security.AuthenticatedUserPrincipal;
 import com.leonardorozza.mvgrreparacionesbackend.consent.ClientEvidence;
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.ResourceNotFoundException;
@@ -86,7 +87,7 @@ public class GoogleLoginService {
 
     private static String adminName(GoogleLoginRequest request, GoogleIdentity identity) {
         String name = request.nombreAdmin();
-        if (name == null || name.isBlank()) name = identity.name();
+        if (name == null || name.isBlank()) name = Textos.sinEmojis(identity.name());
         if (name == null || name.isBlank()) name = identity.email().substring(0, identity.email().indexOf('@'));
         name = name.trim();
         return name.length() > MAX_USERNAME ? name.substring(0, MAX_USERNAME) : name;

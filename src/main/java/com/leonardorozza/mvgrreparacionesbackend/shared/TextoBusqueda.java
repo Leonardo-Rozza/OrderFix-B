@@ -27,10 +27,10 @@ public final class TextoBusqueda {
 
     /** {@code %text%} ready for LIKE, or {@code null} when there is nothing to search. */
     public static String patron(String q) {
-        if (q == null || q.isBlank()) {
+        if (Textos.limpiarEspacios(q) == null) {
             return null;
         }
-        String escapado = normalizar(q)
+        String escapado = normalizar(Textos.enUnRenglon(q))
                 .replace("!", "!!")
                 .replace("%", "!%")
                 .replace("_", "!_");

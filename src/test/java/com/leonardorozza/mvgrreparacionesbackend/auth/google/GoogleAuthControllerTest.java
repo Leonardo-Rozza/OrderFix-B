@@ -60,9 +60,9 @@ class GoogleAuthControllerTest {
     @Test void theOnboardingFieldsReachTheService() throws Exception {
         when(service.login(any(), any(), any())).thenReturn(GoogleLoginResponse.registroPendiente("a@x.test", "Ana"));
         mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON).content(
-                "{\"accessToken\":\"abc\",\"nombreTaller\":\"Taller\",\"nombreAdmin\":\"Ana\",\"telefonoTaller\":\"11\",\"documentosAceptados\":[1,2]}"))
+                "{\"accessToken\":\"abc\",\"nombreTaller\":\"Taller\",\"nombreAdmin\":\"Ana\",\"telefonoTaller\":\"1155550000\",\"documentosAceptados\":[1,2]}"))
                 .andExpect(status().isOk());
-        verify(service).login(eq(new GoogleLoginRequest("abc", "Taller", "Ana", "11", java.util.List.of(1L, 2L))), any(), any());
+        verify(service).login(eq(new GoogleLoginRequest("abc", "Taller", "Ana", "1155550000", java.util.List.of(1L, 2L))), any(), any());
     }
 
     @Test void aMissingCredentialIsRejectedBeforeTheService() throws Exception {

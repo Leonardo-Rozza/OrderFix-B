@@ -199,6 +199,9 @@ public class ArticuloService {
         if (nuevo < 0) {
             throw new BadRequestException("El ajuste deja el stock en negativo (stock actual: " + a.getStock() + ").");
         }
+        if (request.getDelta() > 0 && nuevo > ArticuloRequestDTO.STOCK_MAXIMO) {
+            throw new BadRequestException("Un artículo puede tener hasta 1.000.000 de unidades (stock actual: " + a.getStock() + ").");
+        }
         if (nuevo > Integer.MAX_VALUE) {
             throw new BadRequestException("El ajuste excede el stock máximo permitido.");
         }

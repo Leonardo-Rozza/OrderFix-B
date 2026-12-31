@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.repuesto;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloRequestDTO;
+import jakarta.validation.constraints.Max;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import lombok.AccessLevel;
@@ -21,9 +24,11 @@ public class RepuestoRequestDTO {
 
     @NotBlank
     @Size(max = 120)
+    @Texto
     private String nombre;
 
     @Size(max = 255)
+    @Texto(renglones = true)
     private String descripcion;
 
     @NotNull
@@ -38,6 +43,7 @@ public class RepuestoRequestDTO {
 
     /** Cantidad usada (default 1). */
     @Positive
+    @Max(ArticuloRequestDTO.STOCK_MAXIMO)
     private Integer cantidad;
 
     /** Unit cost, honoured for ADMIN only. Absent = take the article's / keep; explicit null clears it. */

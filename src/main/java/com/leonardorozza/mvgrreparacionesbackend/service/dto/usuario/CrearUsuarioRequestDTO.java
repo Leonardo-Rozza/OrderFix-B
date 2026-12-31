@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.usuario;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
 import com.leonardorozza.mvgrreparacionesbackend.shared.EmailNormalizer;
 import com.leonardorozza.mvgrreparacionesbackend.shared.PasswordBytes;
@@ -17,11 +18,13 @@ public class CrearUsuarioRequestDTO {
 
     @NotBlank
     @Size(max = 50)
+    @Texto
     private String username;
 
     @NotBlank
     @Email
     @Size(max = 120)
+    @Texto
     private String email;
 
     /**

@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.importacion;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario.ArticuloRequestDTO;
+import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
 import com.leonardorozza.mvgrreparacionesbackend.importacion.OpcionesImportacion.Moneda;
 import com.leonardorozza.mvgrreparacionesbackend.importacion.RevisionResponse.Estado;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Articulo;
@@ -26,7 +28,7 @@ final class RevisorDeFilas {
 
     private static final BigDecimal MAXIMO_PESOS = new BigDecimal("99999999.99");
     private static final BigDecimal MAXIMO_USD = new BigDecimal("9999.99");
-    private static final BigDecimal MAXIMO_STOCK = BigDecimal.valueOf(1_000_000);
+    private static final BigDecimal MAXIMO_STOCK = BigDecimal.valueOf(ArticuloRequestDTO.STOCK_MAXIMO);
     private static final Pattern ERROR_DE_EXCEL = Pattern.compile("#(N/A|N/D|REF!|¡REF!|VALUE!|¡VALOR!|NAME\\?|¿NOMBRE\\?|DIV/0!|¡DIV/0!|NULL!|NUM!)");
 
     /** What Excel makes of "10.5" or "12-5" when it takes them for a day. */
@@ -254,6 +256,8 @@ final class RevisorDeFilas {
     }
 
     private static String clave(String texto) {
-        return TextoBusqueda.normalizar(texto).replaceAll("\\s+", " ");
+        // An article loaded before emojis were refused still matches its row.
+        String limpio = Textos.sinEmojis(texto);
+        return TextoBusqueda.normalizar(limpio == null ? texto : limpio);
     }
 }

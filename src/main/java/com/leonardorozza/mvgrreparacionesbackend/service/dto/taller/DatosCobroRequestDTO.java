@@ -1,17 +1,18 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.taller;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record DatosCobroRequestDTO(
         @Size(max = 120)
-        String alias,
+        @Texto String alias,
 
         @Size(max = 160)
-        String titular,
+        @Texto String titular,
 
         @Size(max = 120)
-        String entidad,
+        @Texto String entidad,
 
         @NotNull
         Boolean mostrarEnResumen,

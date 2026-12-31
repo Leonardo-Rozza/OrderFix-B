@@ -41,11 +41,11 @@ class TallerNombreTests extends IntegrationTestBase {
     void theOwnerRenamesTheWorkshopAndGetsTheProfileBack() throws Exception {
         String admin = registrar("Taller Nombre Ok", "nom-ok@test.com");
 
-        JsonNode perfil = node(authPatch(URL, admin, json(body("  Ñandú & Cía. «El 1º» 📱  "))).andExpect(status().isOk()));
+        JsonNode perfil = node(authPatch(URL, admin, json(body("  Ñandú & Cía. «El 1º»  "))).andExpect(status().isOk()));
 
-        assertThat(perfil.at("/taller/nombre").asText()).isEqualTo("Ñandú & Cía. «El 1º» 📱");
+        assertThat(perfil.at("/taller/nombre").asText()).isEqualTo("Ñandú & Cía. «El 1º»");
         assertThat(perfil.at("/taller/telefono").asText()).isEqualTo("1100000000");
-        assertThat(nombreActual(admin)).isEqualTo("Ñandú & Cía. «El 1º» 📱");
+        assertThat(nombreActual(admin)).isEqualTo("Ñandú & Cía. «El 1º»");
     }
 
     @Test

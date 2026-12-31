@@ -66,7 +66,7 @@ class LegacyRegistrationAccountWriterTest {
 
     @BeforeEach void configureWriter() { writer = writer(14); }
 
-    @ParameterizedTest @NullSource @ValueSource(strings = {"", "  ", " +54 11 "})
+    @ParameterizedTest @NullSource @ValueSource(strings = "+54 11 5555-0000")
     void preservesTheExactBusinessValuesAndHistoricalDefaultsAcrossTheThreeWrites(String phone) {
         RegisterRequestDto request = request(phone); prepareSuccessfulWrites();
 

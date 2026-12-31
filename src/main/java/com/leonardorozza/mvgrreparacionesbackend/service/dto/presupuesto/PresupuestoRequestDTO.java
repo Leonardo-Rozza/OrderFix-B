@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.presupuesto;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.TipoPresupuesto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -20,6 +21,7 @@ public class PresupuestoRequestDTO {
     private List<@NotNull(message = "El ítem no puede estar vacío.") ItemPresupuestoDTO> items;
 
     @Size(max = 1000)
+    @Texto(renglones = true)
     private String observaciones;
 
     /** ORIGINAL | ADICIONAL (null = ORIGINAL). */

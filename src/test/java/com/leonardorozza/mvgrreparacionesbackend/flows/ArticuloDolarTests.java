@@ -222,7 +222,7 @@ class ArticuloDolarTests extends IntegrationTestBase {
         rate("1500");
         settings(f.admin(), null, 40);
         // 22 us$ x 1500 = 33000 -> 46200; 95 % of it is 43890.
-        long behind = createdId(f.admin(), "Atrasado", "43889.99", null, 22);
+        long behind = createdId(f.admin(), "Atrasado", new BigDecimal("43889.99"), null, 22);
         long edge = createdId(f.admin(), "Justo", 43890, null, 22);
         long ahead = createdId(f.admin(), "Adelante", 50000, null, 22);
 
@@ -232,7 +232,7 @@ class ArticuloDolarTests extends IntegrationTestBase {
         assertThat(get(f.admin(), edge).get("precioAtrasado").asBoolean()).isFalse();
         assertThat(get(f.admin(), ahead).get("precioAtrasado").asBoolean()).isFalse();
 
-        long pesos = createdId(f.admin(), "En pesos", 40000, "32983.60", null); // 46177.04 -> 46200
+        long pesos = createdId(f.admin(), "En pesos", 40000, new BigDecimal("32983.60"), null); // 46177.04 -> 46200
         assertThat(get(f.admin(), pesos).get("precioSugerido").decimalValue()).isEqualByComparingTo("46200");
     }
 
@@ -256,7 +256,7 @@ class ArticuloDolarTests extends IntegrationTestBase {
     void aSuggestionTooBigForTheMoneyColumnIsDroppedNotCapped() throws Exception {
         Fx f = fixture();
         settings(f.admin(), null, 1000);
-        long id = createdId(f.admin(), "Enorme", 1, "99999999.99", null);
+        long id = createdId(f.admin(), "Enorme", 1, new BigDecimal("99999999.99"), null);
 
         JsonNode a = get(f.admin(), id);
 

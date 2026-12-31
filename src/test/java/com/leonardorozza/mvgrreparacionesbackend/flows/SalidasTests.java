@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -86,7 +87,7 @@ public class SalidasTests extends IntegrationTestBase {
     @Test
     void anExpenseKeepsWhatItWasWhenAndWhoRegisteredIt() throws Exception {
         String t = taller();
-        JsonNode salida = salida(t, datos("18500.50", "MERCADERIA", "  Módulo A32 de Celular House "));
+        JsonNode salida = salida(t, datos(new BigDecimal("18500.50"), "MERCADERIA", "  Módulo A32 de Celular House "));
 
         assertThat(salida.get("monto").decimalValue()).isEqualByComparingTo("18500.50");
         assertThat(salida.get("categoria").asText()).isEqualTo("MERCADERIA");
@@ -126,7 +127,7 @@ public class SalidasTests extends IntegrationTestBase {
     void whatIsNotAnExpenseIsRefused() throws Exception {
         String t = taller();
         Map<String, Object> buena = datos(100, "ENVIOS", null);
-        for (Object monto : new Object[] {null, 0, -5, "0.001", "100000000", "abc"}) {
+        for (Object monto : new Object[] {null, 0, -5, new BigDecimal("0.001"), new BigDecimal("100000000"), "abc"}) {
             registrarSalida(t, con(buena, "monto", monto)).andExpect(status().isBadRequest());
         }
         registrarSalida(t, con(buena, "categoria", null)).andExpect(status().isBadRequest());
@@ -139,8 +140,8 @@ public class SalidasTests extends IntegrationTestBase {
         registrarSalida(t, datos(100, "OTRO", "   ")).andExpect(status().isBadRequest());
         assertThat(salidasDe(t)).isZero();
 
-        salida(t, datos("99999999.99", "OTRO", "x".repeat(200)));
-        assertThat(salida(t, datos("0.01", "ENVIOS", "  ")).get("detalle").isNull()).isTrue();
+        salida(t, datos(new BigDecimal("99999999.99"), "OTRO", "x".repeat(200)));
+        assertThat(salida(t, datos(new BigDecimal("0.01"), "ENVIOS", "  ")).get("detalle").isNull()).isTrue();
     }
 
     @Test
@@ -149,7 +150,7 @@ public class SalidasTests extends IntegrationTestBase {
         Map<String, Object> pedido = datos(5000, "ENVIOS", "Moto");
         long primera = salida(t, pedido).get("id").asLong();
 
-        assertThat(salida(t, con(pedido, "monto", "5000.00")).get("id").asLong()).isEqualTo(primera);
+        assertThat(salida(t, con(pedido, "monto", new BigDecimal("5000.00"))).get("id").asLong()).isEqualTo(primera);
         for (Map<String, Object> distinta : java.util.List.of(con(pedido, "monto", 5001), con(pedido, "metodo", "TARJETA"),
                 con(pedido, "categoria", "OTRO"), con(pedido, "detalle", "Correo"),
                 con(pedido, "fecha", calendar.hoy().minusDays(1).toString()))) {
@@ -165,8 +166,8 @@ public class SalidasTests extends IntegrationTestBase {
     @Test
     void theSummaryAddsUpByCategoryAndMethodWithoutTheVoidedOnes() throws Exception {
         String t = taller();
-        salida(t, datos("1000.10", "MERCADERIA", null));
-        salida(t, con(datos("2000.20", "MERCADERIA", null), "metodo", "TRANSFERENCIA"));
+        salida(t, datos(new BigDecimal("1000.10"), "MERCADERIA", null));
+        salida(t, con(datos(new BigDecimal("2000.20"), "MERCADERIA", null), "metodo", "TRANSFERENCIA"));
         salida(t, datos(500, "RETIRO", null));
         long anulada = salida(t, datos(99999, "ENVIOS", null)).get("id").asLong();
         anular(t, anulada, "Era de otro día").andExpect(status().isOk());

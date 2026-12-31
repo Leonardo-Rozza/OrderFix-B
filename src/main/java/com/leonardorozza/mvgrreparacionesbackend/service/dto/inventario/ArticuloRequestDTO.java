@@ -1,5 +1,7 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario;
 
+import jakarta.validation.constraints.Max;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
@@ -18,18 +20,25 @@ import java.math.BigDecimal;
 @Data
 public class ArticuloRequestDTO {
 
+    /** Units an article can have, also the limit of the Excel import. */
+    public static final int STOCK_MAXIMO = 1_000_000;
+
     @NotBlank
     @Size(max = 120)
+    @Texto
     private String nombre;
 
     @Size(max = 255)
+    @Texto(renglones = true)
     private String descripcion;
 
     @Size(max = 60)
+    @Texto
     private String sku;
 
     /** Absent on an edit = keep the stored one (a page loaded before this field existed); null or blank clears it. */
     @Size(max = 40)
+    @Texto
     private String categoria;
 
     @JsonIgnore
@@ -83,8 +92,10 @@ public class ArticuloRequestDTO {
 
     /** Stock inicial (solo al crear; luego se ajusta con /ajuste). */
     @PositiveOrZero
+    @Max(STOCK_MAXIMO)
     private Integer stock;
 
     @PositiveOrZero
+    @Max(STOCK_MAXIMO)
     private Integer stockMinimo;
 }

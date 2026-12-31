@@ -1,5 +1,8 @@
 package com.leonardorozza.mvgrreparacionesbackend.service.dto.inventario;
 
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.DistintoDeCero;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
@@ -17,9 +20,12 @@ public class AjusteStockRequestDTO {
 
     @NotNull
     @DistintoDeCero(message = "El ajuste no puede ser 0.")
+    @Min(-ArticuloRequestDTO.STOCK_MAXIMO)
+    @Max(ArticuloRequestDTO.STOCK_MAXIMO)
     private Integer delta;
 
     @Size(max = 255)
+    @Texto(renglones = true)
     private String motivo;
 
     /** What each unit cost this time, in pesos. Only with stock that comes in, and honoured for ADMIN only. */

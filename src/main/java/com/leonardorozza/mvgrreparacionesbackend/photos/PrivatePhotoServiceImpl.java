@@ -471,6 +471,7 @@ public final class PrivatePhotoServiceImpl implements PrivatePhotoService {
     }
     private static void requireShape(Create input) {
         if (input.nombre() == null || input.nombre().isBlank() || input.nombre().length() > 255
+                || input.nombre().chars().anyMatch(Character::isISOControl)
                 || input.mimeType() == null || !MIME.matcher(input.mimeType()).matches()
                 || input.bytes() < 12 || input.bytes() > PrivatePhotoImageValidator.MAX_BYTES
                 || input.sha256() == null || !SHA256.matcher(input.sha256()).matches() || input.momento() == null) throw PrivatePhotoException.invalid();

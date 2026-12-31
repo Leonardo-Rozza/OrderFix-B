@@ -183,7 +183,7 @@ record PlanillaExcel(List<String> hojas, int hoja, List<Fila> filas) {
             return valor.strip().equals("1") ? "VERDADERO" : "FALSO"; // it would read as a cost of $ 1
         }
         String texto = tipo.equals("s") ? textos.getItemAt(Integer.parseInt(valor.strip())).getString() : valor;
-        return Textos.limpiarEspacios(texto.replace('\u00a0', ' '));
+        return Textos.sinEmojis(texto);
     }
 
     private static BadRequestException ilegible() {

@@ -1,5 +1,6 @@
 package com.leonardorozza.mvgrreparacionesbackend.salidas.http;
 
+import com.leonardorozza.mvgrreparacionesbackend.service.dto.validation.Texto;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.MetodoPago;
 import com.leonardorozza.mvgrreparacionesbackend.salidas.persistence.CategoriaSalida;
 import jakarta.validation.constraints.*;
@@ -17,7 +18,7 @@ public record SalidaRequest(
         @NotNull @Positive @Digits(integer = 8, fraction = 2) BigDecimal monto,
         @NotNull MetodoPago metodo,
         @NotNull CategoriaSalida categoria,
-        @Size(max = 200) String detalle,
+        @Size(max = 200) @Texto String detalle,
         LocalDate fecha
 ) {
     public SalidaRequest {
