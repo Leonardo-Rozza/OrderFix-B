@@ -8,6 +8,7 @@ import com.leonardorozza.mvgrreparacionesbackend.exceptions.UnauthorizedExceptio
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.enums.UserRole;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoService;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ class PerfilClosureAccessTests {
     private final TenantService tenant = mock(TenantService.class);
     @SuppressWarnings("unchecked")
     private final ObjectProvider<PrivatePhotoService> photos = mock(ObjectProvider.class);
-    private final PerfilService service = new PerfilService(users, tenant, CLOCK, photos);
+    private final PerfilService service = new PerfilService(users, mock(TallerRepository.class), tenant, CLOCK, photos);
 
     @Test
     void operativeAccountProfileRemainsAvailableWithoutAnOperationalGate() {
@@ -121,7 +122,7 @@ class PerfilClosureAccessTests {
         restrict(user.getTaller());
         var principal = currentIdentity(user);
         var end = user.getTaller().getCierreReversibleHasta().toInstant();
-        var later = new PerfilService(users, tenant, Clock.fixed(end, ZoneOffset.UTC), photos);
+        var later = new PerfilService(users, mock(TallerRepository.class), tenant, Clock.fixed(end, ZoneOffset.UTC), photos);
         assertThat(principal.isWorkshopRestricted()).isTrue();
 
         assertThatThrownBy(() -> later.obtener(principal)).isExactlyInstanceOf(UnauthorizedException.class)

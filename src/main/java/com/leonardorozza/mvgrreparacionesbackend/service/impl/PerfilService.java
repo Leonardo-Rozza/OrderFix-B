@@ -6,6 +6,7 @@ import com.leonardorozza.mvgrreparacionesbackend.cuenta.closure.WorkshopClosureA
 import com.leonardorozza.mvgrreparacionesbackend.exceptions.UnauthorizedException;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.Taller;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.entity.User;
+import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.TallerRepository;
 import com.leonardorozza.mvgrreparacionesbackend.persistence.repository.UserRepository;
 import com.leonardorozza.mvgrreparacionesbackend.photos.PrivatePhotoService;
 import com.leonardorozza.mvgrreparacionesbackend.service.dto.perfil.PerfilResponseDTO;
@@ -24,6 +25,7 @@ import java.util.Objects;
 public class PerfilService {
 
     private final UserRepository userRepository;
+    private final TallerRepository tallerRepository;
     private final TenantService tenantService;
     private final Clock clock;
     private final ObjectProvider<PrivatePhotoService> photoServices;
@@ -41,12 +43,29 @@ public class PerfilService {
         return toResponse(userRepository.save(user));
     }
 
+    /** Only the owner (enforced at the controller) renames the workshop. */
+    @Transactional
+    public PerfilResponseDTO actualizarNombreTaller(AuthenticatedUserPrincipal principal, String nombre) {
+        User user = cargarParaEditarTaller(principal);
+        user.getTaller().setNombre(nombre);
+        return toResponse(userRepository.save(user));
+    }
+
     /** Only the owner (enforced at the controller) edits the workshop phone shown on the tracking page. */
     @Transactional
     public PerfilResponseDTO actualizarTelefonoTaller(AuthenticatedUserPrincipal principal, String telefono) {
-        User user = cargar(principal);
+        User user = cargarParaEditarTaller(principal);
         user.getTaller().setTelefono(telefono);
         return toResponse(userRepository.save(user));
+    }
+
+    /**
+     * Saving a workshop writes its whole row, the order counter included. The lock goes before the first read, so an
+     * order created at the same time keeps its number and the next one does not repeat it.
+     */
+    private User cargarParaEditarTaller(AuthenticatedUserPrincipal principal) {
+        tallerRepository.findByIdForUpdate(tenantService.currentTallerIdForAccount());
+        return cargar(principal);
     }
 
     private User cargar(AuthenticatedUserPrincipal principal) {
