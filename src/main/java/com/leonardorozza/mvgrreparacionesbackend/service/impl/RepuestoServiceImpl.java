@@ -21,6 +21,7 @@ import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.CobroInvariant
 import com.leonardorozza.mvgrreparacionesbackend.service.finanzas.EstadoCuentaOrden;
 import com.leonardorozza.mvgrreparacionesbackend.utils.mapper.RepuestoMapper;
 import com.leonardorozza.mvgrreparacionesbackend.service.precios.PreciosService;
+import com.leonardorozza.mvgrreparacionesbackend.shared.Textos;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -163,7 +164,7 @@ public class RepuestoServiceImpl implements RepuestoService {
     @Override
     @Transactional(readOnly = true)
     public Page<RepuestoResponseDTO> listar(String q, Pageable pageable) {
-        return repuestoRepository.search(tenantService.currentTallerId(), q, pageable)
+        return repuestoRepository.search(tenantService.currentTallerId(), Textos.limpiarEspacios(q), pageable)
                 .map(this::aDto);
     }
 

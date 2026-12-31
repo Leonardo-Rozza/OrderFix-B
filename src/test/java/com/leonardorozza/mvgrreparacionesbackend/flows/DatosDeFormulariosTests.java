@@ -114,10 +114,15 @@ class DatosDeFormulariosTests extends IntegrationTestBase {
     @Test
     void searchingWithInvisibleCharactersFindsTheSame() throws Exception {
         String admin = registrar("Taller Busca", "datos-busca@test.com");
-        authPost("/api/reparaciones/ingreso-rapido", admin, json(ingreso())).andExpect(status().isCreated());
+        long id = node(authPost("/api/reparaciones/ingreso-rapido", admin, json(ingreso()))
+                .andExpect(status().isCreated())).at("/reparacion/id").asLong();
+        authPost("/api/repuestos", admin, json(Map.of("nombre", "Pantalla de Ana", "precio", 1, "reparacionId", id)))
+                .andExpect(status().isCreated());
 
-        mvc.perform(get("/api/clientes").param("q", "\u0000 ana \u200B").header("Authorization", "Bearer " + admin))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1));
+        for (String lista : List.of("/api/clientes", "/api/reparaciones", "/api/repuestos")) {
+            mvc.perform(get(lista).param("q", "\u0000 ana \u200B").header("Authorization", "Bearer " + admin))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1));
+        }
     }
 
     @Test
